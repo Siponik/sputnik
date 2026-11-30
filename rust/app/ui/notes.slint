@@ -52,7 +52,7 @@ export component LiveLine inherits Rectangle {
     in property <bool> table-edit;
     property <bool> tbl: line.top >= 0 && (root.table-edit || !editing);
     property <bool> thead: line.block != "";
-    height: root.tbl ? (root.thead ? tb.full-h : 0px) : (line.kind == "empty" && !editing ? 12px * zoom : (line.kind == "fence" && !editing ? 6px : (line.kind == "hr" && !editing ? 18px : (line.kind == "img" && !editing ? (line.image.width > 0 ? min(480px, (parent.width - 16px) * line.image.height / line.image.width) : fs) + pad + 10px : (editing ? ed.preferred-height : st.preferred-height) + pad + 5px))));
+    height: root.tbl ? (root.thead ? tb.full-h : 0px) : (line.kind == "empty" && !editing ? 12px * zoom : (line.kind == "fence" && !editing ? 6px : (line.kind == "hr" && !editing ? 18px : (line.kind == "img" && !editing ? (line.image.width > 0 ? min(480px, (root.width - 16px) * line.image.height / line.image.width) : fs) + pad + 10px : (editing ? ed.preferred-height : st.preferred-height) + pad + 5px))));
     tb := TableBlock { visible: root.thead; x: -20px; y: 0; block: root.thead ? line.block : ""; line: line.top; fs: root.fs * 0.95; avail: root.width; editable: root.table-edit; line-edit: root.line-edit;
         exit(d) => { root.move(line.raw, d < 0 ? -1 : line.tn, 0); }
     }

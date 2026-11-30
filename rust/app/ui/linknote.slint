@@ -13,7 +13,7 @@ export component MdLine inherits Rectangle {
     property <length> ind: (line.kind == "quote" ? 12px : (line.kind == "li" || line.kind == "todo" || line.kind == "done" ? 16px : 0px)) * scale;
     // таблицу целиком рисует её первая строка, остальные строки таблицы — нулевой высоты
     property <bool> tbl: line.top >= 0;
-    height: root.tbl ? (line.block != "" ? tr.full-h + 4px * scale : 0px) : (line.kind == "empty" ? fs * 0.8 : (line.kind == "hr" ? 12px * scale : (line.kind == "fence" ? 2px * scale : (line.kind == "img" && line.image.width > 0 ? min(360px * scale, root.width * line.image.height / line.image.width) + 4px * scale : st.preferred-height + (h ? 4px : 2px) * scale)))));
+    height: root.tbl ? (line.block != "" ? tr.full-h + 4px * scale : 0px) : (line.kind == "empty" ? fs * 0.8 : (line.kind == "hr" ? 12px * scale : (line.kind == "fence" ? 2px * scale : (line.kind == "img" && line.image.width > 0 ? min(360px * scale, root.width * line.image.height / line.image.width) + 4px * scale : st.preferred-height + (h ? 4px : 2px) * scale))));
     tr := TableBlock { visible: line.block != ""; y: 2px * scale; block: line.block; line: line.top; fs: root.fs * 0.95; avail: root.width; }
     if line.kind == "hr": Rectangle { y: 6px * scale; height: 1px * scale; background: G.line; }
     if line.kind == "quote": Rectangle { x: 0; width: 3px * scale; border-radius: 1.5px * scale; background: G.accent; }
