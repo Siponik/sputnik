@@ -2,6 +2,10 @@
 
 Статус: проект схемы для обсуждения. Никакой существующий клиент и Google-синхронизация этим документом не переключаются. Исполняемая начальная схема: [`server/migrations/0001_initial.sql`](../server/migrations/0001_initial.sql).
 
+Правила постраничной загрузки, архива, курсора синхронизации и проверки на больших объёмах обязательны для API: [`server-read-contract.md`](server-read-contract.md). Дополнительные индексы: [`0002_read_paths.sql`](../server/migrations/0002_read_paths.sql).
+
+Вход через Google и подключение Google для переноса данных описаны отдельно: [`google-access.md`](google-access.md), схема — [`0003_google_connections.sql`](../server/migrations/0003_google_connections.sql).
+
 ## Границы и источник истины
 
 - PostgreSQL — источник истины для личных и командных данных. У каждого пользователя есть личное пространство `personal`; командные пространства `team` имеют участников с ролями. Все предметные записи несут `space_id`.
@@ -13,7 +17,7 @@
 
 | Область | Таблицы | Что покрывают сейчас и позже |
 | --- | --- | --- |
-| Вход | `users`, `password_credentials`, `sessions`, `password_reset_tokens`, `devices` | email + пароль, устройства, отзыв сессии, восстановление доступа |
+| Вход | `users`, `password_credentials`, `sessions`, `password_reset_tokens`, `devices`, `oauth_identities` | email + пароль или Google, устройства, отзыв сессии, восстановление доступа |
 | Доступ | `spaces`, `space_members`, `space_invites` | личные данные, команды, владелец, администратор, редактор, читатель, приглашения |
 | Доска | `spheres`, `boards`, `board_columns`, `board_templates` | сферы, списки, канбан/конвейер/стикеры, колонки, настройки шаблонов |
 | Задачи | `tasks`, `task_history`, `task_time_entries`, `task_comments` | задачи и подзадачи, исполнители, сроки, этапы, повторы, архив, учёт времени, обсуждение |
@@ -22,7 +26,7 @@
 | Знания | `note_folders`, `notes`, `note_revisions`, `note_links`, `canvases`, `canvas_nodes`, `canvas_edges` | Markdown, папки, свойства, граф ссылок, JSON Canvas с неизвестными полями |
 | Файлы | `assets`, `asset_links`, `asset_uploads` | вложения заметок, задач, холстов, событий; фото, видео, загрузка с проверкой |
 | Синхронизация | `space_change_counters`, `change_events`, `client_mutations` | поток изменений, идемпотентность, офлайн-очередь, аудит автора изменения |
-| Настройки и переход | `user_settings`, `space_settings`, `notifications`, `legacy_ids`, `import_runs` | предпочтения устройства/пользователя, командные параметры, уведомления, перенос с Google |
+| Настройки и переход | `user_settings`, `space_settings`, `notifications`, `legacy_ids`, `import_runs`, `external_connections`, `external_sync_state`, `external_items` | предпочтения, уведомления, перенос и последующее подключение Google |
 
 ### Текущее состояние → новые данные
 
