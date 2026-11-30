@@ -41,7 +41,7 @@ let pool = unseen(fresh(all.filter((i) => !(i.dota && i === dotaItem)), now), se
 // Обычные объявления Dota без большого обновления — в «Обновления игр» как остальные; хотфиксы ИИ отсеет.
 pool.sort((a, b) => b.at - a.at);
 const perSec = Object.fromEntries(SECTIONS.map((s) => [s.id, 0]));
-// У GitHub Models на бесплатном уровне запрос до ~8 тыс. токенов — кандидатов меньше и текст короче; у Gemini — с запасом.
+// Для Gemini используем расширенный пул кандидатов; без ключа оставляем лёгкую сборку.
 const big = !!process.env.GEMINI_API_KEY;
 const PER_SEC = big ? 30 : 10, TEXT = big ? 300 : 110;
 pool = pool.filter((i) => (perSec[i.sec] = (perSec[i.sec] || 0) + 1) <= PER_SEC);

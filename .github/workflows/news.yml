@@ -1,7 +1,7 @@
 # Новости для утренней сводки: RSS-ленты + запрос к настроенной модели для пересказа и перевода.
 # Страница публикуется на GitHub Pages: https://<владелец>.github.io/sputnik/news/ (только публичные новости, личного там нет).
 # Общий бот (bot/src/brief.js) утром читает news/data.json и присылает ссылку вместе с задачами и встречами дня.
-# Для перевода нужен секрет GEMINI_API_KEY. Можно подключить другой OpenAI-compatible API через LLM_KEY и LLM_URL/LLM_MODEL.
+# Для перевода нужен секрет GEMINI_API_KEY из Google AI Studio; без него сохраняются оригинальные заголовки.
 # Модель не ответила — новости собираются без пересказа: оригинальные заголовки и начало текста.
 name: Новости
 
@@ -66,9 +66,6 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
-          LLM_KEY: ${{ secrets.LLM_KEY }}
-          LLM_URL: ${{ vars.LLM_URL }}
-          LLM_MODEL: ${{ vars.LLM_MODEL }}
         run: |
           node tools/news/build.mjs site/news prev.json
           printf '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=news/"><a href="news/">Спутник · Новости</a>\n' > site/index.html

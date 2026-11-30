@@ -133,15 +133,7 @@ test('без ИИ рекламу скидок не берём', () => {
   assert.deepEqual(r.cg.map((i) => i.title), ['Blender 5.1 is out']);
 });
 
-test('ИИ: ответ «OK» вместо JSON — понятная ошибка; заголовки GitHub; запасной адрес без «openai/»', async () => {
-  const { askOpenAi } = await import('../../tools/news/llm.mjs');
-  const env = { LLM_KEY: 'k', LLM_MODEL: 'openai/gpt-4.1-mini' };
-  const fake = (body) => { const calls = []; return { calls, f: async (url, o) => (calls.push({ url, ...o, body: JSON.parse(o.body) }), { ok: true, status: 200, text: async () => body }) }; };
-  const bad = fake('OK\n');
-  await assert.rejects(askOpenAi('https://models.github.ai/inference/chat/completions', 'x', env, bad.f), /не JSON: OK/);
-  assert.equal(bad.calls[0].headers['x-github-api-version'], '2022-11-28');
-  assert.equal(bad.calls[0].body.model, 'openai/gpt-4.1-mini');
-  const good = fake(JSON.stringify({ choices: [{ message: { content: '```json\n{"headline":"Привет","items":[]}\n```' } }] }));
-  assert.deepEqual(await askOpenAi('https://models.inference.ai.azure.com/chat/completions', 'x', env, good.f), { headline: 'Привет', items: [] });
-  assert.equal(good.calls[0].body.model, 'gpt-4.1-mini');
+test('ИИ: без ключа Gemini сводка работает без платного API', async () => {
+  const { retell } = await import('../../tools/news/llm.mjs');
+  assert.equal(await retell('x', {}), null);
 });

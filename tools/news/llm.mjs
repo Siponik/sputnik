@@ -1,5 +1,5 @@
-// Пересказ и перевод новостей. Требует GEMINI_API_KEY или LLM_KEY для OpenAI-compatible API.
-// GitHub Models закрыт; без рабочего ключа build.mjs использует оригинальные заголовки (fallbackPick).
+// Пересказ и перевод новостей через Gemini. Требует GEMINI_API_KEY.
+// Без рабочего ключа build.mjs использует оригинальные заголовки (fallbackPick).
 
 export function prompt(cands, sections, dotaTitle) {
   const secs = sections.map((s) => `${s.id} — «${s.title}», до ${s.max}`).join('; ');
@@ -42,30 +42,5 @@ export async function retell(text, env = process.env) {
     const j = await r.json();
     return jsonOf(j.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || '');
   }
-  if (env.LLM_KEY && env.LLM_URL) {
-    return await askOpenAi(env.LLM_URL, text, env);
-  }
   return null;
-}
-
-/** Запрос к API как у OpenAI. Тело читается текстом, чтобы в логе было видно, что пришло вместо JSON. */
-export async function askOpenAi(url, text, env, doFetch = fetch) {
-  const model = env.LLM_MODEL || 'gpt-4.1-mini';
-  const r = await doFetch(url, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      authorization: 'Bearer ' + env.LLM_KEY,
-      accept: 'application/json',
-    },
-    body: JSON.stringify({ model, temperature: 0.4, max_tokens: 4000, response_format: { type: 'json_object' }, messages: [{ role: 'user', content: text }] }),
-    signal: AbortSignal.timeout(180e3),
-  });
-  const body = await r.text();
-  if (!r.ok) throw new Error(`${url} ${r.status}: ${body.slice(0, 300)}`);
-  let j;
-  try { j = JSON.parse(body); } catch { throw new Error(`${url}: ответ не JSON: ${body.slice(0, 120)}`); }
-  const content = j.choices?.[0]?.message?.content;
-  if (!content) throw new Error(`${url}: пустой ответ: ${body.slice(0, 200)}`);
-  return jsonOf(content);
 }
