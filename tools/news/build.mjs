@@ -52,7 +52,7 @@ let picked = null, headline = '', viaAi = false;
 try {
   let text = prompt(cands, SECTIONS, dota && dota.stage === 'big' ? dota.item.title : '');
   if (dota && dota.stage === 'big') {
-    text += `\n\nЕщё добавь в ответ поле "dota": {"title":"заголовок до 6 слов, например «Патч 7.42»","text":"одно-два предложения сути","points":["3–5 главных изменений, коротко"]} по этому объявлению Dota 2:\n${JSON.stringify({ title: dota.item.title, text: plain(dota.item.text, big ? 1500 : 600) })}`;
+    text += `\n\nЕщё добавь в ответ поле "dota": {"title":"заголовок до 6 слов, например «Патч 7.42»","text":"одно-два предложения сути по-русски","points":["3–5 главных изменений, коротко по-русски"],"originalLang":"en|ru|other"} по этому объявлению Dota 2. Укажи язык оригинала; заголовок, описание и пункты переведи на русский:\n${JSON.stringify({ title: dota.item.title, text: plain(dota.item.text, big ? 1500 : 600) })}`;
   }
   const ans = await retell(text);
   if (ans) {
@@ -60,7 +60,15 @@ try {
     const count = Object.values(r.sections).reduce((a, x) => a + x.length, 0);
     if (count >= 5) {
       picked = r.sections; headline = r.headline; viaAi = true;
-      if (dota && ans.dota) dota.extra = { title: plain(ans.dota.title, 60) || dota.item.title, text: plain(ans.dota.text, 300), points: (ans.dota.points || []).map((p) => plain(p, 120)).filter(Boolean).slice(0, 5) };
+      if (dota && ans.dota) {
+        const title = plain(ans.dota.title, 60) || dota.item.title;
+        const text = plain(ans.dota.text, 300);
+        const points = (ans.dota.points || []).map((p) => plain(p, 120)).filter(Boolean).slice(0, 5);
+        const source = `${dota.item.title} ${plain(dota.item.text, 600)}`;
+        const translated = `${title} ${text} ${points.join(' ')}`;
+        const originalEnglish = ans.dota.originalLang === 'en' || (ans.dota.originalLang !== 'ru' && /[a-z]/i.test(source) && !/[а-яё]/i.test(source));
+        dota.extra = { title, text, points, ...(originalEnglish && /[а-яё]/i.test(translated) ? { originalLang: 'en' } : {}) };
+      }
     } else console.warn('ИИ вернул слишком мало пунктов:', count);
   }
 } catch (e) {

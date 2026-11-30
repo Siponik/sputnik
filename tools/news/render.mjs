@@ -20,6 +20,7 @@ function row(i, star) {
   <span class="src">${esc(i.src)} · <time>${esc(when)}</time></span>
   <a class="t" href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.title)}</a>
   ${i.text ? `<p>${esc(i.text)}</p>` : ''}
+  ${i.originalLang === 'en' ? '<span class="origin">Переведено · оригинал на английском</span>' : ''}
 </div></li>`;
 }
 
@@ -31,6 +32,7 @@ function dotaBlock(d) {
   <p class="dota-k">✦ DOTA 2 · БОЛЬШОЕ ОБНОВЛЕНИЕ · ${esc(shortDate(d.at))}</p>
   <h2 class="dota-h">${esc(d.title)}</h2>
   ${d.text ? `<p class="dota-p">${esc(d.text)}</p>` : ''}
+  ${d.originalLang === 'en' ? '<p class="dota-origin">Переведено · оригинал на английском</p>' : ''}
   ${points ? `<ul class="dota-l">${points}</ul>` : ''}
   <p class="dota-a"><a href="${esc(d.url)}" target="_blank" rel="noopener">Открыть патчноут</a><span>${esc(d.src)}</span></p>
 </section>`;
@@ -108,6 +110,7 @@ h2 .n{font-weight:400;opacity:.75}
 .row .t{font:600 15px/22px var(--font-sans);color:var(--ink);text-decoration:none}.row .t:hover{text-decoration:underline;text-decoration-color:var(--dim);text-underline-offset:3px}
 .row .t:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .row p{margin:3px 0 0;font-size:14px;line-height:21px;color:var(--muted);max-width:68ch}
+.origin{display:block;margin-top:5px;font:400 10px/14px var(--font-mono);letter-spacing:.03em;color:var(--dim)}
 .calm{margin:0;padding:14px 16px;border:1px dashed var(--line);border-radius:8px;font-size:14px;color:var(--muted)}
 .foot{margin:0;font:11px/16px var(--font-mono);letter-spacing:.04em;color:var(--dim)}
 @keyframes up{from{opacity:0;transform:translateY(8px)}}
@@ -120,6 +123,7 @@ border:2px solid transparent;box-shadow:0 0 36px rgba(240,160,75,.25);animation:
 .dota-k{margin:0 0 8px;font:500 12px/16px var(--font-mono);letter-spacing:.08em;color:#F0A04B}
 .dota-h{display:block;margin:0 0 10px;font:500 38px/44px var(--font-sans);background:linear-gradient(90deg,#F0A04B,#FFD29C,#F0A04B,#FFD29C);background-size:200% auto;-webkit-background-clip:text;background-clip:text;color:transparent;animation:flow 5s linear infinite}
 .dota-p{margin:0 0 12px;font-size:15px;line-height:22px;color:#F3DFC2;max-width:62ch}
+.dota-origin{margin:0 0 12px;font:400 10px/14px var(--font-mono);letter-spacing:.03em;color:#D9B98F}
 .dota-l{margin:0 0 16px;padding:0;list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:6px 20px}.dota-l li{font-size:14px;line-height:20px;color:#F3DFC2}.dota-l li::before{content:"✦ ";color:#F4C66B}
 .dota-a{margin:0;display:flex;align-items:center;gap:14px;flex-wrap:wrap}.dota-a a{display:inline-block;padding:9px 16px;border-radius:6px;background:#F0A04B;color:#1C1D21;font:600 14px/20px var(--font-sans);text-decoration:none}
 .dota-a span{font-size:13px;color:#D9B98F}

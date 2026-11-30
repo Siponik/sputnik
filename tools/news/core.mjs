@@ -131,7 +131,14 @@ export function applyLlm(answer, cands, sections) {
     const max = sections.find((s) => s.id === sec).max;
     if (res[sec].length >= max) continue;
     used.add(c.id);
-    res[sec].push({ ...c, title: plain(a.title, 120) || c.title, text: plain(a.text, 320) || c.text });
+    const title = plain(a.title, 120) || c.title;
+    const text = plain(a.text, 320) || c.text;
+    const source = `${c.title} ${c.text || ''}`;
+    const output = `${title} ${text}`;
+    const inferredEnglish = /[a-z]/i.test(source) && !/[а-яё]/i.test(source);
+    const originalLang = ['en', 'ru', 'other'].includes(a.originalLang) ? a.originalLang : inferredEnglish ? 'en' : 'other';
+    const translatedToRussian = /[а-яё]/i.test(output);
+    res[sec].push({ ...c, title, text, ...(originalLang === 'en' && translatedToRussian ? { originalLang: 'en' } : {}) });
   }
   return { sections: res, headline: plain(answer && answer.headline, 160) };
 }
