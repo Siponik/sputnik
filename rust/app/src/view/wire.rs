@@ -1254,6 +1254,15 @@ pub fn wire(w: &AppWindow) {
         _ => { u.graph_sel.clear(); u.note_graph = true; }
     }));
     g.on_note_sort_set(|i| act(|_, u| u.note_sort = i));
+    g.on_note_sidebar_set(|width| act(|app, u| {
+        u.note_sidebar_width = width.clamp(200.0, 520.0);
+        if let Err(e) = crate::data::store::write_json("note-layout.json", &json!({"sidebar_width": u.note_sidebar_width})) {
+            app.say(t!("Ширина панели не сохранилась: {}", e));
+        }
+    }));
+    g.on_note_drop(|source, target, kind, after| act(|app, u| {
+        super::notes::drop_note(app, u, source.as_str(), target.as_str(), kind.as_str(), after);
+    }));
     g.on_note_retitle(|t| act(|app, u| {
         let p = u.note_path.clone();
         if !p.is_empty() {

@@ -36,6 +36,8 @@ pub struct Notes {
     pub watcher: Option<notify::RecommendedWatcher>,
     pub root: Option<PathBuf>,
     pub notes: Vec<Note>,
+    /// Папки хранилища, включая пустые (пути от корня).
+    pub dirs: Vec<String>,
     /// Канвасы `.canvas` (пути от корня).
     pub canvases: Vec<String>,
     /// Раскладка графа — считается при перечитывании папки, не на каждый кадр.
@@ -369,6 +371,7 @@ impl Notes {
 
     pub fn rescan(&mut self) {
         self.notes.clear();
+        self.dirs.clear();
         self.canvases.clear();
         let Some(root) = self.root.clone() else { return };
         let mut stack = vec![root.clone()];
@@ -381,6 +384,8 @@ impl Notes {
                     continue;
                 }
                 if p.is_dir() {
+                    let dir = p.strip_prefix(&root).unwrap_or(&p).to_string_lossy().replace('\\', "/");
+                    if !["Вложения", "Attachments"].contains(&dir.as_str()) { self.dirs.push(dir); }
                     stack.push(p);
                 } else if name.ends_with(".canvas") {
                     self.canvases.push(p.strip_prefix(&root).unwrap_or(&p).to_string_lossy().replace('\\', "/"));
@@ -394,6 +399,8 @@ impl Notes {
             }
         }
         self.notes.sort_by(|a, b| a.path.cmp(&b.path));
+        self.dirs.sort();
+        self.dirs.dedup();
         self.canvases.sort();
         self.relayout();
     }

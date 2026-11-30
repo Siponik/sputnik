@@ -4,6 +4,7 @@ use super::*;
 use crate::{MdRow, NoteRow, TreeRow};
 use slint::{Model, VecModel};
 use std::cell::RefCell;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 
 thread_local! {
@@ -20,10 +21,14 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     let q = u.note_q.trim().to_lowercase().replace('ё', "е");
     // порядок внутри папки (G_Notes): «Изменено» — свежие сверху, «А–Я», «Связи» — больше связей сверху
     let deg = |p: &str| n0.graph.0.iter().find(|g| g.id == p).map(|g| g.degree).unwrap_or(0);
+    let order = manual_order();
+    let ranks: HashMap<&str, usize> = order.values().flat_map(|paths| paths.iter().enumerate().map(|(i, p)| (p.as_str(), i))).collect();
     let key = |x: &crate::notes::Note| match u.note_sort {
         1 => x.title.to_lowercase(),
         2 => format!("{:08}{}", 99_999_999 - deg(&x.path).min(99_999_999), x.title.to_lowercase()),
-        _ => format!("{:020}{}", i64::MAX - x.mtime, x.title.to_lowercase()),
+        _ => ranks.get(x.path.as_str()).copied()
+            .map(|i| format!("0{i:08}"))
+            .unwrap_or_else(|| format!("1{:020}{}", i64::MAX - x.mtime, x.title.to_lowercase())),
     };
     let pinned = pins();
     let pk = |p: &str, k: String| if pinned.iter().any(|x| x == p) { format!("!{k}") } else { format!("~{k}") };
@@ -49,7 +54,8 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     }
     g.set_notes(model(list));
     // дерево папок (G_Notes): папки — сначала, потом заметки; открыты папки текущей заметки и те, что открыли руками
-    let mut dirs: Vec<String> = vec![];
+    let searching = !q.is_empty();
+    let mut dirs: Vec<String> = if searching { vec![] } else { n0.dirs.clone() };
     for (f, ..) in &items {
         let mut cur = String::new();
         for part in f.split('/').filter(|x| !x.is_empty()) {
@@ -61,7 +67,6 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     }
     dirs.sort_by_key(|d| d.to_lowercase());
     let hues = super::graph::groups(app);
-    let searching = !q.is_empty();
     let open = |d: &str| searching || u.note_fold.iter().any(|x| x == d);
     let mut tree: Vec<TreeRow> = vec![];
     fn walk(dir: &str, depth: i32, dirs: &[String], items: &[(String, String, String, &str)], open: &dyn Fn(&str) -> bool,
@@ -94,8 +99,10 @@ pub fn render(app: &App, u: &Ui, g: &S) {
         }
     }
     let grey = slint::Color::from_rgb_u8(0xA3, 0xA5, 0xAE);
+    let root_count = items.iter().filter(|x| x.0.is_empty()).count();
+    tree.push(TreeRow { path: ss(""), title: ss(t!("КОРЕНЬ")), kind: ss("dir"), depth: 0, open: true, n: ss(root_count.to_string()), hue: grey, own: false });
     for (_, _, p, kind) in items.iter().filter(|x| x.0.is_empty()) {
-        tree.push(TreeRow { path: ss(p.clone()), title: ss(title_of(p)), kind: ss(if kind.is_empty() { "note" } else { kind }), depth: 0, open: pinned.iter().any(|x| x == p), n: ss(""), hue: grey, own: false });
+        tree.push(TreeRow { path: ss(p.clone()), title: ss(title_of(p)), kind: ss(if kind.is_empty() { "note" } else { kind }), depth: 1, open: pinned.iter().any(|x| x == p), n: ss(""), hue: grey, own: false });
     }
     g.set_note_tree(model(tree));
     // «Недавние» — последние открытые вкладки, свежие сверху
@@ -104,6 +111,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     }).collect()));
     g.set_notes_count(n0.notes.len() as i32);
     g.set_note_sort(u.note_sort);
+    g.set_note_sidebar_width(u.note_sidebar_width);
     g.set_note_path(ss(u.note_path.clone()));
     g.set_note_dirty(u.note_dirty);
     g.set_note_graph(u.note_graph);
@@ -181,6 +189,85 @@ pub fn render(app: &App, u: &Ui, g: &S) {
 
 thread_local! {
     static PINS: RefCell<Option<Vec<String>>> = const { RefCell::new(None) };
+    static ORDER: RefCell<Option<BTreeMap<String, Vec<String>>>> = const { RefCell::new(None) };
+}
+
+fn manual_order() -> BTreeMap<String, Vec<String>> {
+    ORDER.with(|o| o.borrow_mut().get_or_insert_with(|| {
+        crate::data::store::read("note-order.json").and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default()
+    }).clone())
+}
+
+fn save_order(value: BTreeMap<String, Vec<String>>) -> std::io::Result<()> {
+    crate::data::store::write_json("note-order.json", &serde_json::json!(value))?;
+    ORDER.with(|o| *o.borrow_mut() = Some(value));
+    Ok(())
+}
+
+pub fn pin_move(old: &str, new: &str) {
+    let mut v = pins();
+    if let Some(path) = v.iter_mut().find(|p| p.as_str() == old) {
+        *path = new.to_string();
+        let _ = crate::data::store::write_json("note-pins.json", &serde_json::json!(v));
+        PINS.with(|p| *p.borrow_mut() = Some(v));
+    }
+}
+
+pub fn order_move(old: &str, new: &str) {
+    let mut orders = manual_order();
+    let mut changed = false;
+    for paths in orders.values_mut() {
+        for path in paths.iter_mut().filter(|p| p.as_str() == old) {
+            *path = new.to_string();
+            changed = true;
+        }
+    }
+    if changed { let _ = save_order(orders); }
+}
+
+/// Видимый порядок заметок папки в режиме «Изменено»; новая заметка идёт по времени файла.
+fn folder_order(app: &App, dir: &str, orders: &BTreeMap<String, Vec<String>>) -> Vec<String> {
+    let mut notes: Vec<_> = app.notes.notes.iter().filter(|n| folder(&n.path) == dir).collect();
+    let ranks: HashMap<&str, usize> = orders.get(dir).into_iter().flat_map(|paths| paths.iter().enumerate().map(|(i, p)| (p.as_str(), i))).collect();
+    let pinned: HashSet<_> = pins().into_iter().collect();
+    notes.sort_by(|a, b| {
+        let by_pin = pinned.contains(&b.path).cmp(&pinned.contains(&a.path));
+        if by_pin != std::cmp::Ordering::Equal { return by_pin }
+        match (ranks.get(a.path.as_str()), ranks.get(b.path.as_str())) {
+            (Some(i), Some(j)) => i.cmp(&j),
+            (Some(_), None) => std::cmp::Ordering::Less,
+            (None, Some(_)) => std::cmp::Ordering::Greater,
+            _ => b.mtime.cmp(&a.mtime).then_with(|| a.title.to_lowercase().cmp(&b.title.to_lowercase())),
+        }
+    });
+    notes.into_iter().map(|n| n.path.clone()).collect()
+}
+
+/// Перенос в папку либо перестановка рядом с заметкой. Порядок живёт отдельно от mtime файлов.
+pub fn drop_note(app: &mut App, u: &mut Ui, source: &str, target: &str, kind: &str, after: bool) {
+    if !app.notes.notes.iter().any(|n| n.path == source) { return; }
+    let dir = match kind {
+        "dir" => target.to_string(),
+        "note" if app.notes.notes.iter().any(|n| n.path == target) => folder(target),
+        _ => return,
+    };
+    let old_dir = folder(source);
+    if source == target { return; }
+    let mut orders = manual_order();
+    let moved = if old_dir == dir { source.to_string() } else {
+        let Some(path) = super::notefile::move_to(app, u, source, &dir) else { return };
+        if let Some(v) = orders.get_mut(&old_dir) { v.retain(|p| p != source); }
+        path
+    };
+    let mut current = folder_order(app, &dir, &orders);
+    current.retain(|p| p != &moved);
+    let at = if kind == "note" {
+        current.iter().position(|p| p == target).map(|i| i + usize::from(after)).unwrap_or(0)
+    } else { 0 };
+    current.insert(at, moved);
+    orders.insert(dir, current);
+    if let Err(e) = save_order(orders) { app.say(t!("Порядок заметок не сохранился: {}", e)); }
+    u.note_sort = 0;
 }
 
 /// Закреплённые заметки и холсты (пути) — встают наверх своей папки. Хранятся в папке настроек.

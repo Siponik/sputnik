@@ -240,13 +240,25 @@ export component LiveLine inherits Rectangle {
 component TreeLine inherits Rectangle {
     in property <TreeRow> r;
     in property <string> cur;
+    in property <int> row-index: -1;
+    in property <int> row-count;
+    in property <bool> drop-here;
+    in property <bool> drop-after;
+    callback drag(string, length, length, int, bool);
+    callback drop(string, length, length, int, bool);
+    property <length> press-x;
+    property <length> press-y;
+    property <bool> dragging;
     property <bool> on: r.kind != "dir" && r.path == cur;
+    function target-index(y: length) -> int { return max(0, min(root.row-count - 1, root.row-index + floor(y / 28px))); }
+    function after-target(y: length) -> bool { return y - (root.target-index(y) - root.row-index) * 28px >= 14px; }
     height: 28px;
     Rectangle {
         x: 6px; width: parent.width - 12px; border-radius: 6px; clip: true;
-        background: root.on ? G.accent-wash : (ta.has-hover ? G.node-hover : transparent);
+        background: root.drop-here && r.kind == "dir" ? G.accent-wash : (root.on ? G.accent-wash : (ta.has-hover ? G.node-hover : transparent));
         animate background { duration: G.motion == 2 ? 0ms : G.fast; }
         if root.on: Rectangle { x: 0; width: 2px; background: G.accent; }
+        if root.drop-here && r.kind != "dir": Rectangle { x: 4px; y: root.drop-after ? parent.height - 2px : 0px; width: parent.width - 8px; height: 2px; background: G.accent; }
         HorizontalLayout {
             padding-left: 8px + r.depth * 14px; padding-right: 10px; spacing: 7px;
             Rectangle { width: 10px;
@@ -262,8 +274,20 @@ component TreeLine inherits Rectangle {
     }
     ta := TouchArea {
         mouse-cursor: pointer;
-        clicked => { if (r.kind == "dir") { S.note-fold(r.path); } else { S.note-open(r.path); } }
-        pointer-event(e) => { if (e.button == PointerEventButton.right && e.kind == PointerEventKind.down) { S.menu-ctx(r.kind == "dir" ? "dir" : "note", r.path, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y); } }
+        clicked => { if (!root.dragging) { if (r.kind == "dir") { if (r.path != "") { S.note-fold(r.path); } } else { S.note-open(r.path); } } }
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.right && e.kind == PointerEventKind.down && r.path != "") { S.menu-ctx(r.kind == "dir" ? "dir" : "note", r.path, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y); }
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) { root.press-x = self.mouse-x; root.press-y = self.mouse-y; root.dragging = false; }
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.up && root.dragging) {
+                root.drop(r.path, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y, root.target-index(self.mouse-y), root.after-target(self.mouse-y));
+            }
+        }
+        moved => {
+            if (self.pressed && root.row-index >= 0 && r.kind == "note" && (root.dragging || abs(self.mouse-x - root.press-x) > 6px || abs(self.mouse-y - root.press-y) > 6px)) {
+                root.dragging = true;
+                root.drag(r.path, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y, root.target-index(self.mouse-y), root.after-target(self.mouse-y));
+            }
+        }
     }
 }
 
@@ -305,11 +329,14 @@ component NoteList inherits VerticalLayout {
 
 // Граф: точки — заметки, линии — [[ссылки]]. Колесо — масштаб, тянуть — двигать, клик — открыть.
 // С ×1.8 у точек видны названия, у выбранной заметки соседи подсвечены.
-// Раскладка G: слева нода «Заметки» 264 px, справа нода «Связи» 300 px, середина тянется; поля 8 px.
+// Раскладка G: слева регулируемое дерево заметок, справа «Связи» 300 px, середина тянется; поля 8 px.
 export component NotesPage inherits Rectangle {
     property <string> body: S.note-body;
     property <bool> wide: self.width >= 1100px;
-    property <length> lw: zen ? 0px : 264px;
+    property <length> resize-width;
+    property <length> resize-start;
+    property <length> resize-pointer-x;
+    property <length> lw: zen ? 0px : max(200px, min(root.resize-width > 0px ? root.resize-width : S.note-sidebar-width * 1px, min(520px, root.width - 360px - (root.rw > 0px ? root.rw + 8px : 0px))));
     property <length> rw: wide && !zen && !S.note-canvas ? 300px : 0px;
     property <length> mx0: zen ? 8px : 8px + lw + 8px;
     property <length> mw: self.width - mx0 - 8px - (rw > 0 ? rw + 8px : 0px);
@@ -320,6 +347,8 @@ export component NotesPage inherits Rectangle {
     property <string> drag-path;
     property <length> drag-x;
     property <length> drag-y;
+    property <int> drag-target-index: -1;
+    property <bool> drag-after;
     property <int> edit-i: -1;
     property <int> caret: -1;
 
@@ -344,7 +373,7 @@ export component NotesPage inherits Rectangle {
             pa := TouchArea { mouse-cursor: pointer; clicked => { S.menu-ctx("newnote", root.q != "" ? root.q : "Новая заметка", self.absolute-position.x, self.absolute-position.y + self.height + 4px); } }
             Tip { text: @tr("Новая заметка, холст или папка"); on: pa.has-hover; }
         }
-        ScrollView {
+        tree-scroll := ScrollView {
             x: 0; y: 93px; width: parent.width; height: parent.height - 93px - 37px; content-height: col.preferred-height;
             // список стал короче (свернули папку, открыли холст) — не оставаться прокрученным в пустоту
             changed content-height => { self.viewport-y = max(self.viewport-y, min(0px, self.visible-height - self.content-height)); }
@@ -356,7 +385,27 @@ export component NotesPage inherits Rectangle {
                 if S.note-recent.length > 0 && root.q == "": Rectangle { height: 9px; Rectangle { y: 8px; height: 1px; background: G.line; } }
                 Text { height: 28px; x: 16px; text: root.q == "" ? @tr("ПАПКИ") : @tr("НАЙДЕНО"); font-family: G.mono; font-size: 9.5px; letter-spacing: 1.2px; color: G.muted; vertical-alignment: bottom; }
                 Rectangle { height: 4px; }
-                for r in S.note-tree: TreeLine { r: r; cur: S.note-path; }
+                for r[i] in S.note-tree: TreeLine {
+                    r: r; cur: S.note-path; row-index: i; row-count: S.note-tree.length;
+                    drop-here: root.drag-path != "" && root.drag-target-index == i;
+                    drop-after: root.drag-after;
+                    drag(p, x, y, target, after) => {
+                        root.drag-path = p; root.drag-x = x - root.absolute-position.x; root.drag-y = y - root.absolute-position.y;
+                        root.drag-target-index = x >= root.absolute-position.x + 8px && x <= root.absolute-position.x + 8px + root.lw && target >= 0 && target < S.note-tree.length && S.note-tree[target].kind != "canvas" ? target : -1;
+                        root.drag-after = after;
+                        if (y < tree-scroll.absolute-position.y + 28px) {
+                            tree-scroll.viewport-y = min(0px, tree-scroll.viewport-y + 12px);
+                        } else if (y > tree-scroll.absolute-position.y + tree-scroll.height - 28px) {
+                            tree-scroll.viewport-y = max(tree-scroll.visible-height - tree-scroll.content-height, tree-scroll.viewport-y - 12px);
+                        }
+                    }
+                    drop(p, x, y, target, after) => {
+                        if (x >= root.absolute-position.x + 8px && x <= root.absolute-position.x + 8px + root.lw && target >= 0 && target < S.note-tree.length && S.note-tree[target].kind != "canvas") {
+                            S.note-drop(p, S.note-tree[target].path, S.note-tree[target].kind, after);
+                        }
+                        root.drag-path = ""; root.drag-target-index = -1;
+                    }
+                }
                 Rectangle { height: 8px; }
             }
         }
@@ -367,7 +416,31 @@ export component NotesPage inherits Rectangle {
             text: (S.note-sort == 0 ? @tr("ИЗМЕНЕНО") : S.note-sort == 1 ? @tr("А–Я") : @tr("СВЯЗИ")) ; font-family: G.mono; font-size: 9.5px; letter-spacing: 1.2px;
             color: soa.has-hover ? G.ink : G.muted; vertical-alignment: center;
             soa := TouchArea { mouse-cursor: pointer; clicked => { S.note-sort-set(Math.mod(S.note-sort + 1, 3)); } }
-            Tip { text: @tr("Порядок заметок — клик меняет"); on: soa.has-hover; } }
+            Tip { text: @tr("Клик меняет порядок. Перетаскивание сохраняет свой порядок в «Изменено»"); on: soa.has-hover; } }
+    }
+
+    if !root.zen && !S.note-graph: Rectangle {
+        x: 8px + root.lw + 1px; y: 8px; width: 6px; height: parent.height - 16px;
+        background: ra.has-hover || root.resize-width > 0px ? G.accent.with-alpha(0.35) : transparent;
+        ra := TouchArea {
+            mouse-cursor: ew-resize;
+            pointer-event(e) => {
+                if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+                    root.resize-start = root.lw;
+                    root.resize-pointer-x = self.absolute-position.x + self.mouse-x;
+                    root.resize-width = root.lw;
+                }
+                if (e.button == PointerEventButton.left && e.kind == PointerEventKind.up && root.resize-width > 0px) {
+                    S.note-sidebar-set(root.lw / 1px);
+                    root.resize-width = 0px;
+                }
+            }
+            moved => {
+                if (self.pressed && root.resize-width > 0px) {
+                    root.resize-width = root.resize-start + self.absolute-position.x + self.mouse-x - root.resize-pointer-x;
+                }
+            }
+        }
     }
 
     if S.note-graph: GraphPage {
@@ -641,6 +714,6 @@ export component NotesPage inherits Rectangle {
         border-radius: 6px; background: G.node; border-width: 1px; border-color: G.accent-line;
         drop-shadow-blur: 16px; drop-shadow-color: #00000080;
         Icon { name: "note"; x: 9px; width: 13px; y: 7.5px; c: G.accent; }
-        gt := Text { x: 28px; text: S.note-canvas ? @tr("на канвас") : @tr("открой канвас, чтобы положить"); font-size: 12px; color: G.ink; vertical-alignment: center; height: parent.height; }
+        gt := Text { x: 28px; text: root.drag-target-index >= 0 && root.drag-target-index < S.note-tree.length ? (S.note-tree[root.drag-target-index].kind == "dir" ? @tr("Переместить в папку") : (root.drag-after ? @tr("После заметки") : @tr("Перед заметкой"))) : @tr("Перетащи в папку"); font-size: 12px; color: G.ink; vertical-alignment: center; height: parent.height; }
     }
 }

@@ -91,6 +91,8 @@ pub struct Ui {
     /// Граф знаний: поиск, «Локальный», выбранная точка (панель «Читаю»), скрытые группы-папки, «без связей» скрыты.
     /// Порядок списка заметок: 0 — изменено, 1 — А–Я, 2 — по числу связей.
     pub note_sort: i32,
+    /// Ширина дерева заметок в логических пикселях.
+    pub note_sidebar_width: f32,
     pub graph_q: String,
     pub graph_local: bool,
     pub graph_sel: String,
@@ -214,6 +216,9 @@ pub fn start(app: App) -> AppWindow {
             _ => 0,
         };
         u.board = app.layer["settings"]["lastBoard"]["v"].as_str().unwrap_or("").to_string();
+        u.note_sidebar_width = crate::data::store::read("note-layout.json")
+            .and_then(|v| v["sidebar_width"].as_f64()).filter(|v| v.is_finite())
+            .unwrap_or(264.0).clamp(200.0, 520.0) as f32;
         // для проверки окна: SPUTNIK_TAB=2 SPUTNIK_BOARD=icons
         if let Ok(t) = std::env::var("SPUTNIK_TAB") {
             u.tab = t.parse().unwrap_or(0);
