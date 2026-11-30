@@ -54,28 +54,6 @@ fn str_(x: &slint::SharedString) -> String {
     x.as_str().to_string()
 }
 
-/// Минимальный размер окна при своей рамке (no-frame): иначе winit даёт сжать окно так,
-/// что обрезается шапка с кнопками. Держим в двух местах: min-width/min-height в ui/app.slint и здесь.
-/// При масштабе Windows 125–150 % экран в логических точках маленький — минимум не больше экрана.
-const MIN_W: f64 = 960.0;
-const MIN_H: f64 = 540.0;
-
-fn set_min_size(w: &slint::Weak<AppWindow>) {
-    if let Some(w) = w.upgrade() {
-        use slint::winit_030::{winit::dpi::LogicalSize, WinitWindowAccessor};
-        w.window().with_winit_window(|ww| {
-            let (mut mw, mut mh) = (MIN_W, MIN_H);
-            if let Some(m) = ww.current_monitor() {
-                let sf = ww.scale_factor().max(0.5);
-                let s = m.size().to_logical::<f64>(sf);
-                mw = mw.min(s.width - 20.0);
-                mh = mh.min(s.height - 60.0);
-            }
-            ww.set_min_inner_size(Some(LogicalSize::new(mw.max(640.0), mh.max(400.0))));
-        });
-    }
-}
-
 /// Окно больше экрана (масштаб 125–150 %, ноутбук) — ужимаем до экрана и разворачиваем,
 /// иначе низ и правый край окна уходят за экран и «половину не видно».
 fn fit_screen(w: &slint::Weak<AppWindow>) {
@@ -102,45 +80,16 @@ fn fit_screen(w: &slint::Weak<AppWindow>) {
     }
 }
 
-thread_local! {
-    static WINDOW_MONITOR_TIMER: std::cell::RefCell<Option<slint::Timer>> = const { std::cell::RefCell::new(None) };
-}
-
-/// После перехода на монитор с другим DPI обновить ограничения окна в его текущих логических единицах.
-/// Не меняем размер во время перетаскивания: winit сам обрабатывает ScaleFactorChanged.
-fn watch_monitor(w: slint::Weak<AppWindow>) {
-    let mut last = None;
-    let timer = slint::Timer::default();
-    timer.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(300), move || {
-        let Some(window) = w.upgrade() else { return };
-        use slint::winit_030::WinitWindowAccessor;
-        let current = window.window().with_winit_window(|native| {
-            let monitor = native.current_monitor()?;
-            // Монитор уже сменился, а Windows ещё не прислал ScaleFactorChanged окну.
-            if (native.scale_factor() - monitor.scale_factor()).abs() > 0.01 { return None; }
-            let pos = monitor.position();
-            let size = monitor.size();
-            Some((pos.x, pos.y, size.width, size.height, native.scale_factor().to_bits()))
-        }).flatten();
-        if current.is_some() && current != last {
-            last = current;
-            set_min_size(&window.as_weak());
-        }
-    });
-    WINDOW_MONITOR_TIMER.with(|slot| *slot.borrow_mut() = Some(timer));
-}
-
 pub fn wire(w: &AppWindow) {
     let g = w.global::<S>();
 
     // ---------- оболочка ----------
     // своя рамка окна (no-frame): перетаскивание, свернуть, развернуть, закрыть
     let ww = w.as_weak();
-    slint::Timer::single_shot(std::time::Duration::from_millis(50), move || { set_min_size(&ww); fit_screen(&ww); }); // при старте, когда окно уже показано
+    slint::Timer::single_shot(std::time::Duration::from_millis(50), move || fit_screen(&ww)); // при старте, когда окно уже показано
     // и ещё раз чуть позже: на медленном старте окно и монитор появляются не сразу
     let ww = w.as_weak();
-    slint::Timer::single_shot(std::time::Duration::from_millis(600), move || { set_min_size(&ww); fit_screen(&ww); });
-    watch_monitor(w.as_weak());
+    slint::Timer::single_shot(std::time::Duration::from_millis(600), move || fit_screen(&ww));
     let ww = w.as_weak();
     g.on_win_drag(move || {
         if let Some(w) = ww.upgrade() {
@@ -150,7 +99,6 @@ pub fn wire(w: &AppWindow) {
     });
     let ww = w.as_weak();
     g.on_win_resize(move |k| {
-        set_min_size(&ww);
         if let Some(w) = ww.upgrade() {
             use slint::winit_030::{winit::window::ResizeDirection as R, WinitWindowAccessor};
             let d = match k { 1 => R::East, 2 => R::South, 3 => R::West, _ => R::SouthEast };
