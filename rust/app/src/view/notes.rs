@@ -8,6 +8,7 @@ use std::rc::Rc;
 
 thread_local! {
     static NOTE_IMAGES: RefCell<std::collections::HashMap<String, (String, slint::Image)>> = RefCell::new(std::collections::HashMap::new());
+    static IMAGE_LOOKUPS: RefCell<std::collections::HashMap<String, (std::time::Instant, Option<std::path::PathBuf>)>> = RefCell::new(std::collections::HashMap::new());
 }
 
 pub fn render(app: &App, u: &Ui, g: &S) {
@@ -270,13 +271,18 @@ pub(super) fn note_image(app: &App, note: &str, raw: &str) -> (slint::Image, Str
     } else if raw.starts_with("![") {
         raw.split_once("](").and_then(|(_, tail)| tail.strip_suffix(')')).unwrap_or("").trim()
     } else { "" };
-    let target = target.trim_matches(['<', '>']);
-    let rel = std::path::Path::new(target);
+    let target = target.trim_matches(['<', '>']).replace("%20", " ");
+    let rel = std::path::Path::new(&target);
     let Some(root) = app.notes.root.as_ref() else { return (slint::Image::default(), String::new()) };
     if target.is_empty() || rel.is_absolute() { return (slint::Image::default(), String::new()) }
     let Some(base) = root.canonicalize().ok() else { return (slint::Image::default(), String::new()) };
     let folder = std::path::Path::new(note).parent().unwrap_or_else(|| std::path::Path::new(""));
-    for candidate in [root.join(folder).join(rel), root.join(rel), root.join("Вложения").join(rel)] {
+    let mut candidates = vec![root.join(folder).join(rel), root.join(rel), root.join("Вложения").join(rel), root.join("Attachments").join(rel)];
+    // Obsidian разрешает ![[имя.png]] по имени файла из любой папки хранилища.
+    if rel.components().count() == 1 && !candidates.iter().any(|path| path.is_file()) {
+        if let Some(path) = find_by_name(root, &target) { candidates.push(path); }
+    }
+    for candidate in candidates {
         let Ok(path) = candidate.canonicalize() else { continue };
         if !path.starts_with(&base) || !path.is_file() { continue }
         let meta = std::fs::metadata(&path).ok();
@@ -290,9 +296,34 @@ pub(super) fn note_image(app: &App, note: &str, raw: &str) -> (slint::Image, Str
             if image.size().width > 0 { cache.borrow_mut().insert(key, (rev.clone(), image.clone())); }
             image
         });
-        return (image, rev);
+        if image.size().width > 0 { return (image, rev); }
     }
     (slint::Image::default(), target.to_string())
+}
+
+fn find_by_name(root: &std::path::Path, name: &str) -> Option<std::path::PathBuf> {
+    let key = format!("{}/{}", root.display(), name);
+    IMAGE_LOOKUPS.with(|cache| {
+        if let Some((at, found)) = cache.borrow().get(&key) {
+            if at.elapsed() < std::time::Duration::from_secs(5) && found.as_ref().is_none_or(|path| path.exists()) {
+                return found.clone();
+            }
+        }
+        let mut dirs = vec![(root.to_path_buf(), 0usize)];
+        let mut found = None;
+        while let Some((dir, depth)) = dirs.pop() {
+            if depth > 8 { continue }
+            let Ok(entries) = std::fs::read_dir(dir) else { continue };
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if entry.file_type().is_ok_and(|kind| kind.is_dir()) { dirs.push((path, depth + 1)); }
+                else if path.file_name().is_some_and(|file| file.to_string_lossy().eq_ignore_ascii_case(name)) { found = Some(path); break; }
+            }
+            if found.is_some() { break; }
+        }
+        cache.borrow_mut().insert(key, (std::time::Instant::now(), found.clone()));
+        found
+    })
 }
 
 /// В каких строках есть ссылки (там клик по тексту — переход, правка — Ctrl+клик).

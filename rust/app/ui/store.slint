@@ -701,6 +701,7 @@ export global S {
     in property <[MdRow]> note-lines;        // строки заметки: вид, исходник, разметка
     in property <[NoteRow]> note-mentions;   // упомянуто без ссылки
     callback note-line-set(int, string);     // строка i заменена текстом (может быть с \n)
+    callback note-image-paste(int, string, int, int) -> bool; // Ctrl+V: изображение в строку заметки
     callback note-line-split(int, string, int) -> int; // Enter: разрезать строку по курсору, вернуть курсор новой строки
     callback note-line-join(int) -> int;     // Backspace в начале: склеить с предыдущей, вернуть курсор
     callback note-undo(bool);                // Ctrl+Z (false) / Ctrl+Y (true): прежний текст заметки

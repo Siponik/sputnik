@@ -24,6 +24,7 @@ export component LiveLine inherits Rectangle {
     callback move(string, int, int);
     callback leave(string);
     callback undo(bool);
+    callback paste-image(string, int, int) -> bool;
     callback pick-at(int);
     callback toggle();
     callback focus-mode();
@@ -45,6 +46,8 @@ export component LiveLine inherits Rectangle {
         }
     }
     property <length> fs: (line.kind == "h1" ? 22px : line.kind == "h2" ? 17.5px : line.kind == "h3" ? 15.5px : 14.5px) * zoom;
+    property <length> picture-width: min(root.width - 16px, line.image.width * 1px);
+    property <length> picture-height: min(480px, root.picture-width * line.image.height / max(1, line.image.width));
     property <length> pad: line.kind == "h1" ? 14px : line.kind == "h2" ? 10px : line.kind == "h3" ? 6px : 3px;
     property <length> ind: line.kind == "quote" ? 14px : (line.kind == "li" || line.kind == "todo" || line.kind == "done" ? 18px : (line.kind == "code" ? 12px : 0));
     // строка таблицы: таблицу целиком рисует её первая строка, остальные — нулевой высоты
@@ -52,7 +55,7 @@ export component LiveLine inherits Rectangle {
     in property <bool> table-edit;
     property <bool> tbl: line.top >= 0 && (root.table-edit || !editing);
     property <bool> thead: line.block != "";
-    height: root.tbl ? (root.thead ? tb.full-h : 0px) : (line.kind == "empty" && !editing ? 12px * zoom : (line.kind == "fence" && !editing ? 6px : (line.kind == "hr" && !editing ? 18px : (line.kind == "img" && !editing ? (line.image.width > 0 ? min(480px, (root.width - 16px) * line.image.height / line.image.width) : fs) + pad + 10px : (editing ? ed.preferred-height : st.preferred-height) + pad + 5px))));
+    height: root.tbl ? (root.thead ? tb.full-h : 0px) : (line.kind == "empty" && !editing ? 12px * zoom : (line.kind == "fence" && !editing ? 6px : (line.kind == "hr" && !editing ? 18px : (line.kind == "img" && !editing ? (line.image.width > 0 ? root.picture-height : fs) + pad + 10px : (editing ? ed.preferred-height : st.preferred-height) + pad + 5px))));
     tb := TableBlock { visible: root.thead; x: -20px; y: 0; block: root.thead ? line.block : ""; line: line.top; fs: root.fs * 0.95; avail: root.width; editable: root.table-edit; line-edit: root.line-edit;
         exit(d) => { root.move(line.raw, d < 0 ? -1 : line.tn, 0); }
     }
@@ -80,7 +83,7 @@ export component LiveLine inherits Rectangle {
         if line.kind == "done": Icon { name: "check"; width: 9px; x: 2px; y: 2px; c: #1C1D21; stroke-width: 2.4px; }
     }
     if line.kind == "img" && !editing && line.image.width > 0: Rectangle {
-        y: pad; height: parent.height - pad - 5px; border-radius: 6px; border-width: 1px; border-color: G.line; background: G.bg; clip: true;
+        y: pad; width: root.picture-width; height: root.picture-height; border-radius: 6px; border-width: 1px; border-color: G.line; background: G.bg; clip: true;
         Image { source: line.image; width: parent.width; height: parent.height; image-fit: contain; }
     }
     if line.kind == "img" && !editing && line.image.width == 0: Text {
@@ -123,6 +126,9 @@ export component LiveLine inherits Rectangle {
         enabled: editing;
         capture-key-pressed(e) => {
             if (!editing) { return reject; }
+            if (e.modifiers.control && (e.text == "v" || e.text == "V" || e.text == "м" || e.text == "М" || e.text == "\u{16}")) {
+                if (root.paste-image(ed.text, ed.anchor-position-byte-offset, ed.cursor-position-byte-offset)) { return accept; }
+            }
             // подсказка после «[[»: Enter/Tab — вставить, стрелки — выбрать, Esc — закрыть
             if (root.hints) {
                 if (e.text == Key.Return || e.text == Key.Tab) { root.put(S.link-found[min(root.hint-i, S.link-found.length - 1)].label); return accept; }
@@ -208,7 +214,10 @@ export component LiveLine inherits Rectangle {
         ed.focus();
         if (c == "cut") { ed.cut(); return; }
         if (c == "copy") { ed.copy(); return; }
-        if (c == "paste") { ed.paste(); return; }
+        if (c == "paste") {
+            if (!root.paste-image(ed.text, ed.anchor-position-byte-offset, ed.cursor-position-byte-offset)) { ed.paste(); }
+            return;
+        }
         if (c == "all") { ed.select-all(); return; }
         let r = S.ed-apply(ed.text, ed.anchor-position-byte-offset, ed.cursor-position-byte-offset, c);
         ed.text = r.text;
@@ -498,6 +507,11 @@ export component NotesPage inherits Rectangle {
                     pick => { root.caret = -1; root.edit-i = i; }
                     leave(t) => { if (t != b.raw) { S.note-line-set(i, t); } if (root.edit-i == i) { root.edit-i = -1; } S.note-commit(); }
                     undo(r) => { S.note-undo(r); }
+                    paste-image(t, a, b) => {
+                        let inserted = S.note-image-paste(i, t, a, b);
+                        if (inserted) { root.edit-i = -1; }
+                        inserted
+                    }
                     commit(t) => { if (t != b.raw) { S.note-line-set(i, t); } S.note-commit(); }
                     split(t, at) => { root.caret = S.note-line-split(i, t, at); root.edit-i = i + 1; }
                     join(t) => {

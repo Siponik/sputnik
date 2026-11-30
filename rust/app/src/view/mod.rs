@@ -9,6 +9,7 @@ mod habitedit;
 mod habits;
 mod canvas;
 mod cvmenu;
+mod attachments;
 mod linkpeek;
 mod notes;
 mod graph;

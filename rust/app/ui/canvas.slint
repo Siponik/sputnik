@@ -98,7 +98,10 @@ export component CanvasView inherits Rectangle {
                 if (e.text == "a" || e.text == "A" || e.text == "ф" || e.text == "Ф") { S.cv-key("all", 0, 0); return accept; }
                 if (e.text == "c" || e.text == "C" || e.text == "с" || e.text == "С") { S.cv-key("copy", 0, 0); return accept; }
                 if (e.text == "x" || e.text == "X" || e.text == "ч" || e.text == "Ч") { S.cv-key("cut", 0, 0); return accept; }
-                if (e.text == "v" || e.text == "V" || e.text == "м" || e.text == "М") { S.cv-key("paste", root.wx(root.mx), root.wy(root.my)); return accept; }
+                if (e.text == "v" || e.text == "V" || e.text == "м" || e.text == "М" || e.text == "\u{16}") {
+                    S.cv-key("paste", root.wx(root.mx > 0px ? root.mx : root.width / 2), root.wy(root.my > 0px ? root.my : root.height / 2));
+                    return accept;
+                }
                 if (e.text == "d" || e.text == "D" || e.text == "в" || e.text == "В") { S.cv-key("dup", 0, 0); return accept; }
                 if (e.text == "g" || e.text == "G" || e.text == "п" || e.text == "П") { S.cv-key("group", 0, 0); return accept; }
                 if (e.text == "=" || e.text == "+") { root.zoom-at(1.2, root.width / 2, root.height / 2); return accept; }
@@ -175,7 +178,7 @@ export component CanvasView inherits Rectangle {
         // цвет ноды: выделение его не меняет — рамка и уголки того же цвета
         property <color> hue: n.kind == "text" ? (n.colored ? n.head : G.gold) : n.head.brighter(0.5);
         property <float> nh: root.rs-id == n.id ? root.rs-h : n.h;
-        property <bool> far: false;
+        property <bool> far: root.k < 0.35;
         property <bool> editing: S.cv-edit == n.id;
         property <length> hh: 30px * root.k;
         property <length> pscroll;     // прокрутка снимка страницы

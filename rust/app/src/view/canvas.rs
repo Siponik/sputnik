@@ -39,6 +39,14 @@ pub fn file_of(app: &App, path: &str) -> Option<std::path::PathBuf> {
     app.notes.root.as_ref().map(|r| r.join(path))
 }
 
+/// Размер файловой картинки в единицах холста: сохраняет её пропорции.
+pub fn image_node_size(app: &App, path: &str) -> (f64, f64) {
+    let Some((w, h)) = file_of(app, path).and_then(|p| image::image_dimensions(p).ok()) else { return (320.0, 240.0) };
+    if w == 0 || h == 0 { return (320.0, 240.0) }
+    let scale = (304.0 / w as f64).min(194.0 / h as f64).min(1.0);
+    ((w as f64 * scale + 16.0).max(80.0), (h as f64 * scale + 46.0).max(64.0))
+}
+
 /// Открыть канвас `path` (если ещё не открыт).
 pub fn ensure(app: &App, u: &mut Ui) {
     if !is_canvas(&u.note_path) {
@@ -534,6 +542,18 @@ pub fn key(app: &mut App, u: &mut Ui, k: &str, x: f64, y: f64) {
             }
         }
         "paste" => {
+            match super::attachments::paste_image(app) {
+                Ok(Some(path)) => {
+                    let (w, h) = image_node_size(app, &path);
+                    change(app, u, |c| {
+                        let id = c.doc.add("file", x - w / 2.0, y - h / 2.0, w, h, &path);
+                        c.sel = vec![id];
+                    });
+                    return;
+                }
+                Ok(None) => {}
+                Err(e) => { app.say(t!("Картинка не вставилась: {}", e)); return; }
+            }
             let clip = u.cv_clip.clone();
             if !clip.is_empty() { change(app, u, |c| { if let Some(m) = c.doc.paste(&clip, x, y) { c.sel = m; } }); }
         }

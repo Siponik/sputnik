@@ -1304,6 +1304,29 @@ pub fn wire(w: &AppWindow) {
         }
     }));
     g.on_note_line_set(|i, t| act(|app, u| note_set_lines(app, u, i as usize, &str_(&t), 1)));
+    g.on_note_image_paste(|i, t, a, b| {
+        let mut handled = false;
+        act(|app, u| {
+            match super::attachments::paste_image(app) {
+                Ok(Some(path)) => {
+                    let source = t.as_str();
+                    let start = (a.min(b).max(0) as usize).min(source.len());
+                    let end = (a.max(b).max(0) as usize).min(source.len());
+                    if let (Some(before), Some(after)) = (source.get(..start), source.get(end..)) {
+                        let before_break = if before.is_empty() { "" } else { "\n" };
+                        let after_break = if after.is_empty() { "" } else { "\n" };
+                        let replacement = format!("{before}{before_break}![[{path}]]{after_break}{after}");
+                        note_set_lines(app, u, i.max(0) as usize, &replacement, 1);
+                        save_draft(app, u);
+                        handled = true;
+                    }
+                }
+                Ok(None) => {}
+                Err(e) => { app.say(t!("Картинка не вставилась: {}", e)); handled = true; }
+            }
+        });
+        handled
+    });
     g.on_note_commit(|| act(|app, u| save_draft(app, u)));
     g.on_note_undo(|redo| act(|app, u| note_undo(app, u, redo)));
     super::canvas::wire(&g);

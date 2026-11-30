@@ -19,12 +19,11 @@ fn at(id: &str) -> (f64, f64) {
 
 pub fn items(u: &Ui, m: &menu::Menu) -> (String, Vec<MItem>) {
     if m.kind == "cv-bg" {
-        let paste = !u.cv_clip.is_empty();
         return (String::from(t!("Холст")), vec![
             it("cv-card", t!("Карточка здесь"), "plus", ""),
             it("cv-note", t!("Заметка…"), "note", ""),
             it("cv-image", t!("Картинка…"), "image", ""),
-            MItem { sep: true, off: !paste, ..it("cv-paste", t!("Вставить"), "copy", "Ctrl V") },
+            MItem { sep: true, ..it("cv-paste", t!("Вставить"), "copy", "Ctrl V") },
             it("cv-all", t!("Выделить всё"), "check", "Ctrl A"),
         ]);
     }
@@ -100,7 +99,7 @@ pub fn add_image(app: &mut App, u: &mut Ui, x: f64, y: f64) {
     let rel = match src.strip_prefix(&root) {
         Ok(r) => r.to_string_lossy().replace('\\', "/"),
         Err(_) => {
-            let dir = root.join(t!("Вложения"));
+            let dir = root.join(super::attachments::DIR);
             let _ = std::fs::create_dir_all(&dir);
             let (stem, ext) = name.rsplit_once('.').unwrap_or((&name, "png"));
             let file = (1..).map(|i| if i == 1 { name.clone() } else { format!("{stem} {i}.{ext}") }).find(|f| !dir.join(f).exists()).unwrap();
@@ -111,8 +110,9 @@ pub fn add_image(app: &mut App, u: &mut Ui, x: f64, y: f64) {
             format!("Вложения/{file}")
         }
     };
+    let (w, h) = super::canvas::image_node_size(app, &rel);
     super::canvas::change(app, u, |c| {
-        let id = c.doc.add("file", x - 160.0, y - 120.0, 320.0, 240.0, &rel);
+        let id = c.doc.add("file", x - w / 2.0, y - h / 2.0, w, h, &rel);
         c.sel = vec![id];
     });
 }
