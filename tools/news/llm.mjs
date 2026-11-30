@@ -1,8 +1,5 @@
-// Пересказ новостей бесплатной или дешёвой моделью. Один запрос в день.
-// GEMINI_API_KEY — Gemini (бесплатный уровень Google AI Studio), модель GEMINI_MODEL (по умолчанию gemini-flash-latest).
-// Иначе LLM_KEY + LLM_URL + LLM_MODEL — любой сервис с API как у OpenAI. По умолчанию в news.yml — GitHub Models
-// (models.github.ai, токен Actions с правом models: read, бесплатно; запрос до ~8 тыс. токенов).
-// Нет ключа или модель не ответила — build.mjs берёт отбор без ИИ (fallbackPick).
+// Пересказ и перевод новостей через Gemini. Требует GEMINI_API_KEY.
+// Без рабочего ключа build.mjs использует оригинальные заголовки (fallbackPick).
 
 export function prompt(cands, sections, dotaTitle) {
   const secs = sections.map((s) => `${s.id} — «${s.title}», до ${s.max}`).join('; ');
@@ -17,9 +14,10 @@ export function prompt(cands, sections, dotaTitle) {
 - hype: самое обсуждаемое — технологии, ИИ, гаджеты, интернет-культура, кино, сериалы, аниме. Без политики, войны, криминала и трагедий.
 - Киберспорт, скидки, гороскопы и рекламу не брать. Один сюжет — один пункт, без повторов между разделами.
 - Можно переставить пункт в другой раздел, если он туда подходит лучше.${dotaTitle ? `\n- Большое обновление Dota 2 «${dotaTitle}» уже показано отдельно — не включай его.` : ''}
-Для каждого выбранного пункта: title — заголовок своими словами, до 10 слов; text — одно предложение: суть и чем это интересно. Ничего не выдумывай сверх данных кандидата.
+Для каждого выбранного пункта: переведи title на русский и напиши text по-русски одним предложением: суть и чем это интересно. Не оставляй английский заголовок без перевода. Ничего не выдумывай сверх данных кандидата.
+- originalLang — язык исходных title и text: "en", "ru" или "other". Укажи "en", если исходная новость написана по-английски.
 headline — одна короткая фраза о самом главном в сегодняшней ленте.
-Ответ — только JSON: {"headline":"…","items":[{"id":"…","sec":"…","title":"…","text":"…"}]}
+Ответ — только JSON: {"headline":"…","items":[{"id":"…","sec":"…","title":"…","text":"…","originalLang":"en|ru|other"}]}
 
 Кандидаты:
 ${JSON.stringify(list)}`;
@@ -44,47 +42,5 @@ export async function retell(text, env = process.env) {
     const j = await r.json();
     return jsonOf(j.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || '');
   }
-  if (env.LLM_KEY && env.LLM_URL) {
-    // 20.11: GitHub Models на запрос без заголовков GitHub отвечал 200 и телом «OK» — новости шли без пересказа.
-    // Шлём заголовки API GitHub, читаем ответ как текст; не вышло — пробуем запасной адрес GitHub Models.
-    const urls = [env.LLM_URL];
-    if (/models\.github\.ai/.test(env.LLM_URL)) urls.push(AZURE_URL);
-    let err;
-    for (const url of urls) {
-      try {
-        return await askOpenAi(url, text, env);
-      } catch (e) {
-        err = e;
-        console.warn('Модель не ответила:', e.message);
-      }
-    }
-    throw err;
-  }
   return null;
-}
-
-const AZURE_URL = 'https://models.inference.ai.azure.com/chat/completions';
-
-/** Запрос к API как у OpenAI. Тело читается текстом, чтобы в логе было видно, что пришло вместо JSON. */
-export async function askOpenAi(url, text, env, doFetch = fetch) {
-  const github = /github\.ai|azure\.com/.test(url);
-  // Старый адрес GitHub Models принимает имя модели без «openai/».
-  const model = (env.LLM_MODEL || 'openai/gpt-4.1-mini').replace(url === AZURE_URL ? /^openai\// : /^$/, '');
-  const r = await doFetch(url, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      authorization: 'Bearer ' + env.LLM_KEY,
-      ...(github ? { accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28' } : { accept: 'application/json' }),
-    },
-    body: JSON.stringify({ model, temperature: 0.4, max_tokens: 4000, response_format: { type: 'json_object' }, messages: [{ role: 'user', content: text }] }),
-    signal: AbortSignal.timeout(180e3),
-  });
-  const body = await r.text();
-  if (!r.ok) throw new Error(`${url} ${r.status}: ${body.slice(0, 300)}`);
-  let j;
-  try { j = JSON.parse(body); } catch { throw new Error(`${url}: ответ не JSON: ${body.slice(0, 120)}`); }
-  const content = j.choices?.[0]?.message?.content;
-  if (!content) throw new Error(`${url}: пустой ответ: ${body.slice(0, 200)}`);
-  return jsonOf(content);
 }

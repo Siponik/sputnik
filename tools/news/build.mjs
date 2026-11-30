@@ -41,7 +41,7 @@ let pool = unseen(fresh(all.filter((i) => !(i.dota && i === dotaItem)), now), se
 // Обычные объявления Dota без большого обновления — в «Обновления игр» как остальные; хотфиксы ИИ отсеет.
 pool.sort((a, b) => b.at - a.at);
 const perSec = Object.fromEntries(SECTIONS.map((s) => [s.id, 0]));
-// У GitHub Models на бесплатном уровне запрос до ~8 тыс. токенов — кандидатов меньше и текст короче; у Gemini — с запасом.
+// Для Gemini используем расширенный пул кандидатов; без ключа оставляем лёгкую сборку.
 const big = !!process.env.GEMINI_API_KEY;
 const PER_SEC = big ? 30 : 10, TEXT = big ? 300 : 110;
 pool = pool.filter((i) => (perSec[i.sec] = (perSec[i.sec] || 0) + 1) <= PER_SEC);
@@ -52,7 +52,7 @@ let picked = null, headline = '', viaAi = false;
 try {
   let text = prompt(cands, SECTIONS, dota && dota.stage === 'big' ? dota.item.title : '');
   if (dota && dota.stage === 'big') {
-    text += `\n\nЕщё добавь в ответ поле "dota": {"title":"заголовок до 6 слов, например «Патч 7.42»","text":"одно-два предложения сути","points":["3–5 главных изменений, коротко"]} по этому объявлению Dota 2:\n${JSON.stringify({ title: dota.item.title, text: plain(dota.item.text, big ? 1500 : 600) })}`;
+    text += `\n\nЕщё добавь в ответ поле "dota": {"title":"заголовок до 6 слов, например «Патч 7.42»","text":"одно-два предложения сути по-русски","points":["3–5 главных изменений, коротко по-русски"],"originalLang":"en|ru|other"} по этому объявлению Dota 2. Укажи язык оригинала; заголовок, описание и пункты переведи на русский:\n${JSON.stringify({ title: dota.item.title, text: plain(dota.item.text, big ? 1500 : 600) })}`;
   }
   const ans = await retell(text);
   if (ans) {
@@ -60,7 +60,15 @@ try {
     const count = Object.values(r.sections).reduce((a, x) => a + x.length, 0);
     if (count >= 5) {
       picked = r.sections; headline = r.headline; viaAi = true;
-      if (dota && ans.dota) dota.extra = { title: plain(ans.dota.title, 60) || dota.item.title, text: plain(ans.dota.text, 300), points: (ans.dota.points || []).map((p) => plain(p, 120)).filter(Boolean).slice(0, 5) };
+      if (dota && ans.dota) {
+        const title = plain(ans.dota.title, 60) || dota.item.title;
+        const text = plain(ans.dota.text, 300);
+        const points = (ans.dota.points || []).map((p) => plain(p, 120)).filter(Boolean).slice(0, 5);
+        const source = `${dota.item.title} ${plain(dota.item.text, 600)}`;
+        const translated = `${title} ${text} ${points.join(' ')}`;
+        const originalEnglish = ans.dota.originalLang === 'en' || (ans.dota.originalLang !== 'ru' && /[a-z]/i.test(source) && !/[а-яё]/i.test(source));
+        dota.extra = { title, text, points, ...(originalEnglish && /[а-яё]/i.test(translated) ? { originalLang: 'en' } : {}) };
+      }
     } else console.warn('ИИ вернул слишком мало пунктов:', count);
   }
 } catch (e) {
