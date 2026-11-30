@@ -6,6 +6,10 @@ use slint::{Model, VecModel};
 use std::cell::RefCell;
 use std::rc::Rc;
 
+thread_local! {
+    static NOTE_IMAGES: RefCell<std::collections::HashMap<String, (String, slint::Image)>> = RefCell::new(std::collections::HashMap::new());
+}
+
 pub fn render(app: &App, u: &Ui, g: &S) {
     let n0 = &app.notes;
     // список по папкам: строка папки — path пустой, title — папка, sub — число заметок
@@ -140,7 +144,14 @@ pub fn render(app: &App, u: &Ui, g: &S) {
             }
             g.set_note_props(model(pills));
             // текст режима «Чтение»
-            let rows = live_rows(&text);
+            let mut rows = live_rows(&text);
+            for row in &mut rows {
+                if row.kind == "img" {
+                    let (image, rev) = note_image(app, &u.note_path, row.raw.as_str());
+                    row.image = image;
+                    row.image_rev = ss(rev);
+                }
+            }
             g.set_note_line_links(model(line_links(&text)));
             sync_lines(g, &u.note_path, rows);
             // упомянуто без ссылки: название встречается в тексте другой заметки, но не как [[ссылка]]
@@ -215,7 +226,7 @@ pub struct LiveModel {
 impl LiveModel {
     /// Обновить строки; новая модель (сменилась заметка) — вернуть её, чтобы отдать окну.
     pub fn sync(&mut self, key: &str, rows: Vec<MdRow>) -> Option<slint::ModelRc<MdRow>> {
-        let same = |a: &MdRow, b: &MdRow| a.kind == b.kind && a.raw == b.raw && a.block == b.block && a.top == b.top && a.tn == b.tn;
+        let same = |a: &MdRow, b: &MdRow| a.kind == b.kind && a.raw == b.raw && a.block == b.block && a.top == b.top && a.tn == b.tn && a.image_rev == b.image_rev;
         match &self.m {
             Some(m) if self.key == key => {
                 let old: Vec<MdRow> = m.iter().collect();
@@ -248,6 +259,40 @@ impl LiveModel {
 /// Строки текста для показа и правки по строкам.
 pub fn live_rows(text: &str) -> Vec<MdRow> {
     crate::notes::line_rows(text).into_iter().map(super::md_row).collect()
+}
+
+/// Путь картинки из синтаксиса Obsidian или Markdown. Ссылки ищем рядом с заметкой,
+/// в корне знаний и в папке вложений, не выходя за пределы корня.
+pub(super) fn note_image(app: &App, note: &str, raw: &str) -> (slint::Image, String) {
+    let raw = raw.trim();
+    let target = if let Some(inner) = raw.strip_prefix("![[").and_then(|s| s.strip_suffix("]]")) {
+        inner.split('|').next().unwrap_or("").trim()
+    } else if raw.starts_with("![") {
+        raw.split_once("](").and_then(|(_, tail)| tail.strip_suffix(')')).unwrap_or("").trim()
+    } else { "" };
+    let target = target.trim_matches(['<', '>']);
+    let rel = std::path::Path::new(target);
+    let Some(root) = app.notes.root.as_ref() else { return (slint::Image::default(), String::new()) };
+    if target.is_empty() || rel.is_absolute() { return (slint::Image::default(), String::new()) }
+    let Some(base) = root.canonicalize().ok() else { return (slint::Image::default(), String::new()) };
+    let folder = std::path::Path::new(note).parent().unwrap_or_else(|| std::path::Path::new(""));
+    for candidate in [root.join(folder).join(rel), root.join(rel), root.join("Вложения").join(rel)] {
+        let Ok(path) = candidate.canonicalize() else { continue };
+        if !path.starts_with(&base) || !path.is_file() { continue }
+        let meta = std::fs::metadata(&path).ok();
+        let rev = format!("{}:{:?}:{:?}", path.display(), meta.as_ref().map(|m| m.len()), meta.and_then(|m| m.modified().ok()));
+        let key = path.to_string_lossy().to_string();
+        let image = NOTE_IMAGES.with(|cache| {
+            if let Some((_, image)) = cache.borrow().get(&key).filter(|(old, _)| old == &rev) {
+                return image.clone();
+            }
+            let image = slint::Image::load_from_path(&path).unwrap_or_default();
+            if image.size().width > 0 { cache.borrow_mut().insert(key, (rev.clone(), image.clone())); }
+            image
+        });
+        return (image, rev);
+    }
+    (slint::Image::default(), target.to_string())
 }
 
 /// В каких строках есть ссылки (там клик по тексту — переход, правка — Ctrl+клик).

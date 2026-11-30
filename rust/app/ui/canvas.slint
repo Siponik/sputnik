@@ -175,9 +175,9 @@ export component CanvasView inherits Rectangle {
         // цвет ноды: выделение его не меняет — рамка и уголки того же цвета
         property <color> hue: n.kind == "text" ? (n.colored ? n.head : G.gold) : n.head.brighter(0.5);
         property <float> nh: root.rs-id == n.id ? root.rs-h : n.h;
-        property <bool> far: root.k < 0.35;
+        property <bool> far: false;
         property <bool> editing: S.cv-edit == n.id;
-        property <length> hh: 30px * min(1.4, max(0.6, root.k));
+        property <length> hh: 30px * root.k;
         property <length> pscroll;     // прокрутка снимка страницы
         x: root.sx((root.rs-id == n.id ? root.rs-x : n.x) + (moving ? root.ddx : 0));
         y: root.sy((root.rs-id == n.id ? root.rs-y : n.y) + (moving ? root.ddy : 0));
@@ -194,7 +194,7 @@ export component CanvasView inherits Rectangle {
         if n.kind == "group" && !editing: Text {
             x: 14px; y: 12px; width: parent.width - 28px;
             text: n.text.to-uppercase();
-            font-family: G.mono; font-size: max(9px, 10.5px * root.k); letter-spacing: 1.6px; font-weight: 600;
+            font-family: G.mono; font-size: 10.5px * root.k; letter-spacing: 1.6px; font-weight: 600;
             color: n.colored ? n.head.brighter(0.6) : G.violet;
             overflow: elide;
         }
@@ -233,30 +233,30 @@ export component CanvasView inherits Rectangle {
                 y: 0; height: nd.hh;
                 background: n.head;
                 Text {
-                    x: 12px * min(1, root.k * 1.5); width: parent.width - 24px * min(1, root.k * 1.5) - tg.width;
+                    x: 12px * root.k; width: parent.width - 24px * root.k - tg.width;
                     // у снимка страницы в шапке — название страницы, сайт справа
                     text: (n.kind == "link" && !(n.page && n.title != n.path) ? n.tag : n.title).to-uppercase();
-                    font-family: G.mono; font-size: max(8px, 10.5px * root.k); font-weight: 600; letter-spacing: 1.4px;
+                    font-family: G.mono; font-size: 10.5px * root.k; font-weight: 600; letter-spacing: 1.4px;
                     color: #fff; vertical-alignment: center; height: parent.height; overflow: elide;
                 }
                 tg := Text {
-                    x: parent.width - self.width - 12px * min(1, root.k * 1.5);
+                    x: parent.width - self.width - 12px * root.k;
                     width: self.preferred-width;
                     text: n.kind == "link" ? (n.page && n.title != n.path ? n.tag.to-uppercase() : @tr("ССЫЛКА")) : (n.missing ? @tr("НЕТ ЗАМЕТКИ") : n.tag);
-                    font-family: G.mono; font-size: max(8px, 10px * root.k); letter-spacing: 1.2px;
+                    font-family: G.mono; font-size: 10px * root.k; letter-spacing: 1.2px;
                     color: #ffffffb0; vertical-alignment: center; height: parent.height;
                 }
             }
             // тело: строки заметки или карточки как markdown
             if (n.kind == "file" || n.kind == "text") && !far && !editing: Rectangle {
-                x: 12px * min(1, root.k * 1.5);
+                x: 12px * root.k;
                 y: n.kind == "text" ? 10px * root.k : nd.hh + 8px * root.k;
-                width: parent.width - 24px * min(1, root.k * 1.5);
+                width: parent.width - 24px * root.k;
                 height: parent.height - self.y - 6px * root.k;
                 clip: true;
                 VerticalLayout {
                     alignment: start;
-                    for l in n.rows: MdLine { line: l; fs: max(7px, 13px * root.k); }
+                    for l in n.rows: MdLine { line: l; fs: 13px * root.k; }
                 }
             }
             if n.kind == "image" && !far: Rectangle {
@@ -273,8 +273,8 @@ export component CanvasView inherits Rectangle {
                 Image { y: -nd.pscroll; source: n.img; width: parent.width; height: parent.ph; image-fit: fill; }
             }
             if n.kind == "link" && !n.page && !far: Rectangle {
-                x: 10px * min(1, root.k * 1.5); y: nd.hh + 8px * root.k;
-                width: parent.width - 20px * min(1, root.k * 1.5); height: parent.height - self.y - 8px * root.k;
+                x: 10px * root.k; y: nd.hh + 8px * root.k;
+                width: parent.width - 20px * root.k; height: parent.height - self.y - 8px * root.k;
                 clip: true;
                 property <length> ih: n.img.width > 0 ? min(self.height * 0.55, self.width * n.img.height / max(1, n.img.width)) : 0;
                 if n.img.width > 0: Rectangle {
@@ -284,15 +284,15 @@ export component CanvasView inherits Rectangle {
                 VerticalLayout {
                     y: parent.ih + (parent.ih > 0 ? 8px * root.k : 0); height: parent.height - self.y;
                     spacing: 4px * root.k; alignment: start;
-                    if n.title != n.path: Text { text: n.title; color: G.ink; font-size: max(8px, 14px * root.k); font-weight: 600; wrap: word-wrap; overflow: elide; max-height: max(8px, 14px * root.k) * 3.2; }
-                    for l in n.rows: MdLine { line: l; fs: max(7px, 12px * root.k); }
-                    Text { text: n.missing ? @tr("загружаю предпросмотр…") : n.path; color: n.missing ? G.dim : G.accent; font-size: max(7px, 11px * root.k); overflow: elide; }
+                    if n.title != n.path: Text { text: n.title; color: G.ink; font-size: 14px * root.k; font-weight: 600; wrap: word-wrap; overflow: elide; max-height: 14px * root.k * 3.2; }
+                    for l in n.rows: MdLine { line: l; fs: 12px * root.k; }
+                    Text { text: n.missing ? @tr("загружаю предпросмотр…") : n.path; color: n.missing ? G.dim : G.accent; font-size: 11px * root.k; overflow: elide; }
                 }
             }
         }
         // тянуть, выбрать, открыть
         na := TouchArea {
-            height: n.kind == "group" ? 34px * max(0.6, root.k) : parent.height;
+            height: n.kind == "group" ? 34px * root.k : parent.height;
             mouse-cursor: root.mode == 3 ? MouseCursor.grabbing : MouseCursor.default;
             pointer-event(e) => {
                 if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
@@ -535,7 +535,7 @@ export component CanvasView inherits Rectangle {
         background: G.accent.with-alpha(0.06); border-width: 1px; border-color: G.accent-line;
     }
 
-    // панель сверху (макет: «ХОЛСТ путь · ＋ Заметка · ＋ Текст · ＋ Картинка · Группа … Авто-раскладка»)
+    // Название холста и авто-раскладка остаются сверху.
     bar := Rectangle {
         x: 16px; y: 12px; width: parent.width - 32px; height: 48px;
         border-radius: 8px; background: G.node; border-width: 1px; border-color: G.line;
@@ -544,12 +544,6 @@ export component CanvasView inherits Rectangle {
             padding-left: 12px; padding-right: 12px; spacing: 6px; alignment: start;
             Text { text: @tr("ХОЛСТ"); font-family: G.mono; font-size: 10.5px; font-weight: 600; letter-spacing: 1.5px; color: G.ink; vertical-alignment: center; }
             Mono { text: S.cv-crumb; font-size: 9.5px; letter-spacing: 1.3px; color: #8A8C96; vertical-alignment: center; overflow: elide; max-width: 260px; }
-            Rectangle { width: 1px; height: 22px; y: 13px; background: G.line; }
-            Rectangle { width: 2px; }
-            VerticalLayout { alignment: center; ToolBtn { text: @tr("Заметка"); icon: "plus"; outlined: true; clicked => { root.picking = !root.picking; } } }
-            VerticalLayout { alignment: center; ToolBtn { text: @tr("Текст"); icon: "plus"; clicked => { S.cv-add("text", root.wx(root.width / 2), root.wy(root.height / 2)); } } }
-            VerticalLayout { alignment: center; ToolBtn { text: @tr("Картинка"); icon: "plus"; clicked => { S.cv-add-image(root.wx(root.width / 2), root.wy(root.height / 2)); } } }
-            VerticalLayout { alignment: center; ToolBtn { text: @tr("Группа"); clicked => { S.cv-add("group", root.wx(root.width / 2), root.wy(root.height / 2)); } } }
         }
         HorizontalLayout {
             x: parent.width - self.preferred-width - 12px; width: self.preferred-width;
@@ -560,7 +554,7 @@ export component CanvasView inherits Rectangle {
     }
     // поиск заметки для «＋ Заметка»
     if root.picking: NotePick {
-        x: 200px; y: 64px;
+        x: max(8px, (parent.width - self.width) / 2); y: parent.height - self.height - 64px;
         picked(p) => { S.cv-add-file(p, root.wx(root.width / 2), root.wy(root.height / 2)); root.picking = false; fs.focus(); }
         closed => { root.picking = false; fs.focus(); }
     }
@@ -573,13 +567,19 @@ export component CanvasView inherits Rectangle {
         palette <=> root.palette;
         zoom => { root.zoom-to(S.cv-sel-box); }
     }
-    // масштаб
-    Rectangle {
-        x: parent.width - 172px; y: parent.height - 48px; width: 156px; height: 32px;
-        border-radius: 6px; background: G.node; border-width: 1px; border-color: G.line;
+    // Нижняя панель из G_NotesCanvasKit: создание объектов и масштаб в одном месте.
+    bottom := Rectangle {
+        width: min(parent.width - 32px, controls.preferred-width + 16px);
+        x: (parent.width - self.width) / 2; y: parent.height - 52px; height: 36px;
+        border-radius: 9px; background: G.node; border-width: 1px; border-color: G.line;
         TouchArea { }
-        HorizontalLayout {
-            padding-left: 4px; padding-right: 4px; spacing: 2px;
+        controls := HorizontalLayout {
+            x: 8px; y: 4px; spacing: 2px; alignment: center;
+            ToolBtn { text: root.width < 720px ? "" : @tr("Карточка"); icon: "plus"; tip: @tr("Добавить карточку"); clicked => { S.cv-add("text", root.wx(root.width / 2), root.wy(root.height / 2)); } }
+            ToolBtn { text: root.width < 720px ? "" : @tr("Заметка"); icon: "read"; tip: @tr("Добавить заметку"); clicked => { root.picking = !root.picking; } }
+            ToolBtn { text: root.width < 720px ? "" : @tr("Картинка"); icon: "image"; tip: @tr("Добавить картинку"); clicked => { S.cv-add-image(root.wx(root.width / 2), root.wy(root.height / 2)); } }
+            ToolBtn { text: root.width < 720px ? "" : @tr("Группа"); icon: "canvas"; tip: @tr("Добавить группу"); clicked => { S.cv-add("group", root.wx(root.width / 2), root.wy(root.height / 2)); } }
+            Rectangle { width: 1px; height: 18px; background: G.line; }
             ToolBtn { text: "−"; clicked => { root.zoom-at(1 / 1.2, root.width / 2, root.height / 2); } }
             Mono { text: round(root.k * 100) + "%"; vertical-alignment: center; horizontal-alignment: center; width: 44px; }
             ToolBtn { text: "+"; clicked => { root.zoom-at(1.2, root.width / 2, root.height / 2); } }
@@ -590,7 +590,7 @@ export component CanvasView inherits Rectangle {
     }
     // пустой канвас и подсказка (макет: карточка с пунктиром внизу справа)
     if S.cv-nodes.length < 3 && S.cv-err == "": Rectangle {
-        x: parent.width - self.width - 16px; y: parent.height - 48px - 16px - self.height; width: 380px; height: 72px;
+        x: parent.width - self.width - 16px; y: parent.height - 68px - 16px - self.height; width: 380px; height: 72px;
         border-radius: 8px; background: G.node.with-alpha(0.9);
         DashBox { width: parent.width; height: parent.height; c: G.gold.with-alpha(0.6); }
         Sat { x: 14px; y: 13px; width: 46px; height: 46px; }

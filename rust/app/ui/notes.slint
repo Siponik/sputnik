@@ -52,7 +52,7 @@ export component LiveLine inherits Rectangle {
     in property <bool> table-edit;
     property <bool> tbl: line.top >= 0 && (root.table-edit || !editing);
     property <bool> thead: line.block != "";
-    height: root.tbl ? (root.thead ? tb.full-h : 0px) : (line.kind == "empty" && !editing ? 12px * zoom : (line.kind == "fence" && !editing ? 6px : (line.kind == "hr" && !editing ? 18px : (editing ? ed.preferred-height : st.preferred-height) + pad + 5px)));
+    height: root.tbl ? (root.thead ? tb.full-h : 0px) : (line.kind == "empty" && !editing ? 12px * zoom : (line.kind == "fence" && !editing ? 6px : (line.kind == "hr" && !editing ? 18px : (line.kind == "img" && !editing ? (line.image.width > 0 ? min(480px, (parent.width - 16px) * line.image.height / line.image.width) : fs) + pad + 10px : (editing ? ed.preferred-height : st.preferred-height) + pad + 5px))));
     tb := TableBlock { visible: root.thead; x: -20px; y: 0; block: root.thead ? line.block : ""; line: line.top; fs: root.fs * 0.95; avail: root.width; editable: root.table-edit; line-edit: root.line-edit;
         exit(d) => { root.move(line.raw, d < 0 ? -1 : line.tn, 0); }
     }
@@ -79,11 +79,15 @@ export component LiveLine inherits Rectangle {
         border-width: 1.2px; border-color: line.kind == "done" ? G.accent : G.muted; background: line.kind == "done" ? G.accent : transparent;
         if line.kind == "done": Icon { name: "check"; width: 9px; x: 2px; y: 2px; c: #1C1D21; stroke-width: 2.4px; }
     }
-    if line.kind == "img" && !editing: Rectangle {
-        y: pad; height: parent.height - pad - 5px; border-radius: 6px; border-width: 1px; border-color: G.line; background: G.bg;
+    if line.kind == "img" && !editing && line.image.width > 0: Rectangle {
+        y: pad; height: parent.height - pad - 5px; border-radius: 6px; border-width: 1px; border-color: G.line; background: G.bg; clip: true;
+        Image { source: line.image; width: parent.width; height: parent.height; image-fit: contain; }
+    }
+    if line.kind == "img" && !editing && line.image.width == 0: Text {
+        y: pad; text: @tr("Картинка не найдена: {}", line.raw); font-size: 12px; color: G.muted; overflow: elide;
     }
     st := StyledText {
-        visible: !editing && line.kind != "empty" && line.kind != "fence" && line.kind != "hr" && !root.tbl;
+        visible: !editing && line.kind != "empty" && line.kind != "fence" && line.kind != "hr" && line.kind != "img" && !root.tbl;
         x: ind; y: pad; width: root.has-link ? min(self.preferred-width, parent.width - ind) : parent.width - ind;
         text: line.md;
         default-font-size: fs;

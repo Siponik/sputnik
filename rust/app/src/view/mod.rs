@@ -189,6 +189,8 @@ pub(crate) fn md_row(r: crate::notes::LineRow) -> crate::MdRow {
         top: r.top,
         tn: r.tn,
         block: ss(r.block),
+        image: slint::Image::default(),
+        image_rev: ss(""),
     }
 }
 

@@ -220,8 +220,8 @@ pub fn line_rows(body: &str) -> Vec<LineRow> {
                 Some(y) => ("callout", y.trim_start_matches(['-', '+']).trim()),
                 None => ("quote", x),
             }
-        } else if t.starts_with("![[") || (t.starts_with("![") && t.ends_with(')')) {
-            ("img", t.trim_start_matches('!').trim_start_matches('[').trim_end_matches([')', ']']))
+        } else if t.starts_with("![[") || (t.starts_with("![") && t.contains("](")) {
+            ("img", t)
         } else {
             ("p", t)
         };

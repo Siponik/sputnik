@@ -9,22 +9,24 @@ export component MdLine inherits Rectangle {
     in property <length> fs;
     property <bool> h: line.kind == "h1" || line.kind == "h2" || line.kind == "h3";
     property <length> size: line.kind == "h1" ? fs * 1.45 : line.kind == "h2" ? fs * 1.25 : line.kind == "h3" ? fs * 1.1 : fs;
-    property <length> ind: line.kind == "quote" ? 12px : (line.kind == "li" || line.kind == "todo" || line.kind == "done" ? 16px : 0);
+    property <float> scale: fs / 13px;
+    property <length> ind: (line.kind == "quote" ? 12px : (line.kind == "li" || line.kind == "todo" || line.kind == "done" ? 16px : 0px)) * scale;
     // таблицу целиком рисует её первая строка, остальные строки таблицы — нулевой высоты
     property <bool> tbl: line.top >= 0;
-    height: root.tbl ? (line.block != "" ? tr.full-h + 4px : 0px) : (line.kind == "empty" ? fs * 0.8 : (line.kind == "hr" ? 12px : (line.kind == "fence" ? 2px : st.preferred-height + (h ? 4px : 2px))));
-    tr := TableBlock { visible: line.block != ""; y: 2px; block: line.block; line: line.top; fs: root.fs * 0.95; avail: root.width; }
-    if line.kind == "hr": Rectangle { y: 6px; height: 1px; background: G.line; }
-    if line.kind == "quote": Rectangle { x: 0; width: 3px; border-radius: 1.5px; background: G.accent; }
-    if line.kind == "li": Rectangle { x: 4px; y: size * 0.6 - 2px; width: 5px; height: 5px; border-radius: 2.5px; background: G.muted; }
+    height: root.tbl ? (line.block != "" ? tr.full-h + 4px * scale : 0px) : (line.kind == "empty" ? fs * 0.8 : (line.kind == "hr" ? 12px * scale : (line.kind == "fence" ? 2px * scale : (line.kind == "img" && line.image.width > 0 ? min(360px * scale, root.width * line.image.height / line.image.width) + 4px * scale : st.preferred-height + (h ? 4px : 2px) * scale)))));
+    tr := TableBlock { visible: line.block != ""; y: 2px * scale; block: line.block; line: line.top; fs: root.fs * 0.95; avail: root.width; }
+    if line.kind == "hr": Rectangle { y: 6px * scale; height: 1px * scale; background: G.line; }
+    if line.kind == "quote": Rectangle { x: 0; width: 3px * scale; border-radius: 1.5px * scale; background: G.accent; }
+    if line.kind == "li": Rectangle { x: 4px * scale; y: size * 0.6 - 2px * scale; width: 5px * scale; height: 5px * scale; border-radius: 2.5px * scale; background: G.muted; }
     if line.kind == "todo" || line.kind == "done": Rectangle {
-        x: 0; y: size * 0.6 - 5.5px; width: 11px; height: 11px; border-radius: 2px;
+        x: 0; y: size * 0.6 - 5.5px * scale; width: 11px * scale; height: 11px * scale; border-radius: 2px * scale;
         border-width: 1.2px; border-color: line.kind == "done" ? G.accent : G.muted; background: line.kind == "done" ? G.accent : transparent;
     }
     if line.kind == "code": Rectangle { background: G.bg; border-radius: 4px; }
+    if line.kind == "img" && line.image.width > 0: Image { source: line.image; width: parent.width; height: parent.height - 4px * scale; image-fit: contain; }
     st := StyledText {
-        visible: line.kind != "empty" && line.kind != "hr" && line.kind != "fence" && !root.tbl;
-        x: root.ind + (line.kind == "code" ? 6px : 0); y: h ? 2px : 1px; width: parent.width - self.x;
+        visible: line.kind != "empty" && line.kind != "hr" && line.kind != "fence" && !(line.kind == "img" && line.image.width > 0) && !root.tbl;
+        x: root.ind + (line.kind == "code" ? 6px * scale : 0px); y: (h ? 2px : 1px) * scale; width: parent.width - self.x;
         text: line.md;
         default-font-size: root.size;
         default-font-family: line.kind == "code" ? G.mono : G.sans;

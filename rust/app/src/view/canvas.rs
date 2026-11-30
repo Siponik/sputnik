@@ -127,16 +127,19 @@ thread_local! {
     /// пересоздаёт ноду под мышью и перетаскивание обрывается.
     static NODES: std::cell::RefCell<Option<std::rc::Rc<slint::VecModel<CvNode>>>> = const { std::cell::RefCell::new(None) };
     static EDGES: std::cell::RefCell<Option<std::rc::Rc<slint::VecModel<CvEdge>>>> = const { std::cell::RefCell::new(None) };
-    static IMGS: std::cell::RefCell<std::collections::HashMap<String, slint::Image>> = Default::default();
+    static IMGS: std::cell::RefCell<std::collections::HashMap<String, (String, slint::Image)>> = Default::default();
 }
 
 fn image(app: &App, path: &str) -> slint::Image {
+    let Some(file) = file_of(app, path) else { return slint::Image::default() };
+    let Ok(meta) = std::fs::metadata(&file) else { return slint::Image::default() };
+    let revision = format!("{}:{:?}:{}", file.display(), meta.modified().ok(), meta.len());
     IMGS.with(|m| {
-        if let Some(i) = m.borrow().get(path) {
+        if let Some((_, i)) = m.borrow().get(path).filter(|(old, _)| old == &revision) {
             return i.clone();
         }
-        let im = file_of(app, path).and_then(|p| slint::Image::load_from_path(&p).ok()).unwrap_or_default();
-        m.borrow_mut().insert(path.to_string(), im.clone());
+        let im = slint::Image::load_from_path(&file).unwrap_or_default();
+        if im.size().width > 0 { m.borrow_mut().insert(path.to_string(), (revision, im.clone())); }
         im
     })
 }
@@ -203,7 +206,14 @@ pub fn render(app: &App, u: &Ui, g: &S) {
                         if let Some(h) = h1 {
                             title = h.trim_start_matches('#').trim().to_string();
                         }
-                        rows = md_rows(rest.trim_start(), 40);
+                        rows = md_rows(rest.trim_start(), usize::MAX);
+                        for row in &mut rows {
+                            if row.kind == "img" {
+                                let (image, rev) = super::notes::note_image(app, f, row.raw.as_str());
+                                row.image = image;
+                                row.image_rev = ss(rev);
+                            }
+                        }
                     }
                     None => missing = true,
                 }

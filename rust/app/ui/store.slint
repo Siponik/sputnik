@@ -43,7 +43,7 @@ export struct DpCell { n: int, day: string, other: bool, today: bool, sel: bool 
 export struct Found { kind: string, title: string, sub: string, list-id: string, id: string, head: string, mark: styled-text, hue: color, due: string, smark: styled-text }
 export struct NoteRow { path: string, title: string, sub: string, cur: bool }
 // top/tn — строка таблицы: первая строка таблицы и сколько в ней строк (иначе -1 и 0); block — вся таблица (у первой строки)
-export struct MdRow { kind: string, raw: string, md: styled-text, plain: string, top: int, tn: int, block: string }
+export struct MdRow { kind: string, raw: string, md: styled-text, plain: string, top: int, tn: int, block: string, image: image, image-rev: string }
 // Таблица заметки: ячейки по строкам (rows × cols), ширина колонок в em (w, сумма — sum), выравнивание 0–3
 export struct TModel { rows: int, cols: int, head: bool, cells: [MdRow], w: [float], sum: float, align: [int] }
 export struct CvNode { id: string, kind: string, x: float, y: float, w: float, h: float, title: string, tag: string,
