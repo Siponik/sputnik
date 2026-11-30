@@ -49,6 +49,7 @@ export struct TModel { rows: int, cols: int, head: bool, cells: [MdRow], w: [flo
 export struct CvNode { id: string, kind: string, x: float, y: float, w: float, h: float, title: string, tag: string,
     rows: [MdRow], img: image, missing: bool, head: color, colored: bool, text: string, sel: bool, mv: bool, main: bool, path: string, page: bool, fill: color }
 export struct CvEdge { id: string, ax: float, ay: float, c1x: float, c1y: float, c2x: float, c2y: float, bx: float, by: float,
+    aid: string, bid: string, aside: int, bside: int,
     amv: bool, bmv: bool, label: string, sel: bool, arrow: bool, color: color, colored: bool }
 // Строка заметки в режиме «Чтение»: kind — h1/h2/h3/p/li/todo/done/quote/code/hr/img.
 export struct GDot { x: float, y: float, r: float, title: string, path: string, missing: bool, near: bool, cur: bool, hue: color, dim: bool, label: bool, id: string }

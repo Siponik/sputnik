@@ -11,7 +11,9 @@ export component ToolBtn inherits Rectangle {
     in property <bool> accent;
     callback clicked;
     width: lb.preferred-width + (icon != "" ? 38px : 24px);
+    preferred-width: self.width;
     height: 28px;
+    preferred-height: 28px;
     border-radius: 6px;
     background: ta.has-hover ? G.node-hover : transparent;
     border-width: outlined ? 1px : 0;
@@ -20,6 +22,16 @@ export component ToolBtn inherits Rectangle {
     lb := Text { x: icon != "" ? 28px : 12px; text: root.text; font-size: 13px; color: root.accent ? G.accent : (root.outlined ? G.ink : #C9CBD3); vertical-alignment: center; height: parent.height; }
     ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
     Tip { text: root.tip; on: ta.has-hover && root.tip != ""; up: true; }
+}
+
+export component ZoomBtn inherits Rectangle {
+    in property <string> text;
+    callback clicked;
+    width: 32px; preferred-width: 32px; height: 28px; preferred-height: 28px;
+    border-radius: 6px;
+    background: za.has-hover ? G.node-hover : transparent;
+    Text { width: parent.width; height: parent.height; text: root.text; font-size: 17px; color: G.ink; horizontal-alignment: center; vertical-alignment: center; }
+    za := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
 export component SelMenu inherits Rectangle {

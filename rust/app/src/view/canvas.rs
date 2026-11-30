@@ -282,6 +282,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     let edges: Vec<CvEdge> = d.edges.iter().filter_map(|e| {
         let (a, b) = (d.node(e.from())?, d.node(e.to())?);
         let k = cv::edge_curve(e, a, b);
+        let (aside, bside) = cv::edge_sides(e, a, b);
         // провод — цветом источника (как в макете), свой цвет — главнее
         let col = hex_color(&cv::color_hex(e.color())).or_else(|| {
             let own = hex_color(&cv::color_hex(a.color()));
@@ -292,6 +293,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
         Some(CvEdge {
             id: ss(e.id()), ax: k.a.0 as f32, ay: k.a.1 as f32, c1x: k.c1.0 as f32, c1y: k.c1.1 as f32,
             c2x: k.c2.0 as f32, c2y: k.c2.1 as f32, bx: k.b.0 as f32, by: k.b.1 as f32,
+            aid: ss(e.from()), bid: ss(e.to()), aside: aside as i32, bside: bside as i32,
             amv: mv.iter().any(|s| s == e.from()), bmv: mv.iter().any(|s| s == e.to()),
             label: ss(e.label()), sel: c.edge == e.id(), arrow: e.arrow_to(),
             color: col.unwrap_or_default(), colored: col.is_some(),

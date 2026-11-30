@@ -1,13 +1,13 @@
-// Канвас «Знаний» по макету G_NotesCanvas: панель сверху, ноды-заметки с цветной шапкой, карточки, картинки,
+// Канвас «Знаний»: нижняя панель, ноды-заметки с цветной шапкой, карточки, картинки,
 // группы-рамки пунктиром, провода с подписями. Управление как в Obsidian: колесо — двигать (Shift — вбок),
 // Ctrl + колесо — масштаб у курсора, тянуть по пустому — рамка выделения, средняя кнопка или Space + тянуть — двигать,
 // двойной клик по пустому — карточка, по карточке — правка, по заметке — открыть. Камера живёт здесь, Rust получает
 // только итоги в единицах холста (экран = мир × k + o).
 import { G, Hues } from "theme.slint";
-import { Mono, Icon, Brackets, Socket, DashBox, Field, Sat, ScrollInput } from "kit.slint";
+import { Icon, Brackets, Socket, DashBox, Field, Sat, ScrollInput } from "kit.slint";
 import { S, CvNode, CvEdge, NoteRow } from "store.slint";
 import { MdLine } from "linknote.slint";
-import { ToolBtn, SelMenu, NotePick } from "canvasmenu.slint";
+import { ToolBtn, ZoomBtn, SelMenu, NotePick } from "canvasmenu.slint";
 
 // Камера открытого канваса — общая, чтобы «Знания» могли положить заметку из списка в нужную точку.
 export global CvCam {
@@ -41,6 +41,9 @@ export component CanvasView inherits Rectangle {
     property <float> rs-y;
     property <float> rs-w;
     property <float> rs-h;
+    property <bool> panning;
+    property <length> pan-x;
+    property <length> pan-y;
     property <bool> space;
     property <duration> last-down: -1s;
     property <bool> second;
@@ -65,19 +68,36 @@ export component CanvasView inherits Rectangle {
         if (b.length < 4) { return; }
         root.k = max(0.15, min(2, min((root.width / 1px - 160) / max(1, b[2] - b[0]), (root.height / 1px - 220) / max(1, b[3] - b[1]))));
         root.ox = root.width / 2 - (b[0] + b[2]) / 2 * root.k * 1px;
-        root.oy = root.height / 2 + 26px - (b[1] + b[3]) / 2 * root.k * 1px;
+        root.oy = root.height / 2 - (b[1] + b[3]) / 2 * root.k * 1px;
     }
     public function fit() {
         if (S.cv-bounds.length < 4) { return; }
         root.k = max(0.15, min(1, min((root.width / 1px - 120) / max(1, S.cv-bounds[2] - S.cv-bounds[0]), (root.height / 1px - 160) / max(1, S.cv-bounds[3] - S.cv-bounds[1]))));
         root.ox = root.width / 2 - (S.cv-bounds[0] + S.cv-bounds[2]) / 2 * root.k * 1px;
-        root.oy = root.height / 2 + 26px - (S.cv-bounds[1] + S.cv-bounds[3]) / 2 * root.k * 1px;
+        root.oy = root.height / 2 - (S.cv-bounds[1] + S.cv-bounds[3]) / 2 * root.k * 1px;
     }
     function zoom-at(f: float, at-x: length, at-y: length) {
         let nk = max(0.1, min(4, root.k * f));
         root.ox = at-x - (at-x - root.ox) * nk / root.k;
         root.oy = at-y - (at-y - root.oy) * nk / root.k;
         root.k = nk;
+    }
+    function pan-start(x: length, y: length) {
+        root.panning = true; root.mode = 1; root.pan-x = x; root.pan-y = y;
+    }
+    function pan-move(x: length, y: length) {
+        if (!root.panning) { return; }
+        root.ox += x - root.pan-x; root.oy += y - root.pan-y;
+        root.pan-x = x; root.pan-y = y;
+    }
+    function pan-stop() { root.panning = false; root.mode = 0; }
+    function edge-dx(id: string, side: int, original: float) -> float {
+        if (root.rs-id != id) { return 0; }
+        return (side == 1 ? root.rs-x + root.rs-w : side == 3 ? root.rs-x : root.rs-x + root.rs-w / 2) - original;
+    }
+    function edge-dy(id: string, side: int, original: float) -> float {
+        if (root.rs-id != id) { return 0; }
+        return (side == 2 ? root.rs-y + root.rs-h : side == 0 ? root.rs-y : root.rs-y + root.rs-h / 2) - original;
     }
     public function drop-at(path: string, ax: length, ay: length) {
         S.cv-add-file(path, root.wx(ax - root.absolute-position.x), root.wy(ay - root.absolute-position.y));
@@ -133,16 +153,18 @@ export component CanvasView inherits Rectangle {
             }
             if (e.kind == PointerEventKind.down) {
                 fs.focus();
+                if (e.button == PointerEventButton.middle) { root.pan-start(self.mouse-x, self.mouse-y); return; }
                 // второе нажатие двойного клика — не снимать выбор и не тянуть рамку
                 root.second = animation-tick() - root.last-down < 450ms;
                 root.last-down = animation-tick();
                 root.px0 = self.mouse-x; root.py0 = self.mouse-y;
                 root.mx = self.mouse-x; root.my = self.mouse-y;
-                root.what = e.button == PointerEventButton.middle || root.space ? 1 : 2;
+                root.what = root.space ? 1 : 2;
                 root.mode = 9;
                 root.alt = e.modifiers.shift || e.modifiers.control;
             }
             if (e.kind == PointerEventKind.up) {
+                if (root.panning) { root.pan-stop(); return; }
                 if (root.mode == 2) {
                     S.cv-box(root.wx(root.px0), root.wy(root.py0), root.wx(root.mx), root.wy(root.my), root.alt);
                 } else if (root.mode == 9 && root.what == 2 && !root.second) {
@@ -152,6 +174,7 @@ export component CanvasView inherits Rectangle {
             }
         }
         moved => {
+            if (root.panning) { root.pan-move(self.mouse-x, self.mouse-y); return; }
             if (root.mode == 1) {
                 root.ox += self.mouse-x - root.mx; root.oy += self.mouse-y - root.my;
             }
@@ -298,13 +321,17 @@ export component CanvasView inherits Rectangle {
             height: n.kind == "group" ? 34px * root.k : parent.height;
             mouse-cursor: root.mode == 3 ? MouseCursor.grabbing : MouseCursor.default;
             pointer-event(e) => {
+                if (e.kind == PointerEventKind.down && e.button == PointerEventButton.middle) {
+                    root.pan-start(self.absolute-position.x + self.mouse-x - root.absolute-position.x, self.absolute-position.y + self.mouse-y - root.absolute-position.y);
+                    return;
+                }
+                if (e.kind == PointerEventKind.up && root.panning) { root.pan-stop(); return; }
                 if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
                     if (!fs.has-focus) { fs.focus(); }
                     if (!n.sel || e.modifiers.shift || e.modifiers.control) { S.cv-click(n.id, e.modifiers.shift || e.modifiers.control); }
                     root.px0 = self.absolute-position.x + self.mouse-x; root.py0 = self.absolute-position.y + self.mouse-y;
                     root.ddx = 0; root.ddy = 0; root.mode = 9; root.what = 3; root.alt = e.modifiers.alt; root.ctl = e.modifiers.control;
                 }
-                if (e.kind == PointerEventKind.down && e.button == PointerEventButton.middle) { root.mode = 0; }
                 // правый клик — меню карточки (выбранную оставляем, иначе выбираем эту)
                 if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) {
                     if (!n.sel) { S.cv-click(n.id, false); }
@@ -318,6 +345,10 @@ export component CanvasView inherits Rectangle {
                 }
             }
             moved => {
+                if (root.panning) {
+                    root.pan-move(self.absolute-position.x + self.mouse-x - root.absolute-position.x, self.absolute-position.y + self.mouse-y - root.absolute-position.y);
+                    return;
+                }
                 if (self.pressed && (root.mode == 9 || root.mode == 3)) {
                     let cx = self.absolute-position.x + self.mouse-x;
                     let cy = self.absolute-position.y + self.mouse-y;
@@ -385,7 +416,12 @@ export component CanvasView inherits Rectangle {
                 sa := TouchArea {
                     mouse-cursor: MouseCursor.crosshair;
                     pointer-event(e) => {
-                        if (e.kind == PointerEventKind.down) {
+                        if (e.kind == PointerEventKind.down && e.button == PointerEventButton.middle) {
+                            root.pan-start(self.absolute-position.x + self.mouse-x - root.absolute-position.x, self.absolute-position.y + self.mouse-y - root.absolute-position.y);
+                            return;
+                        }
+                        if (e.kind == PointerEventKind.up && root.panning) { root.pan-stop(); return; }
+                        if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
                             root.wire-from = n.id; root.wire-side = s; root.mode = 4;
                             root.wx0 = self.absolute-position.x + 5px - root.absolute-position.x;
                             root.wy0 = self.absolute-position.y + 5px - root.absolute-position.y;
@@ -397,6 +433,10 @@ export component CanvasView inherits Rectangle {
                         }
                     }
                     moved => {
+                        if (root.panning) {
+                            root.pan-move(self.absolute-position.x + self.mouse-x - root.absolute-position.x, self.absolute-position.y + self.mouse-y - root.absolute-position.y);
+                            return;
+                        }
                         if (self.pressed) {
                             root.mx = self.absolute-position.x + self.mouse-x - root.absolute-position.x;
                             root.my = self.absolute-position.y + self.mouse-y - root.absolute-position.y;
@@ -419,13 +459,22 @@ export component CanvasView inherits Rectangle {
                 TouchArea {
                     mouse-cursor: corner ? (hx == hy ? MouseCursor.nwse-resize : MouseCursor.nesw-resize) : (hx == 0 ? MouseCursor.ns-resize : MouseCursor.ew-resize);
                     pointer-event(e) => {
-                        if (e.kind == PointerEventKind.down) {
+                        if (e.kind == PointerEventKind.down && e.button == PointerEventButton.middle) {
+                            root.pan-start(self.absolute-position.x + self.mouse-x - root.absolute-position.x, self.absolute-position.y + self.mouse-y - root.absolute-position.y);
+                            return;
+                        }
+                        if (e.kind == PointerEventKind.up && root.panning) { root.pan-stop(); return; }
+                        if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
                             root.rs-id = n.id; root.rs-x = n.x; root.rs-y = n.y; root.rs-w = n.w; root.rs-h = n.h;
                             root.px0 = self.absolute-position.x + self.mouse-x; root.py0 = self.absolute-position.y + self.mouse-y;
                         }
                         if (e.kind == PointerEventKind.up && root.rs-id == n.id) { S.cv-resize(n.id, root.rs-x, root.rs-y, root.rs-w, root.rs-h); root.rs-id = ""; }
                     }
                     moved => {
+                        if (root.panning) {
+                            root.pan-move(self.absolute-position.x + self.mouse-x - root.absolute-position.x, self.absolute-position.y + self.mouse-y - root.absolute-position.y);
+                            return;
+                        }
                         if (self.pressed) {
                             let dx = (self.absolute-position.x + self.mouse-x - root.px0) / 1px / root.k;
                             let dy = (self.absolute-position.y + self.mouse-y - root.py0) / 1px / root.k;
@@ -444,10 +493,10 @@ export component CanvasView inherits Rectangle {
     // провода (поверх нод не мешают кликам: Path без TouchArea)
     // выделенный провод — как в Obsidian: толще, светлее, с широким полупрозрачным ореолом своего цвета
     for e in S.cv-edges: Rectangle {
-        property <float> dax: e.amv && root.mode == 3 ? root.ddx : 0;
-        property <float> day: e.amv && root.mode == 3 ? root.ddy : 0;
-        property <float> dbx: e.bmv && root.mode == 3 ? root.ddx : 0;
-        property <float> dby: e.bmv && root.mode == 3 ? root.ddy : 0;
+        property <float> dax: e.amv && root.mode == 3 ? root.ddx : root.edge-dx(e.aid, e.aside, e.ax);
+        property <float> day: e.amv && root.mode == 3 ? root.ddy : root.edge-dy(e.aid, e.aside, e.ay);
+        property <float> dbx: e.bmv && root.mode == 3 ? root.ddx : root.edge-dx(e.bid, e.bside, e.bx);
+        property <float> dby: e.bmv && root.mode == 3 ? root.ddy : root.edge-dy(e.bid, e.bside, e.by);
         property <color> c: e.colored ? e.color : G.violet;
         if e.sel: Path {
             x: 0; y: 0; width: root.width; height: root.height;
@@ -475,10 +524,10 @@ export component CanvasView inherits Rectangle {
     }
     // стрелки и подписи проводов
     for e in S.cv-edges: Rectangle {
-        property <float> dax: e.amv && root.mode == 3 ? root.ddx : 0;
-        property <float> day: e.amv && root.mode == 3 ? root.ddy : 0;
-        property <float> dbx: e.bmv && root.mode == 3 ? root.ddx : 0;
-        property <float> dby: e.bmv && root.mode == 3 ? root.ddy : 0;
+        property <float> dax: e.amv && root.mode == 3 ? root.ddx : root.edge-dx(e.aid, e.aside, e.ax);
+        property <float> day: e.amv && root.mode == 3 ? root.ddy : root.edge-dy(e.aid, e.aside, e.ay);
+        property <float> dbx: e.bmv && root.mode == 3 ? root.ddx : root.edge-dx(e.bid, e.bside, e.bx);
+        property <float> dby: e.bmv && root.mode == 3 ? root.ddy : root.edge-dy(e.bid, e.bside, e.by);
         // середина кривой (t = 0.5)
         property <float> mx: (e.ax + dax + 3 * (e.c1x + dax) + 3 * (e.c2x + dbx) + e.bx + dbx) / 8;
         property <float> my: (e.ay + day + 3 * (e.c1y + day) + 3 * (e.c2y + dby) + e.by + dby) / 8;
@@ -501,7 +550,19 @@ export component CanvasView inherits Rectangle {
             width: lt.preferred-width + 12px; height: 18px;
             background: #191A1E; border-radius: 4px;
             lt := Text { text: e.label.to-uppercase(); font-family: G.mono; font-size: 9.5px; letter-spacing: 1.4px; color: e.sel ? G.ink : G.muted; horizontal-alignment: center; vertical-alignment: center; }
-            TouchArea { double-clicked => { S.cv-edit-start(e.id); } clicked => { S.cv-edge-pick(mx, my, 1); } }
+            TouchArea {
+                pointer-event(ev) => {
+                    if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.middle) {
+                        root.pan-start(self.absolute-position.x + self.mouse-x - root.absolute-position.x, self.absolute-position.y + self.mouse-y - root.absolute-position.y);
+                    }
+                    if (ev.kind == PointerEventKind.up && root.panning) { root.pan-stop(); }
+                }
+                moved => {
+                    if (root.panning) { root.pan-move(self.absolute-position.x + self.mouse-x - root.absolute-position.x, self.absolute-position.y + self.mouse-y - root.absolute-position.y); }
+                }
+                double-clicked => { S.cv-edit-start(e.id); }
+                clicked => { if (!root.panning) { S.cv-edge-pick(mx, my, 1); } }
+            }
         }
         if S.cv-edit == e.id: Rectangle {
             x: root.sx(mx) - 80px; y: root.sy(my) - 14px; width: 160px; height: 28px;
@@ -538,23 +599,6 @@ export component CanvasView inherits Rectangle {
         background: G.accent.with-alpha(0.06); border-width: 1px; border-color: G.accent-line;
     }
 
-    // Название холста и авто-раскладка остаются сверху.
-    bar := Rectangle {
-        x: 16px; y: 12px; width: parent.width - 32px; height: 48px;
-        border-radius: 8px; background: G.node; border-width: 1px; border-color: G.line;
-        TouchArea { }
-        HorizontalLayout {
-            padding-left: 12px; padding-right: 12px; spacing: 6px; alignment: start;
-            Text { text: @tr("ХОЛСТ"); font-family: G.mono; font-size: 10.5px; font-weight: 600; letter-spacing: 1.5px; color: G.ink; vertical-alignment: center; }
-            Mono { text: S.cv-crumb; font-size: 9.5px; letter-spacing: 1.3px; color: #8A8C96; vertical-alignment: center; overflow: elide; max-width: 260px; }
-        }
-        HorizontalLayout {
-            x: parent.width - self.preferred-width - 12px; width: self.preferred-width;
-            spacing: 14px; alignment: end;
-            if parent.width > 900px: Mono { text: @tr("ОТКРЫТЫЙ ФОРМАТ JSON CANVAS"); font-size: 9.5px; letter-spacing: 1.3px; color: #62646E; vertical-alignment: center; }
-            VerticalLayout { alignment: center; ToolBtn { text: @tr("Авто-раскладка"); accent: true; clicked => { S.cv-key("layout", 0, 0); } } }
-        }
-    }
     // поиск заметки для «＋ Заметка»
     if root.picking: NotePick {
         x: max(8px, (parent.width - self.width) / 2); y: parent.height - self.height - 64px;
@@ -566,29 +610,29 @@ export component CanvasView inherits Rectangle {
         property <length> top: root.sy(S.cv-sel-box[1]) - self.height - 12px;
         x: max(8px, min(parent.width - self.width - 8px, (root.sx(S.cv-sel-box[0]) + root.sx(S.cv-sel-box[2])) / 2 - self.width / 2));
         y: self.below ? min(parent.height - self.height - 60px, root.sy(S.cv-sel-box[3]) + 12px) : self.top;
-        below: self.top < bar.y + bar.height + 8px;
+        below: self.top < 8px;
         palette <=> root.palette;
         zoom => { root.zoom-to(S.cv-sel-box); }
     }
     // Нижняя панель из G_NotesCanvasKit: создание объектов и масштаб в одном месте.
     bottom := Rectangle {
-        width: min(parent.width - 32px, controls.preferred-width + 16px);
+        width: controls.preferred-width + 16px;
         x: (parent.width - self.width) / 2; y: parent.height - 52px; height: 36px;
         border-radius: 9px; background: G.node; border-width: 1px; border-color: G.line;
         TouchArea { }
         controls := HorizontalLayout {
-            x: 8px; y: 4px; spacing: 2px; alignment: center;
+            x: 8px; y: 4px; width: parent.width - 16px; spacing: 3px; alignment: center;
             ToolBtn { text: root.width < 720px ? "" : @tr("Карточка"); icon: "plus"; tip: @tr("Добавить карточку"); clicked => { S.cv-add("text", root.wx(root.width / 2), root.wy(root.height / 2)); } }
             ToolBtn { text: root.width < 720px ? "" : @tr("Заметка"); icon: "read"; tip: @tr("Добавить заметку"); clicked => { root.picking = !root.picking; } }
             ToolBtn { text: root.width < 720px ? "" : @tr("Картинка"); icon: "image"; tip: @tr("Добавить картинку"); clicked => { S.cv-add-image(root.wx(root.width / 2), root.wy(root.height / 2)); } }
             ToolBtn { text: root.width < 720px ? "" : @tr("Группа"); icon: "canvas"; tip: @tr("Добавить группу"); clicked => { S.cv-add("group", root.wx(root.width / 2), root.wy(root.height / 2)); } }
             Rectangle { width: 1px; height: 18px; background: G.line; }
-            ToolBtn { text: "−"; clicked => { root.zoom-at(1 / 1.2, root.width / 2, root.height / 2); } }
-            Mono { text: round(root.k * 100) + "%"; vertical-alignment: center; horizontal-alignment: center; width: 44px; }
-            ToolBtn { text: "+"; clicked => { root.zoom-at(1.2, root.width / 2, root.height / 2); } }
-            VerticalLayout { alignment: center; Rectangle { width: 28px; height: 28px; border-radius: 6px; background: fa.has-hover ? G.node-hover : transparent;
-                Icon { name: "expand"; width: 13px; x: 7.5px; y: 7.5px; c: G.muted; }
-                fa := TouchArea { mouse-cursor: pointer; clicked => { root.fit(); } } } }
+            ZoomBtn { text: "−"; clicked => { root.zoom-at(1 / 1.2, root.width / 2, root.height / 2); } }
+            Text { text: round(root.k * 100) + "%"; width: 56px; preferred-width: 56px; height: 28px; preferred-height: 28px; font-family: G.mono; font-size: 12px; color: G.ink; horizontal-alignment: center; vertical-alignment: center; }
+            ZoomBtn { text: "+"; clicked => { root.zoom-at(1.2, root.width / 2, root.height / 2); } }
+            ToolBtn { text: ""; icon: "expand"; tip: @tr("Показать весь холст"); clicked => { root.fit(); } }
+            Rectangle { width: 1px; height: 18px; background: G.line; }
+            ToolBtn { text: root.width < 840px ? "" : @tr("Авто"); icon: "sort"; tip: @tr("Авто-раскладка"); clicked => { S.cv-key("layout", 0, 0); } }
         }
     }
     // пустой канвас и подсказка (макет: карточка с пунктиром внизу справа)
