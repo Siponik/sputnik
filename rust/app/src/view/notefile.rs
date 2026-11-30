@@ -150,6 +150,12 @@ pub fn move_to(app: &mut App, u: &mut Ui, path: &str, dir: &str) -> Option<Strin
     for tab in u.note_tabs.iter_mut().filter(|tab| tab.as_str() == path) { *tab = new_path.clone(); }
     if u.note_path == path { u.note_path = new_path.clone(); }
     repath_open_state(u, path, &new_path);
+    let mut parent = String::new();
+    for part in dir.split('/').filter(|part| !part.is_empty()) {
+        if !parent.is_empty() { parent.push('/'); }
+        parent.push_str(part);
+        if !u.note_fold.contains(&parent) { u.note_fold.push(parent.clone()); }
+    }
     super::notes::pin_move(path, &new_path);
     u.cv = None;
     app.notes.rescan();
