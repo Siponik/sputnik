@@ -219,7 +219,7 @@ pub fn start(app: App) -> AppWindow {
         u.board = app.layer["settings"]["lastBoard"]["v"].as_str().unwrap_or("").to_string();
         u.note_sidebar_width = crate::data::store::read("note-layout.json")
             .and_then(|v| v["sidebar_width"].as_f64()).filter(|v| v.is_finite())
-            .unwrap_or(264.0).clamp(200.0, 520.0) as f32;
+            .unwrap_or(264.0).clamp(180.0, 640.0) as f32;
         // для проверки окна: SPUTNIK_TAB=2 SPUTNIK_BOARD=icons
         if let Ok(t) = std::env::var("SPUTNIK_TAB") {
             u.tab = t.parse().unwrap_or(0);

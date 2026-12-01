@@ -340,9 +340,9 @@ export component NotesPage inherits Rectangle {
     property <length> resize-width;
     property <length> resize-start;
     property <length> resize-pointer-x;
-    property <length> lw: zen ? 0px : max(200px, min(root.resize-width > 0px ? root.resize-width : S.note-sidebar-width * 1px, min(520px, root.width - 360px - (root.rw > 0px ? root.rw + 8px : 0px))));
+    property <length> lw: zen ? 0px : max(180px, min(root.resize-width > 0px ? root.resize-width : S.note-sidebar-width * 1px, min(640px, root.width - 380px - (root.rw > 0px ? root.rw + 8px : 0px))));
     property <length> rw: wide && !zen && !S.note-canvas ? 300px : 0px;
-    property <length> mx0: zen ? 8px : 8px + lw + 8px;
+    property <length> mx0: zen ? 8px : 8px + lw + 14px;
     property <length> mw: self.width - mx0 - 8px - (rw > 0 ? rw + 8px : 0px);
     property <string> q;
     in-out property <bool> zen;
@@ -424,8 +424,14 @@ export component NotesPage inherits Rectangle {
     }
 
     if !root.zen && !S.note-graph: Rectangle {
-        x: 8px + root.lw + 1px; y: 8px; width: 6px; height: parent.height - 16px;
-        background: ra.has-hover || root.resize-width > 0px ? G.accent.with-alpha(0.35) : transparent;
+        x: 8px + root.lw + 1px; y: 8px; width: 12px; height: parent.height - 16px;
+        border-radius: 6px;
+        background: ra.has-hover || root.resize-width > 0px ? G.accent.with-alpha(0.12) : transparent;
+        Rectangle {
+            x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+            width: 3px; height: 44px; border-radius: 2px;
+            background: ra.has-hover || root.resize-width > 0px ? G.accent : G.line-strong;
+        }
         ra := TouchArea {
             mouse-cursor: ew-resize;
             pointer-event(e) => {
@@ -445,6 +451,7 @@ export component NotesPage inherits Rectangle {
                 }
             }
         }
+        Tip { text: @tr("Потяните, чтобы изменить ширину списка заметок"); on: ra.has-hover; }
     }
 
     if S.note-graph: GraphPage {

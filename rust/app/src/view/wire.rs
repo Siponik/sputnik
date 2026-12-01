@@ -3,6 +3,13 @@ use super::dialogs::{cal_of, default_mins, dest_of, lead_mins, Create};
 use super::*;
 use sputnik_core::{create as cr, habits as hb, route, search, today as td, when};
 
+fn focus_navigation_keys() {
+    WIN.with(|w| if let Some(win) = w.borrow().as_ref().and_then(|w| w.upgrade()) {
+        let keys = win.global::<S>();
+        keys.set_focus_keys(keys.get_focus_keys().wrapping_add(1));
+    });
+}
+
 fn task_of(app: &App, list: &str, id: &str) -> Option<Value> {
     app.task(list, id).cloned()
 }
@@ -136,18 +143,21 @@ pub fn wire(w: &AppWindow) {
     let ww = w.as_weak();
     g.on_win_close(move || { if let Some(w) = ww.upgrade() { let _ = w.hide(); } let _ = slint::quit_event_loop(); });
     // 5 — настройки: не раздел, а окно поверх текущего раздела
-    g.on_go(|i| act(|app, u| {
-        if i == 5 {
-            u.set_open = true;
-            return;
-        }
-        u.set_open = false;
-        u.tab = i;
-        if i == 4 {
-            app.notes.rescan();
-        }
-    }));
-    g.on_set_close(|| act(|_, u| u.set_open = false));
+    g.on_go(|i| {
+        act(|app, u| {
+            if i == 5 {
+                u.set_open = true;
+                return;
+            }
+            u.set_open = false;
+            u.tab = i;
+            if i == 4 { app.notes.rescan(); }
+        });
+        // После клика по вкладке фокус может остаться в поле предыдущего раздела.
+        // Вернуть его общей области клавиш после перерисовки нового раздела.
+        if i != 5 { focus_navigation_keys(); }
+    });
+    g.on_set_close(|| { act(|_, u| u.set_open = false); focus_navigation_keys(); });
     g.on_tab_step(|cur, dir| {
         let mut out = cur as i64;
         crate::state::with(|app| {
@@ -1255,7 +1265,7 @@ pub fn wire(w: &AppWindow) {
     }));
     g.on_note_sort_set(|i| act(|_, u| u.note_sort = i));
     g.on_note_sidebar_set(|width| act(|app, u| {
-        u.note_sidebar_width = width.clamp(200.0, 520.0);
+        u.note_sidebar_width = width.clamp(180.0, 640.0);
         if let Err(e) = crate::data::store::write_json("note-layout.json", &json!({"sidebar_width": u.note_sidebar_width})) {
             app.say(t!("Ширина панели не сохранилась: {}", e));
         }
