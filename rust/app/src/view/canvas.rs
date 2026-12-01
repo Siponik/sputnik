@@ -136,6 +136,7 @@ thread_local! {
     static NODES: std::cell::RefCell<Option<std::rc::Rc<slint::VecModel<CvNode>>>> = const { std::cell::RefCell::new(None) };
     static EDGES: std::cell::RefCell<Option<std::rc::Rc<slint::VecModel<CvEdge>>>> = const { std::cell::RefCell::new(None) };
     static IMGS: std::cell::RefCell<std::collections::HashMap<String, (String, slint::Image)>> = Default::default();
+    static GIFS: std::cell::RefCell<std::collections::HashMap<String, (String, slint::ModelRc<slint::Image>)>> = Default::default();
 }
 
 fn image(app: &App, path: &str) -> slint::Image {
@@ -149,6 +150,33 @@ fn image(app: &App, path: &str) -> slint::Image {
         let im = slint::Image::load_from_path(&file).unwrap_or_default();
         if im.size().width > 0 { m.borrow_mut().insert(path.to_string(), (revision, im.clone())); }
         im
+    })
+}
+
+fn gif_frames(app: &App, path: &str) -> slint::ModelRc<slint::Image> {
+    use image::AnimationDecoder;
+    let Some(file) = file_of(app, path) else { return model(vec![]) };
+    let Ok(meta) = std::fs::metadata(&file) else { return model(vec![]) };
+    let revision = format!("{}:{:?}:{}", file.display(), meta.modified().ok(), meta.len());
+    GIFS.with(|cache| {
+        if let Some((_, frames)) = cache.borrow().get(path).filter(|(old, _)| old == &revision) { return frames.clone(); }
+        let mut images = Vec::new();
+        if let Ok(f) = std::fs::File::open(&file) {
+            if let Ok(decoder) = image::codecs::gif::GifDecoder::new(std::io::BufReader::new(f)) {
+                for frame in decoder.into_frames().take(48).flatten() {
+                    let rgba = frame.into_buffer();
+                    let scale = (320.0 / rgba.width().max(rgba.height()) as f32).min(1.0);
+                    let small = if scale < 1.0 {
+                        image::imageops::resize(&rgba, (rgba.width() as f32 * scale).max(1.0) as u32, (rgba.height() as f32 * scale).max(1.0) as u32, image::imageops::FilterType::Triangle)
+                    } else { rgba };
+                    let buf = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(small.as_raw(), small.width(), small.height());
+                    images.push(slint::Image::from_rgba8(buf));
+                }
+            }
+        }
+        let frames = model(images);
+        cache.borrow_mut().insert(path.to_string(), (revision, frames.clone()));
+        frames
     })
 }
 
@@ -178,15 +206,18 @@ pub fn render(app: &App, u: &Ui, g: &S) {
         EDGES.with(|c| *c.borrow_mut() = None);
         g.set_cv_nodes(model(vec![]));
         g.set_cv_edges(model(vec![]));
+        g.set_cv_has_gif(false);
         return;
     };
     let d = &c.doc;
+    g.set_cv_has_gif(d.nodes.iter().any(|n| n.kind() == "file" && n.file().to_ascii_lowercase().ends_with(".gif")));
     let mv = d.movable(&c.sel);
     let main = if c.sel.len() == 1 { c.sel[0].clone() } else { String::new() };
     let nodes: Vec<CvNode> = d.nodes.iter().map(|n| {
         let (mut kind, mut title, mut tag, mut rows, mut img, mut missing) = (n.kind().to_string(), n.title(), String::new(), vec![], slint::Image::default(), false);
         let mut page = false;
         let mut text = if n.is_group() { n.label() } else { n.text() }.to_string();
+        let mut sticker_body = String::new();
         let mut head = Color::from_rgb_u8(0x3D, 0x3E, 0x45);
         match n.kind() {
             "file" if is_image(n.file()) => {
@@ -214,6 +245,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
                         if let Some(h) = h1 {
                             title = h.trim_start_matches('#').trim().to_string();
                         }
+                        if n.visual_kind() == "note-sticker" { sticker_body = rest.trim_start().to_string(); }
                         rows = md_rows(rest.trim_start(), usize::MAX);
                         for row in &mut rows {
                             if row.kind == "img" {
@@ -268,6 +300,13 @@ pub fn render(app: &App, u: &Ui, g: &S) {
         if let Some(c) = col {
             head = c;
         }
+        if matches!(n.visual_kind(), "sticker" | "note-sticker" | "shape" | "stroke") {
+            kind = n.visual_kind().to_string();
+        }
+        let draw_path = n.points().map(|points| points.iter().filter_map(|p| {
+            let a = p.as_array()?;
+            Some((a.first()?.as_f64()?, a.get(1)?.as_f64()?))
+        }).enumerate().map(|(i, (x, y))| format!("{} {:.1} {:.1}", if i == 0 { "M" } else { "L" }, x, y)).collect::<Vec<_>>().join(" ")).unwrap_or_default();
         CvNode {
             id: ss(n.id()), kind: ss(kind), x: n.x() as f32, y: n.y() as f32, w: n.w() as f32, h: n.h() as f32,
             title: ss(title), tag: ss(tag), rows: model(rows), img, missing,
@@ -276,6 +315,12 @@ pub fn render(app: &App, u: &Ui, g: &S) {
             path: ss(if n.kind() == "link" { n.url() } else { n.file() }),
             page,
             fill,
+            shape: ss(n.shape()), draw_path: ss(draw_path),
+            draw_w: n.0.get("sputnikInkWidth").and_then(|v| v.as_f64()).unwrap_or(n.w()) as f32,
+            draw_h: n.0.get("sputnikInkHeight").and_then(|v| v.as_f64()).unwrap_or(n.h()) as f32,
+            stroke_width: n.0.get("sputnikStrokeWidth").and_then(|v| v.as_f64()).unwrap_or(3.0) as f32,
+            gif_frames: if n.kind() == "file" && n.file().to_ascii_lowercase().ends_with(".gif") { gif_frames(app, n.file()) } else { model(vec![]) },
+            sticker_body: ss(sticker_body),
         }
     }).collect();
     keep(&NODES, nodes, |m| g.set_cv_nodes(m));
@@ -320,7 +365,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
         },
         None if !c.sel.is_empty() => {
             let kind = match c.sel.as_slice() {
-                [one] => d.node(one).map(|n| if n.kind() == "file" && is_image(n.file()) { "image".to_string() } else { n.kind().to_string() }).unwrap_or_default(),
+                [one] => d.node(one).map(|n| if n.kind() == "file" && is_image(n.file()) { "image".to_string() } else { n.visual_kind().to_string() }).unwrap_or_default(),
                 _ => "many".to_string(),
             };
             (d.bounds_of(Some(&c.sel)), kind)
@@ -446,7 +491,7 @@ pub fn wire(g: &S) {
             if c.edit == id { c.edit.clear(); }
         });
         // пустая новая карточка — не нужна
-        let empty = u.cv.as_ref().is_some_and(|c| c.doc.node(&id).is_some_and(|n| n.kind() == "text" && n.text().trim().is_empty()));
+        let empty = u.cv.as_ref().is_some_and(|c| c.doc.node(&id).is_some_and(|n| n.visual_kind() == "text" && n.text().trim().is_empty()));
         if empty {
             change(app, u, |c| c.doc.remove(std::slice::from_ref(&id)));
         }
@@ -501,7 +546,38 @@ pub fn wire(g: &S) {
             c.sel = vec![id];
         });
     }));
+    g.on_cv_add_note_sticker(|p, x, y| with_cv(move |app, u| {
+        let p = p.to_string();
+        change(app, u, |c| {
+            let id = c.doc.add("file", x as f64 - 112.0, y as f64 - 95.0, 224.0, 190.0, &p);
+            if let Some(n) = c.doc.node_mut(&id) { n.set_str("sputnikKind", "note-sticker"); n.set_str("color", "3"); }
+            c.sel = vec![id]; c.edit.clear();
+        });
+    }));
     g.on_cv_add_image(|x, y| with_cv(move |app, u| super::cvmenu::add_image(app, u, x as f64, y as f64)));
+    g.on_cv_add_gif(|x, y| with_cv(move |app, u| super::cvmenu::add_media(app, u, x as f64, y as f64, true)));
+    g.on_cv_stroke(|points, color, width| with_cv(move |app, u| {
+        let pts: Vec<(f64, f64)> = points.split(';').filter_map(|p| {
+            let (x, y) = p.split_once(',')?;
+            Some((x.parse::<f64>().ok()?, y.parse::<f64>().ok()?))
+        }).filter(|(x, y)| x.is_finite() && y.is_finite()).take(2000).collect();
+        if pts.len() < 2 { return; }
+        let (x0, x1) = pts.iter().map(|p| p.0).fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), x| (a.min(x), b.max(x)));
+        let (y0, y1) = pts.iter().map(|p| p.1).fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), y| (a.min(y), b.max(y)));
+        change(app, u, |c| {
+            let x = x0 - 8.0; let y = y0 - 8.0;
+            let w = (x1 - x0 + 16.0).max(40.0); let h = (y1 - y0 + 16.0).max(30.0);
+            let id = c.doc.add("text", x, y, w, h, "✎");
+            if let Some(n) = c.doc.node_mut(&id) {
+                n.set_str("sputnikKind", "stroke"); n.set_str("color", &color);
+                n.0.insert("sputnikPoints".into(), serde_json::json!(pts.iter().map(|(px, py)| [px - x, py - y]).collect::<Vec<_>>()));
+                n.0.insert("sputnikInkWidth".into(), serde_json::json!(w));
+                n.0.insert("sputnikInkHeight".into(), serde_json::json!(h));
+                n.0.insert("sputnikStrokeWidth".into(), serde_json::json!(width.clamp(1.0, 16.0)));
+            }
+            c.sel = vec![id]; c.edit.clear();
+        });
+    }));
     g.on_cv_new(|| act(|app, u| new_canvas(app, u, "")));
     g.on_cv_key(|k, x, y| with_cv(move |app, u| key(app, u, &k, x as f64, y as f64)));
 }

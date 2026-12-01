@@ -58,6 +58,13 @@ impl Node {
     pub fn kind(&self) -> &str {
         self.0.get("type").and_then(Value::as_str).unwrap_or("text")
     }
+    /// Расширения Спутника остаются обычными узлами JSON Canvas для других редакторов.
+    pub fn visual_kind(&self) -> &str {
+        let own = st(&self.0, "sputnikKind");
+        if own.is_empty() { self.kind() } else { own }
+    }
+    pub fn shape(&self) -> &str { st(&self.0, "sputnikShape") }
+    pub fn points(&self) -> Option<&Vec<Value>> { self.0.get("sputnikPoints")?.as_array() }
     pub fn x(&self) -> f64 {
         num(&self.0, "x", 0.0)
     }

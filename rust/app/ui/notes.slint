@@ -37,6 +37,7 @@ export component LiveLine inherits Rectangle {
     property <int> arrow-from;
     property <int> hint-i;
     property <bool> hints: editing && ed.has-focus && S.link-found.length > 0;
+    property <bool> splitting;
     Timer {
         interval: 1ms;
         running: root.arrow != 0;
@@ -136,7 +137,7 @@ export component LiveLine inherits Rectangle {
                 if (e.text == Key.UpArrow) { root.hint-i = max(root.hint-i - 1, 0); return accept; }
                 if (e.text == Key.Escape) { S.note-link-q("", 0); return accept; }
             }
-            if (e.text == Key.Return && !e.modifiers.shift) { root.split(ed.text, ed.cursor-position-byte-offset); return accept; }
+            if (e.text == Key.Return && !e.modifiers.shift) { root.splitting = true; root.split(ed.text, ed.cursor-position-byte-offset); return accept; }
             // в длинном абзаце стрелки ходят по его строкам; на краю — на соседнюю строку заметки, в ту же колонку
             // (поле двигает курсор само; не сдвинулся — значит, край абзаца)
             if ((e.text == Key.UpArrow || e.text == Key.DownArrow) && !e.modifiers.shift) {
@@ -164,7 +165,10 @@ export component LiveLine inherits Rectangle {
             color: G.ink;
             selection-background-color: G.accent.with-alpha(0.4);
             selection-foreground-color: #FFFFFF;
-            changed has-focus => { if (!self.has-focus && root.editing) { root.leave(self.text); } }
+            changed has-focus => {
+                if (!self.has-focus && root.editing && !root.splitting) { root.leave(self.text); }
+                if (!self.has-focus) { root.splitting = false; }
+            }
             edited => { root.hint-i = 0; S.note-link-q(self.text, self.cursor-position-byte-offset); root.typed(self.text); }
             cursor-position-changed => { if (root.editing) { S.note-peek-at(self.text, self.cursor-position-byte-offset); } }
         }

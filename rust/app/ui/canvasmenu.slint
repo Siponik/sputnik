@@ -48,10 +48,10 @@ export component SelMenu inherits Rectangle {
         IconBtn { icon: "accent"; tip: @tr("Цвет"); on: root.palette; clicked => { root.palette = !root.palette; } }
         IconBtn { icon: "focus"; tip: @tr("Приблизить к выделенному"); clicked => { root.zoom(); } }
         if S.cv-sel-kind == "edge": IconBtn { icon: "next"; tip: @tr("Стрелка"); clicked => { S.cv-key("arrow", 0, 0); } }
-        if S.cv-sel-kind == "edge" || S.cv-sel-kind == "text" || S.cv-sel-kind == "group" || S.cv-sel-kind == "file": IconBtn {
+        if S.cv-sel-kind == "edge" || S.cv-sel-kind == "text" || S.cv-sel-kind == "shape" || S.cv-sel-kind == "group" || S.cv-sel-kind == "file" || S.cv-sel-kind == "sticker" || S.cv-sel-kind == "note-sticker": IconBtn {
             icon: "edit"; tip: @tr("Править"); clicked => { root.palette = false; S.cv-key("edit", 0, 0); }
         }
-        if S.cv-sel-kind == "file" || S.cv-sel-kind == "link" || S.cv-sel-kind == "image": IconBtn { icon: "open"; tip: @tr("Открыть"); clicked => { S.cv-key("open", 0, 0); } }
+        if S.cv-sel-kind == "file" || S.cv-sel-kind == "note-sticker" || S.cv-sel-kind == "link" || S.cv-sel-kind == "image": IconBtn { icon: "open"; tip: @tr("Открыть"); clicked => { S.cv-key("open", 0, 0); } }
         if S.cv-sel-kind != "edge": IconBtn { icon: "canvas"; tip: @tr("В группу"); clicked => { S.cv-key("group", 0, 0); } }
         if S.cv-sel-kind != "edge": IconBtn { icon: "copy"; tip: @tr("Дублировать"); clicked => { S.cv-key("dup", 0, 0); } }
     }

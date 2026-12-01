@@ -78,21 +78,33 @@ pub fn pick(app: &mut App, u: &mut Ui, m: &menu::Menu, id: &str) {
 pub fn add(app: &mut App, u: &mut Ui, kind: &str, x: f64, y: f64) {
     let kind = kind.to_string();
     super::canvas::change(app, u, |c| {
-        let (w, h) = if kind == "group" { (500.0, 340.0) } else { (260.0, 120.0) };
-        let label = if kind == "group" { "Группа" } else { "" };
+        let (w, h) = if kind == "group" { (500.0, 340.0) } else if kind == "sticker" { (224.0, 190.0) } else if kind.starts_with("shape:") { (220.0, 160.0) } else { (260.0, 120.0) };
+        let label = if kind == "group" { "Группа" } else if kind == "sticker" { "Новый стикер" } else { "" };
         let made = if kind == "group" && !c.sel.is_empty() {
             c.doc.group_around(&c.sel.clone(), label).unwrap_or_default()
         } else {
-            c.doc.add(&kind, x - w / 2.0, y - h / 2.0, w, h, label)
+            c.doc.add(if kind == "group" { "group" } else { "text" }, x - w / 2.0, y - h / 2.0, w, h, label)
         };
+        if let Some(n) = c.doc.node_mut(&made) {
+            if kind == "sticker" {
+                n.set_str("sputnikKind", "sticker"); n.set_str("color", "3");
+            } else if let Some(shape) = kind.strip_prefix("shape:") {
+                n.set_str("sputnikKind", "shape"); n.set_str("sputnikShape", shape); n.set_str("color", "5");
+            }
+        }
         c.sel = vec![made.clone()];
-        c.edit = made;
+        if kind.starts_with("shape:") { c.edit.clear(); } else { c.edit = made; }
     });
 }
 
 /// Картинка с компьютера в точку (x, y): из папки заметок — ссылкой, иначе копией в «Вложения/».
 pub fn add_image(app: &mut App, u: &mut Ui, x: f64, y: f64) {
-    let Some(src) = rfd::FileDialog::new().set_title(t!("Картинка на канвас")).add_filter(t!("Картинки"), &["png", "jpg", "jpeg", "webp", "gif"]).pick_file() else { return };
+    add_media(app, u, x, y, false);
+}
+
+pub fn add_media(app: &mut App, u: &mut Ui, x: f64, y: f64, gif_only: bool) {
+    let picker = rfd::FileDialog::new().set_title(if gif_only { t!("GIF на канвас") } else { t!("Картинка на канвас") });
+    let Some(src) = (if gif_only { picker.add_filter(t!("GIF"), &["gif"]) } else { picker.add_filter(t!("Картинки"), &["png", "jpg", "jpeg", "webp", "gif"]) }).pick_file() else { return };
     let Some(root) = app.notes.root.clone() else { return };
     let name = src.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "картинка.png".into());
     // уже в папке заметок — ссылаемся как есть; иначе копия в «Вложения/»
