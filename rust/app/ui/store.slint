@@ -49,6 +49,7 @@ export struct TModel { rows: int, cols: int, head: bool, cells: [MdRow], w: [flo
 export struct CvNode { id: string, kind: string, x: float, y: float, w: float, h: float, title: string, tag: string,
     rows: [MdRow], img: image, missing: bool, head: color, colored: bool, text: string, sel: bool, mv: bool, main: bool, path: string, page: bool, fill: color,
     shape: string, draw-path: string, draw-w: float, draw-h: float, stroke-width: float, gif-frames: [image], sticker-body: string }
+export struct CvGif { title: string, url: string, preview: image }
 export struct CvEdge { id: string, ax: float, ay: float, c1x: float, c1y: float, c2x: float, c2y: float, bx: float, by: float,
     aid: string, bid: string, aside: int, bside: int,
     amv: bool, bmv: bool, label: string, sel: bool, arrow: bool, color: color, colored: bool }
@@ -739,6 +740,8 @@ export global S {
     // канвас (.canvas): координаты — в единицах холста
     in property <bool> note-canvas;          // открыта вкладка-канвас
     in property <bool> cv-has-gif;
+    in property <[CvGif]> cv-gif-results;
+    in property <string> cv-gif-status;
     in property <[CvNode]> cv-nodes;
     in property <[CvEdge]> cv-edges;
     in property <[float]> cv-bounds;         // x0, y0, x1, y1 всех нод
@@ -765,7 +768,8 @@ export global S {
     callback cv-add-file(string, float, float);
     callback cv-add-note-sticker(string, float, float);
     callback cv-add-image(float, float);
-    callback cv-add-gif(float, float);
+    callback cv-gif-search(string);
+    callback cv-gif-insert(string, float, float);
     callback cv-stroke(string, string, float); // точки x,y; в координатах холста, цвет, толщина
     callback cv-new();
     callback cv-key(string, float, float);   // undo redo all esc copy cut paste dup group delete layout color:N open edit arrow

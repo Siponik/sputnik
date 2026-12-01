@@ -555,7 +555,7 @@ pub fn wire(g: &S) {
         });
     }));
     g.on_cv_add_image(|x, y| with_cv(move |app, u| super::cvmenu::add_image(app, u, x as f64, y as f64)));
-    g.on_cv_add_gif(|x, y| with_cv(move |app, u| super::cvmenu::add_media(app, u, x as f64, y as f64, true)));
+    super::cvgif::wire(g);
     g.on_cv_stroke(|points, color, width| with_cv(move |app, u| {
         let pts: Vec<(f64, f64)> = points.split(';').filter_map(|p| {
             let (x, y) = p.split_once(',')?;
