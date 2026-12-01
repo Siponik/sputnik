@@ -1,4 +1,4 @@
-//! Поиск GIF в Wikimedia Commons и сохранение выбранной анимации как вложения холста.
+//! Поиск GIF в каталоге GIPHY и сохранение выбранной анимации как вложения холста.
 use super::*;
 use crate::CvGif;
 use slint::Image;
@@ -15,19 +15,47 @@ fn small_image(bytes: &[u8]) -> Image {
     Image::from_rgba8(pixels)
 }
 
+fn attribute(tag: &str, name: &str) -> Option<String> {
+    let marker = format!(" {name}=\"");
+    let tail = tag.split_once(&marker)?.1;
+    Some(tail.split_once('"')?.0.replace("&amp;", "&"))
+}
+
+fn giphy_image_url(url: &str) -> bool {
+    let Ok(url) = url::Url::parse(url) else { return false };
+    let Some(host) = url.host_str() else { return false };
+    let media = host.strip_suffix(".giphy.com").unwrap_or("");
+    (media == "media" || media.strip_prefix("media").is_some_and(|n| n.len() == 1 && n.as_bytes()[0].is_ascii_digit()))
+        && url.path().starts_with("/media/") && url.path().ends_with(".gif")
+}
+
+fn parse_giphy_page(html: &str) -> Vec<(String, String, String)> {
+    let mut found = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    let mut remaining = html;
+    while let Some((_, tail)) = remaining.split_once("<img ") {
+        let Some((tag, next)) = tail.split_once('>') else { break };
+        remaining = next;
+        let Some(url) = attribute(tag, "src") else { continue };
+        if !giphy_image_url(&url) || !seen.insert(url.clone()) { continue }
+        let title = attribute(tag, "alt").filter(|s| !s.is_empty()).unwrap_or_else(|| "GIF".into());
+        let preview = url.rsplit_once('/').map(|(base, _)| format!("{base}/200.webp")).unwrap_or_default();
+        found.push((title, url, preview));
+        if found.len() == 12 { break }
+    }
+    found
+}
+
 fn search(query: &str) -> Result<Vec<(String, String, Vec<u8>)>, String> {
-    let q = if query.trim().is_empty() { "animation" } else { query.trim() };
-    let encoded: String = url::form_urlencoded::byte_serialize(format!("{q} intitle:gif").as_bytes()).collect();
-    let url = format!("https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch={encoded}&gsrnamespace=6&gsrlimit=8&prop=imageinfo&iiprop=url%7Cmime&iiurlwidth=180&format=json");
-    let response: serde_json::Value = agent().get(&url).call().map_err(|e| e.to_string())?.into_json().map_err(|e| e.to_string())?;
-    let mut entries: Vec<_> = response["query"]["pages"].as_object().into_iter().flat_map(|m| m.values()).filter_map(|p| {
-        let info = p["imageinfo"].as_array()?.first()?;
-        if info["mime"].as_str()? != "image/gif" { return None }
-        Some((p["index"].as_i64().unwrap_or(99), p["title"].as_str()?.trim_start_matches("File:").trim_end_matches(".gif").to_string(), info["url"].as_str()?.to_string(), info["thumburl"].as_str().unwrap_or_default().to_string()))
-    }).collect();
-    entries.sort_by_key(|e| e.0);
+    let q = if query.trim().is_empty() { "reaction" } else { query.trim() };
+    let encoded: String = url::form_urlencoded::byte_serialize(q.as_bytes()).collect();
+    let url = format!("https://giphy.com/search/{encoded}");
+    let html = agent().get(&url).call().map_err(|e| e.to_string())?.into_reader()
+        .take(3_000_000).bytes().collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())?;
+    let html = String::from_utf8(html).map_err(|e| e.to_string())?;
+    let entries = parse_giphy_page(&html);
     let client = ureq::AgentBuilder::new().user_agent("Sputnik/0.1 (https://github.com/Siponik/sputnik; GIF search)").timeout(std::time::Duration::from_secs(5)).build();
-    Ok(entries.into_iter().map(|(_, title, url, thumb)| {
+    Ok(entries.into_iter().map(|(title, url, thumb)| {
         let preview = client.get(&thumb).call().ok().and_then(|r| r.into_reader().take(2_000_000).bytes().collect::<Result<Vec<_>, _>>().ok()).unwrap_or_default();
         (title, url, preview)
     }).collect())
@@ -48,7 +76,7 @@ pub fn wire(g: &S) {
                     let g = win.global::<S>();
                     match result {
                         Ok(rows) => {
-                            g.set_cv_gif_status(ss(if rows.is_empty() { "GIF не найдены" } else { "Wikimedia Commons" }));
+                            g.set_cv_gif_status(ss(if rows.is_empty() { "GIF не найдены" } else { "GIPHY" }));
                             g.set_cv_gif_results(model(rows.into_iter().map(|(title, url, bytes)| CvGif { title: ss(title), url: ss(url), preview: small_image(&bytes) }).collect()));
                         }
                         Err(_) => g.set_cv_gif_status(ss("Не удалось загрузить GIF. Проверьте соединение.")),
@@ -59,7 +87,7 @@ pub fn wire(g: &S) {
     });
     g.on_cv_gif_insert(|url, x, y| {
         let url = url.to_string();
-        if !url.starts_with("https://upload.wikimedia.org/") { return }
+        if !giphy_image_url(&url) { return }
         let root = crate::state::with(|app| app.notes.root.clone()).flatten();
         let Some(root) = root else { return };
         std::thread::spawn(move || {
