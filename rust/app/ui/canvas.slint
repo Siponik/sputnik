@@ -40,10 +40,6 @@ export component CanvasView inherits Rectangle {
     in-out property <float> k <=> CvCam.k;
     in-out property <length> ox <=> CvCam.ox;
     in-out property <length> oy <=> CvCam.oy;
-    // Уменьшение камеры не должно превращать текст в шрифт 8–9 px.
-    // Геометрия ноды продолжает масштабироваться, а глифы рисуются читаемого размера.
-    property <length> body-fs: max(12.5px, 13px * root.k);
-    property <length> head-fs: max(11.5px, 10.5px * root.k);
     // перетаскивание: 0 — нет, 1 — двигать холст, 2 — рамка, 3 — ноды, 4 — провод, 5 — размер, 9 — нажато, ещё не тянули
     property <int> mode;
     property <int> what;           // что начнётся, когда потянут: 1 / 2 / 3
@@ -230,6 +226,95 @@ export component CanvasView inherits Rectangle {
         }
     }
 
+    // Провода всегда позади нод.
+    // выделенный провод — как в Obsidian: толще, светлее, с широким полупрозрачным ореолом своего цвета
+    for e in S.cv-edges: Rectangle {
+        property <float> dax: e.amv && root.mode == 3 ? root.ddx : root.edge-dx(e.aid, e.aside, e.ax);
+        property <float> day: e.amv && root.mode == 3 ? root.ddy : root.edge-dy(e.aid, e.aside, e.ay);
+        property <float> dbx: e.bmv && root.mode == 3 ? root.ddx : root.edge-dx(e.bid, e.bside, e.bx);
+        property <float> dby: e.bmv && root.mode == 3 ? root.ddy : root.edge-dy(e.bid, e.bside, e.by);
+        property <color> c: e.colored ? e.color : G.violet;
+        if e.sel: Path {
+            x: 0; y: 0; width: root.width; height: root.height;
+            viewbox-width: root.width / 1px; viewbox-height: root.height / 1px;
+            stroke: parent.c.with-alpha(0.16); stroke-width: max(10px, 16px * min(1, root.k)); stroke-line-cap: round;
+            MoveTo { x: root.sx(e.ax + dax) / 1px; y: root.sy(e.ay + day) / 1px; }
+            CubicTo {
+                control-1-x: root.sx(e.c1x + dax) / 1px; control-1-y: root.sy(e.c1y + day) / 1px;
+                control-2-x: root.sx(e.c2x + dbx) / 1px; control-2-y: root.sy(e.c2y + dby) / 1px;
+                x: root.sx(e.bx + dbx) / 1px; y: root.sy(e.by + dby) / 1px;
+            }
+        }
+        Path {
+            x: 0; y: 0; width: root.width; height: root.height;
+            viewbox-width: root.width / 1px; viewbox-height: root.height / 1px;
+            stroke: e.sel ? parent.c.mix(#ffffff, 0.55) : parent.c;
+            stroke-width: e.sel ? 3.5px : (root.k < 0.35 ? 1px : 1.5px); stroke-line-cap: round;
+            MoveTo { x: root.sx(e.ax + dax) / 1px; y: root.sy(e.ay + day) / 1px; }
+            CubicTo {
+                control-1-x: root.sx(e.c1x + dax) / 1px; control-1-y: root.sy(e.c1y + day) / 1px;
+                control-2-x: root.sx(e.c2x + dbx) / 1px; control-2-y: root.sy(e.c2y + dby) / 1px;
+                x: root.sx(e.bx + dbx) / 1px; y: root.sy(e.by + dby) / 1px;
+            }
+        }
+    }
+    // Наконечники и подписи соединений остаются под нодами.
+    for e in S.cv-edges: Rectangle {
+        property <float> dax: e.amv && root.mode == 3 ? root.ddx : root.edge-dx(e.aid, e.aside, e.ax);
+        property <float> day: e.amv && root.mode == 3 ? root.ddy : root.edge-dy(e.aid, e.aside, e.ay);
+        property <float> dbx: e.bmv && root.mode == 3 ? root.ddx : root.edge-dx(e.bid, e.bside, e.bx);
+        property <float> dby: e.bmv && root.mode == 3 ? root.ddy : root.edge-dy(e.bid, e.bside, e.by);
+        // середина кривой (t = 0.5)
+        property <float> mx: (e.ax + dax + 3 * (e.c1x + dax) + 3 * (e.c2x + dbx) + e.bx + dbx) / 8;
+        property <float> my: (e.ay + day + 3 * (e.c1y + day) + 3 * (e.c2y + dby) + e.by + dby) / 8;
+        property <float> ux: (e.bx - e.c2x) / max(0.001, sqrt((e.bx - e.c2x) * (e.bx - e.c2x) + (e.by - e.c2y) * (e.by - e.c2y)));
+        property <float> uy: (e.by - e.c2y) / max(0.001, sqrt((e.bx - e.c2x) * (e.bx - e.c2x) + (e.by - e.c2y) * (e.by - e.c2y)));
+        property <float> tx: root.sx(e.bx + dbx) / 1px;
+        property <float> ty: root.sy(e.by + dby) / 1px;
+        if e.arrow: Path {
+            x: 0; y: 0; width: root.width; height: root.height;
+            viewbox-width: root.width / 1px; viewbox-height: root.height / 1px;
+            fill: e.sel ? (e.colored ? e.color : G.violet).mix(#ffffff, 0.55) : (e.colored ? e.color : G.violet);
+            property <float> al: e.sel ? 12 : 9;
+            MoveTo { x: tx; y: ty; }
+            LineTo { x: tx - ux * al - uy * al / 2; y: ty - uy * al + ux * al / 2; }
+            LineTo { x: tx - ux * al + uy * al / 2; y: ty - uy * al - ux * al / 2; }
+            Close { }
+        }
+        if e.label != "" && S.cv-edit != e.id && root.k >= 0.2: Rectangle {
+            x: root.sx(mx) - self.width / 2; y: root.sy(my) - self.height / 2;
+            width: lt.preferred-width + 12px; height: 18px;
+            background: #191A1E; border-radius: 4px;
+            lt := Text { text: e.label.to-uppercase(); font-family: G.mono; font-size: 9.5px; letter-spacing: 1.4px; color: e.sel ? G.ink : G.muted; horizontal-alignment: center; vertical-alignment: center; }
+            TouchArea {
+                pointer-event(ev) => {
+                    if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.middle) {
+                        root.pan-start(self.absolute-position.x + self.mouse-x - root.absolute-position.x, self.absolute-position.y + self.mouse-y - root.absolute-position.y);
+                    }
+                    if (ev.kind == PointerEventKind.up && root.panning) { root.pan-stop(); }
+                }
+                moved => {
+                    if (root.panning) { root.pan-move(self.absolute-position.x + self.mouse-x - root.absolute-position.x, self.absolute-position.y + self.mouse-y - root.absolute-position.y); }
+                }
+                double-clicked => { S.cv-edit-start(e.id); }
+                clicked => { if (!root.panning) { S.cv-edge-pick(mx, my, 1); } }
+            }
+        }
+        if S.cv-edit == e.id: Rectangle {
+            x: root.sx(mx) - 80px; y: root.sy(my) - 14px; width: 160px; height: 28px;
+            background: G.bg; border-radius: 6px; border-width: 1px; border-color: G.accent-line;
+            le := TextInput {
+                x: 8px; width: parent.width - 16px; height: parent.height;
+                text: e.label; font-size: 12px; color: G.ink; vertical-alignment: center;
+                selection-background-color: G.accent.with-alpha(0.4); selection-foreground-color: #FFFFFF;
+                init => { self.focus(); self.select-all(); }
+                accepted => { S.cv-text(e.id, self.text); fs.focus(); }
+                key-pressed(k) => { if (k.text == Key.Escape) { S.cv-text(e.id, self.text); fs.focus(); return accept; } reject }
+                changed has-focus => { if (!self.has-focus && S.cv-edit == e.id) { S.cv-text(e.id, self.text); } }
+            }
+        }
+    }
+
     // группы и ноды (группы первыми — под остальными)
     for n in S.cv-nodes: nd := Rectangle {
         property <bool> moving: n.mv && root.mode == 3;
@@ -241,7 +326,7 @@ export component CanvasView inherits Rectangle {
         changed editing => { if (self.editing) { self.sticker-draft = n.text; } }
         property <bool> far: root.k < 0.35 && !editing;
         property <bool> editing: S.cv-edit == n.id;
-        property <length> hh: max(24px, 30px * root.k);
+        property <length> hh: 30px * root.k;
         property <length> pscroll;     // прокрутка снимка страницы
         x: root.sx((root.rs-id == n.id ? root.rs-x : n.x) + (moving ? root.ddx : 0));
         y: root.sy((root.rs-id == n.id ? root.rs-y : n.y) + (moving ? root.ddy : 0));
@@ -266,7 +351,7 @@ export component CanvasView inherits Rectangle {
         if n.kind == "group" && !editing: Text {
             x: 14px; y: 12px; width: parent.width - 28px;
             text: n.text;
-            font-family: G.mono; font-size: root.head-fs; letter-spacing: 1.6px; font-weight: 600;
+            font-family: G.mono; font-size: 10.5px * root.k; letter-spacing: 1.6px; font-weight: 600;
             color: n.colored ? n.head.brighter(0.6) : G.violet;
             overflow: elide;
         }
@@ -338,8 +423,8 @@ export component CanvasView inherits Rectangle {
         if n.kind != "group" && n.kind != "shape" && n.kind != "stroke" && n.kind != "sticker" && n.kind != "note-sticker": Rectangle {
             // издалека рамку и углы рисует сама плашка — иначе две рамки с разным скруглением
             border-radius: far ? 6px : (n.main ? 12px : 8px) * max(0.75, min(1, root.k));
-            background: far ? transparent : G.node;
-            border-width: far ? 0 : 1px;
+            background: far || n.kind == "image" ? transparent : G.node;
+            border-width: far || (n.kind == "image" && !n.sel) ? 0 : 1px;
             border-color: n.sel ? nd.hue : (n.kind == "text" ? (n.colored ? n.head : G.gold.with-alpha(0.55)) : G.line);
             drop-shadow-blur: n.sel ? 18px : 0;
             drop-shadow-color: #0008;
@@ -352,8 +437,8 @@ export component CanvasView inherits Rectangle {
                 border-width: n.sel ? 1.5px : 1px; border-color: n.sel ? G.accent : nd.hue.with-alpha(0.5);
                 // картинка — превью, а не имя файла
                 if n.kind == "image" || (n.kind == "link" && n.page): Image {
-                    x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px;
-                    source: n.gif-frames.length > 0 ? n.gif-frames[mod(root.gif-tick, n.gif-frames.length)] : n.img; image-fit: cover; vertical-alignment: top;
+                    x: 0; y: 0; width: parent.width; height: parent.height;
+                    source: n.gif-frames.length > 0 ? n.gif-frames[mod(root.gif-tick, n.gif-frames.length)] : n.img; image-fit: n.kind == "image" ? fill : cover; vertical-alignment: top;
                 }
                 // мелкая плашка (меньше 44×26 на экране) — только заливка
                 if n.kind != "image" && !(n.kind == "link" && n.page) && parent.width >= 44px && parent.height >= 26px: Text {
@@ -365,21 +450,21 @@ export component CanvasView inherits Rectangle {
                     horizontal-alignment: center; vertical-alignment: center;
                 }
             }
-            if n.kind != "text" && !far: Rectangle {
+            if n.kind != "text" && n.kind != "image" && !far: Rectangle {
                 y: 0; height: nd.hh;
-                background: n.head;
+                background: n.kind == "image" ? #1C1D21CC : n.head.darker(0.35);
                 Text {
                     x: 12px * root.k; width: parent.width - 24px * root.k - tg.width;
                     // у снимка страницы в шапке — название страницы, сайт справа
                     text: (n.kind == "link" && !(n.page && n.title != n.path) ? n.tag : n.title).to-uppercase();
-                    font-family: G.mono; font-size: root.head-fs; font-weight: 600; letter-spacing: 1.4px;
+                    font-family: G.mono; font-size: 10.5px * root.k; font-weight: 600; letter-spacing: 1.4px;
                     color: #fff; vertical-alignment: center; height: parent.height; overflow: elide;
                 }
                 tg := Text {
                     x: parent.width - self.width - 12px * root.k;
                     width: self.preferred-width;
                     text: n.kind == "link" ? (n.page && n.title != n.path ? n.tag.to-uppercase() : @tr("ССЫЛКА")) : (n.missing ? @tr("НЕТ ЗАМЕТКИ") : n.tag);
-                    font-family: G.mono; font-size: max(10.5px, 10px * root.k); letter-spacing: 1.2px;
+                    font-family: G.mono; font-size: 10px * root.k; letter-spacing: 1.2px;
                     color: #ffffffb0; vertical-alignment: center; height: parent.height;
                 }
             }
@@ -392,14 +477,18 @@ export component CanvasView inherits Rectangle {
                 clip: true;
                 VerticalLayout {
                     alignment: start;
-                    for l in n.rows: MdLine { line: l; fs: root.body-fs; }
+                    for l in n.rows: MdLine { line: l; fs: 13px * root.k; }
                 }
             }
             if n.kind == "image" && !far: Rectangle {
-                x: 8px * root.k; y: nd.hh + 8px * root.k;
-                width: parent.width - 16px * root.k; height: parent.height - self.y - 8px * root.k;
-                border-radius: 6px; background: G.bg; border-width: 1px; border-color: G.line-soft; clip: true;
-                Image { source: n.gif-frames.length > 0 ? n.gif-frames[mod(root.gif-tick, n.gif-frames.length)] : n.img; width: parent.width; height: parent.height; image-fit: contain; }
+                x: 0; y: 0; width: parent.width; height: parent.height;
+                Image { source: n.gif-frames.length > 0 ? n.gif-frames[mod(root.gif-tick, n.gif-frames.length)] : n.img; width: parent.width; height: parent.height; image-fit: fill; }
+            }
+            if n.kind == "image" && n.sel && !far: Rectangle {
+                height: nd.hh; background: #1C1D21CC;
+                Text { x: 10px * root.k; width: parent.width - 20px * root.k; height: parent.height;
+                    text: n.title; font-family: G.mono; font-size: 10.5px * root.k; font-weight: 600;
+                    color: #ffffff; vertical-alignment: center; overflow: elide; }
             }
             // ссылка: картинка страницы, название, описание, адрес (предпросмотр качается в фоне)
             // снимок страницы — как в браузере, колесо листает (у выделенной)
@@ -420,9 +509,9 @@ export component CanvasView inherits Rectangle {
                 VerticalLayout {
                     y: parent.ih + (parent.ih > 0 ? 8px * root.k : 0); height: parent.height - self.y;
                     spacing: 4px * root.k; alignment: start;
-                    if n.title != n.path: Text { text: n.title; color: G.ink; font-size: max(12.5px, 14px * root.k); font-weight: 600; wrap: word-wrap; overflow: elide; max-height: max(12.5px, 14px * root.k) * 3.2; }
-                    for l in n.rows: MdLine { line: l; fs: max(12px, 12px * root.k); }
-                    Text { text: n.missing ? @tr("загружаю предпросмотр…") : n.path; color: n.missing ? G.dim : G.accent; font-size: max(11px, 11px * root.k); overflow: elide; }
+                    if n.title != n.path: Text { text: n.title; color: G.ink; font-size: 14px * root.k; font-weight: 600; wrap: word-wrap; overflow: elide; max-height: 14px * root.k * 3.2; }
+                    for l in n.rows: MdLine { line: l; fs: 12px * root.k; }
+                    Text { text: n.missing ? @tr("загружаю предпросмотр…") : n.path; color: n.missing ? G.dim : G.accent; font-size: 11px * root.k; overflow: elide; }
                 }
             }
         }
@@ -489,7 +578,7 @@ export component CanvasView inherits Rectangle {
             x: n.kind == "group" ? 14px : n.kind == "shape" ? 18px : (n.kind == "sticker" || n.kind == "note-sticker") ? 14px * root.k : 12px * root.k;
             y: n.kind == "group" ? 12px : n.kind == "shape" ? 14px : n.kind == "sticker" ? 26px * root.k : n.kind == "note-sticker" ? 64px * root.k : n.kind == "file" ? nd.hh + 8px * root.k : 10px * root.k;
             width: parent.width - 2 * self.x;
-            height: n.kind == "group" ? max(20px, 20px * root.k) : n.kind == "shape" ? parent.height - 28px : parent.height - self.y - 6px * root.k;
+            height: n.kind == "group" ? 20px * root.k : n.kind == "shape" ? parent.height - 28px : parent.height - self.y - 6px * root.k;
             background: transparent;
             clip: true;
             if n.kind == "group": TextInput {
@@ -497,7 +586,7 @@ export component CanvasView inherits Rectangle {
                 width: parent.width; height: parent.height;
                 text: n.text;
                 single-line: true;
-                font-family: G.mono; font-size: root.head-fs; font-weight: 600;
+                font-family: G.mono; font-size: 10.5px * root.k; font-weight: 600;
                 color: n.colored ? n.head.brighter(0.6) : G.violet;
                 selection-background-color: G.accent.with-alpha(0.4);
                 selection-foreground-color: #FFFFFF;
@@ -524,7 +613,7 @@ export component CanvasView inherits Rectangle {
                 property <bool> had-focus;
                 width: parent.width; height: parent.height;
                 text: n.text;
-                font-size: n.kind == "sticker" || n.kind == "note-sticker" ? sticker-fit.fitted : root.body-fs;
+                font-size: n.kind == "sticker" || n.kind == "note-sticker" ? sticker-fit.fitted : 13px * root.k;
                 font-weight: n.kind == "sticker" ? 500 : 400;
                 ink: n.kind == "sticker" || n.kind == "note-sticker" ? n.fill.mix(#ffffff, 0.45) : G.ink;
                 edited(t) => { if (n.kind == "sticker" || n.kind == "note-sticker") { nd.sticker-draft = t; } }
@@ -625,95 +714,6 @@ export component CanvasView inherits Rectangle {
             }
         }
         if n.sel && n.kind != "group": Brackets { width: parent.width; height: parent.height; c: nd.hue; }
-    }
-
-    // провода (поверх нод не мешают кликам: Path без TouchArea)
-    // выделенный провод — как в Obsidian: толще, светлее, с широким полупрозрачным ореолом своего цвета
-    for e in S.cv-edges: Rectangle {
-        property <float> dax: e.amv && root.mode == 3 ? root.ddx : root.edge-dx(e.aid, e.aside, e.ax);
-        property <float> day: e.amv && root.mode == 3 ? root.ddy : root.edge-dy(e.aid, e.aside, e.ay);
-        property <float> dbx: e.bmv && root.mode == 3 ? root.ddx : root.edge-dx(e.bid, e.bside, e.bx);
-        property <float> dby: e.bmv && root.mode == 3 ? root.ddy : root.edge-dy(e.bid, e.bside, e.by);
-        property <color> c: e.colored ? e.color : G.violet;
-        if e.sel: Path {
-            x: 0; y: 0; width: root.width; height: root.height;
-            viewbox-width: root.width / 1px; viewbox-height: root.height / 1px;
-            stroke: parent.c.with-alpha(0.16); stroke-width: max(10px, 16px * min(1, root.k)); stroke-line-cap: round;
-            MoveTo { x: root.sx(e.ax + dax) / 1px; y: root.sy(e.ay + day) / 1px; }
-            CubicTo {
-                control-1-x: root.sx(e.c1x + dax) / 1px; control-1-y: root.sy(e.c1y + day) / 1px;
-                control-2-x: root.sx(e.c2x + dbx) / 1px; control-2-y: root.sy(e.c2y + dby) / 1px;
-                x: root.sx(e.bx + dbx) / 1px; y: root.sy(e.by + dby) / 1px;
-            }
-        }
-        Path {
-            x: 0; y: 0; width: root.width; height: root.height;
-            viewbox-width: root.width / 1px; viewbox-height: root.height / 1px;
-            stroke: e.sel ? parent.c.mix(#ffffff, 0.55) : parent.c;
-            stroke-width: e.sel ? 3.5px : (root.k < 0.35 ? 1px : 1.5px); stroke-line-cap: round;
-            MoveTo { x: root.sx(e.ax + dax) / 1px; y: root.sy(e.ay + day) / 1px; }
-            CubicTo {
-                control-1-x: root.sx(e.c1x + dax) / 1px; control-1-y: root.sy(e.c1y + day) / 1px;
-                control-2-x: root.sx(e.c2x + dbx) / 1px; control-2-y: root.sy(e.c2y + dby) / 1px;
-                x: root.sx(e.bx + dbx) / 1px; y: root.sy(e.by + dby) / 1px;
-            }
-        }
-    }
-    // стрелки и подписи проводов
-    for e in S.cv-edges: Rectangle {
-        property <float> dax: e.amv && root.mode == 3 ? root.ddx : root.edge-dx(e.aid, e.aside, e.ax);
-        property <float> day: e.amv && root.mode == 3 ? root.ddy : root.edge-dy(e.aid, e.aside, e.ay);
-        property <float> dbx: e.bmv && root.mode == 3 ? root.ddx : root.edge-dx(e.bid, e.bside, e.bx);
-        property <float> dby: e.bmv && root.mode == 3 ? root.ddy : root.edge-dy(e.bid, e.bside, e.by);
-        // середина кривой (t = 0.5)
-        property <float> mx: (e.ax + dax + 3 * (e.c1x + dax) + 3 * (e.c2x + dbx) + e.bx + dbx) / 8;
-        property <float> my: (e.ay + day + 3 * (e.c1y + day) + 3 * (e.c2y + dby) + e.by + dby) / 8;
-        property <float> ux: (e.bx - e.c2x) / max(0.001, sqrt((e.bx - e.c2x) * (e.bx - e.c2x) + (e.by - e.c2y) * (e.by - e.c2y)));
-        property <float> uy: (e.by - e.c2y) / max(0.001, sqrt((e.bx - e.c2x) * (e.bx - e.c2x) + (e.by - e.c2y) * (e.by - e.c2y)));
-        property <float> tx: root.sx(e.bx + dbx) / 1px;
-        property <float> ty: root.sy(e.by + dby) / 1px;
-        if e.arrow: Path {
-            x: 0; y: 0; width: root.width; height: root.height;
-            viewbox-width: root.width / 1px; viewbox-height: root.height / 1px;
-            fill: e.sel ? (e.colored ? e.color : G.violet).mix(#ffffff, 0.55) : (e.colored ? e.color : G.violet);
-            property <float> al: e.sel ? 12 : 9;
-            MoveTo { x: tx; y: ty; }
-            LineTo { x: tx - ux * al - uy * al / 2; y: ty - uy * al + ux * al / 2; }
-            LineTo { x: tx - ux * al + uy * al / 2; y: ty - uy * al - ux * al / 2; }
-            Close { }
-        }
-        if e.label != "" && S.cv-edit != e.id && root.k >= 0.2: Rectangle {
-            x: root.sx(mx) - self.width / 2; y: root.sy(my) - self.height / 2;
-            width: lt.preferred-width + 12px; height: 18px;
-            background: #191A1E; border-radius: 4px;
-            lt := Text { text: e.label.to-uppercase(); font-family: G.mono; font-size: 9.5px; letter-spacing: 1.4px; color: e.sel ? G.ink : G.muted; horizontal-alignment: center; vertical-alignment: center; }
-            TouchArea {
-                pointer-event(ev) => {
-                    if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.middle) {
-                        root.pan-start(self.absolute-position.x + self.mouse-x - root.absolute-position.x, self.absolute-position.y + self.mouse-y - root.absolute-position.y);
-                    }
-                    if (ev.kind == PointerEventKind.up && root.panning) { root.pan-stop(); }
-                }
-                moved => {
-                    if (root.panning) { root.pan-move(self.absolute-position.x + self.mouse-x - root.absolute-position.x, self.absolute-position.y + self.mouse-y - root.absolute-position.y); }
-                }
-                double-clicked => { S.cv-edit-start(e.id); }
-                clicked => { if (!root.panning) { S.cv-edge-pick(mx, my, 1); } }
-            }
-        }
-        if S.cv-edit == e.id: Rectangle {
-            x: root.sx(mx) - 80px; y: root.sy(my) - 14px; width: 160px; height: 28px;
-            background: G.bg; border-radius: 6px; border-width: 1px; border-color: G.accent-line;
-            le := TextInput {
-                x: 8px; width: parent.width - 16px; height: parent.height;
-                text: e.label; font-size: 12px; color: G.ink; vertical-alignment: center;
-                selection-background-color: G.accent.with-alpha(0.4); selection-foreground-color: #FFFFFF;
-                init => { self.focus(); self.select-all(); }
-                accepted => { S.cv-text(e.id, self.text); fs.focus(); }
-                key-pressed(k) => { if (k.text == Key.Escape) { S.cv-text(e.id, self.text); fs.focus(); return accept; } reject }
-                changed has-focus => { if (!self.has-focus && S.cv-edit == e.id) { S.cv-text(e.id, self.text); } }
-            }
-        }
     }
 
     // провод, который тянут

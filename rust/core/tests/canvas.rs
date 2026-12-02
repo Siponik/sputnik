@@ -64,6 +64,26 @@ fn add_connect_remove() {
 }
 
 #[test]
+fn layer_order_survives_json_and_keeps_groups_behind_nodes() {
+    let mut d = Doc::default();
+    let g = d.add("group", 0.0, 0.0, 300.0, 200.0, "group");
+    let a = d.add("text", 0.0, 0.0, 100.0, 100.0, "a");
+    let b = d.add("text", 0.0, 0.0, 100.0, 100.0, "b");
+    assert_eq!(d.hit(20.0, 20.0).unwrap().id(), b);
+    assert!(d.shift_layer(std::slice::from_ref(&a), true));
+    assert_eq!(d.hit(20.0, 20.0).unwrap().id(), a);
+    assert!(!d.shift_layer(std::slice::from_ref(&a), true));
+    assert!(!d.shift_layer(std::slice::from_ref(&g), true));
+    assert!(d.shift_layer(std::slice::from_ref(&a), false));
+    assert_eq!(d.hit(20.0, 20.0).unwrap().id(), b);
+    assert_eq!(Doc::parse(&d.encode()).unwrap().nodes, d.nodes);
+    let mut external = Doc::parse(OBS).unwrap(); // группа после карточек в стороннем файле
+    let g2 = external.add("group", 0.0, 0.0, 100.0, 100.0, "second");
+    assert!(external.shift_layer(std::slice::from_ref(&g2), true));
+    assert_eq!(external.nodes.last().unwrap().id(), g2);
+}
+
+#[test]
 fn copy_paste_group_rename() {
     let mut d = Doc::parse(OBS).unwrap();
     let ids = vec!["a1".to_string(), "b2".to_string()];

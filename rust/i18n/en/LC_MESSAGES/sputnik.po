@@ -4147,3 +4147,9 @@ msgstr "Zoom out"
 
 msgid "Увеличить"
 msgstr "Zoom in"
+
+msgid "На слой назад"
+msgstr "Move back one layer"
+
+msgid "На слой вперёд"
+msgstr "Move forward one layer"

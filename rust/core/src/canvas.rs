@@ -294,6 +294,33 @@ impl Doc {
         self.edges.retain(|e| !ids.iter().any(|i| i == e.from() || i == e.to() || i == e.id()));
     }
 
+    /// Сдвинуть выбранные элементы на один слой. Группы остаются под обычными нодами.
+    /// Порядок в массиве `nodes` — порядок слоёв в JSON Canvas; группы рисуются отдельно позади.
+    pub fn shift_layer(&mut self, ids: &[String], forward: bool) -> bool {
+        let mut changed = false;
+        for group in [true, false] {
+            let positions: Vec<usize> = self.nodes.iter().enumerate().filter(|(_, n)| n.is_group() == group).map(|(i, _)| i).collect();
+            if forward {
+                for pair in positions.windows(2).rev() {
+                    let (i, j) = (pair[0], pair[1]);
+                    if ids.iter().any(|id| id == self.nodes[i].id()) && !ids.iter().any(|id| id == self.nodes[j].id()) {
+                        self.nodes.swap(i, j);
+                        changed = true;
+                    }
+                }
+            } else {
+                for pair in positions.windows(2) {
+                    let (i, j) = (pair[0], pair[1]);
+                    if ids.iter().any(|id| id == self.nodes[j].id()) && !ids.iter().any(|id| id == self.nodes[i].id()) {
+                        self.nodes.swap(i, j);
+                        changed = true;
+                    }
+                }
+            }
+        }
+        changed
+    }
+
     /// Провод `from` → `to`. Такой уже есть или это одна нода — None.
     pub fn connect(&mut self, from: &str, to: &str, fs: Option<Side>, ts: Option<Side>) -> Option<String> {
         if from == to || self.node(from).is_none() || self.node(to).is_none() {

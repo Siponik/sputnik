@@ -106,6 +106,8 @@ ic('cv-pen', '<path d="M12 2.5l6.5 7-6.5 11-6.5-11z M12 2.5V12 M9.5 16h5"/>')
 ic('cv-gif', '<path d="M4 4.5h16v15H4z M9 8l7 4-7 4z M2 8v8 M22 8v8"/>')
 ic('cv-group', '<path d="M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5 M8 9h3v3H8z M13 13h3v3h-3z"/>')
 ic('cv-layout', '<path d="M4 4h7v6H4z M14 4h6v6h-6z M4 14h6v6H4z M13 14h7v6h-7z M12 11v2"/>')
+ic('layer-up', '<path d="M4 10h10v10H4z M9 5h10v10h-5 M16 6V2 M13 5l3-3 3 3"/>')
+ic('layer-down', '<path d="M4 4h10v10H4z M9 9h10v10h-5 M16 17v5 M13 19l3 3 3-3"/>')
 
 def svg_(name, size=24):
     return (f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{I[name]}</svg>')
@@ -123,7 +125,7 @@ GROUPS = [('РАЗДЕЛЫ', OR, ['today', 'calendar', 'board', 'habits', 'notes
           ('СОСТОЯНИЯ', GOLD, ['online', 'offline', 'warn', 'info', 'star', 'fire', 'orbit']),
           ('ЗНАНИЯ', OR, ['link', 'backlinks', 'read', 'focus', 'expand', 'filter', 'sort']),
           ('ОКНО', GREY, ['minimize', 'maximize', 'restore', 'close', 'drag']),
-          ('ХОЛСТ', OR, ['cv-card', 'cv-sticker', 'cv-shapes', 'cv-square', 'cv-diamond', 'cv-triangle', 'cv-pen', 'cv-gif', 'cv-group', 'cv-layout'])]
+          ('ХОЛСТ', OR, ['cv-card', 'cv-sticker', 'cv-shapes', 'cv-square', 'cv-diamond', 'cv-triangle', 'cv-pen', 'cv-gif', 'cv-group', 'cv-layout', 'layer-up', 'layer-down'])]
 
 def cell(n):
     return (f'<div style="display: flex; flex-direction: column; align-items: center; gap: 6px; width: 74px; padding: 10px 0 8px; border-radius: 8px; color: {INK}">'

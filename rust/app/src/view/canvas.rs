@@ -39,12 +39,13 @@ pub fn file_of(app: &App, path: &str) -> Option<std::path::PathBuf> {
     app.notes.root.as_ref().map(|r| r.join(path))
 }
 
-/// Размер файловой картинки в единицах холста: сохраняет её пропорции.
+/// Размер файловой картинки в единицах холста: рамка совпадает с изображением.
 pub fn image_node_size(app: &App, path: &str) -> (f64, f64) {
     let Some((w, h)) = file_of(app, path).and_then(|p| image::image_dimensions(p).ok()) else { return (320.0, 240.0) };
     if w == 0 || h == 0 { return (320.0, 240.0) }
-    let scale = (304.0 / w as f64).min(194.0 / h as f64).min(1.0);
-    ((w as f64 * scale + 16.0).max(80.0), (h as f64 * scale + 46.0).max(64.0))
+    let scale = (320.0 / w as f64).min(240.0 / h as f64).min(1.0)
+        .max((40.0 / w as f64).max(30.0 / h as f64));
+    (w as f64 * scale, h as f64 * scale)
 }
 
 fn square_stickers(doc: &mut Doc) {
@@ -52,6 +53,23 @@ fn square_stickers(doc: &mut Doc) {
         if matches!(node.visual_kind(), "sticker" | "note-sticker") && (node.w() - node.h()).abs() > 0.5 {
             node.set_rect(node.x(), node.y(), node.w(), node.w());
         }
+    }
+}
+
+/// Старые картинки имели рамку с полями 8 px по бокам и 38 px сверху.
+/// Совпадающую с исходным размером рамку сдвигаем к видимой картинке один раз.
+fn upgrade_image_frames(app: &App, doc: &mut Doc) {
+    for node in &mut doc.nodes {
+        if node.kind() != "file" || !is_image(node.file()) || node.0.contains_key("sputnikImageFrame") { continue; }
+        let Some((w, h)) = file_of(app, node.file()).and_then(|p| image::image_dimensions(p).ok()) else { continue; };
+        if w == 0 || h == 0 { continue; }
+        let scale = (304.0 / w as f64).min(194.0 / h as f64).min(1.0);
+        let old_w = (w as f64 * scale + 16.0).max(80.0).round();
+        let old_h = (h as f64 * scale + 46.0).max(64.0).round();
+        if (node.w() - old_w).abs() <= 1.0 && (node.h() - old_h).abs() <= 1.0 {
+            node.set_rect(node.x() + 8.0, node.y() + 38.0, node.w() - 16.0, node.h() - 46.0);
+        }
+        node.set_str("sputnikImageFrame", "full");
     }
 }
 
@@ -81,6 +99,7 @@ pub fn ensure(app: &App, u: &mut Ui) {
         Err(e) => (Doc::default(), e),
     };
     square_stickers(&mut doc);
+    upgrade_image_frames(app, &mut doc);
     u.cv = Some(Cv { path: u.note_path.clone(), doc, err, last: text, ver, ..Default::default() });
 }
 
@@ -93,6 +112,7 @@ pub fn reload_if_changed(app: &App, u: &mut Ui) {
     }
     if let Ok(mut doc) = Doc::parse(&text) {
         square_stickers(&mut doc);
+        upgrade_image_frames(app, &mut doc);
         let c = u.cv.as_mut().unwrap();
         c.hist.push(c.doc.encode());
         c.doc = doc;
@@ -113,6 +133,7 @@ pub fn change(app: &mut App, u: &mut Ui, f: impl FnOnce(&mut Cv)) {
     let before = c.doc.encode();
     f(c);
     square_stickers(&mut c.doc);
+    upgrade_image_frames(app, &mut c.doc);
     let after = c.doc.encode();
     if after != before {
         c.hist.push(before);
@@ -250,7 +271,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     g.set_cv_has_gif(d.nodes.iter().any(|n| n.kind() == "file" && n.file().to_ascii_lowercase().ends_with(".gif")));
     let mv = d.movable(&c.sel);
     let main = if c.sel.len() == 1 { c.sel[0].clone() } else { String::new() };
-    let nodes: Vec<CvNode> = d.nodes.iter().map(|n| {
+    let nodes: Vec<CvNode> = d.nodes.iter().filter(|n| n.is_group()).chain(d.nodes.iter().filter(|n| !n.is_group())).map(|n| {
         let (mut kind, mut title, mut tag, mut rows, mut img, mut missing) = (n.kind().to_string(), n.title(), String::new(), vec![], slint::Image::default(), false);
         let mut page = false;
         let mut text = if n.is_group() { n.label() } else { n.text() }.to_string();
@@ -643,6 +664,7 @@ pub fn key(app: &mut App, u: &mut Ui, k: &str, x: f64, y: f64) {
             if let Some(t) = prev {
                 if let Ok(mut d) = Doc::parse(&t) {
                     square_stickers(&mut d);
+                    upgrade_image_frames(app, &mut d);
                     c.doc = d;
                     c.sel.retain(|id| c.doc.node(id).is_some());
                     c.edge.clear();
@@ -688,6 +710,8 @@ pub fn key(app: &mut App, u: &mut Ui, k: &str, x: f64, y: f64) {
             if !clip.is_empty() { change(app, u, |c| { if let Some(m) = c.doc.paste(&clip, x, y) { c.sel = m; } }); }
         }
         "dup" => change(app, u, |c| { let s = c.sel.clone(); let m = c.doc.duplicate(&s); if !m.is_empty() { c.sel = m; } }),
+        "layer-back" => change(app, u, |c| { c.doc.shift_layer(&c.sel, false); }),
+        "layer-forward" => change(app, u, |c| { c.doc.shift_layer(&c.sel, true); }),
         "group" => change(app, u, |c| { let s = c.sel.clone(); if let Some(g) = c.doc.group_around(&s, "Группа") { c.sel = vec![g.clone()]; c.edit = g; } }),
         "delete" => change(app, u, |c| {
             let mut s = std::mem::take(&mut c.sel);

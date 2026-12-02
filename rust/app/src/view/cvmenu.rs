@@ -48,6 +48,10 @@ pub fn items(u: &Ui, m: &menu::Menu) -> (String, Vec<MItem>) {
     v.push(MItem { sep: true, ..it("cv-copy", t!("Копировать"), "copy", "Ctrl C") });
     v.push(it("cv-cut", t!("Вырезать"), "copy", "Ctrl X"));
     v.push(it("cv-dup", t!("Дублировать"), "copy", "Ctrl D"));
+    if n.is_some() {
+        v.push(it("cv-layer-back", t!("На слой назад"), "layer-down", ""));
+        v.push(it("cv-layer-forward", t!("На слой вперёд"), "layer-up", ""));
+    }
     v.push(it("cv-group", t!("В группу"), "canvas", "Ctrl G"));
     v.push(MItem { sep: true, red: true, ..it("cv-delete", t!("Удалить"), "trash", "Del") });
     (title, v)
@@ -67,6 +71,8 @@ pub fn pick(app: &mut App, u: &mut Ui, m: &menu::Menu, id: &str) {
         "cv-copy" => key(app, u, "copy"),
         "cv-cut" => key(app, u, "cut"),
         "cv-dup" => key(app, u, "dup"),
+        "cv-layer-back" => key(app, u, "layer-back"),
+        "cv-layer-forward" => key(app, u, "layer-forward"),
         "cv-group" => key(app, u, "group"),
         "cv-delete" => key(app, u, "delete"),
         c if c.starts_with("cv-color:") => key(app, u, &format!("color:{}", &c["cv-color:".len()..])),
