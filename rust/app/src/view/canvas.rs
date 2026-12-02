@@ -47,6 +47,25 @@ pub fn image_node_size(app: &App, path: &str) -> (f64, f64) {
     ((w as f64 * scale + 16.0).max(80.0), (h as f64 * scale + 46.0).max(64.0))
 }
 
+fn square_stickers(doc: &mut Doc) {
+    for node in &mut doc.nodes {
+        if matches!(node.visual_kind(), "sticker" | "note-sticker") && (node.w() - node.h()).abs() > 0.5 {
+            node.set_rect(node.x(), node.y(), node.w(), node.w());
+        }
+    }
+}
+
+fn smooth_stroke(points: &[(f64, f64)]) -> String {
+    let Some(&(x0, y0)) = points.first() else { return String::new() };
+    let mut path = format!("M {x0:.1} {y0:.1}");
+    for pair in points.windows(2) {
+        let ((ax, ay), (bx, by)) = (pair[0], pair[1]);
+        path.push_str(&format!(" Q {ax:.1} {ay:.1} {:.1} {:.1}", (ax + bx) / 2.0, (ay + by) / 2.0));
+    }
+    if let Some(&(x, y)) = points.last() { path.push_str(&format!(" L {x:.1} {y:.1}")); }
+    path
+}
+
 /// Открыть канвас `path` (если ещё не открыт).
 pub fn ensure(app: &App, u: &mut Ui) {
     if !is_canvas(&u.note_path) {
@@ -57,10 +76,11 @@ pub fn ensure(app: &App, u: &mut Ui) {
     }
     let ver = u.cv.as_ref().map_or(0, |c| c.ver) + 1;
     let text = file_of(app, &u.note_path).and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
-    let (doc, err) = match Doc::parse(&text) {
+    let (mut doc, err) = match Doc::parse(&text) {
         Ok(d) => (d, String::new()),
         Err(e) => (Doc::default(), e),
     };
+    square_stickers(&mut doc);
     u.cv = Some(Cv { path: u.note_path.clone(), doc, err, last: text, ver, ..Default::default() });
 }
 
@@ -71,7 +91,8 @@ pub fn reload_if_changed(app: &App, u: &mut Ui) {
     if text == c.last || text.trim().is_empty() {
         return;
     }
-    if let Ok(doc) = Doc::parse(&text) {
+    if let Ok(mut doc) = Doc::parse(&text) {
+        square_stickers(&mut doc);
         let c = u.cv.as_mut().unwrap();
         c.hist.push(c.doc.encode());
         c.doc = doc;
@@ -91,6 +112,7 @@ pub fn change(app: &mut App, u: &mut Ui, f: impl FnOnce(&mut Cv)) {
     }
     let before = c.doc.encode();
     f(c);
+    square_stickers(&mut c.doc);
     let after = c.doc.encode();
     if after != before {
         c.hist.push(before);
@@ -318,10 +340,12 @@ pub fn render(app: &App, u: &Ui, g: &S) {
         if matches!(n.visual_kind(), "sticker" | "note-sticker" | "shape" | "stroke") {
             kind = n.visual_kind().to_string();
         }
-        let draw_path = n.points().map(|points| points.iter().filter_map(|p| {
+        let draw_path = n.points().map(|points| smooth_stroke(&points.iter().filter_map(|p| {
             let a = p.as_array()?;
             Some((a.first()?.as_f64()?, a.get(1)?.as_f64()?))
-        }).enumerate().map(|(i, (x, y))| format!("{} {:.1} {:.1}", if i == 0 { "M" } else { "L" }, x, y)).collect::<Vec<_>>().join(" ")).unwrap_or_default();
+        }).collect::<Vec<_>>())).unwrap_or_default();
+        let sticker_chars = text.chars().count() as i32;
+        let sticker_body_chars = sticker_body.chars().count() as i32;
         CvNode {
             id: ss(n.id()), kind: ss(kind), x: n.x() as f32, y: n.y() as f32, w: n.w() as f32, h: n.h() as f32,
             title: ss(title), tag: ss(tag), rows: model(rows), img, missing,
@@ -335,6 +359,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
             draw_h: n.0.get("sputnikInkHeight").and_then(|v| v.as_f64()).unwrap_or(n.h()) as f32,
             stroke_width: n.0.get("sputnikStrokeWidth").and_then(|v| v.as_f64()).unwrap_or(3.0) as f32,
             gif_frames: if n.kind() == "file" && n.file().to_ascii_lowercase().ends_with(".gif") { gif_frames(app, n.file()) } else { model(vec![]) },
+            sticker_chars, sticker_body_chars,
             sticker_body: ss(sticker_body),
         }
     }).collect();
@@ -483,7 +508,12 @@ pub fn wire(g: &S) {
     })));
     g.on_cv_resize(|id, x, y, w, h| with_cv(move |app, u| change(app, u, |c| {
         if let Some(n) = c.doc.node_mut(&id) {
-            n.set_rect(cv::snap(x as f64), cv::snap(y as f64), cv::snap(w as f64), cv::snap(h as f64));
+            let size = cv::snap(w as f64);
+            if matches!(n.visual_kind(), "sticker" | "note-sticker") {
+                n.set_rect(cv::snap(x as f64), cv::snap(y as f64), size, size);
+            } else {
+                n.set_rect(cv::snap(x as f64), cv::snap(y as f64), cv::snap(w as f64), cv::snap(h as f64));
+            }
         }
     })));
     g.on_cv_add(|kind, x, y| with_cv(move |app, u| super::cvmenu::add(app, u, &kind, x as f64, y as f64)));
@@ -567,7 +597,7 @@ pub fn wire(g: &S) {
     g.on_cv_add_note_sticker(|p, x, y| with_cv(move |app, u| {
         let p = p.to_string();
         change(app, u, |c| {
-            let id = c.doc.add("file", x as f64 - 112.0, y as f64 - 95.0, 224.0, 190.0, &p);
+            let id = c.doc.add("file", x as f64 - 112.0, y as f64 - 112.0, 224.0, 224.0, &p);
             if let Some(n) = c.doc.node_mut(&id) { n.set_str("sputnikKind", "note-sticker"); n.set_str("color", "3"); }
             c.sel = vec![id]; c.edit.clear();
         });
@@ -622,7 +652,8 @@ pub fn key(app: &mut App, u: &mut Ui, k: &str, x: f64, y: f64) {
             let now = c.doc.encode();
             let prev = if k == "undo" { c.hist.undo(now) } else { c.hist.redo(now) };
             if let Some(t) = prev {
-                if let Ok(d) = Doc::parse(&t) {
+                if let Ok(mut d) = Doc::parse(&t) {
+                    square_stickers(&mut d);
                     c.doc = d;
                     c.sel.retain(|id| c.doc.node(id).is_some());
                     c.edge.clear();

@@ -78,7 +78,7 @@ pub fn pick(app: &mut App, u: &mut Ui, m: &menu::Menu, id: &str) {
 pub fn add(app: &mut App, u: &mut Ui, kind: &str, x: f64, y: f64) {
     let kind = kind.to_string();
     super::canvas::change(app, u, |c| {
-        let (w, h) = if kind == "group" { (500.0, 340.0) } else if kind == "sticker" { (224.0, 190.0) } else if kind.starts_with("shape:") { (220.0, 160.0) } else { (260.0, 120.0) };
+        let (w, h) = if kind == "group" { (500.0, 340.0) } else if kind == "sticker" { (224.0, 224.0) } else if kind.starts_with("shape:") { (220.0, 160.0) } else { (260.0, 120.0) };
         let label = if kind == "group" { "Группа" } else if kind == "sticker" { "Новый стикер" } else { "" };
         let made = if kind == "group" && !c.sel.is_empty() {
             c.doc.group_around(&c.sel.clone(), label).unwrap_or_default()

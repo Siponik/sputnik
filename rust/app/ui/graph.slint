@@ -20,7 +20,7 @@ export component ModeSwitch inherits Rectangle {
         Rectangle {
             x: 3px + root.pill-pos * ((parent.width - 9px) / 2 + 3px);
             y: 3px; width: (parent.width - 9px) / 2; height: parent.height - 6px;
-            border-radius: 7px; background: G.accent;
+            border-radius: 7px; background: G.node-hover;
         }
         HorizontalLayout {
             width: parent.width; height: parent.height; padding: 3px; spacing: 3px;
@@ -30,8 +30,8 @@ export component ModeSwitch inherits Rectangle {
                 background: i != root.current && ma.has-hover ? G.node-hover.with-alpha(0.45) : transparent;
                 HorizontalLayout {
                     alignment: center; spacing: 6px;
-                    Icon { name: it.ic; width: 13px; y: (parent.height - 13px) / 2; c: #C9CAD0.mix(G.on-accent, max(0, 1 - abs(root.pill-pos - i))); }
-                    Text { text: it.t; font-size: 13px; font-weight: i == root.current ? 600 : 400; color: #C9CAD0.mix(G.on-accent, max(0, 1 - abs(root.pill-pos - i))); vertical-alignment: center; }
+                    Icon { name: it.ic; width: 13px; y: (parent.height - 13px) / 2; c: i == root.current ? G.ink : #C9CAD0; }
+                    Text { text: it.t; font-size: 13px; font-weight: i == root.current ? 600 : 400; color: i == root.current ? G.ink : #C9CAD0; vertical-alignment: center; }
                 }
                 ma := TouchArea { mouse-cursor: pointer; clicked => { if (i != root.current) { S.note-mode-rev += 1; root.picked(i); } } }
             }
