@@ -40,6 +40,10 @@ export component CanvasView inherits Rectangle {
     in-out property <float> k <=> CvCam.k;
     in-out property <length> ox <=> CvCam.ox;
     in-out property <length> oy <=> CvCam.oy;
+    // Уменьшение камеры не должно превращать текст в шрифт 8–9 px.
+    // Геометрия ноды продолжает масштабироваться, а глифы рисуются читаемого размера.
+    property <length> body-fs: max(12.5px, 13px * root.k);
+    property <length> head-fs: max(11.5px, 10.5px * root.k);
     // перетаскивание: 0 — нет, 1 — двигать холст, 2 — рамка, 3 — ноды, 4 — провод, 5 — размер, 9 — нажато, ещё не тянули
     property <int> mode;
     property <int> what;           // что начнётся, когда потянут: 1 / 2 / 3
@@ -238,7 +242,7 @@ export component CanvasView inherits Rectangle {
         changed editing => { if (self.editing) { self.sticker-draft = n.text; } }
         property <bool> far: root.k < 0.35 && !editing;
         property <bool> editing: S.cv-edit == n.id;
-        property <length> hh: 30px * root.k;
+        property <length> hh: max(24px, 30px * root.k);
         property <length> pscroll;     // прокрутка снимка страницы
         x: root.sx((root.rs-id == n.id ? root.rs-x : n.x) + (moving ? root.ddx : 0));
         y: root.sy((root.rs-id == n.id ? root.rs-y : n.y) + (moving ? root.ddy : 0));
@@ -263,7 +267,7 @@ export component CanvasView inherits Rectangle {
         if n.kind == "group" && !editing: Text {
             x: 14px; y: 12px; width: parent.width - 28px;
             text: n.text;
-            font-family: G.mono; font-size: 10.5px * root.k; letter-spacing: 1.6px; font-weight: 600;
+            font-family: G.mono; font-size: root.head-fs; letter-spacing: 1.6px; font-weight: 600;
             color: n.colored ? n.head.brighter(0.6) : G.violet;
             overflow: elide;
         }
@@ -369,14 +373,14 @@ export component CanvasView inherits Rectangle {
                     x: 12px * root.k; width: parent.width - 24px * root.k - tg.width;
                     // у снимка страницы в шапке — название страницы, сайт справа
                     text: (n.kind == "link" && !(n.page && n.title != n.path) ? n.tag : n.title).to-uppercase();
-                    font-family: G.mono; font-size: 10.5px * root.k; font-weight: 600; letter-spacing: 1.4px;
+                    font-family: G.mono; font-size: root.head-fs; font-weight: 600; letter-spacing: 1.4px;
                     color: #fff; vertical-alignment: center; height: parent.height; overflow: elide;
                 }
                 tg := Text {
                     x: parent.width - self.width - 12px * root.k;
                     width: self.preferred-width;
                     text: n.kind == "link" ? (n.page && n.title != n.path ? n.tag.to-uppercase() : @tr("ССЫЛКА")) : (n.missing ? @tr("НЕТ ЗАМЕТКИ") : n.tag);
-                    font-family: G.mono; font-size: 10px * root.k; letter-spacing: 1.2px;
+                    font-family: G.mono; font-size: max(10.5px, 10px * root.k); letter-spacing: 1.2px;
                     color: #ffffffb0; vertical-alignment: center; height: parent.height;
                 }
             }
@@ -389,7 +393,7 @@ export component CanvasView inherits Rectangle {
                 clip: true;
                 VerticalLayout {
                     alignment: start;
-                    for l in n.rows: MdLine { line: l; fs: 13px * root.k; }
+                    for l in n.rows: MdLine { line: l; fs: root.body-fs; }
                 }
             }
             if n.kind == "image" && !far: Rectangle {
@@ -417,9 +421,9 @@ export component CanvasView inherits Rectangle {
                 VerticalLayout {
                     y: parent.ih + (parent.ih > 0 ? 8px * root.k : 0); height: parent.height - self.y;
                     spacing: 4px * root.k; alignment: start;
-                    if n.title != n.path: Text { text: n.title; color: G.ink; font-size: 14px * root.k; font-weight: 600; wrap: word-wrap; overflow: elide; max-height: 14px * root.k * 3.2; }
-                    for l in n.rows: MdLine { line: l; fs: 12px * root.k; }
-                    Text { text: n.missing ? @tr("загружаю предпросмотр…") : n.path; color: n.missing ? G.dim : G.accent; font-size: 11px * root.k; overflow: elide; }
+                    if n.title != n.path: Text { text: n.title; color: G.ink; font-size: max(12.5px, 14px * root.k); font-weight: 600; wrap: word-wrap; overflow: elide; max-height: max(12.5px, 14px * root.k) * 3.2; }
+                    for l in n.rows: MdLine { line: l; fs: max(12px, 12px * root.k); }
+                    Text { text: n.missing ? @tr("загружаю предпросмотр…") : n.path; color: n.missing ? G.dim : G.accent; font-size: max(11px, 11px * root.k); overflow: elide; }
                 }
             }
         }
@@ -486,7 +490,7 @@ export component CanvasView inherits Rectangle {
             x: n.kind == "group" ? 14px : n.kind == "shape" ? 18px : (n.kind == "sticker" || n.kind == "note-sticker") ? 14px * root.k : 12px * root.k;
             y: n.kind == "group" ? 12px : n.kind == "shape" ? 14px : n.kind == "sticker" ? 26px * root.k : n.kind == "note-sticker" ? 64px * root.k : n.kind == "file" ? nd.hh + 8px * root.k : 10px * root.k;
             width: parent.width - 2 * self.x;
-            height: n.kind == "group" ? 20px * root.k : n.kind == "shape" ? parent.height - 28px : parent.height - self.y - 6px * root.k;
+            height: n.kind == "group" ? max(20px, 20px * root.k) : n.kind == "shape" ? parent.height - 28px : parent.height - self.y - 6px * root.k;
             background: transparent;
             clip: true;
             if n.kind == "group": TextInput {
@@ -494,7 +498,7 @@ export component CanvasView inherits Rectangle {
                 width: parent.width; height: parent.height;
                 text: n.text;
                 single-line: true;
-                font-family: G.mono; font-size: 10.5px * root.k; font-weight: 600;
+                font-family: G.mono; font-size: root.head-fs; font-weight: 600;
                 color: n.colored ? n.head.brighter(0.6) : G.violet;
                 selection-background-color: G.accent.with-alpha(0.4);
                 selection-foreground-color: #FFFFFF;
@@ -521,7 +525,7 @@ export component CanvasView inherits Rectangle {
                 property <bool> had-focus;
                 width: parent.width; height: parent.height;
                 text: n.text;
-                font-size: n.kind == "sticker" || n.kind == "note-sticker" ? sticker-fit.fitted : 13px * root.k;
+                font-size: n.kind == "sticker" || n.kind == "note-sticker" ? sticker-fit.fitted : root.body-fs;
                 font-weight: n.kind == "sticker" ? 500 : 400;
                 ink: n.kind == "sticker" || n.kind == "note-sticker" ? n.fill.mix(#ffffff, 0.45) : G.ink;
                 edited(t) => { if (n.kind == "sticker" || n.kind == "note-sticker") { nd.sticker-draft = t; } }
