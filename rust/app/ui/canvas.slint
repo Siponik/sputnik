@@ -16,6 +16,25 @@ export global CvCam {
     in-out property <length> oy;
 }
 
+// Измеряем переносы строк на большом шрифте и уменьшаем его, пока текст
+// помещается в стикер. При правке content приходит из текущего поля ввода.
+component StickerFontFit inherits Rectangle {
+    in property <string> content;
+    in property <length> min-font: 5px;
+    in property <length> max-font: 80px;
+    in property <int> weight: 500;
+    property <length> candidate: max(root.min-font, min(root.max-font,
+        sqrt(max(1, (root.width / 1px) * (root.height / 1px) / max(1, root.content.character-count))) * 0.9 * 1px));
+    out property <length> fitted: max(root.min-font, min(root.candidate,
+        root.candidate * (root.height - 2px) / max(1px, probe.preferred-height) * 0.94));
+    probe := Text {
+        width: root.width;
+        text: root.content; wrap: word-wrap;
+        font-size: root.candidate; font-weight: root.weight;
+        color: transparent;
+    }
+}
+
 export component CanvasView inherits Rectangle {
     // камера
     in-out property <float> k <=> CvCam.k;
@@ -215,8 +234,8 @@ export component CanvasView inherits Rectangle {
         // цвет ноды: выделение его не меняет — рамка и уголки того же цвета
         property <color> hue: n.kind == "text" ? (n.colored ? n.head : G.gold) : n.head.brighter(0.5);
         property <float> nh: root.rs-id == n.id ? root.rs-h : n.h;
-        property <length> sticker-font: max(11px, min(80px, sqrt(max(1, (nd.nw - 28) * (nd.nh - 42) / max(1, n.sticker-chars))) * 1.05 * 1px)) * root.k;
-        property <length> note-sticker-font: max(10px, min(30px, sqrt(max(1, (nd.nw - 28) * (nd.nh - 78) / max(1, n.sticker-body-chars))) * 0.9 * 1px)) * root.k;
+        property <string> sticker-draft: n.text;
+        changed editing => { if (self.editing) { self.sticker-draft = n.text; } }
         property <bool> far: root.k < 0.35 && !editing;
         property <bool> editing: S.cv-edit == n.id;
         property <length> hh: 30px * root.k;
@@ -225,6 +244,14 @@ export component CanvasView inherits Rectangle {
         y: root.sy((root.rs-id == n.id ? root.rs-y : n.y) + (moving ? root.ddy : 0));
         width: nw * root.k * 1px;
         height: nh * root.k * 1px;
+        sticker-fit := StickerFontFit {
+            width: max(1px, parent.width - 28px * root.k);
+            height: max(1px, parent.height - (n.kind == "sticker" ? 42px : 78px) * root.k);
+            content: n.kind == "sticker" || n.kind == "note-sticker" ? (nd.editing ? nd.sticker-draft : (n.kind == "sticker" ? n.text : n.sticker-body)) : "";
+            min-font: 5px * root.k;
+            max-font: (n.kind == "sticker" ? 80px : 30px) * root.k;
+            weight: n.kind == "sticker" ? 500 : 400;
+        }
         // рамка-группа
         if n.kind == "group": DashBox {
             width: parent.width; height: parent.height;
@@ -278,13 +305,13 @@ export component CanvasView inherits Rectangle {
                 height: n.kind == "sticker" ? parent.height - self.y - 12px * root.k : 28px * root.k;
                 text: n.kind == "note-sticker" ? n.title : n.text; wrap: word-wrap; overflow: elide;
                 visible: n.kind == "note-sticker" || !nd.editing;
-                font-size: n.kind == "sticker" ? nd.sticker-font : 14.5px * root.k;
+                font-size: n.kind == "sticker" ? sticker-fit.fitted : 14.5px * root.k;
                 font-weight: 500; color: n.fill.mix(#ffffff, 0.45);
             }
             if n.kind == "note-sticker" && !nd.far && !nd.editing: Text {
                 x: 14px * root.k; y: 58px * root.k; width: parent.width - 28px * root.k;
                 height: parent.height - self.y - 10px; text: n.sticker-body; wrap: word-wrap; overflow: elide;
-                font-size: nd.note-sticker-font; color: n.fill.mix(#ffffff, 0.45);
+                font-size: sticker-fit.fitted; color: n.fill.mix(#ffffff, 0.45);
             }
         }
         if n.kind == "sticker" || n.kind == "note-sticker": Rectangle {
@@ -481,13 +508,10 @@ export component CanvasView inherits Rectangle {
                 property <bool> had-focus;
                 width: parent.width; height: parent.height;
                 text: n.text;
-                font-size: n.kind == "sticker"
-                    ? max(11px, min(80px, sqrt(max(1, (nd.nw - 28) * (nd.nh - 42) / max(1, self.text.character-count))) * 1.05 * 1px)) * root.k
-                    : n.kind == "note-sticker"
-                    ? max(10px, min(30px, sqrt(max(1, (nd.nw - 28) * (nd.nh - 78) / max(1, self.text.character-count))) * 0.9 * 1px)) * root.k
-                    : 13px * root.k;
+                font-size: n.kind == "sticker" || n.kind == "note-sticker" ? sticker-fit.fitted : 13px * root.k;
                 font-weight: n.kind == "sticker" ? 500 : 400;
                 ink: n.kind == "sticker" || n.kind == "note-sticker" ? n.fill.mix(#ffffff, 0.45) : G.ink;
+                edited(t) => { if (n.kind == "sticker" || n.kind == "note-sticker") { nd.sticker-draft = t; } }
                 Timer { interval: 1ms; running: !parent.had-focus; triggered => { parent.grab(); } }
                 escape => { S.cv-text(n.id, self.text); fs.focus(); }
                 changed focused => { if (self.focused) { self.had-focus = true; } else if (self.had-focus && S.cv-edit == n.id) { S.cv-text(n.id, self.text); } }

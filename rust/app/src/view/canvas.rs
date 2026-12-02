@@ -344,8 +344,6 @@ pub fn render(app: &App, u: &Ui, g: &S) {
             let a = p.as_array()?;
             Some((a.first()?.as_f64()?, a.get(1)?.as_f64()?))
         }).collect::<Vec<_>>())).unwrap_or_default();
-        let sticker_chars = text.chars().count() as i32;
-        let sticker_body_chars = sticker_body.chars().count() as i32;
         CvNode {
             id: ss(n.id()), kind: ss(kind), x: n.x() as f32, y: n.y() as f32, w: n.w() as f32, h: n.h() as f32,
             title: ss(title), tag: ss(tag), rows: model(rows), img, missing,
@@ -359,7 +357,6 @@ pub fn render(app: &App, u: &Ui, g: &S) {
             draw_h: n.0.get("sputnikInkHeight").and_then(|v| v.as_f64()).unwrap_or(n.h()) as f32,
             stroke_width: n.0.get("sputnikStrokeWidth").and_then(|v| v.as_f64()).unwrap_or(3.0) as f32,
             gif_frames: if n.kind() == "file" && n.file().to_ascii_lowercase().ends_with(".gif") { gif_frames(app, n.file()) } else { model(vec![]) },
-            sticker_chars, sticker_body_chars,
             sticker_body: ss(sticker_body),
         }
     }).collect();
