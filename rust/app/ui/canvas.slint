@@ -213,7 +213,7 @@ export component CanvasView inherits Rectangle {
         // цвет ноды: выделение его не меняет — рамка и уголки того же цвета
         property <color> hue: n.kind == "text" ? (n.colored ? n.head : G.gold) : n.head.brighter(0.5);
         property <float> nh: root.rs-id == n.id ? root.rs-h : n.h;
-        property <bool> far: root.k < 0.35;
+        property <bool> far: root.k < 0.35 && !editing;
         property <bool> editing: S.cv-edit == n.id;
         property <length> hh: 30px * root.k;
         property <length> pscroll;     // прокрутка снимка страницы
@@ -231,7 +231,7 @@ export component CanvasView inherits Rectangle {
         }
         if n.kind == "group" && !editing: Text {
             x: 14px; y: 12px; width: parent.width - 28px;
-            text: n.text.to-uppercase();
+            text: n.text;
             font-family: G.mono; font-size: 10.5px * root.k; letter-spacing: 1.6px; font-weight: 600;
             color: n.colored ? n.head.brighter(0.6) : G.violet;
             overflow: elide;
@@ -267,9 +267,10 @@ export component CanvasView inherits Rectangle {
             drop-shadow-blur: 10px; drop-shadow-offset-y: 4px; drop-shadow-color: #00000066;
             Text { x: 14px * root.k; y: 20px * root.k; width: parent.width - 28px * root.k;
                 text: n.kind == "note-sticker" ? n.title : n.text; wrap: word-wrap; overflow: elide;
+                visible: n.kind == "note-sticker" || !nd.editing;
                 font-size: 14.5px * root.k; font-weight: 500; color: n.fill.mix(#ffffff, 0.45);
             }
-            if n.kind == "note-sticker" && !nd.far: Text {
+            if n.kind == "note-sticker" && !nd.far && !nd.editing: Text {
                 x: 14px * root.k; y: 58px * root.k; width: parent.width - 28px * root.k;
                 height: parent.height - self.y - 10px; text: n.sticker-body; wrap: word-wrap; overflow: elide;
                 font-size: 12px * root.k; color: n.fill.mix(#ffffff, 0.45);
@@ -429,19 +430,21 @@ export component CanvasView inherits Rectangle {
                 reject
             }
         }
-        // правка на месте: текст карточки или подпись группы
+        // Редактор занимает место самого текста: без второй рамки и лишних внутренних отступов.
         if editing: Rectangle {
-            x: 10px; y: n.kind == "group" ? 6px : (n.kind == "file" ? nd.hh + 6px : 10px);
-            width: parent.width - 20px; height: n.kind == "group" ? 26px : parent.height - self.y - 10px;
-            background: G.bg; border-radius: 6px; border-width: 1px; border-color: G.accent-line;
+            x: n.kind == "group" ? 14px : n.kind == "shape" ? 18px : (n.kind == "sticker" || n.kind == "note-sticker") ? 14px * root.k : 12px * root.k;
+            y: n.kind == "group" ? 12px : n.kind == "shape" ? 14px : n.kind == "sticker" ? 26px * root.k : n.kind == "note-sticker" ? 64px * root.k : n.kind == "file" ? nd.hh + 8px * root.k : 10px * root.k;
+            width: parent.width - 2 * self.x;
+            height: n.kind == "group" ? 20px * root.k : n.kind == "shape" ? parent.height - 28px : parent.height - self.y - 6px * root.k;
+            background: transparent;
             clip: true;
             if n.kind == "group": TextInput {
                 property <bool> had-focus;
-                x: 8px; y: 6px; width: parent.width - 16px; height: parent.height - 12px;
+                width: parent.width; height: parent.height;
                 text: n.text;
                 single-line: true;
-                font-size: max(11px, 13px * root.k);
-                color: G.ink;
+                font-family: G.mono; font-size: 10.5px * root.k; font-weight: 600;
+                color: n.colored ? n.head.brighter(0.6) : G.violet;
                 selection-background-color: G.accent.with-alpha(0.4);
                 selection-foreground-color: #FFFFFF;
                 Timer { interval: 1ms; running: !parent.had-focus; triggered => { parent.focus(); parent.select-all(); } }
@@ -451,12 +454,25 @@ export component CanvasView inherits Rectangle {
                     reject
                 }
             }
-            // карточка и заметка: markdown целиком, длинный текст листается внутри; Esc или клик мимо — готово
-            if n.kind != "group": si := ScrollInput {
+            if n.kind == "shape": TextInput {
                 property <bool> had-focus;
-                x: 8px; y: 6px; width: parent.width - 16px; height: parent.height - 12px;
+                width: parent.width; height: parent.height;
+                text: n.text; wrap: word-wrap; horizontal-alignment: center; vertical-alignment: center;
+                font-size: 15px * root.k; color: #ffffff;
+                selection-background-color: G.accent.with-alpha(0.4);
+                selection-foreground-color: #FFFFFF;
+                Timer { interval: 1ms; running: !parent.had-focus; triggered => { parent.focus(); } }
+                changed has-focus => { if (self.has-focus) { self.had-focus = true; } else if (self.had-focus && S.cv-edit == n.id) { S.cv-text(n.id, self.text); } }
+                key-pressed(e) => { if (e.text == Key.Escape) { S.cv-text(n.id, self.text); fs.focus(); return accept; } reject }
+            }
+            // карточка и заметка: markdown целиком, длинный текст листается внутри; Esc или клик мимо — готово
+            if n.kind != "group" && n.kind != "shape": si := ScrollInput {
+                property <bool> had-focus;
+                width: parent.width; height: parent.height;
                 text: n.text;
-                font-size: max(11px, 13px * root.k);
+                font-size: n.kind == "sticker" ? 14.5px * root.k : n.kind == "note-sticker" ? 12px * root.k : 13px * root.k;
+                font-weight: n.kind == "sticker" ? 500 : 400;
+                ink: n.kind == "sticker" || n.kind == "note-sticker" ? n.fill.mix(#ffffff, 0.45) : G.ink;
                 Timer { interval: 1ms; running: !parent.had-focus; triggered => { parent.grab(); } }
                 escape => { S.cv-text(n.id, self.text); fs.focus(); }
                 changed focused => { if (self.focused) { self.had-focus = true; } else if (self.had-focus && S.cv-edit == n.id) { S.cv-text(n.id, self.text); } }

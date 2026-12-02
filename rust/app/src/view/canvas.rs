@@ -200,6 +200,21 @@ fn md_rows(text: &str, max: usize) -> Vec<MdRow> {
     crate::notes::line_rows(text).into_iter().filter(|r| r.kind != "fence").take(max).map(super::md_row).collect()
 }
 
+/// Шапка заметки остаётся на месте, пока тело правят прямо на холсте.
+/// Возвращает неизменяемый префикс и текст, который виден в теле карточки.
+fn note_edit_parts(body: &str) -> (String, &str) {
+    let visible = body.trim_start();
+    let start = body.len() - visible.len();
+    if visible.starts_with("# ") {
+        if let Some((heading, rest)) = visible.split_once('\n') {
+            let body_start = start + heading.len() + 1 + rest.len() - rest.trim_start().len();
+            return (body[..body_start].to_string(), &body[body_start..]);
+        }
+        return (format!("{body}\n"), "");
+    }
+    (body[..start].to_string(), visible)
+}
+
 pub fn render(app: &App, u: &Ui, g: &S) {
     let Some(c) = u.cv.as_ref().filter(|c| c.path == u.note_path) else {
         NODES.with(|c| *c.borrow_mut() = None);
@@ -234,7 +249,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
                 match app.notes.notes.iter().find(|x| x.path == f) {
                     Some(note) => {
                         // правка на холсте — весь текст заметки (без шапки YAML)
-                        text = crate::notes::body_without_front(&note.body).to_string();
+                        text = note_edit_parts(crate::notes::body_without_front(&note.body)).1.to_string();
                         let body = crate::notes::body_without_front(&note.body).trim_start();
                         // первая строка «# Заголовок» идёт в шапку ноды
                         let (h1, rest) = match body.split_once('\n') {
@@ -478,7 +493,10 @@ pub fn wire(g: &S) {
         let file = u.cv.as_ref().and_then(|c| c.doc.node(&id)).filter(|n| n.kind() == "file" && !is_image(n.file())).map(|n| n.file().to_string());
         if let Some(f) = file {
             if let Some(c) = u.cv.as_mut() { if c.edit == id { c.edit.clear(); } }
-            super::cvmenu::save_note(app, &f, &t);
+            let prefix = app.notes.notes.iter().find(|n| n.path == f)
+                .map(|n| note_edit_parts(crate::notes::body_without_front(&n.body)).0)
+                .unwrap_or_default();
+            super::cvmenu::save_note(app, &f, &format!("{prefix}{t}"));
             return;
         }
         change(app, u, |c| {
@@ -580,6 +598,20 @@ pub fn wire(g: &S) {
     }));
     g.on_cv_new(|| act(|app, u| new_canvas(app, u, "")));
     g.on_cv_key(|k, x, y| with_cv(move |app, u| key(app, u, &k, x as f64, y as f64)));
+}
+
+#[cfg(test)]
+mod note_edit_tests {
+    use super::note_edit_parts;
+
+    #[test]
+    fn keeps_heading_and_spacing_while_editing_body() {
+        let body = "# Заголовок\n\nТекст заметки";
+        let (prefix, editable) = note_edit_parts(body);
+        assert_eq!(editable, "Текст заметки");
+        assert_eq!(format!("{prefix}{editable}"), body);
+        assert_eq!(note_edit_parts("# Заголовок"), ("# Заголовок\n".to_string(), ""));
+    }
 }
 
 /// Клавиши и кнопки панели. (x, y) — точка холста под мышью (для вставки).

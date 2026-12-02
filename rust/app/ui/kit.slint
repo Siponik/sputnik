@@ -493,6 +493,7 @@ export component Chev inherits Path {
 export component ScrollInput inherits Flickable {
     in-out property <string> text <=> ti.text;
     in property <length> font-size: 12.5px;
+    in property <int> font-weight: 400;
     in property <color> ink: G.ink;
     out property <bool> focused: ti.has-focus;
     callback edited(string);
@@ -505,7 +506,7 @@ export component ScrollInput inherits Flickable {
     viewport-width: self.width;
     ti := TextInput {
         x: 0; y: 0; width: root.width; height: max(root.height, self.preferred-height + 4px);
-        font-size: root.font-size; color: root.ink;
+        font-size: root.font-size; font-weight: root.font-weight; color: root.ink;
         single-line: false; wrap: word-wrap;
         selection-background-color: G.accent.with-alpha(0.4); selection-foreground-color: #FFFFFF;
         edited => { root.edited(self.text); }

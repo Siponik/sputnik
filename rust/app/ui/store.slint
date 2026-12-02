@@ -678,6 +678,7 @@ export global S {
     in property <[TreeRow]> note-tree;
     in property <[TreeRow]> note-recent;
     in property <float> note-sidebar-width;
+    in-out property <int> note-mode-rev;
     callback note-sidebar-set(float);
     callback note-drop(string, string, string, bool); // источник, цель, тип цели, после цели
     callback note-fold(string);
