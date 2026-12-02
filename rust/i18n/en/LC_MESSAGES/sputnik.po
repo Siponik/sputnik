@@ -4138,3 +4138,12 @@ msgstr "Task labels · defaults for lists · Enter saves the name"
 
 msgid "цветные метки списка на карточке"
 msgstr "colored list labels on the card"
+
+msgid "Добавить стикер"
+msgstr "Add sticker"
+
+msgid "Уменьшить"
+msgstr "Zoom out"
+
+msgid "Увеличить"
+msgstr "Zoom in"

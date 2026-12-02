@@ -591,14 +591,6 @@ pub fn wire(g: &S) {
             c.sel = vec![id];
         });
     }));
-    g.on_cv_add_note_sticker(|p, x, y| with_cv(move |app, u| {
-        let p = p.to_string();
-        change(app, u, |c| {
-            let id = c.doc.add("file", x as f64 - 112.0, y as f64 - 112.0, 224.0, 224.0, &p);
-            if let Some(n) = c.doc.node_mut(&id) { n.set_str("sputnikKind", "note-sticker"); n.set_str("color", "3"); }
-            c.sel = vec![id]; c.edit.clear();
-        });
-    }));
     g.on_cv_add_image(|x, y| with_cv(move |app, u| super::cvmenu::add_image(app, u, x as f64, y as f64)));
     super::cvgif::wire(g);
     g.on_cv_stroke(|points, color, width| with_cv(move |app, u| {

@@ -24,14 +24,35 @@ export component ToolBtn inherits Rectangle {
     Tip { text: root.tip; on: ta.has-hover && root.tip != ""; up: true; }
 }
 
+// Компактная нижняя панель: крупная пиктограмма, название появляется при наведении.
+export component CanvasToolBtn inherits Rectangle {
+    in property <string> icon;
+    in property <string> tip;
+    in property <bool> on;
+    callback clicked;
+    width: 40px; preferred-width: 40px;
+    height: 40px; preferred-height: 40px;
+    border-radius: 9px;
+    background: root.on ? G.accent-wash : (hit.has-hover ? G.node-hover : transparent);
+    border-width: root.on ? 1px : 0;
+    border-color: G.accent-line;
+    animate background { duration: G.motion == 2 ? 0ms : G.fast; }
+    Icon { name: root.icon; width: 21px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+        c: root.on ? G.accent-ink : (hit.has-hover ? G.ink : G.muted); }
+    hit := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    Tip { width: parent.width; height: parent.height; text: root.tip; on: hit.has-hover; up: true; }
+}
+
 export component ZoomBtn inherits Rectangle {
     in property <string> text;
+    in property <string> tip;
     callback clicked;
-    width: 32px; preferred-width: 32px; height: 28px; preferred-height: 28px;
-    border-radius: 6px;
+    width: 40px; preferred-width: 40px; height: 40px; preferred-height: 40px;
+    border-radius: 9px;
     background: za.has-hover ? G.node-hover : transparent;
     Text { width: parent.width; height: parent.height; text: root.text; font-size: 17px; color: G.ink; horizontal-alignment: center; vertical-alignment: center; }
     za := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    Tip { width: parent.width; height: parent.height; text: root.tip; on: za.has-hover; up: true; }
 }
 
 export component SelMenu inherits Rectangle {

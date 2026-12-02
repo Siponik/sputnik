@@ -95,6 +95,18 @@ ic('restore', '<rect x="5.5" y="8.5" width="10" height="10" rx="2"/><path d="M8.
 ic('close', '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>')
 ic('drag', '<circle cx="9" cy="6.5" r="1.2" fill="currentColor"/><circle cx="15" cy="6.5" r="1.2" fill="currentColor"/><circle cx="9" cy="12" r="1.2" fill="currentColor"/><circle cx="15" cy="12" r="1.2" fill="currentColor"/><circle cx="9" cy="17.5" r="1.2" fill="currentColor"/><circle cx="15" cy="17.5" r="1.2" fill="currentColor"/>')
 
+# Крупные инструменты нижней панели холста.
+ic('cv-card', '<path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M3 9h18 M7 13h10 M7 16h6"/>')
+ic('cv-sticker', '<path d="M4 4h16v11l-5 5H4z M15 20v-5h5 M8 2h8 M8 8h8 M8 11h5"/>')
+ic('cv-shapes', '<path d="M3 4h7v7H3z M13 7.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0z M4 20l4-7 4 7z M14 14h6v6h-6z"/>')
+ic('cv-square', '<path d="M4 4h16v16H4z"/>')
+ic('cv-diamond', '<path d="M12 3l9 9-9 9-9-9z"/>')
+ic('cv-triangle', '<path d="M12 3l9 17H3z"/>')
+ic('cv-pen', '<path d="M12 2.5l6.5 7-6.5 11-6.5-11z M12 2.5V12 M9.5 16h5"/>')
+ic('cv-gif', '<path d="M4 4.5h16v15H4z M9 8l7 4-7 4z M2 8v8 M22 8v8"/>')
+ic('cv-group', '<path d="M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5 M8 9h3v3H8z M13 13h3v3h-3z"/>')
+ic('cv-layout', '<path d="M4 4h7v6H4z M14 4h6v6h-6z M4 14h6v6H4z M13 14h7v6h-7z M12 11v2"/>')
+
 def svg_(name, size=24):
     return (f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{I[name]}</svg>')
 
@@ -110,7 +122,8 @@ GROUPS = [('РАЗДЕЛЫ', OR, ['today', 'calendar', 'board', 'habits', 'notes
           ('НАСТРОЙКИ', VIO, ['theme', 'accent', 'motion', 'eye', 'eyeoff', 'telegram', 'sync', 'cloud', 'backup', 'keyboard', 'key', 'google', 'folder', 'beta', 'share']),
           ('СОСТОЯНИЯ', GOLD, ['online', 'offline', 'warn', 'info', 'star', 'fire', 'orbit']),
           ('ЗНАНИЯ', OR, ['link', 'backlinks', 'read', 'focus', 'expand', 'filter', 'sort']),
-          ('ОКНО', GREY, ['minimize', 'maximize', 'restore', 'close', 'drag'])]
+          ('ОКНО', GREY, ['minimize', 'maximize', 'restore', 'close', 'drag']),
+          ('ХОЛСТ', OR, ['cv-card', 'cv-sticker', 'cv-shapes', 'cv-square', 'cv-diamond', 'cv-triangle', 'cv-pen', 'cv-gif', 'cv-group', 'cv-layout'])]
 
 def cell(n):
     return (f'<div style="display: flex; flex-direction: column; align-items: center; gap: 6px; width: 74px; padding: 10px 0 8px; border-radius: 8px; color: {INK}">'
