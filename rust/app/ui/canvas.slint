@@ -150,10 +150,11 @@ export component CanvasView inherits Rectangle {
         }
     }
 
-    // фон в точку, как у графа; точки едут вместе с холстом
+    // Сетка неподвижна на экране; повторение начинается в левом верхнем углу.
     Rectangle { background: G.ground; }
     Image {
         width: parent.width; height: parent.height;
+        horizontal-alignment: left; vertical-alignment: top;
         source: @image-url("dot.svg"); horizontal-tiling: repeat; vertical-tiling: repeat;
     }
     // фон: колесо, рамка, двигать, двойной клик — карточка, клик — снять выбор или выбрать провод
@@ -480,7 +481,11 @@ export component CanvasView inherits Rectangle {
                 property <bool> had-focus;
                 width: parent.width; height: parent.height;
                 text: n.text;
-                font-size: n.kind == "sticker" ? nd.sticker-font : n.kind == "note-sticker" ? nd.note-sticker-font : 13px * root.k;
+                font-size: n.kind == "sticker"
+                    ? max(11px, min(80px, sqrt(max(1, (nd.nw - 28) * (nd.nh - 42) / max(1, self.text.character-count))) * 1.05 * 1px)) * root.k
+                    : n.kind == "note-sticker"
+                    ? max(10px, min(30px, sqrt(max(1, (nd.nw - 28) * (nd.nh - 78) / max(1, self.text.character-count))) * 0.9 * 1px)) * root.k
+                    : 13px * root.k;
                 font-weight: n.kind == "sticker" ? 500 : 400;
                 ink: n.kind == "sticker" || n.kind == "note-sticker" ? n.fill.mix(#ffffff, 0.45) : G.ink;
                 Timer { interval: 1ms; running: !parent.had-focus; triggered => { parent.grab(); } }

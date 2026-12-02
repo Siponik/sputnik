@@ -100,7 +100,7 @@ export component AppWindow inherits Window {
     property <[string]> tab-icons: ["today", "calendar", "board", "habits", "notes"];
 
     // Холст: точки 1 px через 24 px.
-    Image { width: 100%; height: 100%; source: @image-url("dot.svg"); horizontal-tiling: repeat; vertical-tiling: repeat; }
+    Image { width: 100%; height: 100%; source: @image-url("dot.svg"); horizontal-alignment: left; vertical-alignment: top; horizontal-tiling: repeat; vertical-tiling: repeat; }
 
     // соседняя вкладка по порядку пользователя (Q/E), по кругу; из настроек — к краю
     function tab-near(d: int) -> int {
