@@ -304,7 +304,7 @@ export component CanvasView inherits Rectangle {
             Text { x: 14px * root.k; y: 20px * root.k; width: parent.width - 28px * root.k;
                 height: n.kind == "sticker" ? parent.height - self.y - 12px * root.k : 28px * root.k;
                 text: n.kind == "note-sticker" ? n.title : n.text; wrap: word-wrap; overflow: elide;
-                visible: n.kind == "note-sticker" || !nd.editing;
+                visible: !nd.far && (n.kind == "note-sticker" || !nd.editing);
                 font-size: n.kind == "sticker" ? sticker-fit.fitted : 14.5px * root.k;
                 font-weight: 500; color: n.fill.mix(#ffffff, 0.45);
             }
@@ -312,6 +312,19 @@ export component CanvasView inherits Rectangle {
                 x: 14px * root.k; y: 58px * root.k; width: parent.width - 28px * root.k;
                 height: parent.height - self.y - 10px; text: n.sticker-body; wrap: word-wrap; overflow: elide;
                 font-size: sticker-fit.fitted; color: n.fill.mix(#ffffff, 0.45);
+            }
+            // На том же дальнем масштабе, где карточки сворачиваются до заголовка,
+            // стикер остаётся узнаваемым, но текст больше не превращается в шум.
+            if nd.far: Rectangle {
+                x: 14px * root.k; y: 25px * root.k;
+                width: parent.width - 28px * root.k; height: parent.height - self.y - 8px * root.k;
+                for fraction[i] in [0.78, 0.58, 0.68]: Rectangle {
+                    y: i * 31px * root.k;
+                    width: parent.width * fraction;
+                    height: max(2px, 5px * root.k);
+                    border-radius: self.height / 2;
+                    background: n.fill.mix(#ffffff, 0.45).with-alpha(0.55);
+                }
             }
         }
         if n.kind == "sticker" || n.kind == "note-sticker": Rectangle {
