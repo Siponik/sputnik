@@ -36,7 +36,7 @@ pub fn fields_list() -> Value {
         {"id": "due", "name": crate::t!("Срок")}, {"id": "prio", "name": crate::t!("Приоритет")}, {"id": "type", "name": crate::t!("Тип")},
         {"id": "stage", "name": crate::t!("Дорожка этапов")}, {"id": "subtasks", "name": crate::t!("Подзадачи")},
         {"id": "time", "name": crate::t!("Учёт времени")}, {"id": "progress", "name": crate::t!("Прогресс (3 из 10)")},
-        {"id": "client", "name": crate::t!("Клиент")}, {"id": "money", "name": crate::t!("Сумма")},
+        {"id": "client", "name": crate::t!("Клиент")}, {"id": "money", "name": crate::t!("Сумма")}, {"id": "labels", "name": crate::t!("Метки")},
     ])
 }
 
@@ -47,19 +47,19 @@ fn col(id: &str, name: &str, color: i64, limit: i64) -> Value {
 pub fn builtin() -> Value {
     json!([
         {"id": "work", "name": "Работа", "title": "Работа", "hint": "Задачи: входящие → в работе → ревью → готово",
-         "view": "kanban", "fields": ["due", "prio", "type"],
+         "view": "kanban", "fields": ["due", "prio", "type", "labels"], "labels": [{"id":"urgent","name":"Срочно","color":3},{"id":"idea","name":"Идея","color":4},{"id":"blocked","name":"Ожидание","color":2}],
          "cols": [col("inbox", "Входящие", 0, 0), col("doing", "В работе", 2, 3), col("review", "На ревью", 3, 0), col("done", "Готово", 6, 0)]},
         {"id": "client", "name": "Заказы клиентов", "title": "Заказы", "hint": "Заявка → смета → работа → правки → сдано → оплачено",
-         "view": "kanban", "fields": ["due", "prio", "client", "money"],
+         "view": "kanban", "fields": ["due", "prio", "client", "money", "labels"], "labels": [{"id":"urgent","name":"Срочно","color":3},{"id":"awaiting","name":"Ждём клиента","color":2}],
          "cols": [col("request", "Заявка", 0, 0), col("estimate", "Смета", 3, 0), col("doing", "В работе", 2, 2), col("revise", "Правки", 4, 0), col("delivered", "Сдано", 1, 0), col("done", "Оплачено", 6, 0)]},
         {"id": "asset3d", "name": "3D-ассеты", "title": "3D-проекты", "hint": "Каждая строка — модель, этапы пайплайна по порядку",
-         "view": "pipe", "fields": ["due", "stage", "subtasks", "time"],
+         "view": "pipe", "fields": ["due", "stage", "subtasks", "time", "labels"], "labels": [{"id":"review","name":"Проверить","color":4},{"id":"fix","name":"Правки","color":3}],
          "cols": [col("refs", "Референсы", 0, 0), col("blockout", "Блокаут", 1, 0), col("sculpt", "Скульпт", 4, 0), col("retopo", "Ретопология", 2, 0), col("uv", "UV", 3, 0), col("textures", "Текстуры", 5, 0), col("render", "Рендер", 3, 0), col("done", "Готово", 6, 0)]},
         {"id": "personal", "name": "Личное", "title": "Личное", "hint": "Простые дела стикерами: по темам или по срокам",
-         "view": "stickers", "fields": ["due"],
+         "view": "stickers", "fields": ["due", "labels"], "labels": [{"id":"home","name":"Дом","color":5},{"id":"errand","name":"Покупки","color":3}],
          "cols": [col("inbox", "Надо сделать", 0, 0), col("doing", "Делаю", 2, 3), col("done", "Готово", 6, 0)]},
         {"id": "study", "name": "Учёба", "title": "Учёба", "hint": "Курсы и уроки: в планах → прохожу → пройдено",
-         "view": "list", "fields": ["due", "progress"],
+         "view": "list", "fields": ["due", "progress", "labels"], "labels": [{"id":"important","name":"Важно","color":3},{"id":"practice","name":"Практика","color":4}],
          "cols": [col("inbox", "В планах", 0, 0), col("doing", "Прохожу", 4, 2), col("done", "Пройдено", 6, 0)]},
     ])
 }
@@ -69,7 +69,7 @@ pub fn is_builtin(id: &Value) -> bool {
 }
 
 pub fn blank_template(name: &str, now: u64) -> Value {
-    json!({"name": name, "view": "kanban", "fields": ["due", "prio"],
+    json!({"name": name, "view": "kanban", "fields": ["due", "prio", "labels"], "labels": [],
            "cols": [col(&format!("c{}", radix36(now)), "Надо", 0, 0), col(&format!("c{}", radix36(now + 1)), "Делаю", 2, 0), col("done", "Готово", 6, 0)]})
 }
 
@@ -78,7 +78,7 @@ pub fn blank_template(name: &str, now: u64) -> Value {
 pub fn draft_changed(saved: Option<&Value>, draft: &Value) -> bool {
     let Some(sv) = saved else { return true };
     let name = |x: &Value| { let n = text(&x["name"]); if n.is_empty() { text(&x["title"]) } else { n } };
-    name(sv) != name(draft) || sv["view"] != draft["view"] || a(&sv["fields"]) != a(&draft["fields"]) || a(&sv["cols"]) != a(&draft["cols"])
+    name(sv) != name(draft) || sv["view"] != draft["view"] || a(&sv["fields"]) != a(&draft["fields"]) || a(&sv["cols"]) != a(&draft["cols"]) || a(&sv["labels"]) != a(&draft["labels"])
 }
 
 fn pick(tt: &Value) -> Json {
@@ -89,6 +89,7 @@ fn pick(tt: &Value) -> Json {
     m.insert("view".into(), tt["view"].clone());
     m.insert("fields".into(), json!(a(&tt["fields"])));
     m.insert("cols".into(), json!(a(&tt["cols"])));
+    m.insert("labels".into(), json!(a(&tt["labels"])));
     m
 }
 
@@ -134,6 +135,9 @@ fn shown(mut t0: Value) -> Value {
         if let Some(c) = m.get("cols").cloned() {
             m.insert("cols".into(), shown_cols(c));
         }
+        if let Some(labels) = m.get("labels").cloned() {
+            m.insert("labels".into(), shown_cols(labels));
+        }
     }
     t0
 }
@@ -173,7 +177,7 @@ fn ok_cols(c: &Value) -> bool {
 
 /// Своё ли у списка (колонки или поля отвязаны от шаблона).
 pub fn is_own(l: &Value) -> bool {
-    l.is_object() && (ok_cols(&l["cols"]) || l["fields"].is_array())
+    l.is_object() && (ok_cols(&l["cols"]) || l["fields"].is_array() || l["labels"].is_array())
 }
 
 /// Доска списка: шаблон с наложенной копией списка.
@@ -182,11 +186,13 @@ pub fn board_of(list_id: &str, lay: &Value) -> Value {
     let base = template_of(&l["template"], lay);
     let cols = if ok_cols(&l["cols"]) { l["cols"].clone() } else { base["cols"].clone() };
     let fields = if l["fields"].is_array() { l["fields"].clone() } else { base["fields"].clone() };
+    let labels = if l["labels"].is_array() { l["labels"].clone() } else { base["labels"].clone() };
     let view = if !l["view"].is_null() { l["view"].clone() } else if !base["view"].is_null() { base["view"].clone() } else { json!("kanban") };
     let mut m = o(&base).clone();
     m.insert("view".into(), view);
     m.insert("cols".into(), shown_cols(cols));
     m.insert("fields".into(), fields);
+    m.insert("labels".into(), shown_cols(labels));
     m.insert("own".into(), json!(is_own(l)));
     m.insert("base".into(), base);
     Value::Object(m)
@@ -207,7 +213,7 @@ pub fn own_patch(d: &Value) -> Value {
                    "limit": if c["limit"].is_null() { json!(0) } else { c["limit"].clone() }})
         })
         .collect();
-    json!({"view": d["view"], "fields": a(&d["fields"]), "cols": cols})
+    json!({"view": d["view"], "fields": a(&d["fields"]), "cols": cols, "labels": a(&d["labels"])})
 }
 
 pub fn same_shape(x: &Value, y: &Value) -> bool {
@@ -216,11 +222,11 @@ pub fn same_shape(x: &Value, y: &Value) -> bool {
         l.sort_by(|p, q| cmp16(p, q));
         l.join(",")
     };
-    own_patch(x)["cols"].to_string() == own_patch(y)["cols"].to_string() && f(x) == f(y)
+    own_patch(x)["cols"].to_string() == own_patch(y)["cols"].to_string() && f(x) == f(y) && a(&x["labels"]) == a(&y["labels"])
 }
 
 pub fn reset_patch() -> Value {
-    json!({"cols": null, "fields": null, "view": null})
+    json!({"cols": null, "fields": null, "view": null, "labels": null})
 }
 
 fn norm(v: &Value) -> String {

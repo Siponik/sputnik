@@ -148,6 +148,11 @@ fn task(app: &App, u: &Ui, g: &S, list: &str, t0: &Value) {
     g.set_t_time(ss(st));
     g.set_t_time_label(ss(lab));
     g.set_t_prio(n(&l["priority"]).unwrap_or(0.0) as i32);
+    g.set_t_labels(model(a(&app.board(list)["labels"]).iter().map(|label| crate::Opt {
+        id: ss(text(&label["id"])), label: ss(text(&label["name"])), hint: ss(""),
+        hue: color(&sputnik_core::templates::col_color(label)),
+        on: a(&l["labels"]).iter().any(|id| id == &label["id"]),
+    }).collect()));
     let cols = app.columns(list);
     let cur = app.col_of(t0, &cols.iter().map(|c| c.0.clone()).collect::<Vec<_>>());
     g.set_t_cols(model(if cols.len() <= 1 { vec![] } else {

@@ -28,6 +28,8 @@ pub fn render(app: &App, u: &Ui, g: &S) {
         Opt { id: ss(lim.to_string()), label: ss(text(&c["name"])), hint: ss(ts.len().to_string()),
             hue: color(&sputnik_core::templates::col_color(c)), on: i + 1 == n }
     }).collect()));
+    g.set_ls_labels(model(a(&app.board(id)["labels"]).iter().map(|x| Opt { id: ss(text(&x["id"])), label: ss(text(&x["name"])), hint: ss(""),
+        hue: color(&sputnik_core::templates::col_color(x)), on: true }).collect()));
 }
 
 fn save_cols(app: &mut App, id: &str, cols: Vec<Value>) {
@@ -45,8 +47,29 @@ pub fn set(app: &mut App, u: &mut Ui, key: &str, v: &str) {
         "today" => { let h = app.ll(&id)["hidden"] == true; app.set_list_field(&id, json!({"hidden": !h})); }
         "quiet" => { let q = app.ll(&id)["quiet"] == true; app.set_list_field(&id, json!({"quiet": !q})); }
         _ if key.starts_with("col-") => col_edit(app, &id, key, v),
+        _ if key.starts_with("label-") => label_edit(app, &id, key, v),
         _ => {}
     }
+}
+
+fn label_edit(app: &mut App, id: &str, key: &str, v: &str) {
+    use sputnik_core::templates as tp;
+    let mut labels = a(&app.board(id)["labels"]).to_vec();
+    if key == "label-reset" { app.set_list_field(id, json!({"labels": null})); return; }
+    if key == "label-add" {
+        labels.push(json!({"id": format!("l{}-{}", crate::state::now_ms(), labels.len()), "name": t!("Новая метка"), "color": 1}));
+    } else {
+        let (index, value) = v.split_once('|').unwrap_or((v, ""));
+        let Ok(i) = index.parse::<usize>() else { return };
+        if i >= labels.len() { return; }
+        match key {
+            "label-name" if !value.trim().is_empty() => labels[i]["name"] = json!(value.trim()),
+            "label-color" => labels[i]["color"] = json!((labels[i]["color"].as_i64().unwrap_or(0) + 1) % a(&tp::palette()).len() as i64),
+            "label-del" => { labels.remove(i); }
+            _ => return,
+        }
+    }
+    app.set_list_field(id, json!({"labels": labels}));
 }
 
 /// Правки колонок из окна настроек: v — «номер» или «номер|значение».

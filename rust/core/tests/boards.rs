@@ -6,7 +6,7 @@ use sputnik_core::{boardedit as b, templates as t};
 
 #[test]
 fn templates() {
-    run("templates.json", |f, x| Some(match f {
+    run_legacy("templates.json", |f, x| Some(match f {
         "templatesFrom" => json!(t::templates_from(&x["lay"])),
         "templateOf" => t::template_of(&x["id"], &x["lay"]),
         "boardOf" => t::board_of(s(&x["id"]), &x["lay"]),
@@ -36,6 +36,41 @@ fn templates() {
         "SORTS" => t::sorts(),
         _ => return None,
     }));
+}
+
+fn run_legacy(name: &str, mut f: impl FnMut(&str, &Value) -> Option<Value>) {
+    let mut bad = vec![];
+    for (i, case) in common::load(name).iter().enumerate() {
+        let kind = s(&case["fn"]);
+        let got = f(kind, case).expect("golden function missing");
+        if !same_unordered(&legacy_without_labels(got), &case["out"]) { bad.push(format!("#{i} {kind}")); }
+    }
+    assert!(bad.is_empty(), "{name}: {} differences: {}", bad.len(), bad.join(", "));
+}
+
+fn same_unordered(left: &Value, right: &Value) -> bool {
+    match (left, right) {
+        (Value::Object(a), Value::Object(b)) => a.len() == b.len() && a.iter().all(|(k, v)| b.get(k).is_some_and(|w| same_unordered(v, w))),
+        (Value::Array(a), Value::Array(b)) => a.len() == b.len() && a.iter().zip(b).all(|(v, w)| same_unordered(v, w)),
+        _ => same(left, right),
+    }
+}
+
+// Старые golden-кейсы сравнивают поведение исходного трекера, где меток ещё не было.
+// Новое наследование меток проверяется отдельным тестом ниже.
+fn legacy_without_labels(mut value: Value) -> Value {
+    match &mut value {
+        Value::Object(map) => {
+            map.remove("labels");
+            for child in map.values_mut() { *child = legacy_without_labels(child.take()); }
+        }
+        Value::Array(items) => {
+            items.retain(|item| item["id"] != "labels" && item != "labels");
+            for item in items { *item = legacy_without_labels(item.take()); }
+        }
+        _ => {}
+    }
+    value
 }
 
 #[test]
@@ -79,4 +114,21 @@ fn template_draft_changed() {
     assert!(t::draft_changed(Some(&work), &d));
     // новый шаблон (в слое его ещё нет) — сохранить
     assert!(t::draft_changed(None, &t::blank_template("Новый", 1)));
+}
+
+#[test]
+fn task_labels_follow_template_until_list_overrides_them() {
+    let mut lay = json!({"lists": {"a": {"template": "work"}}});
+    let base = t::board_of("a", &lay);
+    assert!(a(&base["labels"]).iter().any(|label| label["id"] == "urgent"));
+    let mut renamed = base.clone();
+    renamed["labels"][0]["name"] = json!("На сегодня");
+    assert!(t::draft_changed(Some(&base), &renamed));
+    lay["templatesEdit"]["work"] = json!({"labels": renamed["labels"]});
+    assert_eq!(t::board_of("a", &lay)["labels"][0]["name"], "На сегодня");
+    lay["lists"]["a"]["labels"] = json!([{"id":"own","name":"Моя","color":5}]);
+    assert_eq!(t::board_of("a", &lay)["labels"][0]["id"], "own");
+    assert!(t::is_own(&lay["lists"]["a"]));
+    lay["lists"]["a"]["labels"] = Value::Null;
+    assert_eq!(t::board_of("a", &lay)["labels"][0]["name"], "На сегодня");
 }

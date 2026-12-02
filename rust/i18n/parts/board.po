@@ -1053,3 +1053,33 @@ msgstr "TASK|TASKS"
 
 msgid "→ {}"
 msgstr "→ {}"
+
+msgid "Метки"
+msgstr "Labels"
+
+msgid "Метки задач"
+msgstr "Task labels"
+
+msgid "МЕТКИ"
+msgstr "LABELS"
+
+msgid "Новая метка"
+msgstr "New label"
+
+msgid "+ Метка"
+msgstr "+ Label"
+
+msgid "Из шаблона"
+msgstr "From template"
+
+msgid "Добавьте метки в настройках списка"
+msgstr "Add labels in list settings"
+
+msgid "Для этого списка · цвет меняется по клику, название — Enter"
+msgstr "For this list · click to change color, Enter to save name"
+
+msgid "Метки задач · базовый набор для списков · Enter сохраняет название"
+msgstr "Task labels · defaults for lists · Enter saves the name"
+
+msgid "цветные метки списка на карточке"
+msgstr "colored list labels on the card"

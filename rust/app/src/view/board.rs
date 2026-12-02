@@ -12,6 +12,10 @@ pub fn view_of(app: &App, list: &str) -> String {
 fn card(app: &App, list: &str, t: &Value, sel: &str) -> Card {
     let id = s(&t["id"]);
     let l = app.lt(id);
+    let definitions = app.board(list);
+    let selected: Vec<&Value> = if a(&definitions["fields"]).iter().any(|field| s(field) == "labels") {
+        a(&l["labels"]).iter().filter_map(|id| a(&definitions["labels"]).iter().find(|x| x["id"] == *id)).collect()
+    } else { vec![] };
     let (due, late) = due_text(t, &l["slot"]);
     let subs = app.subtasks(list, id);
     let who = if list.starts_with("sh:") && t_(&l["who"]) {
@@ -35,6 +39,8 @@ fn card(app: &App, list: &str, t: &Value, sel: &str) -> Card {
         sub_done: subs.iter().filter(|x| App::is_done(x)).count() as i32,
         sub_total: subs.len() as i32,
         tag: ss({ let p = text(&l["project"]); if p.is_empty() { text(&l["client"]) } else { p } }.to_uppercase()),
+        labels: ss(selected.iter().take(2).map(|x| text(&x["name"])).collect::<Vec<_>>().join(" · ")),
+        label_hue: selected.first().map(|x| color(&tpl::col_color(x))).unwrap_or(color("")),
         sel: !sel.is_empty() && sel == id,
     }
 }

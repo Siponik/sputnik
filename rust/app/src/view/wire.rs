@@ -737,6 +737,15 @@ pub fn wire(w: &AppWindow) {
         let Some((_, id)) = cur(u) else { return };
         app.set_priority(&id, if p == 0 { None } else { Some(p as i64) });
     }));
+    g.on_t_label_toggle(|label| act(|app, u| {
+        let Some((list, id)) = cur(u) else { return };
+        let label = str_(&label);
+        if !a(&app.board(&list)["labels"]).iter().any(|x| s(&x["id"]) == label) { return; }
+        let mut selected = a(&app.lt(&id)["labels"]).to_vec();
+        if let Some(i) = selected.iter().position(|x| s(x) == label) { selected.remove(i); }
+        else { selected.push(json!(label)); }
+        app.set_task(&id, json!({"labels": selected}));
+    }));
     g.on_dp_open_task(|| act(|app, u| {
         if let Some((l, id)) = cur(u) { u.dp = super::datetime::open(app, &l, &id).map(|d| super::datetime::Dp { drop: "task", ..d }); }
     }));

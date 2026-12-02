@@ -253,6 +253,7 @@ component Kanban inherits Rectangle {
                                     spacing: 8px;
                                     Text { text: c.due; font-family: G.mono; font-size: 9.5px; letter-spacing: 1.1px; color: c.overdue ? G.red : lead ? G.accent-ink : #8A8C96; }
                                     if c.tag != "": Text { text: c.tag; font-family: G.mono; font-size: 9.5px; letter-spacing: 1.1px; color: G.blue; overflow: elide; }
+                                    if c.labels != "": Text { text: c.labels; font-size: 10px; color: c.label-hue; overflow: elide; }
                                     if c.who != "": Text { text: "● " + c.who; font-family: G.mono; font-size: 9.5px; color: G.accent; overflow: elide; }
                                     Rectangle { }
                                     if !c.done && ci < S.columns.length - 1: Rectangle {
@@ -571,6 +572,7 @@ component ListView inherits Rectangle {
                             spacing: 10px;
                             Text { text: c.title; font-size: 13.5px; color: G.ink; vertical-alignment: center; overflow: elide; }
                             if c.tag != "": Text { text: c.tag.to-lowercase(); font-size: 12px; color: #8A8C96; vertical-alignment: center; overflow: elide; }
+                            if c.labels != "": Text { text: c.labels; font-size: 11px; color: c.label-hue; vertical-alignment: center; overflow: elide; }
                             Rectangle { horizontal-stretch: 1; }
                             if c.prio == 1: Text { text: "!!"; font-family: G.mono; font-size: 12px; font-weight: 600; color: G.accent; vertical-alignment: center; width: 60px; }
                             if c.sub-total > 0: Rectangle {

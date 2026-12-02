@@ -127,6 +127,16 @@ export component Templates inherits Overlay {
                     text: f.label; on: f.on; clicked => { S.tp-set("field", f.id); }
                 }
             }
+            Text { text: @tr("Метки задач · базовый набор для списков · Enter сохраняет название"); color: #A3A5AE; font-size: 13px; }
+            for label[i] in S.tp-labels: HorizontalLayout {
+                height: 34px; spacing: 8px; alignment: start;
+                Rectangle { width: 20px; height: 20px; y: 7px; border-radius: 5px; background: label.hue;
+                    TouchArea { clicked => { S.tp-set("label-color", i); } mouse-cursor: pointer; }
+                }
+                Field { width: 210px; height: 30px; text: label.label; accepted(t) => { S.tp-set("label-name", i + "|" + t); } }
+                Small { width: 26px; height: 30px; text: "×"; clicked => { S.tp-set("label-del", i); } }
+            }
+            Button { text: @tr("+ Метка"); clicked => { S.tp-set("label-add", ""); } }
             Text { text: @tr("Используется"); color: #A3A5AE; font-size: 13px; }
             Text { text: S.tp-used; color: G.ink; font-size: 13px; overflow: elide; }
             Rectangle { height: 6px; }

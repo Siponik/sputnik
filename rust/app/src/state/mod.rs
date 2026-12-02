@@ -523,6 +523,9 @@ impl App {
         if let Some(m) = l.as_object_mut() {
             m.shift_remove("t");
         }
+        let allowed: Vec<String> = a(&self.board(to)["labels"]).iter().map(|x| text(&x["id"])).collect();
+        let selected: Vec<Value> = a(&l["labels"]).iter().filter(|x| allowed.iter().any(|id| id == s(x))).cloned().collect();
+        l["labels"] = json!(selected);
         let x = self.add_task(to, s(&t["title"]), Some(&day10(&t["due"])), l, None, s(&t["notes"]));
         let id = text(&t["id"]);
         self.tasks_mut(from).retain(|y| y["id"] != id.as_str());

@@ -48,6 +48,8 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     let fs = a(&d["fields"]);
     g.set_tp_fields(model(a(&tp::fields_list()).iter().map(|f| Opt { id: ss(text(&f["id"])), label: ss(text(&f["name"])), hint: ss(""), hue: color(""),
         on: fs.iter().any(|x| x == &f["id"]) }).collect()));
+    g.set_tp_labels(model(a(&d["labels"]).iter().map(|x| Opt { id: ss(text(&x["id"])), label: ss(text(&x["name"])), hint: ss(""),
+        hue: color(&tp::col_color(x)), on: true }).collect()));
     let us = used(app, &t0.id);
     g.set_tp_used(ss(match us.len() { 0 => t!("Ни один список пока не идёт за этим шаблоном").to_string(), 1 => us[0].clone(), n => t!("{} и ещё {}", us[0], n - 1) }));
 }
@@ -68,6 +70,24 @@ pub fn set(u: &mut Ui, key: &str, v: &str) {
             let at = cs.len().saturating_sub(1);
             cs.insert(at, json!({"id": format!("c{}", now()), "name": "Колонка", "color": 1, "limit": 0}));
             d["cols"] = json!(cs);
+        }
+        "label-add" => {
+            let mut labels = a(&d["labels"]).to_vec();
+            labels.push(json!({"id": format!("l{}-{}", now(), labels.len()), "name": t!("Новая метка"), "color": 1}));
+            d["labels"] = json!(labels);
+        }
+        _ if key.starts_with("label-") => {
+            let (index, value) = v.split_once('|').unwrap_or((v, ""));
+            let Ok(i) = index.parse::<usize>() else { return };
+            let mut labels = a(&d["labels"]).to_vec();
+            if i >= labels.len() { return; }
+            match key {
+                "label-name" if !value.trim().is_empty() => labels[i]["name"] = json!(value.trim()),
+                "label-color" => labels[i]["color"] = json!((labels[i]["color"].as_i64().unwrap_or(0) + 1) % a(&tp::palette()).len() as i64),
+                "label-del" => { labels.remove(i); }
+                _ => return,
+            }
+            d["labels"] = json!(labels);
         }
         _ => {}
     }
@@ -94,7 +114,7 @@ pub fn col(u: &mut Ui, i: i32, key: &str, v: &str) {
 pub fn save(app: &mut App, u: &mut Ui) {
     let Some(t0) = u.tp.as_mut() else { return };
     let d = &t0.draft;
-    let patch = json!({"name": d["name"], "view": d["view"], "fields": d["fields"], "cols": d["cols"], "removed": false});
+    let patch = json!({"name": d["name"], "view": d["view"], "fields": d["fields"], "cols": d["cols"], "labels": d["labels"], "removed": false});
     if tp::is_builtin(&json!(t0.id)) { app.touch("templatesEdit", &t0.id, patch); } else { app.touch("templates", &t0.id, patch); }
     t0.fresh = false;
     app.say(t!("Шаблон сохранён — списки по нему обновились"));

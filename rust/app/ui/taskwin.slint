@@ -312,6 +312,21 @@ export component TaskDialog inherits Overlay {
                             PRow { icon: "share"; key: @tr("Исполнитель"); val: @tr("Я"); arrow: false; }
                         }
                     }
+                    Card {
+                        height: 40px + max(1, S.t-labels.length) * 30px;
+                        CardHead { text: @tr("МЕТКИ"); }
+                        VerticalLayout {
+                            y: 32px; padding-left: 10px; padding-right: 10px; spacing: 2px;
+                            if S.t-labels.length == 0: Text { height: 28px; text: @tr("Добавьте метки в настройках списка"); color: G.muted; font-size: 12px; vertical-alignment: center; }
+                            for label in S.t-labels: Rectangle {
+                                height: 28px; border-radius: 6px; background: lba.has-hover ? G.node-hover : transparent;
+                                Rectangle { x: 8px; y: 9px; width: 10px; height: 10px; border-radius: 3px; background: label.hue; }
+                                Text { x: 26px; width: parent.width - 56px; text: label.label; color: label.on ? G.ink : G.muted; font-size: 12.5px; vertical-alignment: center; height: parent.height; overflow: elide; }
+                                if label.on: Icon { x: parent.width - 25px; y: 7px; width: 14px; height: 14px; name: "check"; c: G.accent; }
+                                lba := TouchArea { clicked => { S.t-label-toggle(label.id); } mouse-cursor: pointer; }
+                            }
+                        }
+                    }
                     // Заметки «Знаний» про эту задачу: по ссылкам [[…]] и по названию
                     Card {
                         height: 30px + max(1, S.t-note-links.length) * 32px + 4px;

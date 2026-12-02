@@ -12,6 +12,7 @@ pub fn field_info_list() -> Value {
         {"id": "progress", "name": crate::t!("Прогресс"), "group": "card", "what": crate::t!("«3 из 10 уроков» — для учёбы")},
         {"id": "client", "name": crate::t!("Клиент"), "group": "drawer", "what": crate::t!("поле в окне задачи + на карточке")},
         {"id": "money", "name": crate::t!("Сумма"), "group": "drawer", "what": crate::t!("поле в окне задачи, итог колонки")},
+        {"id": "labels", "name": crate::t!("Метки"), "group": "card", "what": crate::t!("цветные метки списка на карточке")},
     ])
 }
 
