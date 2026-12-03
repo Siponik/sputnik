@@ -313,13 +313,23 @@ export component TaskDialog inherits Overlay {
                     }
                     // Свойства: строки с выпадающими списками
                     Card {
-                        height: 30px + 4 * 32px + (root.labels-open ? max(1, S.t-labels.length) * 30px + 6px : 0px) + 2px;
+                        height: 30px + 4 * 32px + min(2, S.t-label-count) * 26px + (S.t-label-count > 2 ? 20px : 0px) + (root.labels-open ? max(1, S.t-labels.length) * 30px + 6px : 0px) + 2px;
                         VerticalLayout {
                             CardHead { text: @tr("СВОЙСТВА"); }
                             PRow { icon: "priority"; key: @tr("Приоритет"); val: ["", @tr("!!! Высокий"), @tr("!! Средний"), @tr("! Низкий")][S.t-prio]; clicked => { root.pop = root.pop == 2 ? 0 : 2; } }
                             PRow { icon: "repeat"; key: @tr("Повтор"); val: root.repeat-label; clicked => { root.pop = root.pop == 3 ? 0 : 3; } }
                             PRow { icon: "share"; key: @tr("Исполнитель"); val: @tr("Я"); arrow: false; }
-                            PRow { icon: "tag"; key: @tr("Метки"); val: S.t-label-count > 0 ? S.t-label-count + "" : @tr("Выбрать"); clicked => { root.labels-open = !root.labels-open; } }
+                            PRow { icon: "tag"; key: @tr("Метки"); val: S.t-label-count > 0 ? S.t-label-summary : @tr("Выбрать"); clicked => { root.labels-open = !root.labels-open; } }
+                            for label[i] in S.t-selected-labels: Rectangle {
+                                visible: i < 2; height: 26px;
+                                Rectangle {
+                                    x: 10px; y: 1px; width: parent.width - 20px; height: 24px;
+                                    border-radius: 5px; border-width: 1px; border-color: label.hue.transparentize(0.55); background: label.hue.transparentize(0.88);
+                                    Rectangle { x: 7px; y: 8px; width: 7px; height: 7px; border-radius: 4px; background: label.hue; }
+                                    Text { x: 22px; width: parent.width - 30px; text: label.label; font-size: 11.5px; color: G.ink; height: parent.height; vertical-alignment: center; overflow: elide; }
+                                }
+                            }
+                            if S.t-label-count > 2: Text { height: 20px; text: "+" + (S.t-label-count - 2); font-size: 11.5px; color: G.muted; vertical-alignment: center; }
                             if root.labels-open: VerticalLayout {
                                 padding-left: 10px; padding-right: 10px; spacing: 2px;
                                 if S.t-labels.length == 0: Text { height: 28px; text: @tr("Добавьте метки в настройках списка"); color: G.muted; font-size: 12px; vertical-alignment: center; }

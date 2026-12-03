@@ -149,12 +149,16 @@ fn task(app: &App, u: &Ui, g: &S, list: &str, t0: &Value) {
     g.set_t_time(ss(st));
     g.set_t_time_label(ss(lab));
     g.set_t_prio(n(&l["priority"]).unwrap_or(0.0) as i32);
-    g.set_t_labels(model(a(&app.board(list)["labels"]).iter().map(|label| crate::Opt {
+    let task_labels: Vec<crate::Opt> = a(&app.board(list)["labels"]).iter().map(|label| crate::Opt {
         id: ss(text(&label["id"])), label: ss(text(&label["name"])), hint: ss(""),
         hue: color(&sputnik_core::templates::col_color(label)),
         on: a(&l["labels"]).iter().any(|id| id == &label["id"]),
-    }).collect()));
-    g.set_t_label_count(a(&l["labels"]).len() as i32);
+    }).collect();
+    let task_selected: Vec<crate::Opt> = task_labels.iter().filter(|label| label.on).cloned().collect();
+    g.set_t_label_summary(ss(task_selected.iter().map(|label| label.label.as_str()).collect::<Vec<_>>().join(", ")));
+    g.set_t_label_count(task_selected.len() as i32);
+    g.set_t_selected_labels(model(task_selected));
+    g.set_t_labels(model(task_labels));
     let cols = app.columns(list);
     let cur = app.col_of(t0, &cols.iter().map(|c| c.0.clone()).collect::<Vec<_>>());
     g.set_t_cols(model(if cols.len() <= 1 { vec![] } else {
@@ -265,12 +269,16 @@ fn create(app: &App, c: &Create, g: &S) {
     g.set_c_dest_hue(list_hue(app, &dest));
     g.set_c_dest_why(ss(why));
     g.set_c_lists(model(list_opts(app, &dest).into_iter().enumerate().map(|(i, mut o)| { if i < 9 { o.hint = ss(format!("{}   {}", o.hint, i + 1).trim().to_string()); } o }).collect()));
-    g.set_c_labels(model(a(&app.board(&dest)["labels"]).iter().map(|label| {
+    let create_labels: Vec<crate::Opt> = a(&app.board(&dest)["labels"]).iter().map(|label| {
         let id = text(&label["id"]);
         Opt { id: ss(id.clone()), label: ss(text(&label["name"])), hint: ss(""),
             hue: color(&sputnik_core::templates::col_color(label)), on: c.labels.contains(&id) }
-    }).collect()));
-    g.set_c_label_count(c.labels.iter().filter(|id| a(&app.board(&dest)["labels"]).iter().any(|label| s(&label["id"]) == id.as_str())).count() as i32);
+    }).collect();
+    let create_selected: Vec<crate::Opt> = create_labels.iter().filter(|label| label.on).cloned().collect();
+    g.set_c_label_summary(ss(create_selected.iter().map(|label| label.label.as_str()).collect::<Vec<_>>().join(", ")));
+    g.set_c_label_count(create_selected.len() as i32);
+    g.set_c_selected_labels(model(create_selected));
+    g.set_c_labels(model(create_labels));
     let cal = cal_of(app, c);
     g.set_c_cals(model(app.writable_cals().iter().map(|x| Opt { id: ss(text(&x["id"])), label: ss(text(&x["summaryOverride"]).max(text(&x["summary"]))), hint: ss(""),
         hue: color(s(&x["backgroundColor"])), on: x["id"] == cal.as_str() }).collect()));
