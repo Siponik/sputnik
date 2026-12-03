@@ -29,7 +29,7 @@ test('сводка: задачи дня, новости со ссылками, �
   assert.match(text, /01 · СЕГОДНЯ<\/b> <code>1<\/code>/);
   assert.doesNotMatch(text, /Купить корм/);
   assert.match(text, /02 · НОВОСТИ<\/b> <code>12<\/code>/);
-  assert.match(text, /DOTA 2 · БОЛЬШОЕ ОБНОВЛЕНИЕ[\s\S]*<b>Патч 7\.42<\/b>\n— Новый герой\n<a href="https:\/\/d">Открыть патчноут/);
+  assert.match(text, /DOTA 2 · БОЛЬШОЕ ОБНОВЛЕНИЕ[\s\S]*<b>Патч 7\.42<\/b>\n— Новый герой\n<a href="https:\/\/d">Открыть анонс/);
   assert.match(text, /Steam &lt;осень&gt;/);
   assert.equal(markup.inline_keyboard[0][0].text, '📰 Все новости');
   assert.equal(markup.inline_keyboard[0][1].url, 'https://d');
@@ -52,6 +52,9 @@ test('когда слать: окно после времени сводки, ж
   const p = { at: 480, days: 'all', off: false, sent: '' };
   assert.equal(briefDue(p, 'Europe/Moscow', msk('07:59'), '2026-10-27'), null);
   assert.equal(briefDue(p, 'Europe/Moscow', msk('08:00'), '2026-10-27'), 'send');
+  assert.equal(briefDue(p, 'Europe/Moscow', msk('08:00'), { date: '2026-10-27', builtAt: msk('00:30') }), 'wait');
+  assert.equal(briefDue(p, 'Europe/Moscow', msk('08:10'), { date: '2026-10-27', builtAt: msk('05:30') }), 'send');
+  assert.equal(briefDue(p, 'Europe/Moscow', msk('09:00'), { date: '2026-10-27', builtAt: msk('00:30') }), 'send');
   assert.equal(briefDue(p, 'Europe/Moscow', msk('08:30'), '2026-10-26'), 'wait');
   assert.equal(briefDue(p, 'Europe/Moscow', msk('09:00'), '2026-10-26'), 'send');
   assert.equal(briefDue(p, 'Europe/Moscow', msk('11:01'), '2026-10-27'), null);
@@ -82,6 +85,17 @@ test('cron: новости ещё не собрались — ждём, чере
   assert.equal(await briefTick({ store: s, tg, news, now: msk('08:00') }), 0);
   assert.equal(await briefTick({ store: s, tg, news, now: msk('09:00') }), 1);
   assert.match(calls[0].text, /вчерашние/);
+});
+
+test('cron: полуночная сборка не закрывает утреннее окно для новостей', async () => {
+  const s = store([{ chat: '5', tz: 'Europe/Moscow', muted: 0, state }]);
+  const { calls, tg } = tgLog();
+  let latest = { ...NEWS, builtAt: msk('00:30'), dota: null };
+  const news = async () => latest;
+  assert.equal(await briefTick({ store: s, tg, news, now: msk('08:00') }), 0);
+  latest = { ...NEWS, builtAt: msk('08:05') };
+  assert.equal(await briefTick({ store: s, tg, news, now: msk('08:06') }), 1);
+  assert.match(calls[0].text, /DOTA 2 · БОЛЬШОЕ ОБНОВЛЕНИЕ/);
 });
 
 test('/brief: сейчас, время, будни, пауза', async () => {
