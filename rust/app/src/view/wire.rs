@@ -727,6 +727,31 @@ pub fn wire(w: &AppWindow) {
             app.set_notes(&l, &tk, &t);
         }
     }));
+    g.on_t_note_find(|q| {
+        let query = q.to_string();
+        model(crate::state::peek(|app| {
+            let found: Vec<&crate::notes::Note> = if query.trim().is_empty() {
+                app.notes.notes.iter().collect()
+            } else {
+                app.notes.search(&query)
+            };
+            found.into_iter().filter(|n| !n.path.starts_with("Шаблоны/"))
+                .take(5).map(|n| crate::Opt {
+                    id: ss(n.path.clone()), label: ss(n.title.clone()),
+                    hint: ss(n.path.rsplit_once('/').map(|p| p.0).unwrap_or("")),
+                    hue: color(""), on: false,
+                }).collect()
+        }).unwrap_or_default())
+    });
+    g.on_t_note_link(|path| act(|app, u| {
+        let Some((list, id)) = cur(u) else { return };
+        let Some(title) = app.notes.notes.iter().find(|n| n.path == path.as_str()).map(|n| n.title.clone()) else { return };
+        let Some(task) = task_of(app, &list, &id) else { return };
+        let current = text(&task["notes"]);
+        if sputnik_core::wikilink::links(&current).iter().any(|name| name.eq_ignore_ascii_case(&title)) { return }
+        let separator = if current.is_empty() || current.ends_with('\n') { "" } else { "\n" };
+        app.set_notes(&list, &task, &format!("{current}{separator}[[{title}]]"));
+    }));
     g.on_t_col(|c| act(|app, u| {
         let Some((l, id)) = cur(u) else { return };
         if let Some(tk) = task_of(app, &l, &id) {

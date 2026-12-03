@@ -615,13 +615,14 @@ export component CanvasView inherits Rectangle {
                 property <bool> had-focus;
                 width: parent.width; height: parent.height;
                 text: n.text;
+                rich-context: n.kind == "text" || n.kind == "file";
                 font-size: n.kind == "sticker" || n.kind == "note-sticker" ? sticker-fit.fitted : 13px * root.k;
                 font-weight: n.kind == "sticker" ? 500 : 400;
                 ink: n.kind == "sticker" || n.kind == "note-sticker" ? n.fill.mix(#ffffff, 0.45) : G.ink;
                 edited(t) => { if (n.kind == "sticker" || n.kind == "note-sticker") { nd.sticker-draft = t; } }
                 Timer { interval: 1ms; running: !parent.had-focus; triggered => { parent.grab(); } }
                 escape => { S.cv-text(n.id, self.text); fs.focus(); }
-                changed focused => { if (self.focused) { self.had-focus = true; } else if (self.had-focus && S.cv-edit == n.id) { S.cv-text(n.id, self.text); } }
+                changed focused => { if (self.focused) { self.had-focus = true; } else if (self.had-focus && !self.menu-active && S.cv-edit == n.id) { S.cv-text(n.id, self.text); } }
             }
         }
         // гнёзда по сторонам — тянуть провод

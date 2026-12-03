@@ -1,5 +1,6 @@
 // Общие детали «Системы G»: нода с цветной шапкой, сокет, кнопка, моно-подпись.
 import { G } from "theme.slint";
+import { S } from "store.slint";
 
 import { Icon } from "icons.slint";
 export { Icon }
@@ -278,6 +279,22 @@ export component Field inherits Rectangle {
     }
 }
 
+// Одинаковая строка добавления подзадачи в новом и открытом задании.
+export component SubtaskInput inherits Rectangle {
+    callback add(string);
+    callback edited(string);
+    callback escape();
+    height: 32px;
+    Rectangle { x: 0; y: 0; height: 1px; background: G.line-soft; }
+    input := Field {
+        x: 4px; y: 0; width: parent.width - 8px; height: 32px;
+        bare: true; font-size: 12.5px; placeholder: @tr("＋ подзадача · Enter");
+        accepted(t) => { if (t != "") { root.add(t); self.clear(); self.grab(); } }
+        edited(t) => { root.edited(t); }
+        escape => { root.escape(); }
+    }
+}
+
 // Затемнение и окно поверх всего (диалоги, Настройки).
 // Правило «клик мимо» — одно на все окна поверх: клик по пустому месту вокруг окна зовёт dismiss.
 // Окно берёт то, что в нём набрано, и сохраняет, если это можно сохранить (у задачи есть название,
@@ -499,7 +516,28 @@ export component ScrollInput inherits Flickable {
     callback edited(string);
     callback escape();
     in property <bool> enter-grab;   // Enter забирает подсказка (например, «[[» — выбрать ссылку)
+    in property <bool> rich-context;
+    out property <bool> menu-active: root.rich-menu;
+    property <bool> rich-menu;
+    property <int> cmd-n: S.ed-cmd-n;
+    changed cmd-n => {
+        if (root.rich-context && root.rich-menu) {
+            root.run(S.ed-cmd);
+            root.rich-menu = false;
+        }
+    }
     callback enter();
+    function run(c: string) {
+        ti.focus();
+        if (c == "cut") { ti.cut(); return; }
+        if (c == "copy") { ti.copy(); return; }
+        if (c == "paste") { ti.paste(); return; }
+        if (c == "all") { ti.select-all(); return; }
+        let r = S.ed-apply(ti.text, ti.anchor-position-byte-offset, ti.cursor-position-byte-offset, c);
+        ti.text = r.text;
+        ti.set-selection-offsets(r.a, r.b);
+        root.edited(ti.text);
+    }
     public function grab() { ti.focus(); }
     public function to-end() { ti.set-selection-offsets(ti.text.character-count * 4, ti.text.character-count * 4); }
     viewport-height: max(self.height, ti.preferred-height + 4px);
@@ -510,6 +548,13 @@ export component ScrollInput inherits Flickable {
         single-line: false; wrap: word-wrap;
         selection-background-color: G.accent.with-alpha(0.4); selection-foreground-color: #FFFFFF;
         edited => { root.edited(self.text); }
+        pointer-event(e) => {
+            if (root.rich-context && e.button == PointerEventButton.right && e.kind == PointerEventKind.down) {
+                root.rich-menu = true;
+                S.menu-ctx("ed", S.ed-sel(self.text, self.anchor-position-byte-offset, self.cursor-position-byte-offset),
+                    self.absolute-position.x + self.width / 2, self.absolute-position.y + min(self.height, root.height) / 2);
+            }
+        }
         key-pressed(e) => {
             if (e.text == Key.Escape) { root.escape(); return accept; }
             if (e.text == Key.Return && root.enter-grab) { root.enter(); return accept; }

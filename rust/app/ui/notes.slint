@@ -40,6 +40,7 @@ export component LiveLine inherits Rectangle {
     property <int> hint-i;
     property <bool> hints: editing && ed.has-focus && S.link-found.length > 0;
     property <bool> splitting;
+    property <bool> menu-active;
     Timer {
         interval: 1ms;
         running: root.arrow != 0;
@@ -70,12 +71,13 @@ export component LiveLine inherits Rectangle {
             if (e.button == PointerEventButton.right && e.kind == PointerEventKind.down) {
                 let sel = editing ? S.ed-sel(ed.text, ed.anchor-position-byte-offset, ed.cursor-position-byte-offset) : "";
                 if (!editing) { root.pick(); }
+                root.menu-active = true;
                 S.menu-ctx("ed", sel, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
             }
         }
     }
     property <int> cmd-n: S.ed-cmd-n;
-    changed cmd-n => { if (editing) { root.run(S.ed-cmd); } }
+    changed cmd-n => { if (editing && root.menu-active) { root.run(S.ed-cmd); root.menu-active = false; } }
     if line.kind == "code" && !editing: Rectangle { x: -8px; y: 0; width: parent.width + 16px; height: parent.height; background: G.bg; }
     if line.kind == "hr" && !editing: Rectangle { y: (parent.height - 1px) / 2; height: 1px; background: G.line; }
     if line.kind == "quote" && !editing: Rectangle { x: 0; y: pad; width: 3px; height: parent.height - pad - 3px; border-radius: 1.5px; background: G.accent; }
@@ -168,7 +170,7 @@ export component LiveLine inherits Rectangle {
             selection-background-color: G.accent.with-alpha(0.4);
             selection-foreground-color: #FFFFFF;
             changed has-focus => {
-                if (!self.has-focus && root.editing && !root.splitting) { root.leave(self.text); }
+                if (!self.has-focus && root.editing && !root.splitting && !root.menu-active) { root.leave(self.text); }
                 if (!self.has-focus) { root.splitting = false; }
             }
             edited => { root.hint-i = 0; S.note-link-q(self.text, self.cursor-position-byte-offset); root.typed(self.text); }

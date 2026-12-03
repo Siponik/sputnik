@@ -414,6 +414,8 @@ export global S {
     callback t-notes-set(string);
     // окно задачи, блок «Заметки»: id — путь заметки, hint — папка
     in property <[Opt]> t-note-links;
+    pure callback t-note-find(string) -> [Opt];
+    callback t-note-link(string);
     callback t-col(string);
     callback t-prio-set(int);
     callback t-label-toggle(string);
