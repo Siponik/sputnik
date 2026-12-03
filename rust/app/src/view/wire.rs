@@ -272,6 +272,7 @@ pub fn wire(w: &AppWindow) {
     }));
     // Стикер бросили в другую колонку: по меткам — меняем основную метку, по срокам — срок.
     g.on_stk_drop(|l, id, lane| act(|app, u| {
+        let lane = str_(&lane);
         let Some(t) = task_of(app, &l, &id) else { return };
         if u.stk_by == "due" {
             let d0 = sputnik_core::dates::parse_ymd(&crate::view::today_s()).unwrap();

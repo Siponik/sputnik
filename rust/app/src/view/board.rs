@@ -38,7 +38,6 @@ fn card(app: &App, list: &str, t: &Value, sel: &str) -> Card {
         note: !s(&t["notes"]).trim().is_empty(),
         done: App::is_done(t),
         who: ss(who),
-        topic: ss(text(&l["topic"])),
         pin: t_(&l["pin"]),
         sub_done: subs.iter().filter(|x| App::is_done(x)).count() as i32,
         sub_total: subs.len() as i32,
@@ -133,7 +132,7 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
             g.set_columns(model(cs));
         }
         "stickers" => {
-            g.set_stk_by(ss(if u.stk_by == "due" { "due" } else { "topic" }));
+            g.set_stk_by(ss(if u.stk_by == "due" { "due" } else { "label" }));
             let cols = if u.stk_by == "due" { stickers_by_due(app, &id, &u.board_sel, &u.board_label_filter) } else { stickers(app, &id, &u.board_sel, &u.board_label_filter) };
             stk_place(g, &cols);
             g.set_columns(model(cols));
@@ -256,7 +255,9 @@ fn stickers(app: &App, id: &str, sel: &str, filter: &str) -> Vec<Column> {
     let mut misc = vec![];
     for t in ordered {
         let selected = a(&app.lt(s(&t["id"]))["labels"]);
-        let primary = selected.iter().find_map(|selected| labels.iter().find(|label| s(&label["id"]) == s(selected)).map(|label| text(&label["id"]))).unwrap_or_default();
+        let primary = if filter.is_empty() {
+            selected.iter().find_map(|selected| labels.iter().find(|label| s(&label["id"]) == s(selected)).map(|label| text(&label["id"]))).unwrap_or_default()
+        } else { filter.to_string() };
         match lanes.iter_mut().find(|lane| s(&lane.0["id"]) == primary) {
             Some(x) => x.1.push(t),
             None => misc.push(t),

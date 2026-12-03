@@ -4,7 +4,7 @@
 
 export struct TaskRow { list-id: string, id: string, title: string, list: string, hue: color, when: string, overdue: bool, done: bool, prio: int, sub: string }
 export struct Chip { title: string, hue: color, done: bool, kind: int, list-id: string, id: string, time: string }
-export struct Card { list-id: string, id: string, title: string, hue: color, due: string, overdue: bool, prio: int, subs: string, note: bool, done: bool, who: string, topic: string, pin: bool, sub-done: int, sub-total: int, tag: string, labels: string, label-hue: color, sel: bool }
+export struct Card { list-id: string, id: string, title: string, hue: color, due: string, overdue: bool, prio: int, subs: string, note: bool, done: bool, who: string, pin: bool, sub-done: int, sub-total: int, tag: string, labels: string, label-hue: color, sel: bool }
 // стикер, разложенный по месту: x/y/h считает Rust, Slint только едет к ним (перелёт при смене раскладки)
 export struct StkItem { card: Card, lane: string, hue: color, x: length, y: length, h: length }
 export struct Column { id: string, name: string, count: int, limit: int, over: bool, done: bool, hue: color, cards: [Card] }
@@ -169,11 +169,11 @@ export global S {
     in property <int> pipe-stage: -1;
     callback pipe-gallery-set(bool);
     callback pipe-stage-set(int);
-    in property <string> stk-by;               // topic | due
+    in property <string> stk-by;               // label | due
     in property <int> stk-jar;
     in property <[StkItem]> stk-items;
     in property <length> stk-h;                // высота поля стикеров (до баночки)
-    callback stk-drop(string, string, string); // список, задача, тема/срок — бросили стикер в колонку
+    callback stk-drop(string, string, string); // список, задача, метка/срок — бросили стикер в колонку
     in property <string> stk-last;
     callback stk-by-set(string);
     callback open-archive();

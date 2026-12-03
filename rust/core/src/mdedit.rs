@@ -35,6 +35,8 @@ mod tests {
 
     #[test]
     fn enter_continues_lists_without_copying_text() {
+        assert_eq!(split("Строка", "Строка".len()), ("Строка\n".into(), 0));
+        assert_eq!(split("Строка", 0), ("\nСтрока".into(), 0));
         assert_eq!(split("- [x] Сделано", "- [x] Сделано".len()), ("- [x] Сделано\n- [ ] ".into(), 6));
         assert_eq!(split("4. Четвёртый", "4. Четвёртый".len()), ("4. Четвёртый\n5. ".into(), 3));
         assert_eq!(split("  9) пункт", "  9) пункт".len()), ("  9) пункт\n  10) ".into(), 6));

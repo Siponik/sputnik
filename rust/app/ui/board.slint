@@ -1,7 +1,7 @@
 // «Доска»: слева списки по сферам, справа доска выбранного списка в одном из четырёх видов:
 // канбан (колонки, перетаскивание), конвейер (строка = ассет, дорожка этапов), стикеры (метки), список.
 import { G } from "theme.slint";
-import { Sat, Node, Mono, Button, Pill, Check, Field, Empty, IconBtn, Seg, Link, Brackets, Icon, Chev, ScrollView, Socket, Wire, Pop, GSeg } from "kit.slint";
+import { Sat, Node, Mono, Button, Pill, Check, Field, Empty, IconBtn, Seg, Link, Brackets, Icon, Chev, ScrollView, Socket, Wire, Pop, GSeg, Tip } from "kit.slint";
 import { S, Card, Column, PipeRow, SideRow } from "store.slint";
 import { Pipe } from "pipe.slint";
 import { SpheresPage, ArchSpheres } from "spheres.slint";
@@ -802,7 +802,7 @@ export component BoardPage inherits Rectangle {
                 if S.board-view != "pipe" && S.board-view != "stickers": Text { text: S.board-tpl; font-family: G.mono; font-size: 9.5px; letter-spacing: 1.3px; color: #8A8C96; vertical-alignment: center; }
                 if S.board-view == "pipe": Text { text: S.pipe-info; font-size: 12.5px; color: #A3A5AE; vertical-alignment: center; }
                 if S.board-view == "pipe": Rectangle { width: 1px; height: 20px; y: 14px; background: G.line; }
-                if S.board-view == "stickers": GSeg { y: 7px; items: [@tr("ПО МЕТКАМ"), @tr("ПО СРОКАМ")]; current: S.stk-by == "due" ? 1 : 0; picked(i) => { S.stk-by-set(i == 1 ? "due" : "topic"); } }
+                if S.board-view == "stickers": GSeg { y: 7px; items: [@tr("ПО МЕТКАМ"), @tr("ПО СРОКАМ")]; current: S.stk-by == "due" ? 1 : 0; picked(i) => { S.stk-by-set(i == 1 ? "due" : "label"); } }
                 if S.board-view == "pipe": GSeg { y: 7px; items: [@tr("СТРОКИ"), @tr("ГАЛЕРЕЯ")]; current: S.pipe-gallery ? 1 : 0; picked(i) => { S.pipe-gallery-set(i == 1); } }
                 if S.board-view == "pipe" && !S.pipe-gallery: GSeg { y: 7px; items: [@tr("ПО ПРОЕКТАМ"), @tr("ПО ЭТАПАМ")]; current: S.pipe-by == "stage" ? 1 : 0; picked(i) => { S.pipe-by-set(i == 1 ? "stage" : "project"); } }
                 Rectangle { }
@@ -811,6 +811,7 @@ export component BoardPage inherits Rectangle {
                     background: S.board-label-filter != "" || root.filter-open ? G.accent-wash : (fba.has-hover ? G.node-hover : transparent);
                     Icon { x: 9px; y: 8px; width: 16px; height: 16px; name: "tag"; c: S.board-label-filter != "" ? G.accent : G.muted; }
                     fba := TouchArea { clicked => { root.filter-open = !root.filter-open; } mouse-cursor: pointer; }
+                    Tip { text: @tr("Фильтр по меткам"); on: fba.has-hover; }
                 }
                 if S.archived > 0: Text { text: @tr("В АРХИВЕ · {}", S.archived); font-family: G.mono; font-size: 9.5px; letter-spacing: 1.3px; vertical-alignment: center; color: #62646E; }
                 GSeg {

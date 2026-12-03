@@ -11,7 +11,8 @@ fn label_rich(labels: &[Opt]) -> slint::StyledText {
             if "\\`*_[]<>#!-+.()&{}|~".contains(ch) { name.push('\\'); }
             name.push(ch);
         }
-        format!("<font color=\"#{:06X}\">●</font> {}", label.hue.to_argb_u8() & 0x00FF_FFFF, name)
+        let hue = label.hue.to_argb_u8();
+        format!("<font color=\"#{:02X}{:02X}{:02X}\">●</font> {}", hue.red, hue.green, hue.blue, name)
     }).collect::<Vec<_>>().join(", ");
     slint::StyledText::from_markdown(&markup).unwrap_or_else(|_| slint::StyledText::from_plain_text(&plain))
 }

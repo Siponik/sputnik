@@ -128,6 +128,7 @@ impl App {
         if demo::on() {
             demo::fill(&mut app);
         }
+        app.migrate_sticker_topics();
         app.flags.started = true;
         app.flags.load_ms = t0.elapsed().as_millis();
         app
@@ -282,6 +283,52 @@ impl App {
 
     pub fn board(&self, list: &str) -> Value {
         tpl::board_of(list, &self.layer)
+    }
+
+    /// Старые стикеры хранили одну «тему». Переносим её в метку списка и задачи один раз.
+    fn migrate_sticker_topics(&mut self) {
+        let lists = self.board_lists();
+        let mut changed = false;
+        for list in lists {
+            let id = text(&list["id"]);
+            if s(&self.board(&id)["view"]) != "stickers" { continue; }
+            let topics = a(&sputnik_core::stickers::topics_of(self.ll(&id))).to_vec();
+            let mut labels = a(&self.board(&id)["labels"]).to_vec();
+            let mut updates = Vec::new();
+            for task in self.tasks_of(&id) {
+                let task_id = text(&task["id"]);
+                let layer = self.lt(&task_id);
+                if !a(&layer["labels"]).is_empty() { continue; }
+                let Some(topic) = topics.iter().find(|topic| topic["id"] == layer["topic"] && !s(&topic["id"]).is_empty()) else { continue };
+                let name = text(&topic["name"]);
+                let label_id = if let Some(label) = labels.iter().find(|label| s(&label["name"]) == name) {
+                    text(&label["id"])
+                } else {
+                    let base = format!("legacy-{}", s(&topic["id"]));
+                    let mut candidate = base.clone();
+                    let mut suffix = 2;
+                    while labels.iter().any(|label| s(&label["id"]) == candidate) {
+                        candidate = format!("{base}-{suffix}");
+                        suffix += 1;
+                    }
+                    let hue = sputnik_core::stickers::topic_color(topic);
+                    let palette = sputnik_core::templates::palette();
+                    let color = a(&palette).iter().position(|entry| s(&entry["v"]) == hue).unwrap_or(0);
+                    labels.push(json!({"id": candidate, "name": name, "color": color}));
+                    candidate
+                };
+                updates.push((task_id, label_id));
+            }
+            if updates.is_empty() { continue; }
+            lay::touch(&mut self.layer, "lists", &id, &json!({"labels": labels}), now_ms());
+            self.push_shared("lists", &id);
+            for (task_id, label_id) in updates {
+                lay::touch(&mut self.layer, "tasks", &task_id, &json!({"labels": [label_id]}), now_ms());
+                self.push_shared("tasks", &task_id);
+            }
+            changed = true;
+        }
+        if changed { self.save_layer(); }
     }
 
     pub fn col_of(&self, t: &Value, cols: &[Value]) -> String {
@@ -1107,6 +1154,17 @@ impl App {
         let mut patch = layer_patch;
         if !patch.is_object() {
             patch = json!({});
+        }
+        if s(&self.board(list)["view"]) == "stickers" {
+            if a(&patch["labels"]).is_empty() && !s(&patch["topic"]).is_empty() {
+                let topics = sputnik_core::stickers::topics_of(self.ll(list));
+                if let Some(topic) = a(&topics).iter().find(|topic| topic["id"] == patch["topic"]) {
+                    if let Some(label) = a(&self.board(list)["labels"]).iter().find(|label| label["name"] == topic["name"]) {
+                        patch["labels"] = json!([label["id"]]);
+                    }
+                }
+            }
+            patch.as_object_mut().unwrap().remove("topic");
         }
         if let Some(c) = col.filter(|c| *c != "done") {
             patch["status"] = json!(c);

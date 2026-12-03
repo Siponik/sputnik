@@ -321,6 +321,7 @@ impl App {
             self.layer_id = id;
             self.merge_layer(remote);
         }
+        self.migrate_sticker_topics();
         self.reconcile_shared();
         self.flags.synced_at = Some(now_ms());
         self.roll_repeats(true);
