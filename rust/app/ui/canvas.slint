@@ -485,7 +485,9 @@ export component CanvasView inherits Rectangle {
                 Image { source: n.gif-frames.length > 0 ? n.gif-frames[mod(root.gif-tick, n.gif-frames.length)] : n.img; width: parent.width; height: parent.height; image-fit: fill; }
             }
             if n.kind == "image" && n.sel && !far: Rectangle {
-                height: nd.hh; background: #1C1D21CC;
+                x: 8px * root.k; y: 8px * root.k;
+                width: min(parent.width - 16px * root.k, 280px * root.k);
+                height: nd.hh; border-radius: 5px * root.k; background: #1C1D21DD;
                 Text { x: 10px * root.k; width: parent.width - 20px * root.k; height: parent.height;
                     text: n.title; font-family: G.mono; font-size: 10.5px * root.k; font-weight: 600;
                     color: #ffffff; vertical-alignment: center; overflow: elide; }
