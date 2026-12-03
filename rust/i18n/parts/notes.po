@@ -820,6 +820,9 @@ msgstr "Undo"
 msgid "Задача удалена"
 msgstr "Task deleted"
 
+msgid "Подзадача удалена"
+msgstr "Subtask deleted"
+
 msgid "Привычка · {}"
 msgstr "Habit · {}"
 

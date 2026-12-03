@@ -1057,6 +1057,9 @@ msgstr "→ {}"
 msgid "Метки"
 msgstr "Labels"
 
+msgid "Выбрать"
+msgstr "Select"
+
 msgid "Метки задач"
 msgstr "Task labels"
 

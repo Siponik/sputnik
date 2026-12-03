@@ -4153,3 +4153,9 @@ msgstr "Move back one layer"
 
 msgid "На слой вперёд"
 msgstr "Move forward one layer"
+
+msgid "Выбрать"
+msgstr "Select"
+
+msgid "Подзадача удалена"
+msgstr "Subtask deleted"
