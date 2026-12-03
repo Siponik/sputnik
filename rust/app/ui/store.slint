@@ -158,6 +158,9 @@ export global S {
     in property <length> board-colw: 232px;     // ширина колонок канбана, 200–360 (п.26)
     callback board-colw-set(length);
     in property <string> board-view;           // kanban | pipe | stickers | list
+    in property <[Opt]> board-labels;
+    in property <string> board-label-filter;
+    callback board-label-filter-set(string);
     in property <[Column]> columns;
     in property <[string]> stages;
     in property <[PipeRow]> pipe;
@@ -370,10 +373,11 @@ export global S {
     callback w-remind(string, string, string); // список, задача, минуты
     in property <int> t-prio;
     in property <[Opt]> t-cols;
+    in property <string> t-col-name;
     in property <[Opt]> t-labels;
     in property <int> t-label-count;
     in property <string> t-label-summary;
-    in property <[Opt]> t-selected-labels;
+    in property <styled-text> t-label-rich;
     in property <[Sub]> t-subs;
     in property <[Opt]> t-reminds;
     in property <int> t-remind-n;
@@ -393,6 +397,7 @@ export global S {
     in property <string> t-path;            // «РАБОТА · КЛИЕНТЫ › В РАБОТЕ»
     in property <string> t-meta;            // «создана 12.11 · в этой колонке 3 дн · всего 5 дн»
     in property <[Opt]> t-hist;             // история: label, hint — время, hue
+    in property <[Opt]> t-hist-recent;
     in property <[Sub]> t-subs-open;
     in property <[Sub]> t-subs-donelist;
     in property <int> t-subs-done;
@@ -447,7 +452,7 @@ export global S {
     in property <[Opt]> c-labels;
     in property <int> c-label-count;
     in property <string> c-label-summary;
-    in property <[Opt]> c-selected-labels;
+    in property <styled-text> c-label-rich;
     in property <[Opt]> c-cals;
     in property <[Opt]> c-durs;
     in property <[Opt]> c-reminds;

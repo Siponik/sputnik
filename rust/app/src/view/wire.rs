@@ -239,8 +239,13 @@ pub fn wire(w: &AppWindow) {
         if let Some(n0) = next {
             u.board = n0.clone();
             u.board_sel.clear();
+            u.board_label_filter.clear();
             app.set_setting("lastBoard", json!(n0));
         }
+    }));
+    g.on_board_label_filter_set(|id| act(|app, u| {
+        let id = str_(&id);
+        u.board_label_filter = if id.is_empty() || a(&app.board(&u.board)["labels"]).iter().any(|label| s(&label["id"]) == id) { id } else { String::new() };
     }));
     g.on_board_colw_set(|w| act(|app, u| {
         let b = u.board.clone();
@@ -265,7 +270,7 @@ pub fn wire(w: &AppWindow) {
         }
         app.set_order(&after);
     }));
-    // стикер бросили в другую колонку: по темам — меняем тему, по срокам — срок
+    // Стикер бросили в другую колонку: по меткам — меняем основную метку, по срокам — срок.
     g.on_stk_drop(|l, id, lane| act(|app, u| {
         let Some(t) = task_of(app, &l, &id) else { return };
         if u.stk_by == "due" {
@@ -280,7 +285,13 @@ pub fn wire(w: &AppWindow) {
                 _ => {}
             }
         } else {
-            app.touch("tasks", &id, serde_json::json!({ "topic": lane.as_str() }));
+            let definitions = a(&app.board(&l)["labels"]).to_vec();
+            if !lane.is_empty() && !definitions.iter().any(|label| s(&label["id"]) == lane) { return; }
+            let mut selected = a(&app.lt(&id)["labels"]).to_vec();
+            if let Some(primary) = selected.iter().position(|label| definitions.iter().any(|d| s(&d["id"]) == s(label))) { selected.remove(primary); }
+            selected.retain(|label| s(label) != lane);
+            if !lane.is_empty() { selected.insert(0, json!(lane)); }
+            app.set_task(&id, json!({"labels": selected}));
         }
     }));
     g.on_card_select(|_, id| act(|_, u| {
@@ -363,7 +374,7 @@ pub fn wire(w: &AppWindow) {
             }
         }
     }));
-    g.on_add_card(|l, col, t| act(|app, _| {
+    g.on_add_card(|l, col, t| act(|app, u| {
         let l = str_(&l);
         let view = super::board::view_of(app, &l);
         let p = route::parse_line(&t, hb::now().date(), &json!({}));
@@ -378,10 +389,21 @@ pub fn wire(w: &AppWindow) {
             return;
         }
         if view == "stickers" {
-            if !col.is_empty() {
-                patch["topic"] = json!(col);
+            let mut due = x["due"].as_str().map(str::to_string);
+            if u.stk_by == "due" && due.is_none() {
+                let today = crate::view::today_s();
+                let d0 = sputnik_core::dates::parse_ymd(&today).unwrap();
+                due = match col.as_str() {
+                    "late" | "today" => Some(today),
+                    "tmr" => Some(sputnik_core::dates::ymd(sputnik_core::dates::add_days(d0, 1))),
+                    "week" => Some(sputnik_core::dates::ymd(sputnik_core::dates::add_days(d0, 3))),
+                    "later" => Some(sputnik_core::dates::ymd(sputnik_core::dates::add_days(d0, 14))),
+                    _ => None,
+                };
+            } else if u.stk_by != "due" && !col.is_empty() && a(&app.board(&l)["labels"]).iter().any(|label| s(&label["id"]) == col) {
+                patch["labels"] = json!([col]);
             }
-            app.add_task(&l, &title, x["due"].as_str(), patch, None, "");
+            app.add_task(&l, &title, due.as_deref(), patch, None, "");
         } else {
             app.add_task(&l, &title, x["due"].as_str(), patch, if col.is_empty() { None } else { Some(&col) }, "");
         }

@@ -3,6 +3,19 @@ use super::*;
 use crate::{Opt, Sub};
 use sputnik_core::{compose as cr2, create as cr, habits as hb, reminders as rem, route, when};
 
+fn label_rich(labels: &[Opt]) -> slint::StyledText {
+    let plain = labels.iter().map(|label| label.label.as_str()).collect::<Vec<_>>().join(", ");
+    let markup = labels.iter().map(|label| {
+        let mut name = String::new();
+        for ch in label.label.chars() {
+            if "\\`*_[]<>#!-+.()&{}|~".contains(ch) { name.push('\\'); }
+            name.push(ch);
+        }
+        format!("<font color=\"#{:06X}\">●</font> {}", label.hue.to_argb_u8() & 0x00FF_FFFF, name)
+    }).collect::<Vec<_>>().join(", ");
+    slint::StyledText::from_markdown(&markup).unwrap_or_else(|_| slint::StyledText::from_plain_text(&plain))
+}
+
 /// Состояние окна «Создать».
 #[derive(Clone, Default)]
 pub struct Create {
@@ -156,11 +169,12 @@ fn task(app: &App, u: &Ui, g: &S, list: &str, t0: &Value) {
     }).collect();
     let task_selected: Vec<crate::Opt> = task_labels.iter().filter(|label| label.on).cloned().collect();
     g.set_t_label_summary(ss(task_selected.iter().map(|label| label.label.as_str()).collect::<Vec<_>>().join(", ")));
+    g.set_t_label_rich(label_rich(&task_selected));
     g.set_t_label_count(task_selected.len() as i32);
-    g.set_t_selected_labels(model(task_selected));
     g.set_t_labels(model(task_labels));
     let cols = app.columns(list);
     let cur = app.col_of(t0, &cols.iter().map(|c| c.0.clone()).collect::<Vec<_>>());
+    g.set_t_col_name(ss(cols.iter().find(|(c, _)| c["id"] == cur).map(|(c, _)| text(&c["name"])).unwrap_or_default()));
     g.set_t_cols(model(if cols.len() <= 1 { vec![] } else {
         cols.iter().map(|(c, ts)| {
             let lim = n(&c["limit"]).unwrap_or(0.0) as usize;
@@ -276,8 +290,8 @@ fn create(app: &App, c: &Create, g: &S) {
     }).collect();
     let create_selected: Vec<crate::Opt> = create_labels.iter().filter(|label| label.on).cloned().collect();
     g.set_c_label_summary(ss(create_selected.iter().map(|label| label.label.as_str()).collect::<Vec<_>>().join(", ")));
+    g.set_c_label_rich(label_rich(&create_selected));
     g.set_c_label_count(create_selected.len() as i32);
-    g.set_c_selected_labels(model(create_selected));
     g.set_c_labels(model(create_labels));
     let cal = cal_of(app, c);
     g.set_c_cals(model(app.writable_cals().iter().map(|x| Opt { id: ss(text(&x["id"])), label: ss(text(&x["summaryOverride"]).max(text(&x["summary"]))), hint: ss(""),
@@ -497,6 +511,7 @@ fn task_extra(app: &App, g: &S, list: &str, t0: &Value, cols: &[(Value, Vec<Valu
         crate::Opt { id: ss(""), label: ss(if i == 0 { t!("Создана в «{}»", name_of(s(&e["stage"]))) } else { format!("→ {}", name_of(s(&e["stage"]))) }), hint: ss(when), hue: if i == 0 { color("") } else { color("green") }, on: false }
     }).collect();
     hist.reverse();
+    g.set_t_hist_recent(model(hist.iter().take(3).cloned().collect()));
     g.set_t_hist(model(hist));
     let idx = cols.iter().position(|c| c.0["id"] == cur);
     match idx.and_then(|i| cols.get(i + 1)) {

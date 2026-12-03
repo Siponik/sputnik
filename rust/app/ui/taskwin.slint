@@ -99,11 +99,14 @@ export component TaskDialog inherits Overlay {
         { id: "3", label: @tr("! Низкий"), on: S.t-prio == 3 }, { id: "0", label: @tr("Нет"), on: S.t-prio == 0 }];
     property <bool> done-open;
     property <bool> labels-open;
+    property <bool> stage-open;
+    property <length> stage-offset: S.t-cols.length > 1 ? 70px + (root.stage-open ? min(6, S.t-cols.length) * 30px + 6px : 0px) : 0px;
     property <bool> history-open;
+    property <[Opt]> history-items: root.history-open ? S.t-hist : S.t-hist-recent;
     property <bool> note-picker-open;
     property <string> note-query;
     property <string> shown-task: S.t-list + "|" + S.t-id;
-    changed shown-task => { root.history-open = false; root.history-y = 0px; root.note-picker-open = false; root.note-query = ""; }
+    changed shown-task => { root.history-open = false; root.history-y = 0px; root.stage-open = false; root.note-picker-open = false; root.note-query = ""; }
     property <[Opt]> note-options: note-picker-open ? S.t-note-find(note-query) : [];
     property <length> note-picker-h: note-picker-open ? 52px + max(1, root.note-options.length) * 30px : 0px;
     property <length> right-y;
@@ -277,12 +280,14 @@ export component TaskDialog inherits Overlay {
                 if !root.note-full: right-scroll := ScrollView {
                     x: root.narrow ? 24px : root.W - 32px - root.RW;
                     y: root.narrow ? 330px : 0;
-                    width: root.narrow ? root.W - 48px : root.RW;
+                    width: root.narrow ? root.W - 48px : root.RW + 12px;
                     height: root.narrow ? 540px : root.mid-h - 12px;
                     content-height: right-content.preferred-height;
                     viewport-y <=> root.right-y;
+                    changed content-height => { root.right-y = max(min(0px, root.right-y), min(0px, self.height - self.content-height)); }
+                    changed height => { root.right-y = max(min(0px, root.right-y), min(0px, self.height - self.content-height)); }
                   right-content := VerticalLayout {
-                    x: 0; width: parent.width - 28px;
+                    x: 0; width: parent.width - 40px;
                     spacing: 10px;
                     // Когда: срок и напоминания чипами
                     Card {
@@ -317,33 +322,60 @@ export component TaskDialog inherits Overlay {
                     }
                     // Свойства: строки с выпадающими списками
                     Card {
-                        height: 30px + 4 * 32px + min(2, S.t-label-count) * 26px + (S.t-label-count > 2 ? 20px : 0px) + (root.labels-open ? max(1, S.t-labels.length) * 30px + 6px : 0px) + 12px;
-                        VerticalLayout {
+                        height: properties.preferred-height + 12px;
+                        properties := VerticalLayout {
                             CardHead { text: @tr("СВОЙСТВА"); }
+                            if S.t-cols.length > 1: PRow { icon: "stage"; key: @tr("Этап"); val: S.t-col-name; clicked => { root.stage-open = !root.stage-open; } }
+                            if root.stage-open && S.t-cols.length > 1: ScrollView {
+                                height: min(6, S.t-cols.length) * 30px + 6px;
+                                content-height: S.t-cols.length * 30px + 6px;
+                                clip: true;
+                                VerticalLayout {
+                                    x: 0; y: 3px; width: parent.width - 10px;
+                                    for stage in S.t-cols: Rectangle {
+                                        height: 30px; border-radius: 6px; background: sta.has-hover ? G.node-hover : transparent;
+                                        Rectangle { x: 10px; y: 11px; width: 7px; height: 7px; border-radius: 4px; background: stage.hue; }
+                                        Text { x: 28px; width: parent.width - 38px; text: stage.label; color: stage.on ? G.accent-ink : G.ink; font-size: 12.5px; vertical-alignment: center; height: parent.height; overflow: elide; }
+                                        sta := TouchArea { clicked => { root.stage-open = false; S.t-col(stage.id); } mouse-cursor: pointer; }
+                                    }
+                                }
+                            }
+                            if S.t-next-id != "": Rectangle {
+                                height: 38px;
+                                Rectangle {
+                                    x: 10px; y: 3px; width: parent.width - 20px; height: 32px; border-radius: 6px;
+                                    background: nsta.has-hover ? G.accent-ink : G.accent;
+                                    Text { x: 10px; width: parent.width - 32px; text: @tr("Следующий этап") + " · " + S.t-next-name; font-size: 12px; font-weight: 600; color: #1C1D21; vertical-alignment: center; height: parent.height; overflow: elide; }
+                                    Icon { x: parent.width - 22px; y: 10px; width: 12px; height: 12px; name: "next"; c: #1C1D21; }
+                                    nsta := TouchArea { clicked => { S.t-col(S.t-next-id); } mouse-cursor: pointer; }
+                                }
+                            }
                             PRow { icon: "priority"; key: @tr("Приоритет"); val: ["", @tr("!!! Высокий"), @tr("!! Средний"), @tr("! Низкий")][S.t-prio]; clicked => { root.pop = root.pop == 2 ? 0 : 2; } }
                             PRow { icon: "repeat"; key: @tr("Повтор"); val: root.repeat-label; clicked => { root.pop = root.pop == 3 ? 0 : 3; } }
                             PRow { icon: "share"; key: @tr("Исполнитель"); val: @tr("Я"); arrow: false; }
                             PRow { icon: "tag"; key: @tr("Метки"); val: S.t-label-count > 0 ? S.t-label-summary : @tr("Выбрать"); clicked => { root.labels-open = !root.labels-open; } }
-                            for label[i] in S.t-selected-labels: Rectangle {
-                                visible: i < 2; height: 26px;
-                                Rectangle {
-                                    x: 10px; y: 1px; width: parent.width - 20px; height: 24px;
-                                    border-radius: 5px; border-width: 1px; border-color: label.hue.transparentize(0.55); background: label.hue.transparentize(0.88);
-                                    Rectangle { x: 7px; y: 8px; width: 7px; height: 7px; border-radius: 4px; background: label.hue; }
-                                    Text { x: 22px; width: parent.width - 30px; text: label.label; font-size: 11.5px; color: G.ink; height: parent.height; vertical-alignment: center; overflow: elide; }
+                            if !root.labels-open && S.t-label-count > 0: Rectangle {
+                                height: chosen.preferred-height + 12px;
+                                chosen := StyledText {
+                                    x: 12px; y: 6px; width: parent.width - 24px;
+                                    text: S.t-label-rich; default-font-size: 12px; default-color: G.ink;
                                 }
                             }
-                            if S.t-label-count > 2: Text { height: 20px; text: "+" + (S.t-label-count - 2); font-size: 11.5px; color: G.muted; vertical-alignment: center; }
-                            if root.labels-open: VerticalLayout {
-                                padding-left: 10px; padding-right: 10px; spacing: 2px;
-                                if S.t-labels.length == 0: Text { height: 28px; text: @tr("Добавьте метки в настройках списка"); color: G.muted; font-size: 12px; vertical-alignment: center; }
-                                for label in S.t-labels: Rectangle {
-                                    height: 28px; border-radius: 6px; background: lba.has-hover ? G.node-hover : transparent;
-                                    Rectangle { x: 8px; y: 7px; width: 14px; height: 14px; border-radius: 4px; border-width: 1px; border-color: label.hue; background: label.on ? label.hue : transparent;
-                                        if label.on: Icon { x: 2px; y: 2px; width: 10px; height: 10px; name: "check"; c: G.bg; }
+                            if root.labels-open: ScrollView {
+                                height: min(6, max(1, S.t-labels.length)) * 30px + 6px;
+                                content-height: max(1, S.t-labels.length) * 30px + 6px;
+                                clip: true;
+                                VerticalLayout {
+                                    x: 0; y: 3px; width: parent.width - 10px; spacing: 0;
+                                    if S.t-labels.length == 0: Text { height: 30px; text: @tr("Добавьте метки в настройках списка"); color: G.muted; font-size: 12px; vertical-alignment: center; }
+                                    for label in S.t-labels: Rectangle {
+                                        height: 30px; border-radius: 6px; background: lba.has-hover ? G.node-hover : transparent;
+                                        Rectangle { x: 8px; y: 8px; width: 14px; height: 14px; border-radius: 4px; border-width: 1px; border-color: label.hue; background: label.on ? label.hue : transparent;
+                                            if label.on: Icon { x: 2px; y: 2px; width: 10px; height: 10px; name: "check"; c: G.bg; }
+                                        }
+                                        Text { x: 30px; width: parent.width - 40px; text: label.label; color: label.on ? G.ink : G.muted; font-size: 12.5px; vertical-alignment: center; height: parent.height; overflow: elide; }
+                                        lba := TouchArea { clicked => { S.t-label-toggle(label.id); } mouse-cursor: pointer; }
                                     }
-                                    Text { x: 30px; width: parent.width - 40px; text: label.label; color: label.on ? G.ink : G.muted; font-size: 12.5px; vertical-alignment: center; height: parent.height; overflow: elide; }
-                                    lba := TouchArea { clicked => { S.t-label-toggle(label.id); } mouse-cursor: pointer; }
                                 }
                             }
                         }
@@ -392,17 +424,16 @@ export component TaskDialog inherits Overlay {
                     }
                     // История
                     Card {
-                        height: max(80px, 36px + min(root.history-open ? 10 : 3, max(1, S.t-hist.length)) * 26px);
+                        height: max(80px, 36px + min(10, max(1, root.history-items.length)) * 26px);
                         CardHead { y: 0; text: @tr("ИСТОРИЯ"); right: S.t-hist.length > 3 ? (root.history-open ? @tr("Свернуть") : "+" + (S.t-hist.length - 3)) : ""; }
                         if S.t-hist.length > 3: TouchArea { x: 0; y: 0; height: 30px; clicked => { root.history-y = 0px; root.history-open = !root.history-open; } mouse-cursor: pointer; }
                         ScrollView {
                             y: 30px; height: parent.height - 36px;
-                            content-height: hl.preferred-height;
+                            content-height: max(1, root.history-items.length) * 26px;
                             viewport-y <=> root.history-y;
                             hl := VerticalLayout {
                                 alignment: start; spacing: 0;
-                                for h[i] in S.t-hist: Rectangle {
-                                    visible: root.history-open || i < 3;
+                                for h in root.history-items: Rectangle {
                                     height: 26px;
                                     Rectangle { x: 10px; y: 10px; width: 6px; height: 6px; border-radius: 3px; background: h.hue; }
                                     LabelHint { x: 24px; width: parent.width - 34px; height: parent.height; label: h.label; hint: h.hint; label-size: 12px; label-color: #C9CAD0; mono: true; hint-size: 10px; hint-color: G.muted; }
@@ -426,12 +457,6 @@ export component TaskDialog inherits Overlay {
                         width: dt.preferred-width + 28px; border-radius: 8px; border-width: 1px; border-color: dla.has-hover ? G.red : G.line;
                         dt := Text { text: @tr("Удалить"); font-size: 13px; color: dla.has-hover ? G.red : #A3A5AE; horizontal-alignment: center; vertical-alignment: center; }
                         dla := TouchArea { clicked => { S.t-delete(); } mouse-cursor: pointer; }
-                    }
-                    if S.t-next-id != "": Rectangle {
-                        width: nt.preferred-width + 48px; border-radius: 8px; background: nxa.has-hover ? G.accent-ink : G.accent;
-                        nt := Text { x: 14px; text: S.t-next-name; font-size: 13px; font-weight: 600; color: #1C1D21; vertical-alignment: center; height: parent.height; }
-                        Icon { x: parent.width - 26px; y: 11px; width: 12px; height: 12px; name: "next"; c: #1C1D21; }
-                        nxa := TouchArea { clicked => { S.t-col(S.t-next-id); } mouse-cursor: pointer; }
                     }
                 }
             }
@@ -462,7 +487,7 @@ export component TaskDialog inherits Overlay {
             if root.pop > 0: Pop {
                 property <length> base: root.top + (root.narrow ? 330px : 0px) + mid.viewport-y + root.right-y;
                 x: root.narrow ? 24px + 133px : root.W - 32px - root.RW + 133px;
-                y: base + (root.pop == 1 ? 102px : root.pop == 2 ? 118px + 30px + 32px : 118px + 30px + 64px);
+                y: base + (root.pop == 1 ? 102px : root.pop == 2 ? 118px + 30px + 32px + root.stage-offset : 118px + 30px + 64px + root.stage-offset);
                 width: min(200px, root.W - self.x - 16px);
                 height: root.pop-items.length * 30px + 10px;
                 border-radius: 8px; background: G.node; border-width: 1px; border-color: G.line;

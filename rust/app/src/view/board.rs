@@ -9,6 +9,10 @@ pub fn view_of(app: &App, list: &str) -> String {
     if v.is_empty() { "kanban".into() } else { v.into() }
 }
 
+fn label_matches(app: &App, task: &Value, label: &str) -> bool {
+    label.is_empty() || a(&app.lt(s(&task["id"]))["labels"]).iter().any(|id| s(id) == label)
+}
+
 fn card(app: &App, list: &str, t: &Value, sel: &str) -> Card {
     let id = s(&t["id"]);
     let l = app.lt(id);
@@ -99,6 +103,14 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
     g.set_board_title(ss(app.list_name(&id)));
     g.set_board_hue(list_hue(app, &id));
     let b = app.board(&id);
+    if !u.board_label_filter.is_empty() && !a(&b["labels"]).iter().any(|label| s(&label["id"]) == u.board_label_filter) {
+        u.board_label_filter.clear();
+    }
+    g.set_board_label_filter(ss(u.board_label_filter.clone()));
+    g.set_board_labels(model(a(&b["labels"]).iter().map(|label| Opt {
+        id: ss(text(&label["id"])), label: ss(text(&label["name"])), hint: ss(""),
+        hue: color(&tpl::col_color(label)), on: s(&label["id"]) == u.board_label_filter,
+    }).collect()));
     g.set_board_tpl(ss(if t_(&b["own"]) { t!("СВОЯ ДОСКА").to_string() } else { t!("ПО ШАБЛОНУ «{}»", text(&b["name"]).to_uppercase()) }));
     g.set_side_spheres(side(app, &id).iter().filter(|r| r.header).count() as i32);
     let view = view_of(app, &id);
@@ -109,7 +121,7 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
     g.set_board_tip(ss(t!("Стрелка на строке переводит задачу на следующий этап.")));
     match view.as_str() {
         "list" => {
-            let mut cs = stickers_by_due(app, &id, "");
+            let mut cs = stickers_by_due(app, &id, "", &u.board_label_filter);
             for c in cs.iter_mut() {
                 let open: Vec<Card> = slint::Model::iter(&c.cards).filter(|x| !x.done).collect();
                 c.count = open.len() as i32;
@@ -122,7 +134,7 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
         }
         "stickers" => {
             g.set_stk_by(ss(if u.stk_by == "due" { "due" } else { "topic" }));
-            let cols = if u.stk_by == "due" { stickers_by_due(app, &id, &u.board_sel) } else { stickers(app, &id, &u.board_sel) };
+            let cols = if u.stk_by == "due" { stickers_by_due(app, &id, &u.board_sel, &u.board_label_filter) } else { stickers(app, &id, &u.board_sel, &u.board_label_filter) };
             stk_place(g, &cols);
             g.set_columns(model(cols));
             let week = sputnik_core::dates::ymd(sputnik_core::dates::add_days(sputnik_core::dates::parse_ymd(&today_s()).unwrap(), -7));
@@ -140,6 +152,7 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
             let mut rows = vec![];
             for (ci, (c, ts)) in cols.iter().enumerate() {
                 for t in ts {
+                    if !label_matches(app, t, &u.board_label_filter) { continue; }
                     let l = app.lt(s(&t["id"]));
                     let (due, late) = due_text(t, &l["slot"]);
                     let days = sputnik_core::dates::parse_ymd(&day10(&l["stageAt"])).zip(sputnik_core::dates::parse_ymd(&tdy)).map(|(a0, b0)| (b0 - a0).num_days()).unwrap_or(-1);
@@ -212,13 +225,14 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
             let out: Vec<Column> = cols.iter().enumerate().map(|(i, (c, ts))| {
                 let limit = n(&c["limit"]).unwrap_or(0.0) as i32;
                 let done_col = i == last || c["id"] == "done";
-                let mut cards: Vec<Card> = ts.iter().map(|t| card(app, &id, t, &u.board_sel)).collect();
+                let filtered: Vec<&Value> = ts.iter().filter(|t| label_matches(app, t, &u.board_label_filter)).collect();
+                let mut cards: Vec<Card> = filtered.iter().map(|t| card(app, &id, t, &u.board_sel)).collect();
                 if done_col && view == "kanban" && cards.len() > 6 {
                     cards.truncate(6);
                 }
                 Column {
-                    id: ss(text(&c["id"])), name: ss(text(&c["name"])), count: ts.len() as i32, limit,
-                    over: limit > 0 && ts.len() as i32 > limit, done: done_col, hue: color(&tpl::col_color(c)), cards: model(cards),
+                    id: ss(text(&c["id"])), name: ss(text(&c["name"])), count: filtered.len() as i32, limit,
+                    over: limit > 0 && filtered.len() as i32 > limit, done: done_col, hue: color(&tpl::col_color(c)), cards: model(cards),
                 }
             }).collect();
             g.set_board_flow(ss(out.iter().map(|c| c.name.to_uppercase()).collect::<Vec<_>>().join(" → ") + &t!(" · СТРЕЛКА НА КАРТОЧКЕ — СЛЕДУЮЩИЙ ЭТАП")));
@@ -232,45 +246,45 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
     }
 }
 
-/// Стикеры по темам списка; сделанные сегодня ещё видны, раньше — в «баночке» (архив).
-fn stickers(app: &App, id: &str, sel: &str) -> Vec<Column> {
-    let ll = app.ll(id);
-    let topics = a(&stk::topics_of(ll)).to_vec();
+/// Стикеры по меткам списка; сделанные сегодня ещё видны, раньше — в «баночке» (архив).
+fn stickers(app: &App, id: &str, sel: &str, filter: &str) -> Vec<Column> {
+    let labels = a(&app.board(id)["labels"]).to_vec();
     let tdy = today_s();
-    let items: Vec<Value> = app.tasks_of(id).iter().filter(|t| App::top(t) && (!App::is_done(t) || day10(&t["completed"]) == tdy)).cloned().collect();
-    let ordered = stk::order(&items, &app.layer["tasks"], &tdy, s(&ll["sort"]));
-    let mut lanes: Vec<(Value, Vec<Value>)> = topics.iter().map(|t| (t.clone(), vec![])).collect();
+    let items: Vec<Value> = app.tasks_of(id).iter().filter(|t| App::top(t) && (!App::is_done(t) || day10(&t["completed"]) == tdy) && label_matches(app, t, filter)).cloned().collect();
+    let ordered = stk::order(&items, &app.layer["tasks"], &tdy, s(&app.ll(id)["sort"]));
+    let mut lanes: Vec<(Value, Vec<Value>)> = labels.iter().map(|label| (label.clone(), vec![])).collect();
     let mut misc = vec![];
     for t in ordered {
-        let tp = s(&app.lt(s(&t["id"]))["topic"]).to_string();
-        match lanes.iter_mut().find(|x| x.0["id"] == tp.as_str()) {
+        let selected = a(&app.lt(s(&t["id"]))["labels"]);
+        let primary = selected.iter().find_map(|selected| labels.iter().find(|label| s(&label["id"]) == s(selected)).map(|label| text(&label["id"]))).unwrap_or_default();
+        match lanes.iter_mut().find(|lane| s(&lane.0["id"]) == primary) {
             Some(x) => x.1.push(t),
             None => misc.push(t),
         }
     }
-    let mut out: Vec<Column> = lanes.into_iter().filter(|x| !x.1.is_empty()).map(|(tp, ts)| Column {
-        id: ss(text(&tp["id"])), name: ss(sputnik_core::i18n::tr(&text(&tp["name"])).to_string()), count: ts.len() as i32, limit: 0, over: false, done: false,
-        hue: color(&stk::topic_color(&tp)), cards: model(ts.iter().map(|t| card(app, id, t, sel)).collect()),
+    let mut out: Vec<Column> = lanes.into_iter().filter(|x| !x.1.is_empty()).map(|(label, ts)| Column {
+        id: ss(text(&label["id"])), name: ss(text(&label["name"])), count: ts.len() as i32, limit: 0, over: false, done: false,
+        hue: color(&tpl::col_color(&label)), cards: model(ts.iter().map(|t| card(app, id, t, sel)).collect()),
     }).collect();
     out.push(Column { id: ss(""), name: ss(t!("Разное")), count: misc.len() as i32, limit: 0, over: false, done: false, hue: color(""),
         cards: model(misc.iter().map(|t| card(app, id, t, sel)).collect()) });
-    // пустые темы — тоже колонкой, чтобы было куда добавить
-    for tp in &topics {
-        if !out.iter().any(|c| c.id.as_str() == s(&tp["id"])) {
-            out.push(Column { id: ss(text(&tp["id"])), name: ss(sputnik_core::i18n::tr(&text(&tp["name"])).to_string()), count: 0, limit: 0, over: false, done: false,
-                hue: color(&stk::topic_color(tp)), cards: model(vec![]) });
+    // пустые метки — тоже колонкой, чтобы было куда добавить
+    for label in &labels {
+        if !out.iter().any(|c| c.id.as_str() == s(&label["id"])) {
+            out.push(Column { id: ss(text(&label["id"])), name: ss(text(&label["name"])), count: 0, limit: 0, over: false, done: false,
+                hue: color(&tpl::col_color(label)), cards: model(vec![]) });
         }
     }
     out
 }
 
 /// Стикеры по срокам: просрочено, сегодня, завтра, на неделе, позже, без срока.
-fn stickers_by_due(app: &App, id: &str, sel: &str) -> Vec<Column> {
+fn stickers_by_due(app: &App, id: &str, sel: &str, filter: &str) -> Vec<Column> {
     let tdy = today_s();
     let d0 = sputnik_core::dates::parse_ymd(&tdy).unwrap();
     let plus = |k| sputnik_core::dates::ymd(sputnik_core::dates::add_days(d0, k));
     let (tmr, wk) = (plus(1), plus(7));
-    let items: Vec<Value> = app.tasks_of(id).iter().filter(|t| App::top(t) && (!App::is_done(t) || day10(&t["completed"]) == tdy)).cloned().collect();
+    let items: Vec<Value> = app.tasks_of(id).iter().filter(|t| App::top(t) && (!App::is_done(t) || day10(&t["completed"]) == tdy) && label_matches(app, t, filter)).cloned().collect();
     let lanes = [("late", "Просрочено", "red"), ("today", "Сегодня", "accent"), ("tmr", "Завтра", "gold"), ("week", "На неделе", "blue"), ("later", "Позже", "violet"), ("none", "Без срока", "")];
     lanes.iter().map(|(k, name, c)| {
         let ts: Vec<&Value> = items.iter().filter(|t| {

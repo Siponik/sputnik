@@ -143,8 +143,8 @@ component Box inherits Rectangle {
 
 component LabelSelector inherits Rectangle {
     property <bool> open;
-    property <length> picks-height: min(2, S.c-label-count) * 26px + (S.c-label-count > 2 ? 20px : 0px);
-    height: 32px + picks-height + (open ? min(5, max(1, S.c-labels.length)) * 28px + 6px : 0px);
+    property <length> options-height: min(6, max(1, S.c-labels.length)) * 28px;
+    height: 32px + (open ? options-height + 10px : (S.c-label-count > 0 ? summary.preferred-height + 12px : 0px));
     clip: true;
     Rectangle {
         x: 0; y: 0; width: parent.width; height: 32px;
@@ -155,16 +155,13 @@ component LabelSelector inherits Rectangle {
         Chev { x: parent.width - 18px; y: 11px; up: root.open; }
         TouchArea { x: 0; y: 0; height: 32px; clicked => { root.open = !root.open; } mouse-cursor: pointer; }
     }
-    for label[i] in S.c-selected-labels: Rectangle {
-        visible: i < 2;
-        x: 10px; y: 32px + i * 26px; width: parent.width - 20px; height: 24px;
-        border-radius: 5px; border-width: 1px; border-color: label.hue.transparentize(0.55); background: label.hue.transparentize(0.88);
-        Rectangle { x: 7px; y: 8px; width: 7px; height: 7px; border-radius: 4px; background: label.hue; }
-        Text { x: 22px; width: parent.width - 30px; text: label.label; font-size: 11.5px; color: G.ink; height: parent.height; vertical-alignment: center; overflow: elide; }
+    summary := StyledText {
+        x: 10px; y: 36px; width: parent.width - 20px;
+        text: S.c-label-rich; default-font-size: 12px; default-color: G.ink;
+        visible: !root.open && S.c-label-count > 0;
     }
-    if S.c-label-count > 2: Text { x: 14px; y: 84px; height: 20px; text: "+" + (S.c-label-count - 2); font-size: 11.5px; color: G.muted; vertical-alignment: center; }
     if root.open: ScrollView {
-        y: 34px + root.picks-height; x: 8px; width: parent.width - 16px; height: parent.height - 38px - root.picks-height;
+        y: 34px; x: 8px; width: parent.width - 16px; height: root.options-height;
         clip: true;
         content-height: max(1, S.c-labels.length) * 28px;
       VerticalLayout { x: 0; y: 0; width: parent.width - 8px; spacing: 0;

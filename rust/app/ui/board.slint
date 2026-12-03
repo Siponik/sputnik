@@ -1,5 +1,5 @@
 // «Доска»: слева списки по сферам, справа доска выбранного списка в одном из четырёх видов:
-// канбан (колонки, перетаскивание), конвейер (строка = ассет, дорожка этапов), стикеры (темы), список.
+// канбан (колонки, перетаскивание), конвейер (строка = ассет, дорожка этапов), стикеры (метки), список.
 import { G } from "theme.slint";
 import { Sat, Node, Mono, Button, Pill, Check, Field, Empty, IconBtn, Seg, Link, Brackets, Icon, Chev, ScrollView, Socket, Wire, Pop, GSeg } from "kit.slint";
 import { S, Card, Column, PipeRow, SideRow } from "store.slint";
@@ -378,7 +378,7 @@ component Kanban inherits Rectangle {
     }
 }
 
-// Стикеры: темы — колонки, дела — квадратные листочки; галочка — сделано (уходит в баночку).
+// Стикеры: метки — колонки, дела — квадратные листочки; галочка — сделано (уходит в баночку).
 component Stickers inherits Rectangle {
     // перетаскивание стикера между колонками: как на канбане — тянуть за любое место, клик по названию открывает
     property <bool> dragging;
@@ -394,7 +394,7 @@ component Stickers inherits Rectangle {
             spacing: 16px;
             Rectangle {
                 height: S.stk-h;
-                // шапки тем и поле «+ Стикер»
+                // шапки меток и поле «+ Стикер»
                 for lane[li] in S.columns: Rectangle {
                     x: li * root.pitch; y: 0; width: 236px; height: S.stk-h;
                     Rectangle { visible: root.dragging && root.drop-lane == li; border-radius: 6px; background: G.accent.with-alpha(0.06); border-width: 1px; border-color: G.accent-line; }
@@ -754,6 +754,7 @@ component Archive inherits Rectangle {
 
 export component BoardPage inherits Rectangle {
     property <bool> menu;
+    property <bool> filter-open;
     property <bool> renaming;
     SideCol { x: 8px; y: 8px; height: parent.height - 16px; }
     // архив и сферы открываются поверх доски — проявляются и чуть вырастают (Pop)
@@ -801,16 +802,45 @@ export component BoardPage inherits Rectangle {
                 if S.board-view != "pipe" && S.board-view != "stickers": Text { text: S.board-tpl; font-family: G.mono; font-size: 9.5px; letter-spacing: 1.3px; color: #8A8C96; vertical-alignment: center; }
                 if S.board-view == "pipe": Text { text: S.pipe-info; font-size: 12.5px; color: #A3A5AE; vertical-alignment: center; }
                 if S.board-view == "pipe": Rectangle { width: 1px; height: 20px; y: 14px; background: G.line; }
-                if S.board-view == "stickers": GSeg { y: 7px; items: [@tr("ПО ТЕМАМ"), @tr("ПО СРОКАМ")]; current: S.stk-by == "due" ? 1 : 0; picked(i) => { S.stk-by-set(i == 1 ? "due" : "topic"); } }
+                if S.board-view == "stickers": GSeg { y: 7px; items: [@tr("ПО МЕТКАМ"), @tr("ПО СРОКАМ")]; current: S.stk-by == "due" ? 1 : 0; picked(i) => { S.stk-by-set(i == 1 ? "due" : "topic"); } }
                 if S.board-view == "pipe": GSeg { y: 7px; items: [@tr("СТРОКИ"), @tr("ГАЛЕРЕЯ")]; current: S.pipe-gallery ? 1 : 0; picked(i) => { S.pipe-gallery-set(i == 1); } }
                 if S.board-view == "pipe" && !S.pipe-gallery: GSeg { y: 7px; items: [@tr("ПО ПРОЕКТАМ"), @tr("ПО ЭТАПАМ")]; current: S.pipe-by == "stage" ? 1 : 0; picked(i) => { S.pipe-by-set(i == 1 ? "stage" : "project"); } }
                 Rectangle { }
+                if S.board-labels.length > 0: Rectangle {
+                    width: 34px; height: 30px; y: 9px; border-radius: 6px;
+                    background: S.board-label-filter != "" || root.filter-open ? G.accent-wash : (fba.has-hover ? G.node-hover : transparent);
+                    Icon { x: 9px; y: 8px; width: 16px; height: 16px; name: "tag"; c: S.board-label-filter != "" ? G.accent : G.muted; }
+                    fba := TouchArea { clicked => { root.filter-open = !root.filter-open; } mouse-cursor: pointer; }
+                }
                 if S.archived > 0: Text { text: @tr("В АРХИВЕ · {}", S.archived); font-family: G.mono; font-size: 9.5px; letter-spacing: 1.3px; vertical-alignment: center; color: #62646E; }
                 GSeg {
                     y: 7px;
                     items: [@tr("КАНБАН"), @tr("КОНВЕЙЕР"), @tr("СТИКЕРЫ"), @tr("СПИСОК")];
                     current: S.board-view == "pipe" ? 1 : S.board-view == "stickers" ? 2 : S.board-view == "list" ? 3 : 0;
                     picked(i) => { S.set-view(i == 1 ? "pipe" : i == 2 ? "stickers" : i == 3 ? "list" : "kanban"); }
+                }
+            }
+        }
+        if root.filter-open && S.board-labels.length > 0: Pop {
+            x: max(0px, parent.width - 278px); y: 52px; width: 270px;
+            height: min(8, S.board-labels.length + 1) * 32px + 8px;
+            z: 30; border-radius: 8px; background: G.node; border-width: 1px; border-color: G.line;
+            drop-shadow-blur: 16px; drop-shadow-color: #0009;
+            ScrollView {
+                content-height: (S.board-labels.length + 1) * 32px + 8px;
+                VerticalLayout {
+                    x: 4px; y: 4px; width: parent.width - 16px;
+                    Rectangle {
+                        height: 32px; border-radius: 5px; background: all-hover.has-hover ? G.node-hover : transparent;
+                        Text { x: 12px; text: @tr("Все метки"); color: S.board-label-filter == "" ? G.accent-ink : G.ink; font-size: 13px; vertical-alignment: center; height: parent.height; }
+                        all-hover := TouchArea { clicked => { S.board-label-filter-set(""); root.filter-open = false; } mouse-cursor: pointer; }
+                    }
+                    for label in S.board-labels: Rectangle {
+                        height: 32px; border-radius: 5px; background: label-hover.has-hover ? G.node-hover : transparent;
+                        Rectangle { x: 12px; y: 12px; width: 8px; height: 8px; border-radius: 4px; background: label.hue; }
+                        Text { x: 28px; width: parent.width - 38px; text: label.label; color: label.on ? G.accent-ink : G.ink; font-size: 13px; vertical-alignment: center; height: parent.height; overflow: elide; }
+                        label-hover := TouchArea { clicked => { S.board-label-filter-set(label.id); root.filter-open = false; } mouse-cursor: pointer; }
+                    }
                 }
             }
         }

@@ -40,6 +40,16 @@ export component LiveLine inherits Rectangle {
     property <int> hint-i;
     property <bool> hints: editing && ed.has-focus && S.link-found.length > 0;
     property <bool> splitting;
+    property <bool> split-pending;
+    property <string> split-text;
+    property <int> split-at;
+    Timer {
+        interval: 1ms; running: root.split-pending;
+        triggered => {
+            root.split-pending = false;
+            root.split(root.split-text, root.split-at);
+        }
+    }
     property <bool> menu-active;
     Timer {
         interval: 120ms; running: root.menu-active && !S.menu-open;
@@ -145,7 +155,13 @@ export component LiveLine inherits Rectangle {
                 if (e.text == Key.UpArrow) { root.hint-i = max(root.hint-i - 1, 0); return accept; }
                 if (e.text == Key.Escape) { S.note-link-q("", 0); return accept; }
             }
-            if (e.text == Key.Return && !e.modifiers.shift) { root.splitting = true; root.split(ed.text, ed.cursor-position-byte-offset); return accept; }
+            if (e.text == Key.Return && !e.modifiers.shift) {
+                root.splitting = true;
+                root.split-text = ed.text;
+                root.split-at = ed.cursor-position-byte-offset;
+                root.split-pending = true;
+                return accept;
+            }
             // в длинном абзаце стрелки ходят по его строкам; на краю — на соседнюю строку заметки, в ту же колонку
             // (поле двигает курсор само; не сдвинулся — значит, край абзаца)
             if ((e.text == Key.UpArrow || e.text == Key.DownArrow) && !e.modifiers.shift) {

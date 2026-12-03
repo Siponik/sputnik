@@ -53,6 +53,7 @@ pub struct Ui {
     pub board: String,
     /// Выбранная карточка канбана (id задачи), пусто — выбора нет.
     pub board_sel: String,
+    pub board_label_filter: String,
     pub cal_sel: String,
     pub cal_mode: String,
     pub cal_off: Vec<String>,
