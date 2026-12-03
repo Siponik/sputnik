@@ -126,7 +126,7 @@ fn task(app: &App, u: &Ui, g: &S, list: &str, t0: &Value) {
     // блок «Заметки»: заметки по ссылкам [[…]] и по названию задачи (G_NotesSearch, окно задачи)
     let titles: Vec<String> = app.notes.notes.iter().map(|n| n.title.clone()).collect();
     let gs = super::graph::groups(app);
-    g.set_t_note_links(model(sputnik_core::wikilink::about(&text(&t0["title"]), &text(&t0["notes"]), &titles).into_iter().take(3).map(|i| {
+    g.set_t_note_links(model(sputnik_core::wikilink::about(&text(&t0["title"]), &text(&t0["notes"]), &titles).into_iter().map(|i| {
         let n = &app.notes.notes[i];
         let f = super::notes::folder(&n.path);
         let top = f.split('/').next().unwrap_or("").to_string();
