@@ -370,10 +370,10 @@ export component TaskDialog inherits Overlay {
                             }
                             for n[i] in root.note-options: Rectangle {
                                 x: 0; y: 42px + i * 30px; width: parent.width; height: 30px;
-                                border-radius: 5px; background: nla.has-hover ? G.node-hover : transparent;
+                                border-radius: 5px; background: npa.has-hover ? G.node-hover : transparent;
                                 Icon { x: 7px; y: 8px; width: 14px; height: 14px; name: "note"; c: G.muted; }
                                 LabelHint { x: 28px; width: parent.width - 36px; height: parent.height; label: n.label; hint: n.hint; label-size: 12px; hint-size: 10px; }
-                                nla := TouchArea { mouse-cursor: pointer; clicked => { S.t-note-link(n.id); root.note-picker-open = false; } }
+                                npa := TouchArea { mouse-cursor: pointer; clicked => { S.t-note-link(n.id); root.note-picker-open = false; } }
                             }
                             if root.note-options.length == 0: Text { x: 8px; y: 43px; height: 30px; text: @tr("Пока пусто"); color: G.muted; font-size: 12px; vertical-alignment: center; }
                         }
