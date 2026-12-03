@@ -16,6 +16,7 @@ export component LiveLine inherits Rectangle {
     in property <float> zoom: 1;
     in property <bool> has-link;
     in property <bool> hint-below;
+    in property <int> hint-limit: 6;
     // в заметке правят какую-то строку
     in property <bool> line-edit;
     callback pick();
@@ -133,8 +134,8 @@ export component LiveLine inherits Rectangle {
             }
             // подсказка после «[[»: Enter/Tab — вставить, стрелки — выбрать, Esc — закрыть
             if (root.hints) {
-                if (e.text == Key.Return || e.text == Key.Tab) { root.put(S.link-found[min(root.hint-i, S.link-found.length - 1)].label); return accept; }
-                if (e.text == Key.DownArrow) { root.hint-i = min(root.hint-i + 1, S.link-found.length - 1); return accept; }
+                if (e.text == Key.Return || e.text == Key.Tab) { root.put(S.link-found[min(root.hint-i, min(root.hint-limit, S.link-found.length) - 1)].label); return accept; }
+                if (e.text == Key.DownArrow) { root.hint-i = min(root.hint-i + 1, min(root.hint-limit, S.link-found.length) - 1); return accept; }
                 if (e.text == Key.UpArrow) { root.hint-i = max(root.hint-i - 1, 0); return accept; }
                 if (e.text == Key.Escape) { S.note-link-q("", 0); return accept; }
             }
@@ -197,11 +198,11 @@ export component LiveLine inherits Rectangle {
         up: !root.hint-below;
         x: root.ind; y: root.hint-below ? root.height + 4px : -self.height - 4px; width: min(320px, root.width - root.ind);
         z: 20;
-        height: 8px + min(6, S.link-found.length) * 30px;
+        height: 8px + min(root.hint-limit, S.link-found.length) * 30px;
         border-radius: 8px; background: G.node; border-width: 1px; border-color: G.line;
         drop-shadow-blur: 14px; drop-shadow-color: #0009;
         for f[k] in S.link-found: Rectangle {
-            x: 4px; y: 4px + k * 30px; width: parent.width - 8px; height: 30px; visible: k < 6;
+            x: 4px; y: 4px + k * 30px; width: parent.width - 8px; height: 30px; visible: k < root.hint-limit;
             border-radius: 6px; background: k == root.hint-i || fa.has-hover ? G.node-hover : transparent;
             Icon { name: "link"; x: 8px; y: 8px; width: 14px; c: G.accent; }
             Text { x: 30px; width: parent.width - 38px; text: f.label; font-size: 13px; color: G.ink; vertical-alignment: center; overflow: elide; }

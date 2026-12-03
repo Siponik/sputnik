@@ -1077,6 +1077,20 @@ impl App {
         })));
     }
 
+    /// Удалить подзадачу; отмена возвращает её под того же родителя.
+    pub fn remove_subtask(&mut self, list: &str, parent: &str, task: &Value) {
+        let title = text(&task["title"]);
+        let done = Self::is_done(task);
+        self.remove_quiet(list, task);
+        let (list, parent) = (list.to_string(), parent.to_string());
+        self.say_act(t!("Подзадача удалена"), t!("Отменить"), Some(Box::new(move |app: &mut App| {
+            let id = app.add_subtask(&list, &parent, &title);
+            if done {
+                if let Some(task) = app.task(&list, &id).cloned() { app.toggle_done(&list, &task); }
+            }
+        })));
+    }
+
     /// Новая задача: сразу в памяти с временным id, в Google — из очереди.
     pub fn add_task(&mut self, list: &str, title: &str, due: Option<&str>, layer_patch: Value, col: Option<&str>, notes: &str) -> Value {
         let tmp = self.tmp_id();

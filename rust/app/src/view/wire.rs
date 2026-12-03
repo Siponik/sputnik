@@ -866,7 +866,7 @@ pub fn wire(w: &AppWindow) {
         let Some((list, parent)) = cur(u) else { return };
         let sid = str_(&sid);
         if !app.subtasks(&list, &parent).iter().any(|sub| s(&sub["id"]) == sid) { return; }
-        if let Some(task) = task_of(app, &list, &sid) { app.remove(&list, &task); }
+        if let Some(task) = task_of(app, &list, &sid) { app.remove_subtask(&list, &parent, &task); }
     }));
     g.on_t_time_set(|t| act(|app, u| { if let Some((l, id)) = cur(u) { time_set(app, &l, &id, &str_(&t)); } }));
     // те же поля в раскрытой строке конвейера (п.42)
