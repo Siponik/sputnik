@@ -862,6 +862,12 @@ pub fn wire(w: &AppWindow) {
             app.toggle_done(&l, &tk);
         }
     }));
+    g.on_t_sub_delete(|sid| act(|app, u| {
+        let Some((list, parent)) = cur(u) else { return };
+        let sid = str_(&sid);
+        if !app.subtasks(&list, &parent).iter().any(|sub| s(&sub["id"]) == sid) { return; }
+        if let Some(task) = task_of(app, &list, &sid) { app.remove(&list, &task); }
+    }));
     g.on_t_time_set(|t| act(|app, u| { if let Some((l, id)) = cur(u) { time_set(app, &l, &id, &str_(&t)); } }));
     // те же поля в раскрытой строке конвейера (п.42)
     g.on_w_time(|l, id, t| act(|app, _| time_set(app, &l, &id, &str_(&t))));
@@ -927,7 +933,7 @@ pub fn wire(w: &AppWindow) {
     }));
     g.on_c_notes_set(|t| act(|_, u| if let Some(c) = u.create.as_mut() { c.notes = str_(&t) }));
     g.on_c_kind_set(|k| act(|_, u| if let Some(c) = u.create.as_mut() { c.kind = k; c.remind = None; c.popen.clear(); }));
-    g.on_c_dest_set(|d| act(|_, u| if let Some(c) = u.create.as_mut() { c.dest = Some(str_(&d)) }));
+    g.on_c_dest_set(|d| act(|_, u| if let Some(c) = u.create.as_mut() { c.dest = Some(str_(&d)); c.labels.clear(); }));
     g.on_c_cal_set(|d| act(|_, u| if let Some(c) = u.create.as_mut() { c.cal = Some(str_(&d)) }));
     g.on_c_dur_set(|d| act(|_, u| if let Some(c) = u.create.as_mut() {
         c.dur = d.parse().unwrap_or(60);
@@ -979,7 +985,7 @@ pub fn wire(w: &AppWindow) {
         let Some(c) = u.create.as_mut() else { return };
         let v = str_(&v);
         match k.as_str() {
-            "list" => { c.dest = Some(v); c.col = None; }
+            "list" => { c.dest = Some(v); c.col = None; c.labels.clear(); }
             "col" => c.col = Some(v),
             "cal" => c.cal = Some(v),
             "prio" => c.m.prio = Some(v.parse().unwrap_or(0)),
@@ -1054,6 +1060,13 @@ pub fn wire(w: &AppWindow) {
     }));
     g.on_c_sub_del(|i| act(|_, u| if let Some(c) = u.create.as_mut() {
         if (i as usize) < c.subs.len() { c.subs.remove(i as usize); }
+    }));
+    g.on_c_label_toggle(|id| act(|app, u| if let Some(c) = u.create.as_mut() {
+        let id = str_(&id);
+        let (dest, _) = dest_of(app, c);
+        if !a(&app.board(&dest)["labels"]).iter().any(|label| s(&label["id"]) == id) { return; }
+        if let Some(i) = c.labels.iter().position(|label| label == &id) { c.labels.remove(i); }
+        else { c.labels.push(id); }
     }));
     // Клик мимо окна «Создать»: набранное создаётся, если его можно создать, окно закрывается в любом случае.
     g.on_c_dismiss(|t| act(|app, u| {
@@ -1737,7 +1750,9 @@ fn submit(app: &mut App, c: &Create) -> bool {
             let day = text(&x["day"]);
             let cal = cal_of(app, c);
             let rec = if x["repeat"].is_object() { cr::recurrence_of(&x["repeat"]) } else { Value::Null };
-            app.create_event(&title, &day, slot.filter(|_| c.dur >= 0), c.notes.trim(), &mins, &cal, c.place.trim(), rec);
+            let (dest, _) = dest_of(app, c);
+            let labels: Vec<String> = c.labels.iter().filter(|id| a(&app.board(&dest)["labels"]).iter().any(|l| s(&l["id"]) == id.as_str())).cloned().collect();
+            app.create_event(&title, &day, slot.filter(|_| c.dur >= 0), c.notes.trim(), &mins, &cal, c.place.trim(), rec, &dest, &labels);
             true
         }
         _ => {
@@ -1750,6 +1765,7 @@ fn submit(app: &mut App, c: &Create) -> bool {
             let tdy = today_s();
             let from = td::task_from(p, &tdy, &dest, &json!({}));
             let mut patch = if from["layer"].is_object() { from["layer"].clone() } else { json!({}) };
+            patch["labels"] = json!(c.labels.iter().filter(|id| a(&app.board(&dest)["labels"]).iter().any(|label| s(&label["id"]) == id.as_str())).collect::<Vec<_>>());
             // приоритет и повтор — итоговые (кнопки главнее текста)
             match x["priority"].as_i64().filter(|p| *p > 0) { Some(pr) => patch["priority"] = json!(pr), None => { patch.as_object_mut().map(|o| o.remove("priority")); } }
             match &x["repeat"] { r if r.is_object() => patch["repeat"] = r.clone(), _ => { patch.as_object_mut().map(|o| o.remove("repeat")); } }
@@ -1893,7 +1909,7 @@ pub fn add_on_day(app: &mut App, day: &str, slot: Option<(String, String)>, titl
     if ev {
         let cal = cal_of(app, &Create::default());
         let mins = default_mins(app, 1);
-        app.create_event(title, day, slot, "", &mins, &cal, "", Value::Null);
+        app.create_event(title, day, slot, "", &mins, &cal, "", Value::Null, "", &[]);
     } else {
         let r = route::route(title, &app.board_lists(), &app.layer, &app.tasks, None, crate::state::now_ms());
         let Some(dest) = r.first().map(|x| text(&x["listId"])).or_else(|| app.board_lists().first().map(|l| text(&l["id"]))) else { return };

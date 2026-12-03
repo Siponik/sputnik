@@ -20,6 +20,7 @@ pub struct Create {
     /// Этап (колонка доски); None — первая.
     pub col: Option<String>,
     pub subs: Vec<String>,
+    pub labels: Vec<String>,
     /// Открытый выбор в «Свойствах».
     pub popen: String,
     /// Сдвиг месяца в выпадающем календаре даты.
@@ -153,6 +154,7 @@ fn task(app: &App, u: &Ui, g: &S, list: &str, t0: &Value) {
         hue: color(&sputnik_core::templates::col_color(label)),
         on: a(&l["labels"]).iter().any(|id| id == &label["id"]),
     }).collect()));
+    g.set_t_label_count(a(&l["labels"]).len() as i32);
     let cols = app.columns(list);
     let cur = app.col_of(t0, &cols.iter().map(|c| c.0.clone()).collect::<Vec<_>>());
     g.set_t_cols(model(if cols.len() <= 1 { vec![] } else {
@@ -263,6 +265,12 @@ fn create(app: &App, c: &Create, g: &S) {
     g.set_c_dest_hue(list_hue(app, &dest));
     g.set_c_dest_why(ss(why));
     g.set_c_lists(model(list_opts(app, &dest).into_iter().enumerate().map(|(i, mut o)| { if i < 9 { o.hint = ss(format!("{}   {}", o.hint, i + 1).trim().to_string()); } o }).collect()));
+    g.set_c_labels(model(a(&app.board(&dest)["labels"]).iter().map(|label| {
+        let id = text(&label["id"]);
+        Opt { id: ss(id.clone()), label: ss(text(&label["name"])), hint: ss(""),
+            hue: color(&sputnik_core::templates::col_color(label)), on: c.labels.contains(&id) }
+    }).collect()));
+    g.set_c_label_count(c.labels.iter().filter(|id| a(&app.board(&dest)["labels"]).iter().any(|label| s(&label["id"]) == id.as_str())).count() as i32);
     let cal = cal_of(app, c);
     g.set_c_cals(model(app.writable_cals().iter().map(|x| Opt { id: ss(text(&x["id"])), label: ss(text(&x["summaryOverride"]).max(text(&x["summary"]))), hint: ss(""),
         hue: color(s(&x["backgroundColor"])), on: x["id"] == cal.as_str() }).collect()));

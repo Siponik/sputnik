@@ -47,6 +47,7 @@ export component MdNote inherits Rectangle {
                 line: b;
                 zoom: root.zoom;
                 has-link: i < root.links.length && root.links[i];
+                hint-below: i < 2;
                 editing: i == root.edit-i;
                 caret: root.caret;
                 pick => { root.mark(); root.caret = -1; root.edit-i = i; }

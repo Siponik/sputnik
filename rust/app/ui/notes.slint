@@ -15,6 +15,7 @@ export component LiveLine inherits Rectangle {
     in property <int> caret: -1;
     in property <float> zoom: 1;
     in property <bool> has-link;
+    in property <bool> hint-below;
     // в заметке правят какую-то строку
     in property <bool> line-edit;
     callback pick();
@@ -193,8 +194,9 @@ export component LiveLine inherits Rectangle {
     }
     // подсказка названий над строкой (ниже её закрыли бы следующие строки)
     if root.hints: Pop {
-        up: true;
-        x: root.ind; y: -self.height - 4px; width: min(320px, root.width - root.ind);
+        up: !root.hint-below;
+        x: root.ind; y: root.hint-below ? root.height + 4px : -self.height - 4px; width: min(320px, root.width - root.ind);
+        z: 20;
         height: 8px + min(6, S.link-found.length) * 30px;
         border-radius: 8px; background: G.node; border-width: 1px; border-color: G.line;
         drop-shadow-blur: 14px; drop-shadow-color: #0009;
