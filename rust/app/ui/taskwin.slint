@@ -99,6 +99,7 @@ export component TaskDialog inherits Overlay {
         { id: "3", label: @tr("! Низкий"), on: S.t-prio == 3 }, { id: "0", label: @tr("Нет"), on: S.t-prio == 0 }];
     property <bool> done-open;
     property <bool> labels-open;
+    property <length> right-y;
     property <int> drag-i: -1;
     property <int> drag-to: -1;
     property <bool> narrow: self.width < 1000px;
@@ -275,6 +276,7 @@ export component TaskDialog inherits Overlay {
                     width: root.narrow ? root.W - 48px : root.RW;
                     height: root.narrow ? 540px : root.mid-h - 12px;
                     content-height: right-content.preferred-height;
+                    viewport-y <=> root.right-y;
                   right-content := VerticalLayout {
                     width: parent.width - 10px;
                     spacing: 10px;
@@ -419,7 +421,7 @@ export component TaskDialog inherits Overlay {
             }
             // выпадающий список: напоминания, приоритет или повтор — под своей строкой
             if root.pop > 0: Pop {
-                property <length> base: root.top + (root.narrow ? 330px : 0px) + mid.viewport-y + right-scroll.viewport-y;
+                property <length> base: root.top + (root.narrow ? 330px : 0px) + mid.viewport-y + root.right-y;
                 x: root.narrow ? 24px + 133px : root.W - 24px - root.RW + 133px;
                 y: base + (root.pop == 1 ? 102px : root.pop == 2 ? 118px + 30px + 32px : 118px + 30px + 64px);
                 width: min(200px, root.W - self.x - 16px);
