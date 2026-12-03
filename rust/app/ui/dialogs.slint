@@ -471,7 +471,7 @@ component PropsPanel inherits Rectangle {
             }
         }
     }
-    if S.c-kind == 1: labels := LabelSelector { y: pv.preferred-height; }
+    labels := LabelSelector { y: pv.preferred-height; visible: S.c-kind == 1; }
 }
 
 
