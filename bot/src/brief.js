@@ -44,7 +44,7 @@ export function tasksBlock(today, tz, now) {
 export function dotaLines(dota) {
   if (dota?.stage !== 'big' || !dota.url) return '';
   const pts = (dota.points ?? []).slice(0, 3).map((p) => `— ${esc(p)}`);
-  return [`✦ <b>DOTA 2 · БОЛЬШОЕ ОБНОВЛЕНИЕ</b>`, `<blockquote><b>${esc(dota.title)}</b>${pts.length ? '\n' + pts.join('\n') : ''}\n<a href="${esc(dota.url)}">Открыть патчноут →</a></blockquote>`].join('\n');
+  return [`✦ <b>DOTA 2 · БОЛЬШОЕ ОБНОВЛЕНИЕ</b>`, `<blockquote><b>${esc(dota.title)}</b>${pts.length ? '\n' + pts.join('\n') : ''}\n<a href="${esc(dota.url)}">Открыть анонс →</a></blockquote>`].join('\n');
 }
 
 /** Блок новостей: число и три главных со ссылками; вчерашние — с пометкой. Dota «со звездой» — строкой. */
@@ -70,19 +70,23 @@ export function briefMessage(state, news, tz, now) {
   ].filter(Boolean).join('\n\n');
   const row = [];
   if (fresh?.count) row.push({ text: '📰 Все новости', url: NEWS_URL });
-  if (fresh?.dota?.stage === 'big' && fresh.dota.url) row.push({ text: '✦ Патчноут', url: fresh.dota.url });
+  if (fresh?.dota?.stage === 'big' && fresh.dota.url) row.push({ text: '✦ Dota 2', url: fresh.dota.url });
   return { text, markup: row.length ? { inline_keyboard: [row] } : null };
 }
 
 /** Пора ли слать сводку: 'send' — да, 'wait' — подождать свежих новостей, null — не сегодня или уже отправлена. */
-export function briefDue(prefs, tz, now, newsDate) {
+export function briefDue(prefs, tz, now, newsData) {
   if (prefs.off) return null;
   const p = parts(new Date(now), tz);
   if (prefs.days === 'work' && (p.dow === 0 || p.dow === 6)) return null;
   if (prefs.sent === p.ymd) return null;
   const min = p.hh * 60 + +p.mm;
   if (min < prefs.at || min > prefs.at + WINDOW) return null;
-  if (newsDate !== p.ymd && min < prefs.at + NEWS_WAIT) return 'wait';
+  const newsDate = typeof newsData === 'string' ? newsData : newsData?.date;
+  const dawn = newsDate && Date.parse(newsDate + 'T05:00:00+03:00');
+  // Сегодняшняя полуночная сборка ещё не захватила события этой ночи.
+  const morningNews = newsDate === p.ymd && (!newsData?.builtAt || newsData.builtAt >= dawn);
+  if (!morningNews && min < prefs.at + NEWS_WAIT) return 'wait';
   return 'send';
 }
 
@@ -96,7 +100,7 @@ export async function briefTick({ store, tg, news, now = Date.now() }) {
     // Не время — даже не читаем новости.
     if (!briefDue(prefs, u.tz, now, parts(new Date(now), u.tz).ymd)) continue;
     const nw = await getNews();
-    if (briefDue(prefs, u.tz, now, nw?.date) !== 'send') continue;
+    if (briefDue(prefs, u.tz, now, nw) !== 'send') continue;
     const ymd = parts(new Date(now), u.tz).ymd;
     await store.setBrief(u.chat, { sent: ymd });
     const { text, markup } = briefMessage(await store.state(u.chat), nw, u.tz, now);
