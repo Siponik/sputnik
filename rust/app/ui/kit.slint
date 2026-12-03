@@ -518,8 +518,12 @@ export component ScrollInput inherits Flickable {
     in property <bool> enter-grab;   // Enter забирает подсказка (например, «[[» — выбрать ссылку)
     in property <bool> rich-context;
     out property <bool> menu-active: root.rich-menu;
-    property <bool> rich-menu;
+    in-out property <bool> rich-menu;
     property <int> cmd-n: S.ed-cmd-n;
+    Timer {
+        interval: 120ms; running: root.rich-menu && !S.menu-open;
+        triggered => { root.rich-menu = false; if (!ti.has-focus) { root.escape(); } }
+    }
     changed cmd-n => {
         if (root.rich-context && root.rich-menu) {
             root.run(S.ed-cmd);
@@ -533,30 +537,39 @@ export component ScrollInput inherits Flickable {
         if (c == "copy") { ti.copy(); return; }
         if (c == "paste") { ti.paste(); return; }
         if (c == "all") { ti.select-all(); return; }
-        let r = S.ed-apply(ti.text, ti.anchor-position-byte-offset, ti.cursor-position-byte-offset, c);
+        let r = S.ed-apply-document(ti.text, ti.anchor-position-byte-offset, ti.cursor-position-byte-offset, c);
         ti.text = r.text;
         ti.set-selection-offsets(r.a, r.b);
         root.edited(ti.text);
     }
     public function grab() { ti.focus(); }
     public function to-end() { ti.set-selection-offsets(ti.text.character-count * 4, ti.text.character-count * 4); }
+    out property <string> selected-text: S.ed-sel(ti.text, ti.anchor-position-byte-offset, ti.cursor-position-byte-offset);
+    public function show-edit-menu(x: length, y: length) {
+        root.rich-menu = true;
+        S.menu-ctx("ed", root.selected-text, x, y);
+    }
     viewport-height: max(self.height, ti.preferred-height + 4px);
     viewport-width: self.width;
+    TouchArea {
+        x: 0; y: 0; width: root.width; height: root.height;
+        enabled: root.rich-context;
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.right && e.kind == PointerEventKind.down) {
+                root.show-edit-menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+    }
     ti := TextInput {
         x: 0; y: 0; width: root.width; height: max(root.height, self.preferred-height + 4px);
         font-size: root.font-size; font-weight: root.font-weight; color: root.ink;
         single-line: false; wrap: word-wrap;
         selection-background-color: G.accent.with-alpha(0.4); selection-foreground-color: #FFFFFF;
         edited => { root.edited(self.text); }
-        pointer-event(e) => {
-            if (root.rich-context && e.button == PointerEventButton.right && e.kind == PointerEventKind.down) {
-                root.rich-menu = true;
-                S.menu-ctx("ed", S.ed-sel(self.text, self.anchor-position-byte-offset, self.cursor-position-byte-offset),
-                    self.absolute-position.x + self.width / 2, self.absolute-position.y + min(self.height, root.height) / 2);
-            }
-        }
         key-pressed(e) => {
             if (e.text == Key.Escape) { root.escape(); return accept; }
+            if (root.rich-context && e.modifiers.control && (e.text == "b" || e.text == "B" || e.text == "и" || e.text == "И")) { root.run("bold"); return accept; }
+            if (root.rich-context && e.modifiers.control && (e.text == "i" || e.text == "I" || e.text == "ш" || e.text == "Ш")) { root.run("italic"); return accept; }
             if (e.text == Key.Return && root.enter-grab) { root.enter(); return accept; }
             reject
         }

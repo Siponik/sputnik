@@ -42,6 +42,10 @@ export component LiveLine inherits Rectangle {
     property <bool> splitting;
     property <bool> menu-active;
     Timer {
+        interval: 120ms; running: root.menu-active && !S.menu-open;
+        triggered => { root.menu-active = false; if (!ed.has-focus && root.editing) { root.leave(ed.text); } }
+    }
+    Timer {
         interval: 1ms;
         running: root.arrow != 0;
         triggered => {

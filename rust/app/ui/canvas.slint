@@ -323,7 +323,8 @@ export component CanvasView inherits Rectangle {
         property <color> hue: n.kind == "text" ? (n.colored ? n.head : G.gold) : n.head.brighter(0.5);
         property <float> nh: root.rs-id == n.id ? root.rs-h : n.h;
         property <string> sticker-draft: n.text;
-        changed editing => { if (self.editing) { self.sticker-draft = n.text; } }
+        property <bool> edit-menu;
+        changed editing => { if (self.editing) { self.sticker-draft = n.text; } else { self.edit-menu = false; } }
         property <bool> far: root.k < 0.35 && !editing;
         property <bool> editing: S.cv-edit == n.id;
         property <length> hh: 30px * root.k;
@@ -535,6 +536,11 @@ export component CanvasView inherits Rectangle {
                 }
                 // правый клик — меню карточки (выбранную оставляем, иначе выбираем эту)
                 if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) {
+                    if (editing && (n.kind == "text" || n.kind == "file")) {
+                        nd.edit-menu = true;
+                        S.menu-ctx("ed", "", self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                        return;
+                    }
                     if (!n.sel) { S.cv-click(n.id, false); }
                     S.menu-ctx("cv-node", n.id, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
                     return;
@@ -616,6 +622,7 @@ export component CanvasView inherits Rectangle {
                 width: parent.width; height: parent.height;
                 text: n.text;
                 rich-context: n.kind == "text" || n.kind == "file";
+                rich-menu <=> nd.edit-menu;
                 font-size: n.kind == "sticker" || n.kind == "note-sticker" ? sticker-fit.fitted : 13px * root.k;
                 font-weight: n.kind == "sticker" ? 500 : 400;
                 ink: n.kind == "sticker" || n.kind == "note-sticker" ? n.fill.mix(#ffffff, 0.45) : G.ink;

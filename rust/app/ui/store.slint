@@ -555,6 +555,7 @@ export global S {
     in property <string> ed-cmd;
     in property <int> ed-cmd-n;
     pure callback ed-apply(string, int, int, string) -> EdOut;
+    pure callback ed-apply-document(string, int, int, string) -> EdOut;
     pure callback ed-sel(string, int, int) -> string;
     // таблица: строка с заменённой ячейкой и пустая строка той же ширины
     callback note-tcell(int, int, int, string);   // таблица, где строка заметки i: ячейка (r, c) = текст
