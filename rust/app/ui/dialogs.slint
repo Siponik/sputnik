@@ -146,12 +146,15 @@ component LabelSelector inherits Rectangle {
     property <length> picks-height: min(2, S.c-label-count) * 26px + (S.c-label-count > 2 ? 20px : 0px);
     height: 32px + picks-height + (open ? min(5, max(1, S.c-labels.length)) * 28px + 6px : 0px);
     clip: true;
-    Rectangle { y: 0; height: 1px; background: G.line; }
-    Icon { x: 10px; y: 9px; width: 14px; height: 14px; name: "tag"; c: G.muted; }
-    Text { x: 30px; text: @tr("Метки"); font-size: 12.5px; color: G.muted; height: 32px; vertical-alignment: center; }
-    Text { x: 114px; width: parent.width - 136px; text: S.c-label-count > 0 ? S.c-label-summary : @tr("Выбрать"); font-size: 12.5px; color: G.ink; height: 32px; vertical-alignment: center; overflow: elide; }
-    Chev { x: parent.width - 18px; y: 11px; up: root.open; }
-    TouchArea { height: 32px; clicked => { root.open = !root.open; } mouse-cursor: pointer; }
+    Rectangle {
+        x: 0; y: 0; width: parent.width; height: 32px;
+        Rectangle { x: 0; y: 0; height: 1px; background: G.line; }
+        Icon { x: 10px; y: 9px; width: 14px; height: 14px; name: "tag"; c: G.muted; }
+        Text { x: 30px; y: 0; text: @tr("Метки"); font-size: 12.5px; color: G.muted; height: 32px; vertical-alignment: center; }
+        Text { x: 114px; y: 0; width: parent.width - 136px; text: S.c-label-count > 0 ? S.c-label-summary : @tr("Выбрать"); font-size: 12.5px; color: G.ink; height: 32px; vertical-alignment: center; overflow: elide; }
+        Chev { x: parent.width - 18px; y: 11px; up: root.open; }
+        TouchArea { x: 0; y: 0; height: 32px; clicked => { root.open = !root.open; } mouse-cursor: pointer; }
+    }
     for label[i] in S.c-selected-labels: Rectangle {
         visible: i < 2;
         x: 10px; y: 32px + i * 26px; width: parent.width - 20px; height: 24px;
