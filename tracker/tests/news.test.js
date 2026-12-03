@@ -49,6 +49,8 @@ test('Dota 2: номерной патч, сундук и персона — да
   assert.ok(s('Gameplay Patch 7.42'));
   assert.ok(s('The Crownfall Treasure II is here'));
   assert.ok(s('New Persona for Invoker'));
+  assert.ok(s('The Dark Carnival Returns: Cosmic Chaos is Here', 'A new co-op mode and personas arrive in Dota 2'));
+  assert.ok(s('A new Dota 2 event is here'));
   assert.ok(!s('Gameplay Patch 7.41e', 'balance changes'));
   assert.ok(s('Gameplay Patch 7.41e and new hero Kez'));
   assert.ok(!s('Hotfix for 7.42'));

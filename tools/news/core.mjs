@@ -58,7 +58,7 @@ export function parseSteam(json, game) {
 }
 
 // ── Dota 2: что считается большим обновлением ──
-const DOTA_BIG = /(\b7\.\d{2}\b(?![a-z])|treasure|trove|chest|battle ?pass|compendium|arcana|persona|new hero|новый герой|сундук|аркан|персона)/i;
+const DOTA_BIG = /(\b7\.\d{2}\b(?![a-z])|treasure|trove|chest|battle ?pass|compendium|arcana|persona|new hero|новый герой|сундук|аркан|персона|\bevent\b|carnival|cosmic chaos)/i;
 const DOTA_SMALL = /(hotfix|client update|bug ?fix|tournament|league|esports|majors?\b|riyadh|international\b(?! update))/i;
 
 export function dotaSignificant(item) {
