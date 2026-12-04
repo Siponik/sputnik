@@ -35,6 +35,9 @@ pub struct Create {
     pub col: Option<String>,
     pub subs: Vec<String>,
     pub labels: Vec<String>,
+    /// Shared tasks only. None keeps the default assignee (me); Some("") means nobody.
+    pub who: Option<String>,
+    pub watcher: Option<String>,
     /// Открытый выбор в «Свойствах».
     pub popen: String,
     /// Сдвиг месяца в выпадающем календаре даты.
@@ -448,13 +451,26 @@ fn props(app: &App, c: &Create, g: &S, x: &Value, dest: &str, mins: &[i64], ever
             vec![r]
         }
         3 => vec![cal_row(app), row("remind", t!("Напомнить"), if day.is_empty() { String::new() } else { lead })],
-        _ => vec![
-            { let mut r = row("list", t!("Список"), app.list_name(dest)); r.hue = list_hue(app, dest); r }
-            , row("col", t!("Этап"), if cols.len() > 1 { col_name.clone() } else { String::new() }),
-            row("prio", t!("Приоритет"), ["", t!("!!! Высокий"), t!("!! Средний"), t!("! Низкий")][prio.clamp(0, 3) as usize].into()),
-            row("remind", t!("Напомнить"), if day.is_empty() { String::new() } else { lead }),
-            row("repeat", t!("Повтор"), if every.is_empty() { String::new() } else { sputnik_core::repeat::repeat_label(&x["repeat"]) }),
-        ],
+        _ => {
+            let mut rows = vec![
+                { let mut r = row("list", t!("Список"), app.list_name(dest)); r.hue = list_hue(app, dest); r },
+                row("col", t!("Этап"), if cols.len() > 1 { col_name.clone() } else { String::new() }),
+                row("prio", t!("Приоритет"), ["", t!("!!! Высокий"), t!("!! Средний"), t!("! Низкий")][prio.clamp(0, 3) as usize].into()),
+                row("remind", t!("Напомнить"), if day.is_empty() { String::new() } else { lead }),
+                row("repeat", t!("Повтор"), if every.is_empty() { String::new() } else { sputnik_core::repeat::repeat_label(&x["repeat"]) }),
+            ];
+            if dest.starts_with("sh:") {
+                let people = sputnik_core::sharedcore::list_key(dest).and_then(|key| app.shared.cal_of_list(Some(key)))
+                    .map(|cal| app.shared.people(&cal)).unwrap_or_default();
+                let name = |email: &str, empty: &str| if email.is_empty() { empty.to_string() }
+                    else if email == app.shared.me { t!("Я").to_string() }
+                    else { people.iter().find(|p| s(&p["email"]) == email).map(|p| text(&p["name"]))
+                        .unwrap_or_else(|| sputnik_core::sharedcore::name_of(&json!(email))) };
+                rows.push(row("who", t!("Исполнитель"), name(c.who.as_deref().unwrap_or(&app.shared.me), t!("Без исполнителя"))));
+                rows.push(row("watcher", t!("Смотритель"), name(c.watcher.as_deref().unwrap_or(""), t!("Не выбран"))));
+            }
+            rows
+        },
     }));
     g.set_c_popen(ss(c.popen.clone()));
     g.set_c_popts(model(match c.popen.as_str() {
@@ -468,6 +484,17 @@ fn props(app: &App, c: &Create, g: &S, x: &Value, dest: &str, mins: &[i64], ever
         "prio" => [(1, t!("!!! Высокий")), (2, t!("!! Средний")), (3, t!("! Низкий")), (0, t!("Нет"))].iter().map(|(n, l)| opt(n.to_string(), *l, prio == *n)).collect(),
         "remind" => leads.iter().filter(|x| c.kind == 3 || x.0 != 5).map(|x| opt(x.0.to_string(), lab(x.1), mins.contains(&x.0))).collect(),
         "repeat" => [("", t!("нет")), ("day", t!("каждый день")), ("weekdays", t!("по будням")), ("week", t!("каждую неделю")), ("month", t!("каждый месяц")), ("year", t!("каждый год"))].iter().map(|(id, l)| opt(*id, *l, every == *id)).collect(),
+        "who" | "watcher" if dest.starts_with("sh:") => {
+            let people = sputnik_core::sharedcore::list_key(dest).and_then(|key| app.shared.cal_of_list(Some(key)))
+                .map(|cal| app.shared.people(&cal)).unwrap_or_default();
+            let selected = if c.popen == "who" { c.who.as_deref().unwrap_or(&app.shared.me) } else { c.watcher.as_deref().unwrap_or("") };
+            let mut rows = vec![opt("", if c.popen == "who" { t!("Без исполнителя") } else { t!("Не выбран") }, selected.is_empty())];
+            rows.extend(people.iter().filter(|p| p["joined"] == true || s(&p["email"]) == selected).map(|p| {
+                let email = s(&p["email"]);
+                opt(email, if email == app.shared.me { t!("Я") } else { s(&p["name"]) }, email == selected)
+            }));
+            rows
+        }
         _ => vec![],
     }));
     g.set_c_subs(strings(c.subs.clone()));

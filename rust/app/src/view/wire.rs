@@ -1008,7 +1008,7 @@ pub fn wire(w: &AppWindow) {
     }));
     g.on_c_notes_set(|t| act(|_, u| if let Some(c) = u.create.as_mut() { c.notes = str_(&t) }));
     g.on_c_kind_set(|k| act(|_, u| if let Some(c) = u.create.as_mut() { c.kind = k; c.remind = None; c.popen.clear(); }));
-    g.on_c_dest_set(|d| act(|_, u| if let Some(c) = u.create.as_mut() { c.dest = Some(str_(&d)); c.labels.clear(); }));
+    g.on_c_dest_set(|d| act(|_, u| if let Some(c) = u.create.as_mut() { c.dest = Some(str_(&d)); c.labels.clear(); c.who = None; c.watcher = None; }));
     g.on_c_cal_set(|d| act(|_, u| if let Some(c) = u.create.as_mut() { c.cal = Some(str_(&d)) }));
     g.on_c_dur_set(|d| act(|_, u| if let Some(c) = u.create.as_mut() {
         c.dur = d.parse().unwrap_or(60);
@@ -1054,14 +1054,20 @@ pub fn wire(w: &AppWindow) {
     g.on_c_cal_step(|k| act(|_, u| if let Some(c) = u.create.as_mut() { c.cal_step += k }));
     g.on_c_prop(|k| act(|_, u| if let Some(c) = u.create.as_mut() {
         let k = str_(&k);
-        c.popen = if c.popen == k || ["color", "image", "who"].contains(&k.as_str()) { String::new() } else { k };
+        c.popen = if c.popen == k || ["color", "image"].contains(&k.as_str()) { String::new() } else { k };
     }));
     g.on_c_prop_set(|k, v| act(|app, u| {
         let Some(c) = u.create.as_mut() else { return };
         let v = str_(&v);
         match k.as_str() {
-            "list" => { c.dest = Some(v); c.col = None; c.labels.clear(); }
+            "list" => { c.dest = Some(v); c.col = None; c.labels.clear(); c.who = None; c.watcher = None; }
             "col" => c.col = Some(v),
+            "who" | "watcher" if c.kind == 0 => {
+                let (dest, _) = dest_of(app, c);
+                let Some(cal) = sputnik_core::sharedcore::list_key(&dest).and_then(|key| app.shared.cal_of_list(Some(key))) else { return };
+                if !v.is_empty() && !app.shared.people(&cal).iter().any(|p| p["email"] == v && p["joined"] == true) { return; }
+                if k.as_str() == "who" { c.who = Some(v); } else { c.watcher = Some(v); }
+            }
             "cal" => c.cal = Some(v),
             "prio" => c.m.prio = Some(v.parse().unwrap_or(0)),
             "repeat" => c.m.repeat = Some(if v.is_empty() { Value::Null } else { json!({"every": v}) }),
@@ -1857,6 +1863,10 @@ fn submit(app: &mut App, c: &Create) -> bool {
             let from = td::task_from(p, &tdy, &dest, &json!({}));
             let mut patch = if from["layer"].is_object() { from["layer"].clone() } else { json!({}) };
             patch["labels"] = json!(c.labels.iter().filter(|id| a(&app.board(&dest)["labels"]).iter().any(|label| s(&label["id"]) == id.as_str())).collect::<Vec<_>>());
+            if dest.starts_with("sh:") {
+                if let Some(who) = &c.who { patch["who"] = json!(who); }
+                if let Some(watcher) = &c.watcher { patch["watcher"] = json!(watcher); }
+            }
             // приоритет и повтор — итоговые (кнопки главнее текста)
             match x["priority"].as_i64().filter(|p| *p > 0) { Some(pr) => patch["priority"] = json!(pr), None => { patch.as_object_mut().map(|o| o.remove("priority")); } }
             match &x["repeat"] { r if r.is_object() => patch["repeat"] = r.clone(), _ => { patch.as_object_mut().map(|o| o.remove("repeat")); } }

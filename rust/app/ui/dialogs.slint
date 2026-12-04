@@ -394,10 +394,10 @@ component TaskBody inherits Rectangle {
             for p[i] in S.c-props: Rectangle {
                 height: 31px;
                 z: p.id == S.c-popen ? 10 : 0;
-                property <bool> can: p.id != "color" && p.id != "image" && p.id != "who";
+                property <bool> can: p.id != "color" && p.id != "image";
                 Rectangle { y: 0; height: 1px; background: G.line; }
                 Rectangle { background: pa.has-hover && can ? G.node-hover : transparent; }
-                Icon { x: 10px; y: (parent.height - 13px) / 2; width: 13px; height: 13px; name: p.id == "list" ? "board" : p.id == "col" ? "stage" : p.id == "prio" ? "priority" : p.id == "remind" ? "bell" : p.id == "repeat" ? "repeat" : "calendar"; c: #8A8C96; }
+                Icon { x: 10px; y: (parent.height - 13px) / 2; width: 13px; height: 13px; name: p.id == "list" ? "board" : p.id == "col" ? "stage" : p.id == "prio" ? "priority" : p.id == "remind" ? "bell" : p.id == "repeat" ? "repeat" : p.id == "who" ? "share" : p.id == "watcher" ? "eye" : "calendar"; c: #8A8C96; }
                 Text { x: 30px; text: p.label; font-size: 12.5px; color: #A3A5AE; vertical-alignment: center; height: parent.height; }
                 Rectangle { x: 114px; y: 12px; width: 8px; height: 8px; border-radius: 4px; background: p.hue; visible: p.id == "list"; }
                 Text { x: p.id == "list" ? 128px : 114px; width: parent.width - self.x - 24px; text: p.hint; font-size: 12.5px; font-weight: p.on ? 600 : 400;
@@ -445,10 +445,10 @@ component PropsPanel inherits Rectangle {
         for p[i] in S.c-props: Rectangle {
             height: 31px;
             z: p.id == S.c-popen ? 10 : 0;
-            property <bool> can: p.id != "color" && p.id != "image" && p.id != "who";
+            property <bool> can: p.id != "color" && p.id != "image";
             Rectangle { y: 0; height: 1px; background: G.line; }
             Rectangle { background: pa.has-hover && can ? G.node-hover : transparent; }
-            Icon { x: 10px; y: (parent.height - 13px) / 2; width: 13px; height: 13px; name: p.id == "list" ? "board" : p.id == "col" ? "stage" : p.id == "prio" ? "priority" : p.id == "remind" ? "bell" : p.id == "repeat" ? "repeat" : "calendar"; c: #8A8C96; }
+            Icon { x: 10px; y: (parent.height - 13px) / 2; width: 13px; height: 13px; name: p.id == "list" ? "board" : p.id == "col" ? "stage" : p.id == "prio" ? "priority" : p.id == "remind" ? "bell" : p.id == "repeat" ? "repeat" : p.id == "who" ? "share" : p.id == "watcher" ? "eye" : "calendar"; c: #8A8C96; }
             Text { x: 30px; text: p.label; font-size: 12.5px; color: #A3A5AE; vertical-alignment: center; height: parent.height; }
             Rectangle { x: 114px; y: 12px; width: 8px; height: 8px; border-radius: 4px; background: p.hue; visible: p.id == "list"; }
             Text { x: p.id == "list" ? 128px : 114px; width: parent.width - self.x - 24px; text: p.hint; font-size: 12.5px; font-weight: p.on ? 600 : 400;
