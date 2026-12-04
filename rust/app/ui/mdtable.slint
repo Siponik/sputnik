@@ -95,6 +95,14 @@ component TCell inherits TouchArea {
                 }
             }
             capture-key-pressed(e) => {
+                let format = S.ed-shortcut(e.text, e.modifiers.control, e.modifiers.shift, e.modifiers.alt);
+                if (format != "" && format != "h1" && format != "h2" && format != "h3" && format != "p" && format != "li" && format != "ol" && format != "todo") {
+                    let r = S.ed-apply(ci.text, ci.anchor-position-byte-offset, ci.cursor-position-byte-offset, format);
+                    ci.text = r.text;
+                    ci.set-selection-offsets(r.a, r.b);
+                    root.edited(ci.text);
+                    return accept;
+                }
                 if (e.modifiers.alt && !e.modifiers.control) {
                     if (e.text == Key.UpArrow) { root.nav("row-up"); return accept; }
                     if (e.text == Key.DownArrow) { root.nav("row-down"); return accept; }

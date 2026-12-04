@@ -1470,6 +1470,7 @@ pub fn wire(w: &AppWindow) {
         })).unwrap_or(-1)
     });
     g.on_byte_len(|t| t.len() as i32);
+    g.on_ed_shortcut(|key, ctrl, shift, alt| ss(sputnik_core::edcmd::shortcut(&key, ctrl, shift, alt)));
     g.on_ed_apply(|t, a, b, c| {
         let (t2, a2, b2) = sputnik_core::edcmd::apply(&t, a.max(0) as usize, b.max(0) as usize, &c);
         crate::EdOut { text: ss(t2), a: a2 as i32, b: b2 as i32 }

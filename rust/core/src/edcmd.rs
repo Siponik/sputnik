@@ -22,6 +22,34 @@ fn mark(cmd: &str) -> Option<&'static str> {
     })
 }
 
+/// Word-like shortcuts for Markdown editors. The Cyrillic letters are the same physical keys
+/// on a Russian layout; control characters cover platforms that report Ctrl+letter that way.
+pub fn shortcut(key: &str, ctrl: bool, shift: bool, alt: bool) -> &'static str {
+    if !ctrl { return ""; }
+    let key = key.to_lowercase();
+    let key = key.as_str();
+    if alt {
+        return match key { "1" => "h1", "2" => "h2", "3" => "h3", _ => "" };
+    }
+    if shift {
+        return match key {
+            "x" | "ч" | "\u{18}" => "strike",
+            "7" | "&" => "ol",
+            "8" | "*" => "li",
+            "9" | "(" => "todo",
+            "0" | ")" => "p",
+            _ => "",
+        };
+    }
+    match key {
+        "b" | "и" | "\u{02}" => "bold",
+        "i" | "ш" | "\u{09}" => "italic",
+        "k" | "л" | "\u{0b}" => "link",
+        "`" | "ё" => "code",
+        _ => "",
+    }
+}
+
 /// Начало строки, отвечающее за вид абзаца (`# `, `- [ ] `, `1. `, `> `…).
 fn prefix_len(t: &str) -> usize {
     let s = t.trim_start();
@@ -111,4 +139,33 @@ pub fn apply(t: &str, a: usize, b: usize, cmd: &str) -> (String, usize, usize) {
 pub fn table_row(cells: &[String]) -> String {
     let c: Vec<String> = cells.iter().map(|x| x.trim().replace('|', "\\|").replace('\n', "<br>")).collect();
     format!("| {} |", c.join(" | "))
+}
+
+#[cfg(test)]
+mod shortcut_tests {
+    use super::{apply, shortcut};
+
+    #[test]
+    fn formats_selection_on_both_keyboard_layouts() {
+        for key in ["b", "B", "и", "И", "\u{02}"] {
+            assert_eq!(shortcut(key, true, false, false), "bold");
+        }
+        assert_eq!(shortcut("ш", true, false, false), "italic");
+        assert_eq!(shortcut("ч", true, true, false), "strike");
+        assert_eq!(shortcut("k", true, false, false), "link");
+        assert_eq!(shortcut("b", false, false, false), "");
+        let (text, start, end) = apply("Привет", 0, "Привет".len(), shortcut("и", true, false, false));
+        assert_eq!(text, "**Привет**");
+        assert_eq!(&text[start..end], "Привет");
+    }
+
+    #[test]
+    fn paragraph_shortcuts_are_separate_from_inline_formatting() {
+        assert_eq!(shortcut("1", true, false, true), "h1");
+        assert_eq!(shortcut("8", true, true, false), "li");
+        assert_eq!(shortcut("*", true, true, false), "li");
+        assert_eq!(shortcut("9", true, true, false), "todo");
+        assert_eq!(shortcut("0", true, true, false), "p");
+        assert_eq!(shortcut("1", true, false, false), "");
+    }
 }

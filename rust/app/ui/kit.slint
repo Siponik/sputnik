@@ -568,8 +568,8 @@ export component ScrollInput inherits Flickable {
         edited => { root.edited(self.text); }
         key-pressed(e) => {
             if (e.text == Key.Escape) { root.escape(); return accept; }
-            if (root.rich-context && e.modifiers.control && (e.text == "b" || e.text == "B" || e.text == "и" || e.text == "И")) { root.run("bold"); return accept; }
-            if (root.rich-context && e.modifiers.control && (e.text == "i" || e.text == "I" || e.text == "ш" || e.text == "Ш")) { root.run("italic"); return accept; }
+            let format = root.rich-context ? S.ed-shortcut(e.text, e.modifiers.control, e.modifiers.shift, e.modifiers.alt) : "";
+            if (format != "") { root.run(format); return accept; }
             if (e.text == Key.Return && root.enter-grab) { root.enter(); return accept; }
             reject
         }

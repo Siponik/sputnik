@@ -145,6 +145,8 @@ export component LiveLine inherits Rectangle {
         enabled: editing;
         capture-key-pressed(e) => {
             if (!editing) { return reject; }
+            let format = S.ed-shortcut(e.text, e.modifiers.control, e.modifiers.shift, e.modifiers.alt);
+            if (format != "") { root.run(format); return accept; }
             if (e.modifiers.control && (e.text == "v" || e.text == "V" || e.text == "м" || e.text == "М" || e.text == "\u{16}")) {
                 if (root.paste-image(ed.text, ed.anchor-position-byte-offset, ed.cursor-position-byte-offset)) { return accept; }
             }
