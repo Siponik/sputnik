@@ -68,6 +68,13 @@ fn legacy_without_labels(mut value: Value) -> Value {
             items.retain(|item| item["id"] != "labels" && item != "labels");
             for item in items { *item = legacy_without_labels(item.take()); }
         }
+        Value::String(text) => {
+            if text == "Простые дела стикерами: по меткам или по срокам" {
+                *text = "Простые дела стикерами: по темам или по срокам".into();
+            } else if text == "Дела-стикеры по меткам или по срокам, кружок — сделано. Для простых дел без этапов: покупки, звонки, дом." {
+                *text = "Дела-стикеры по темам или по срокам, кружок — сделано. Для простых дел без этапов: покупки, звонки, дом.".into();
+            }
+        }
         _ => {}
     }
     value

@@ -4159,3 +4159,18 @@ msgstr "Select"
 
 msgid "Подзадача удалена"
 msgstr "Subtask deleted"
+
+msgid "ПО МЕТКАМ"
+msgstr "BY LABEL"
+
+msgid "Фильтр по меткам"
+msgstr "Filter by labels"
+
+msgid "Следующий этап"
+msgstr "Next stage"
+
+msgid "Дела-стикеры по меткам или по срокам, кружок — сделано. Для простых дел без этапов: покупки, звонки, дом."
+msgstr "Sticky notes by label or by date, a circle means done. For simple things without stages: shopping, calls, home."
+
+msgid "Простые дела стикерами: по меткам или по срокам"
+msgstr "Simple to-dos as stickers: by label or by due date"

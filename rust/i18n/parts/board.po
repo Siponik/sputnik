@@ -100,6 +100,15 @@ msgstr "Archive is empty: tasks done over 3 days ago move here on their own"
 msgid "ПО ТЕМАМ"
 msgstr "BY TOPIC"
 
+msgid "ПО МЕТКАМ"
+msgstr "BY LABEL"
+
+msgid "Фильтр по меткам"
+msgstr "Filter by labels"
+
+msgid "Следующий этап"
+msgstr "Next stage"
+
 msgid "ПО СРОКАМ"
 msgstr "BY DUE DATE"
 

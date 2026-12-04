@@ -31,6 +31,9 @@ msgstr "Each row is a model, pipeline stages in order"
 msgid "Простые дела стикерами: по темам или по срокам"
 msgstr "Simple to-dos as stickers: by topic or by due date"
 
+msgid "Простые дела стикерами: по меткам или по срокам"
+msgstr "Simple to-dos as stickers: by label or by due date"
+
 msgid "Курсы и уроки: в планах → прохожу → пройдено"
 msgstr "Courses and lessons: planned → in progress → completed"
 

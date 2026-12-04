@@ -745,6 +745,9 @@ msgstr "A row is a task, columns are stages in order. For long tasks with stages
 msgid "Дела-стикеры по темам или по срокам, кружок — сделано. Для простых дел без этапов: покупки, звонки, дом."
 msgstr "Sticky notes by topic or by date, a circle means done. For simple things without stages: shopping, calls, home."
 
+msgid "Дела-стикеры по меткам или по срокам, кружок — сделано. Для простых дел без этапов: покупки, звонки, дом."
+msgstr "Sticky notes by label or by date, a circle means done. For simple things without stages: shopping, calls, home."
+
 msgid "Простой список с этапом в виде метки. Для курсов и дел, где этапов мало."
 msgstr "A simple list with the stage as a label. For courses and tasks with few stages."
 
