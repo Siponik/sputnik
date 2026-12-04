@@ -270,6 +270,19 @@ export component AppWindow inherits Window {
                         fa := TouchArea { clicked => { S.search-open-set(true); } mouse-cursor: pointer; }
                         Tip { text: @tr("Поиск · Ctrl K"); on: fa.has-hover; }
                     }
+                    Rectangle {
+                        width: 40px; height: 32px; y: 14px;
+                        border-radius: 8px; border-width: 1px;
+                        border-color: S.alerts-open ? G.accent : (ba.has-hover ? G.line-strong : G.line);
+                        background: S.alerts-open ? G.accent-wash : transparent;
+                        Icon { name: "bell"; width: 16px; height: 16px; x: 12px; y: 8px; c: S.alert-unread > 0 ? G.accent : G.ink; }
+                        if S.alert-unread > 0: Rectangle {
+                            x: 25px; y: 1px; width: 15px; height: 15px; border-radius: 8px; background: G.accent;
+                            Text { text: S.alert-unread > 9 ? "9+" : S.alert-unread + ""; font-size: 9px; font-weight: 600; color: G.on-accent; horizontal-alignment: center; vertical-alignment: center; }
+                        }
+                        ba := TouchArea { clicked => { S.alerts-open = !S.alerts-open; stat.visible = false; } mouse-cursor: pointer; }
+                        Tip { text: @tr("Уведомления"); on: ba.has-hover; }
+                    }
                     // «Состояние»: три точки — связь, синхронизация, очередь; клик — Настройки
                     Rectangle {
                         width: 46px;
@@ -580,6 +593,40 @@ export component AppWindow inherits Window {
                     }
                 }
                 Text { text: S.upd-phase == 2 ? @tr("Можно скрыть окно и работать дальше — после скачивания Спутник перезапустится сам.") : S.upd-phase == 3 ? @tr("Ещё пара секунд — Спутник перезапустится сам.") : @tr("Обновление займёт пару минут, задачи никуда не денутся. Окно можно открыть снова чипом «Версия» в шапке."); font-size: 12px; color: #A3A5AE; wrap: word-wrap; }
+            }
+        }
+        if S.alerts-open: Rectangle {
+            x: parent.width - 442px; y: 60px; width: 370px; height: min(440px, root.height - 78px);
+            z: 30; border-radius: 10px; border-width: 1px; border-color: G.line-strong;
+            background: G.node; drop-shadow-blur: 24px; drop-shadow-color: #000b; clip: true;
+            TouchArea { }
+            Rectangle {
+                height: 42px; background: G.bg;
+                Text { x: 14px; text: @tr("УВЕДОМЛЕНИЯ"); font-family: G.mono; font-size: 10.5px; letter-spacing: 1.3px; color: G.ink; vertical-alignment: center; height: parent.height; }
+                Text { x: parent.width - 28px; text: "×"; font-size: 17px; color: G.muted; vertical-alignment: center; height: parent.height;
+                    TouchArea { clicked => { S.alerts-open = false; } mouse-cursor: pointer; } }
+            }
+            if S.alerts.length == 0: Text { x: 16px; y: 60px; width: parent.width - 32px; text: @tr("Пока уведомлений нет"); font-size: 13px; color: G.muted; }
+            if S.alerts.length > 0: ScrollView {
+                x: 0; y: 42px; width: parent.width; height: parent.height - 82px;
+                content-height: S.alerts.length * 68px;
+                VerticalLayout {
+                    width: parent.width - 8px; spacing: 0;
+                    for alert in S.alerts: Rectangle {
+                        height: 68px; background: aa.has-hover ? G.node-hover : (alert.read ? transparent : G.accent-wash);
+                        Rectangle { x: 12px; y: 17px; width: 6px; height: 6px; border-radius: 3px; background: alert.read ? G.muted : G.accent; }
+                        Text { x: 27px; y: 8px; width: parent.width - 90px; text: alert.title; font-size: 13px; font-weight: alert.read ? 400 : 600; color: G.ink; overflow: elide; }
+                        Text { x: 27px; y: 32px; width: parent.width - 44px; text: alert.body; font-size: 12px; color: G.muted; overflow: elide; }
+                        Text { x: parent.width - 52px; y: 8px; width: 40px; text: alert.when; font-size: 10px; color: G.muted; horizontal-alignment: right; }
+                        Rectangle { y: parent.height - 1px; height: 1px; background: G.line-soft; }
+                        aa := TouchArea { clicked => { S.alert-pick(alert.id); S.alerts-open = false; } mouse-cursor: pointer; }
+                    }
+                }
+            }
+            if S.alerts.length > 0: Rectangle {
+                y: parent.height - 40px; height: 40px; background: G.bg;
+                Text { text: @tr("Прочитать всё"); font-size: 12px; color: G.accent; horizontal-alignment: center; vertical-alignment: center; height: parent.height; }
+                TouchArea { clicked => { S.alerts-read-all(); } mouse-cursor: pointer; }
             }
         }
         // «Состояние» (G_Status, справа)

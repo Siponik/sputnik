@@ -15,6 +15,7 @@ export struct SrcNode { title: string, label: string, hue: color, y: float, h: f
 export struct Wire { y1: float, y2: float, hue: color, dashed: bool }
 export struct ArchRow { list-id: string, id: string, title: string, list: string, hue: color, date: string, group: string, first: bool }
 export struct InboxRow { list-id: string, id: string, title: string, list: string, when: string }
+export struct AlertRow { id: string, title: string, body: string, when: string, read: bool }
 export struct HabitChip { id: string, name: string, icon: string, hue: color, done: bool, count: int, goal: int }
 export struct HabitCard { id: string, name: string, icon: string, hue: color, streak: int, streak-label: string, line: string, sched: string, done: bool, count: int, goal: int, week: [int], off: bool, sched-up: string, unit-up: string, foot: string, foot-hi: bool, now-i: int, letter: string }
 export struct MonthRow { id: string, name: string, icon: string, hue: color, cells: [int] }
@@ -69,6 +70,11 @@ export global S {
     in property <string> status;               // «синхр. 14:02», ошибка
     in property <string> error;
     in property <int> inbox-count;
+    in property <int> alert-unread;
+    in property <[AlertRow]> alerts;
+    in-out property <bool> alerts-open;
+    callback alert-pick(string);
+    callback alerts-read-all();
     in property <int> today-count;
     in property <string> toast;
     in property <string> toast-label;
@@ -378,6 +384,12 @@ export global S {
     callback w-date(string, string);           // открыть выбор даты для задачи
     callback w-remind(string, string, string); // список, задача, минуты
     in property <int> t-prio;
+    in property <bool> t-shared;
+    in property <string> t-who;
+    in property <string> t-watcher;
+    in property <[Opt]> t-assignees;
+    in property <[Opt]> t-watchers;
+    callback t-person-set(string, string);
     in property <[Opt]> t-cols;
     in property <[Opt]> t-labels;
     in property <int> t-label-count;

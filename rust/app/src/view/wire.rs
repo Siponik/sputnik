@@ -749,6 +749,12 @@ pub fn wire(w: &AppWindow) {
         u.task.clone()
     }
     g.on_t_close(|| act(|_, u| u.task = None));
+    g.on_alert_pick(|id| act(|app, u| {
+        if let Some((list, task)) = app.read_alert(&id) {
+            if app.task(&list, &task).is_some() { u.task = Some((list, task)); }
+        }
+    }));
+    g.on_alerts_read_all(|| act(|app, _| app.read_all_alerts()));
     g.on_t_title_set(|t| act(|app, u| {
         let Some((l, id)) = cur(u) else { return };
         if let Some(tk) = task_of(app, &l, &id) {
@@ -797,6 +803,14 @@ pub fn wire(w: &AppWindow) {
     g.on_t_prio_set(|p| act(|app, u| {
         let Some((_, id)) = cur(u) else { return };
         app.set_priority(&id, if p == 0 { None } else { Some(p as i64) });
+    }));
+    g.on_t_person_set(|field, email| act(|app, u| {
+        let Some((list, id)) = cur(u) else { return };
+        if !list.starts_with("sh:") || (field.as_str() != "who" && field.as_str() != "watcher") { return; }
+        let Some(cal) = sputnik_core::sharedcore::list_key(&list).and_then(|key| app.shared.cal_of_list(Some(key))) else { return };
+        if !email.is_empty() && !app.shared.people(&cal).iter().any(|p| p["email"] == email.as_str() && p["joined"] == true) { return; }
+        let value = if email.is_empty() { Value::Null } else { json!(email.as_str()) };
+        app.set_task(&id, if field.as_str() == "who" { json!({"who": value}) } else { json!({"watcher": value}) });
     }));
     g.on_t_label_toggle(|label| act(|app, u| {
         let Some((list, id)) = cur(u) else { return };

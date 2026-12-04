@@ -163,6 +163,31 @@ fn task(app: &App, u: &Ui, g: &S, list: &str, t0: &Value) {
     g.set_t_time(ss(st));
     g.set_t_time_label(ss(lab));
     g.set_t_prio(n(&l["priority"]).unwrap_or(0.0) as i32);
+    let shared = list.starts_with("sh:");
+    g.set_t_shared(shared);
+    let people = sputnik_core::sharedcore::list_key(list)
+        .and_then(|key| app.shared.cal_of_list(Some(key)))
+        .map(|cal| app.shared.people(&cal)).unwrap_or_default();
+    let person_name = |key: &str, empty: &str| {
+        if key.is_empty() { empty.to_string() }
+        else if key == app.shared.me { t!("Я").to_string() }
+        else { people.iter().find(|p| s(&p["email"]) == key)
+            .map(|p| text(&p["name"])).unwrap_or_else(|| sputnik_core::sharedcore::name_of(&json!(key))) }
+    };
+    let who = s(&l["who"]);
+    let watcher = s(&l["watcher"]);
+    g.set_t_who(ss(person_name(who, t!("Без исполнителя"))));
+    g.set_t_watcher(ss(person_name(watcher, t!("Не выбран"))));
+    let options = |selected: &str, empty: &str| {
+        let mut rows = vec![Opt { id: ss(""), label: ss(empty), hint: ss(""), hue: color(""), on: selected.is_empty() }];
+        rows.extend(people.iter().filter(|p| p["joined"] == true || s(&p["email"]) == selected).map(|p| {
+            let email = s(&p["email"]);
+            Opt { id: ss(email), label: ss(person_name(email, empty)), hint: ss(""), hue: color(s(&p["color"])), on: email == selected }
+        }));
+        rows
+    };
+    g.set_t_assignees(model(options(who, t!("Без исполнителя"))));
+    g.set_t_watchers(model(options(watcher, t!("Не выбран"))));
     let task_labels: Vec<crate::Opt> = a(&app.board(list)["labels"]).iter().map(|label| crate::Opt {
         id: ss(text(&label["id"])), label: ss(text(&label["name"])), hint: ss(""),
         hue: color(&sputnik_core::templates::col_color(label)),

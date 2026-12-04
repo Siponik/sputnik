@@ -29,7 +29,7 @@ mod wire;
 
 use sputnik_core::t;
 use crate::state::App;
-use crate::{AppWindow, Opt, S};
+use crate::{AlertRow, AppWindow, Opt, S};
 use serde_json::Value;
 use slint::{Color, ComponentHandle, ModelRc, SharedString, VecModel};
 use sputnik_core::j::*;
@@ -331,6 +331,11 @@ fn shell(app: &App, u: &Ui, g: &S) {
     let status = if !app.outbox.ops.is_empty() && f.synced_at.is_some() { t!("{} · ждут {}", status, app.outbox.ops.len()) } else { status };
     g.set_status(status.into());
     g.set_inbox_count(app.inbox_items().len() as i32);
+    g.set_alert_unread(app.alerts.iter().filter(|x| x["read"] != true).count() as i32);
+    g.set_alerts(model(app.alerts.iter().map(|x| AlertRow {
+        id: ss(text(&x["id"])), title: ss(text(&x["title"])), body: ss(text(&x["body"])),
+        when: ss(hm(n(&x["at"]).unwrap_or(0.0))), read: x["read"] == true,
+    }).collect()));
     g.set_status_ok(app.outbox.ops.is_empty());
     g.set_version(crate::state::update::version().into());
     g.set_upd_version(ss(app.update.version.clone()));

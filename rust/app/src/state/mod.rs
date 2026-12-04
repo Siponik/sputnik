@@ -5,6 +5,7 @@ pub mod bg;
 pub mod demo;
 pub mod update;
 pub mod shared;
+mod alerts;
 pub mod sync;
 
 use serde_json::{json, Value};
@@ -57,6 +58,8 @@ pub struct App {
     pub ev_to: String,
     pub layer: Value,
     pub inbox_st: Value,
+    /// Local notification history; shared task changes and reminders stay visible in the app.
+    pub alerts: Vec<Value>,
     pub flags: Flags,
     /// «Знания» на Drive: идёт ли сверка и что показать в «Состоянии».
     pub notes_sync: crate::notesync::Status,
@@ -103,6 +106,7 @@ impl App {
             ev_to: String::new(),
             layer,
             inbox_st: cache["inbox"].clone(),
+            alerts: a(&crate::data::store::read("alerts.json").unwrap_or(Value::Null)).to_vec(),
             flags: Flags::default(),
             notes_sync: Default::default(),
             toast: None,
@@ -1232,21 +1236,18 @@ impl App {
 
     /// Уведомления, пока приложение открыто: окно привычки; задачи — если бот не привязан или не напоминает.
     pub fn tick_notify(&mut self) {
-        if self.layer["settings"]["notify"]["v"] == false {
-            return;
-        }
+        let windows = self.layer["settings"]["notify"]["v"] != false;
         let td = today_ymd();
         let sent: Vec<Value> = self.shown.iter().map(|x| json!(x)).collect();
         let hs = self.habits();
         let due: Vec<Value> = rem::habit_win_due(&hs, self.habit_log(), &sent, None).into_iter().cloned().collect();
         for h in due {
             self.shown.push(format!("{}|{td}", text(&h["id"])));
-            crate::notify::show(&t!("Привычка · {}", text(&h["name"])), t!("Ещё не отмечено сегодня"));
+            self.push_alert(format!("habit:{}|{td}", s(&h["id"])), "", "", &t!("Привычка · {}", text(&h["name"])), t!("Ещё не отмечено сегодня"));
+            if windows { crate::notify::show(&t!("Привычка · {}", text(&h["name"])), t!("Ещё не отмечено сегодня")); }
         }
-        // задачи напоминает бот; если он не привязан или в нём выключены напоминания — Windows
-        if !self.bot_key().is_empty() && self.layer["settings"]["tgRemind"]["v"] != false {
-            return;
-        }
+        // Лента всегда получает напоминание; Windows не дублирует активный Telegram-бот.
+        let system_reminders = windows && (self.bot_key().is_empty() || self.layer["settings"]["tgRemind"]["v"] == false);
         let now = now_ms();
         for it in self.remind_items() {
             let key = text(&it["key"]);
@@ -1255,7 +1256,9 @@ impl App {
                 continue;
             }
             self.shown.push(key);
-            crate::notify::show(t!("Спутник · напоминание"), &format!("{}{}", s(&it["title"]), it["list"].as_str().map(|l| format!(" · {l}")).unwrap_or_default()));
+            let body = format!("{}{}", s(&it["title"]), it["list"].as_str().map(|l| format!(" · {l}")).unwrap_or_default());
+            self.push_alert(format!("reminder:{}", s(&it["key"])), s(&it["listId"]), s(&it["id"]), t!("Спутник · напоминание"), &body);
+            if system_reminders { crate::notify::show(t!("Спутник · напоминание"), &body); }
         }
     }
 

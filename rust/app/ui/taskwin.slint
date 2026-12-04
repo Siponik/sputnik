@@ -59,6 +59,33 @@ component PRow inherits Rectangle {
     pa := TouchArea { enabled: root.arrow; clicked => { root.clicked(); } mouse-cursor: root.arrow ? pointer : default; }
 }
 
+component MemberRow inherits Rectangle {
+    in property <string> key;
+    in property <string> val;
+    in property <string> icon;
+    in property <[Opt]> choices;
+    in property <bool> open;
+    callback toggle();
+    callback picked(string);
+    property <length> options-h: min(6, choices.length) * 30px;
+    height: 32px + (open ? options-h + 6px : 0px);
+    PRow { y: 0; height: 32px; icon: root.icon; key: root.key; val: root.val; clicked => { root.toggle(); } }
+    if open: ScrollView {
+        y: 35px; x: 8px; width: parent.width - 16px; height: root.options-h;
+        content-height: root.choices.length * 30px;
+        VerticalLayout {
+            width: parent.width - 8px; spacing: 0;
+            for person in root.choices: Rectangle {
+                height: 30px; border-radius: 6px;
+                background: person.on ? G.accent-wash : (pa.has-hover ? G.node-hover : transparent);
+                Rectangle { x: 8px; y: 10px; width: 9px; height: 9px; border-radius: 5px; background: person.hue; }
+                Text { x: 27px; width: parent.width - 38px; text: person.label; color: person.on ? G.accent-ink : G.ink; font-size: 12.5px; vertical-alignment: center; height: parent.height; overflow: elide; }
+                pa := TouchArea { clicked => { root.picked(person.id); } mouse-cursor: pointer; }
+            }
+        }
+    }
+}
+
 // полоса колонок: пройденные зелёные с «✓», текущая оранжевая «N ДН · ИДЁТ», впереди серые; клик переносит.
 // Прокрутка появляется, только когда колонок больше, чем влезает (больше 6).
 component StageBar inherits Rectangle {
@@ -99,12 +126,13 @@ export component TaskDialog inherits Overlay {
         { id: "3", label: @tr("! Низкий"), on: S.t-prio == 3 }, { id: "0", label: @tr("Нет"), on: S.t-prio == 0 }];
     property <bool> done-open;
     property <bool> labels-open;
+    property <string> people-open;
     property <bool> history-open;
     property <[Opt]> history-items: root.history-open ? S.t-hist : S.t-hist-recent;
     property <bool> note-picker-open;
     property <string> note-query;
     property <string> shown-task: S.t-list + "|" + S.t-id;
-    changed shown-task => { root.history-open = false; root.history-y = 0px; root.note-picker-open = false; root.note-query = ""; }
+    changed shown-task => { root.history-open = false; root.history-y = 0px; root.note-picker-open = false; root.note-query = ""; root.people-open = ""; }
     property <[Opt]> note-options: note-picker-open ? S.t-note-find(note-query) : [];
     property <length> note-picker-h: note-picker-open ? 52px + max(1, root.note-options.length) * 30px : 0px;
     property <length> right-y;
@@ -326,7 +354,14 @@ export component TaskDialog inherits Overlay {
                             CardHead { text: @tr("СВОЙСТВА"); }
                             PRow { icon: "priority"; key: @tr("Приоритет"); val: ["", @tr("!!! Высокий"), @tr("!! Средний"), @tr("! Низкий")][S.t-prio]; clicked => { root.pop = root.pop == 2 ? 0 : 2; } }
                             PRow { icon: "repeat"; key: @tr("Повтор"); val: root.repeat-label; clicked => { root.pop = root.pop == 3 ? 0 : 3; } }
-                            PRow { icon: "share"; key: @tr("Исполнитель"); val: @tr("Я"); arrow: false; }
+                            if S.t-shared: MemberRow { icon: "share"; key: @tr("Исполнитель"); val: S.t-who; choices: S.t-assignees; open: root.people-open == "who";
+                                toggle => { root.people-open = root.people-open == "who" ? "" : "who"; }
+                                picked(id) => { S.t-person-set("who", id); root.people-open = ""; }
+                            }
+                            if S.t-shared: MemberRow { icon: "eye"; key: @tr("Смотритель"); val: S.t-watcher; choices: S.t-watchers; open: root.people-open == "watcher";
+                                toggle => { root.people-open = root.people-open == "watcher" ? "" : "watcher"; }
+                                picked(id) => { S.t-person-set("watcher", id); root.people-open = ""; }
+                            }
                             Rectangle {
                                 height: S.t-label-count > 0 ? max(32px, chosen.preferred-height + 12px) : 32px;
                                 background: labels-touch.has-hover ? G.node-hover : transparent;

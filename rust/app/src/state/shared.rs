@@ -588,7 +588,9 @@ impl App {
             let then = job(&mut copy);
             (copy, then)
         }, |app, (copy, then)| {
+            let before = app.shared.clone();
             app.shared = copy;
+            app.record_shared_changes(&before);
             app.shared_busy = false;
             app.save_shared();
             then(app);
