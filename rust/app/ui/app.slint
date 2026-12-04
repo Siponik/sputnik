@@ -298,7 +298,7 @@ export component AppWindow inherits Window {
                             Rectangle { width: 6px; height: 6px; y: 13px; border-radius: 3px; background: S.busy ? G.accent : S.error != "" ? G.gold : G.green; }
                             Rectangle { width: 6px; height: 6px; y: 13px; border-radius: 3px; background: S.status-ok ? G.green : G.gold; }
                         }
-                        pa := TouchArea { clicked => { stat.visible = !stat.visible; } mouse-cursor: pointer; }
+                        pa := TouchArea { clicked => { S.alerts-open = false; stat.visible = !stat.visible; } mouse-cursor: pointer; }
                         Tip { text: @tr("Состояние: связь, синхронизация, очередь"); on: pa.has-hover; }
                     }
                     // настройки — отдельной кнопкой

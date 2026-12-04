@@ -1167,6 +1167,8 @@ pub fn wire(w: &AppWindow) {
                 c.text.clear();
                 c.notes.clear();
                 c.subs.clear();
+                c.who = None;
+                c.watcher = None;
                 c.popen.clear();
                 c.place.clear();
                 c.year.clear();
