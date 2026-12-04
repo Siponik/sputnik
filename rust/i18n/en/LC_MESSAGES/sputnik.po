@@ -4279,3 +4279,45 @@ msgstr "Could not save note order: {}"
 
 msgid "Ширина панели не сохранилась: {}"
 msgstr "Could not save panel width: {}"
+
+msgid "Уведомления"
+msgstr "Notifications"
+
+msgid "УВЕДОМЛЕНИЯ"
+msgstr "NOTIFICATIONS"
+
+msgid "Пока уведомлений нет"
+msgstr "No notifications yet"
+
+msgid "Прочитать всё"
+msgstr "Mark all as read"
+
+msgid "Смотритель"
+msgstr "Watcher"
+
+msgid "Не выбран"
+msgstr "Not selected"
+
+msgid "назначил вас исполнителем"
+msgstr "assigned you as the assignee"
+
+msgid "добавил вас смотрителем"
+msgstr "added you as a watcher"
+
+msgid "изменил статус"
+msgstr "changed the status"
+
+msgid "переместил задачу"
+msgstr "moved the task"
+
+msgid "изменил срок"
+msgstr "changed the due date"
+
+msgid "изменил заметку"
+msgstr "changed the note"
+
+msgid "переименовал задачу"
+msgstr "renamed the task"
+
+msgid "изменил задачу"
+msgstr "changed the task"
