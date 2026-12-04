@@ -940,3 +940,47 @@ msgstr "The bot replied {}"
 msgid "Бот не отвечает — проверь интернет"
 msgstr "The bot isn't responding — check your internet"
 
+msgid "Картинка не найдена: {}"
+msgstr "Image not found: {}"
+
+msgid "Клик меняет порядок. Перетаскивание сохраняет свой порядок в «Изменено»"
+msgstr "Click to change the sort order. Drag to set a custom order shown under Modified"
+
+msgid "Потяните, чтобы изменить ширину списка заметок"
+msgstr "Drag to resize the notes list"
+
+msgid "Переместить в папку"
+msgstr "Move to folder"
+
+msgid "После заметки"
+msgstr "After note"
+
+msgid "Перед заметкой"
+msgstr "Before note"
+
+msgid "Перетащи в папку"
+msgstr "Drag into folder"
+
+msgid "Потяните, чтобы изменить ширину панели"
+msgstr "Drag to resize the panel"
+
+msgid "Папка для заметки не найдена"
+msgstr "Note folder not found"
+
+msgid "Не прочиталась заметка: {}"
+msgstr "Could not read note: {}"
+
+msgid "Не переместилось: {}"
+msgstr "Could not move: {}"
+
+msgid "Не обновились пути картинок: {}"
+msgstr "Could not update image paths: {}"
+
+msgid "Заметка перемещена в «{}»"
+msgstr "Note moved to “{}”"
+
+msgid "Порядок заметок не сохранился: {}"
+msgstr "Could not save note order: {}"
+
+msgid "Ширина панели не сохранилась: {}"
+msgstr "Could not save panel width: {}"

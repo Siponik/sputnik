@@ -289,7 +289,12 @@ pub fn wire(w: &AppWindow) {
             let definitions = a(&app.board(&l)["labels"]).to_vec();
             if !lane.is_empty() && !definitions.iter().any(|label| s(&label["id"]) == lane) { return; }
             let mut selected = a(&app.lt(&id)["labels"]).to_vec();
-            if let Some(primary) = selected.iter().position(|label| definitions.iter().any(|d| s(&d["id"]) == s(label))) { selected.remove(primary); }
+            let source = if u.board_label_filter.is_empty() {
+                selected.iter().position(|label| definitions.iter().any(|d| s(&d["id"]) == s(label)))
+            } else {
+                selected.iter().position(|label| s(label) == u.board_label_filter)
+            };
+            if let Some(primary) = source { selected.remove(primary); }
             selected.retain(|label| s(label) != lane);
             if !lane.is_empty() { selected.insert(0, json!(lane)); }
             app.set_task(&id, json!({"labels": selected}));

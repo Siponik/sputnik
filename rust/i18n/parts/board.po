@@ -106,6 +106,9 @@ msgstr "BY LABEL"
 msgid "Фильтр по меткам"
 msgstr "Filter by labels"
 
+msgid "Все метки"
+msgstr "All labels"
+
 msgid "Следующий этап"
 msgstr "Next stage"
 

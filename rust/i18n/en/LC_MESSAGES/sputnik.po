@@ -4174,3 +4174,108 @@ msgstr "Sticky notes by label or by date, a circle means done. For simple things
 
 msgid "Простые дела стикерами: по меткам или по срокам"
 msgstr "Simple to-dos as stickers: by label or by due date"
+
+msgid "Все метки"
+msgstr "All labels"
+
+msgid "Прямоугольник"
+msgstr "Rectangle"
+
+msgid "Круг"
+msgstr "Circle"
+
+msgid "Ромб"
+msgstr "Diamond"
+
+msgid "Треугольник"
+msgstr "Triangle"
+
+msgid "ЦВЕТ"
+msgstr "COLOR"
+
+msgid "ТОЛЩИНА"
+msgstr "THICKNESS"
+
+msgid "GIF из каталога"
+msgstr "GIF from catalog"
+
+msgid "Поиск GIF · Enter"
+msgstr "Search GIFs · Enter"
+
+msgid "Добавить карточку"
+msgstr "Add card"
+
+msgid "Добавить заметку"
+msgstr "Add note"
+
+msgid "Добавить фигуру"
+msgstr "Add shape"
+
+msgid "Рисовать на холсте"
+msgstr "Draw on canvas"
+
+msgid "Добавить картинку"
+msgstr "Add image"
+
+msgid "Поиск GIF в каталоге"
+msgstr "Search GIF catalog"
+
+msgid "Добавить группу"
+msgstr "Add group"
+
+msgid "Показать весь холст"
+msgstr "Show entire canvas"
+
+msgid "Картинка не вставилась: {}"
+msgstr "Could not paste image: {}"
+
+msgid "GIF на канвас"
+msgstr "GIF to canvas"
+
+msgid "GIF"
+msgstr "GIF"
+
+msgid "Картинка не найдена: {}"
+msgstr "Image not found: {}"
+
+msgid "Клик меняет порядок. Перетаскивание сохраняет свой порядок в «Изменено»"
+msgstr "Click to change the sort order. Drag to set a custom order shown under Modified"
+
+msgid "Потяните, чтобы изменить ширину списка заметок"
+msgstr "Drag to resize the notes list"
+
+msgid "Переместить в папку"
+msgstr "Move to folder"
+
+msgid "После заметки"
+msgstr "After note"
+
+msgid "Перед заметкой"
+msgstr "Before note"
+
+msgid "Перетащи в папку"
+msgstr "Drag into folder"
+
+msgid "Потяните, чтобы изменить ширину панели"
+msgstr "Drag to resize the panel"
+
+msgid "Папка для заметки не найдена"
+msgstr "Note folder not found"
+
+msgid "Не прочиталась заметка: {}"
+msgstr "Could not read note: {}"
+
+msgid "Не переместилось: {}"
+msgstr "Could not move: {}"
+
+msgid "Не обновились пути картинок: {}"
+msgstr "Could not update image paths: {}"
+
+msgid "Заметка перемещена в «{}»"
+msgstr "Note moved to “{}”"
+
+msgid "Порядок заметок не сохранился: {}"
+msgstr "Could not save note order: {}"
+
+msgid "Ширина панели не сохранилась: {}"
+msgstr "Could not save panel width: {}"
