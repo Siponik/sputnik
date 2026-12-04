@@ -117,6 +117,8 @@ pub struct Ui {
     pub pipe_open: String,
     pub pipe_by: String,
     pub stk_by: String,
+    pub stk_width: f32,
+    pub stk_lane_rights: Vec<f32>,
     pub arch: bool,
     /// Экран «Сферы» (п.40): Some("") — без правки, Some(id) — правка сферы.
     pub sph: Option<String>,

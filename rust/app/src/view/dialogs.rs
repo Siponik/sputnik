@@ -169,13 +169,11 @@ fn task(app: &App, u: &Ui, g: &S, list: &str, t0: &Value) {
         on: a(&l["labels"]).iter().any(|id| id == &label["id"]),
     }).collect();
     let task_selected: Vec<crate::Opt> = task_labels.iter().filter(|label| label.on).cloned().collect();
-    g.set_t_label_summary(ss(task_selected.iter().map(|label| label.label.as_str()).collect::<Vec<_>>().join(", ")));
     g.set_t_label_rich(label_rich(&task_selected));
     g.set_t_label_count(task_selected.len() as i32);
     g.set_t_labels(model(task_labels));
     let cols = app.columns(list);
     let cur = app.col_of(t0, &cols.iter().map(|c| c.0.clone()).collect::<Vec<_>>());
-    g.set_t_col_name(ss(cols.iter().find(|(c, _)| c["id"] == cur).map(|(c, _)| text(&c["name"])).unwrap_or_default()));
     g.set_t_cols(model(if cols.len() <= 1 { vec![] } else {
         cols.iter().map(|(c, ts)| {
             let lim = n(&c["limit"]).unwrap_or(0.0) as usize;
@@ -290,7 +288,6 @@ fn create(app: &App, c: &Create, g: &S) {
             hue: color(&sputnik_core::templates::col_color(label)), on: c.labels.contains(&id) }
     }).collect();
     let create_selected: Vec<crate::Opt> = create_labels.iter().filter(|label| label.on).cloned().collect();
-    g.set_c_label_summary(ss(create_selected.iter().map(|label| label.label.as_str()).collect::<Vec<_>>().join(", ")));
     g.set_c_label_rich(label_rich(&create_selected));
     g.set_c_label_count(create_selected.len() as i32);
     g.set_c_labels(model(create_labels));

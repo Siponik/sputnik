@@ -442,6 +442,14 @@ pub fn wire(w: &AppWindow) {
     }));
     g.on_pipe_toggle(|id| act(|_, u| { let id = str_(&id); u.pipe_open = if u.pipe_open == id { String::new() } else { id }; }));
     g.on_stk_by_set(|v| act(|_, u| u.stk_by = str_(&v)));
+    g.on_stk_width_set(|width| act(|_, u| {
+        if (u.stk_width - width).abs() > 0.5 { u.stk_width = width; }
+    }));
+    g.on_stk_lane_at(|x| UI.with(|state| {
+        let state = state.borrow();
+        state.stk_lane_rights.iter().position(|right| x < *right + 11.0)
+            .unwrap_or_else(|| state.stk_lane_rights.len().saturating_sub(1)) as i32
+    }));
     g.on_open_archive(|| act(|_, u| { u.tab = 2; u.arch = true; }));
     g.on_arch_close(|| act(|_, u| u.arch = false));
     g.on_today_fold(|i| act(|_, u| if i == 0 { u.today_more = !u.today_more } else { u.today_done = !u.today_done }));

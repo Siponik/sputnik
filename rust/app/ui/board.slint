@@ -386,9 +386,12 @@ component Stickers inherits Rectangle {
     property <string> drag-id;
     property <length> dx; property <length> dy;     // смещение призрака от исходного места
     property <int> drop-lane: -1;
-    property <length> pitch: 236px + 22px;
+    Timer {
+        interval: 1ms; running: root.width > 0px && abs(root.width - S.stk-visible-width) > 0.5px;
+        triggered => { S.stk-width-set(root.width); }
+    }
     ScrollView {
-        content-width: max(self.visible-width, S.columns.length * root.pitch);
+        content-width: max(self.visible-width, S.stk-content-w);
         VerticalLayout {
             padding-bottom: 16px;
             spacing: 16px;
@@ -396,7 +399,7 @@ component Stickers inherits Rectangle {
                 height: S.stk-h;
                 // шапки меток и поле «+ Стикер»
                 for lane[li] in S.columns: Rectangle {
-                    x: li * root.pitch; y: 0; width: 236px; height: S.stk-h;
+                    x: S.stk-lane-x[li]; y: 0; width: S.stk-lane-w[li]; height: S.stk-h;
                     Rectangle { visible: root.dragging && root.drop-lane == li; border-radius: 6px; background: G.accent.with-alpha(0.06); border-width: 1px; border-color: G.accent-line; }
                     HorizontalLayout {
                         y: 0; height: 22px;
@@ -457,7 +460,7 @@ component Stickers inherits Rectangle {
                                     // стикер едет вместе с мышью, а mouse-x считается от его нового места — копим сдвиг,
                                     // иначе призрак дёргается и отстаёт от курсора
                                     root.dx += self.mouse-x - self.pressed-x; root.dy += self.mouse-y - self.pressed-y;
-                                    root.drop-lane = max(0, min(S.columns.length - 1, floor((it.x + root.dx + 118px) / root.pitch)));
+                                    root.drop-lane = S.stk-lane-at(it.x + root.dx + 118px);
                                 }
                             }
                             // клик по названию открывает, по остальному месту — выбирает

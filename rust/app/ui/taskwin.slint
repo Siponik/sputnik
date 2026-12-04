@@ -99,14 +99,12 @@ export component TaskDialog inherits Overlay {
         { id: "3", label: @tr("! Низкий"), on: S.t-prio == 3 }, { id: "0", label: @tr("Нет"), on: S.t-prio == 0 }];
     property <bool> done-open;
     property <bool> labels-open;
-    property <bool> stage-open;
-    property <length> stage-offset: S.t-cols.length > 1 ? 70px + (root.stage-open ? min(6, S.t-cols.length) * 30px + 6px : 0px) : 0px;
     property <bool> history-open;
     property <[Opt]> history-items: root.history-open ? S.t-hist : S.t-hist-recent;
     property <bool> note-picker-open;
     property <string> note-query;
     property <string> shown-task: S.t-list + "|" + S.t-id;
-    changed shown-task => { root.history-open = false; root.history-y = 0px; root.stage-open = false; root.note-picker-open = false; root.note-query = ""; }
+    changed shown-task => { root.history-open = false; root.history-y = 0px; root.note-picker-open = false; root.note-query = ""; }
     property <[Opt]> note-options: note-picker-open ? S.t-note-find(note-query) : [];
     property <length> note-picker-h: note-picker-open ? 52px + max(1, root.note-options.length) * 30px : 0px;
     property <length> right-y;
@@ -278,16 +276,16 @@ export component TaskDialog inherits Overlay {
                 }
                 // правая колонка (в узком окне — под левой)
                 if !root.note-full: right-scroll := ScrollView {
-                    x: root.narrow ? 24px : root.W - 32px - root.RW;
+                    x: root.narrow ? 24px : root.W - 24px - root.RW;
                     y: root.narrow ? 330px : 0;
-                    width: root.narrow ? root.W - 48px : root.RW + 12px;
+                    width: root.narrow ? root.W - 24px : root.RW + 22px;
                     height: root.narrow ? 540px : root.mid-h - 12px;
                     content-height: right-content.preferred-height;
                     viewport-y <=> root.right-y;
                     changed content-height => { root.right-y = max(min(0px, root.right-y), min(0px, self.height - self.content-height)); }
                     changed height => { root.right-y = max(min(0px, root.right-y), min(0px, self.height - self.content-height)); }
                   right-content := VerticalLayout {
-                    x: 0; width: parent.width - 40px;
+                    x: 0; width: parent.width - (root.narrow ? 24px : 22px);
                     spacing: 10px;
                     // Когда: срок и напоминания чипами
                     Card {
@@ -301,6 +299,7 @@ export component TaskDialog inherits Overlay {
                             val: S.t-time; label: S.t-time-label; empty: @tr("Весь день"); clearable: true; picked(t) => { S.t-time-set(t); } }
                         Rectangle {
                             x: 156px; y: 30px; width: parent.width - 166px; height: 34px;
+                            z: S.dp-drop == "task" ? 30 : 0;
                             border-radius: 8px; border-width: 1px; border-color: da.has-hover ? G.accent : G.accent-line; background: G.bg;
                             Icon { x: 10px; y: 10px; width: 14px; height: 14px; name: "calendar"; c: G.muted; }
                             Text { x: 32px; width: parent.width - 60px; text: S.t-due-label == "" ? @tr("Без срока") : S.t-due-label; font-size: 13px; color: S.t-due-label == "" ? G.muted : G.ink; vertical-alignment: center; height: parent.height; overflow: elide; }
@@ -325,41 +324,23 @@ export component TaskDialog inherits Overlay {
                         height: properties.preferred-height + 12px;
                         properties := VerticalLayout {
                             CardHead { text: @tr("СВОЙСТВА"); }
-                            if S.t-cols.length > 1: PRow { icon: "stage"; key: @tr("Этап"); val: S.t-col-name; clicked => { root.stage-open = !root.stage-open; } }
-                            if root.stage-open && S.t-cols.length > 1: ScrollView {
-                                height: min(6, S.t-cols.length) * 30px + 6px;
-                                content-height: S.t-cols.length * 30px + 6px;
-                                clip: true;
-                                VerticalLayout {
-                                    x: 0; y: 3px; width: parent.width - 10px;
-                                    for stage in S.t-cols: Rectangle {
-                                        height: 30px; border-radius: 6px; background: sta.has-hover ? G.node-hover : transparent;
-                                        Rectangle { x: 10px; y: 11px; width: 7px; height: 7px; border-radius: 4px; background: stage.hue; }
-                                        Text { x: 28px; width: parent.width - 38px; text: stage.label; color: stage.on ? G.accent-ink : G.ink; font-size: 12.5px; vertical-alignment: center; height: parent.height; overflow: elide; }
-                                        sta := TouchArea { clicked => { root.stage-open = false; S.t-col(stage.id); } mouse-cursor: pointer; }
-                                    }
-                                }
-                            }
-                            if S.t-next-id != "": Rectangle {
-                                height: 38px;
-                                Rectangle {
-                                    x: 10px; y: 3px; width: parent.width - 20px; height: 32px; border-radius: 6px;
-                                    background: nsta.has-hover ? G.accent-ink : G.accent;
-                                    Text { x: 10px; width: parent.width - 32px; text: @tr("Следующий этап") + " · " + S.t-next-name; font-size: 12px; font-weight: 600; color: #1C1D21; vertical-alignment: center; height: parent.height; overflow: elide; }
-                                    Icon { x: parent.width - 22px; y: 10px; width: 12px; height: 12px; name: "next"; c: #1C1D21; }
-                                    nsta := TouchArea { clicked => { S.t-col(S.t-next-id); } mouse-cursor: pointer; }
-                                }
-                            }
                             PRow { icon: "priority"; key: @tr("Приоритет"); val: ["", @tr("!!! Высокий"), @tr("!! Средний"), @tr("! Низкий")][S.t-prio]; clicked => { root.pop = root.pop == 2 ? 0 : 2; } }
                             PRow { icon: "repeat"; key: @tr("Повтор"); val: root.repeat-label; clicked => { root.pop = root.pop == 3 ? 0 : 3; } }
                             PRow { icon: "share"; key: @tr("Исполнитель"); val: @tr("Я"); arrow: false; }
-                            PRow { icon: "tag"; key: @tr("Метки"); val: S.t-label-count > 0 ? S.t-label-summary : @tr("Выбрать"); clicked => { root.labels-open = !root.labels-open; } }
-                            if !root.labels-open && S.t-label-count > 0: Rectangle {
-                                height: chosen.preferred-height + 12px;
+                            Rectangle {
+                                height: S.t-label-count > 0 ? max(32px, chosen.preferred-height + 12px) : 32px;
+                                background: labels-touch.has-hover ? G.node-hover : transparent;
+                                Rectangle { y: 0; height: 1px; background: G.line-soft; }
+                                Icon { x: 10px; y: 8px; width: 15px; height: 15px; name: "tag"; c: G.muted; }
+                                Text { x: 33px; width: 92px; text: @tr("Метки"); font-size: 12.5px; color: G.muted; vertical-alignment: center; height: parent.height; }
                                 chosen := StyledText {
-                                    x: 12px; y: 6px; width: parent.width - 24px;
+                                    x: 133px; y: 6px; width: parent.width - 161px;
                                     text: S.t-label-rich; default-font-size: 12px; default-color: G.ink;
+                                    visible: S.t-label-count > 0;
                                 }
+                                if S.t-label-count == 0: Text { x: 133px; width: parent.width - 161px; text: @tr("Выбрать"); font-size: 12.5px; color: G.muted; vertical-alignment: center; height: parent.height; }
+                                Chev { x: parent.width - 20px; y: (parent.height - 6px) / 2; up: root.labels-open; c: G.muted; }
+                                labels-touch := TouchArea { clicked => { root.labels-open = !root.labels-open; } mouse-cursor: pointer; }
                             }
                             if root.labels-open: ScrollView {
                                 height: min(6, max(1, S.t-labels.length)) * 30px + 6px;
@@ -458,6 +439,12 @@ export component TaskDialog inherits Overlay {
                         dt := Text { text: @tr("Удалить"); font-size: 13px; color: dla.has-hover ? G.red : #A3A5AE; horizontal-alignment: center; vertical-alignment: center; }
                         dla := TouchArea { clicked => { S.t-delete(); } mouse-cursor: pointer; }
                     }
+                    if S.t-next-id != "": Rectangle {
+                        width: nt.preferred-width + 48px; border-radius: 8px; background: nxa.has-hover ? G.accent-ink : G.accent;
+                        nt := Text { x: 14px; text: S.t-next-name; font-size: 13px; font-weight: 600; color: #1C1D21; vertical-alignment: center; height: parent.height; }
+                        Icon { x: parent.width - 26px; y: 11px; width: 12px; height: 12px; name: "next"; c: #1C1D21; }
+                        nxa := TouchArea { clicked => { S.t-col(S.t-next-id); } mouse-cursor: pointer; }
+                    }
                 }
             }
             // меню ⋯
@@ -486,8 +473,8 @@ export component TaskDialog inherits Overlay {
             // выпадающий список: напоминания, приоритет или повтор — под своей строкой
             if root.pop > 0: Pop {
                 property <length> base: root.top + (root.narrow ? 330px : 0px) + mid.viewport-y + root.right-y;
-                x: root.narrow ? 24px + 133px : root.W - 32px - root.RW + 133px;
-                y: base + (root.pop == 1 ? 102px : root.pop == 2 ? 118px + 30px + 32px + root.stage-offset : 118px + 30px + 64px + root.stage-offset);
+                x: root.narrow ? 24px + 133px : root.W - 24px - root.RW + 133px;
+                y: base + (root.pop == 1 ? 102px : root.pop == 2 ? 118px + 30px + 32px : 118px + 30px + 64px);
                 width: min(200px, root.W - self.x - 16px);
                 height: root.pop-items.length * 30px + 10px;
                 border-radius: 8px; background: G.node; border-width: 1px; border-color: G.line;

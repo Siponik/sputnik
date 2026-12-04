@@ -133,8 +133,9 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
         }
         "stickers" => {
             g.set_stk_by(ss(if u.stk_by == "due" { "due" } else { "label" }));
+            g.set_stk_visible_width(u.stk_width);
             let cols = if u.stk_by == "due" { stickers_by_due(app, &id, &u.board_sel, &u.board_label_filter) } else { stickers(app, &id, &u.board_sel, &u.board_label_filter) };
-            stk_place(g, &cols);
+            stk_place(g, &cols, u);
             g.set_columns(model(cols));
             let week = sputnik_core::dates::ymd(sputnik_core::dates::add_days(sputnik_core::dates::parse_ymd(&today_s()).unwrap(), -7));
             let mut done: Vec<Value> = app.tasks_of(&id).iter().filter(|t| App::top(t) && App::is_done(t) && day10(&t["completed"]) >= week).cloned().collect();
@@ -411,7 +412,7 @@ thread_local! {
 /// Ширина колонки стикеров и зазор (как в board.slint).
 const STK_W: f32 = 236.0;
 const STK_GAP: f32 = 22.0;
-/// Верх первого стикера: шапка темы 22 + 12, поле «+ Стикер» 46 + 12.
+/// Верх первого стикера: шапка метки 22 + 12, поле «+ Стикер» 46 + 12.
 const STK_TOP: f32 = 92.0;
 
 /// Высота стикера по длине названия (строки ~22 знака при 14.5 px).
@@ -420,20 +421,49 @@ pub fn stk_height(title: &str) -> f32 {
     (lines * 20.0 + 76.0).max(118.0)
 }
 
-fn stk_place(g: &S, cols: &[Column]) {
+fn sticker_slots(counts: &[usize], width: f32) -> Vec<usize> {
+    let mut slots = vec![1; counts.len()];
+    let capacity = ((width.max(0.0) + STK_GAP) / (STK_W + STK_GAP)).floor() as usize;
+    for _ in counts.len()..capacity {
+        let Some(i) = (0..counts.len()).filter(|&i| counts[i] > slots[i])
+            .max_by(|&a, &b| (counts[a] as f32 / slots[a] as f32).total_cmp(&(counts[b] as f32 / slots[b] as f32))) else { break };
+        slots[i] += 1;
+    }
+    slots
+}
+
+fn stk_place(g: &S, cols: &[Column], u: &mut Ui) {
     use slint::Model;
     let mut items: Vec<StkItem> = vec![];
     let mut bottom: f32 = STK_TOP;
+    let slots = sticker_slots(&cols.iter().map(|c| c.cards.row_count()).collect::<Vec<_>>(), u.stk_width);
+    let mut lane_x = Vec::new();
+    let mut lane_w = Vec::new();
+    let mut x = 0.0;
+    u.stk_lane_rights.clear();
     for (li, c) in cols.iter().enumerate() {
+        let columns = slots[li];
+        let width = columns as f32 * STK_W + (columns - 1) as f32 * STK_GAP;
+        lane_x.push(x);
+        lane_w.push(width);
+        u.stk_lane_rights.push(x + width);
         let mut y = STK_TOP;
-        for k in 0..c.cards.row_count() {
-            let Some(card) = c.cards.row_data(k) else { continue };
-            let h = stk_height(card.title.as_str());
-            items.push(StkItem { card, lane: c.id.clone(), hue: c.hue, x: li as f32 * (STK_W + STK_GAP), y, h });
-            y += h + 12.0;
+        for first in (0..c.cards.row_count()).step_by(columns) {
+            let mut row_h = 0.0_f32;
+            for col in 0..columns {
+                let Some(card) = c.cards.row_data(first + col) else { break };
+                let h = stk_height(card.title.as_str());
+                row_h = row_h.max(h);
+                items.push(StkItem { card, lane: c.id.clone(), hue: c.hue, x: x + col as f32 * (STK_W + STK_GAP), y, h });
+            }
+            y += row_h + 12.0;
         }
         bottom = bottom.max(y);
+        x += width + STK_GAP;
     }
+    g.set_stk_lane_x(model(lane_x));
+    g.set_stk_lane_w(model(lane_w));
+    g.set_stk_content_w(if cols.is_empty() { 0.0 } else { x - STK_GAP });
     items.sort_by(|a, b| a.card.id.cmp(&b.card.id));
     STK.with(|m| {
         let same = m.row_count() == items.len() && (0..items.len()).all(|i| m.row_data(i).map(|r| r.card.id == items[i].card.id).unwrap_or(false));
@@ -445,4 +475,16 @@ fn stk_place(g: &S, cols: &[Column]) {
         g.set_stk_items(slint::ModelRc::from(m.clone()));
     });
     g.set_stk_h(bottom + 8.0);
+}
+
+#[cfg(test)]
+mod sticker_layout_tests {
+    use super::{sticker_slots, STK_GAP, STK_W};
+
+    #[test]
+    fn spare_width_goes_to_populated_lane() {
+        let width = 4.0 * STK_W + 3.0 * STK_GAP;
+        assert_eq!(sticker_slots(&[1, 11, 0], width), vec![1, 2, 1]);
+        assert_eq!(sticker_slots(&[1, 11, 0], 3.0 * STK_W + 2.0 * STK_GAP), vec![1, 1, 1]);
+    }
 }
