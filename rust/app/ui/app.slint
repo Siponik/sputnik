@@ -280,26 +280,8 @@ export component AppWindow inherits Window {
                             x: 25px; y: 1px; width: 15px; height: 15px; border-radius: 8px; background: G.accent;
                             Text { text: S.alert-unread > 9 ? "9+" : S.alert-unread + ""; font-size: 9px; font-weight: 600; color: G.on-accent; horizontal-alignment: center; vertical-alignment: center; }
                         }
-                        ba := TouchArea { clicked => { S.alerts-open = !S.alerts-open; stat.visible = false; } mouse-cursor: pointer; }
+                        ba := TouchArea { clicked => { S.alerts-open = !S.alerts-open; } mouse-cursor: pointer; }
                         Tip { text: @tr("Уведомления"); on: ba.has-hover; }
-                    }
-                    // «Состояние»: три точки — связь, синхронизация, очередь; клик — Настройки
-                    Rectangle {
-                        width: 46px;
-                        height: 32px;
-                        y: 14px;
-                        border-radius: 8px;
-                        border-width: 1px;
-                        border-color: pa.has-hover ? G.line-strong : G.line;
-                        HorizontalLayout {
-                            alignment: center;
-                            spacing: 5px;
-                            Rectangle { width: 6px; height: 6px; y: 13px; border-radius: 3px; background: S.offline ? G.red : G.green; }
-                            Rectangle { width: 6px; height: 6px; y: 13px; border-radius: 3px; background: S.busy ? G.accent : S.error != "" ? G.gold : G.green; }
-                            Rectangle { width: 6px; height: 6px; y: 13px; border-radius: 3px; background: S.status-ok ? G.green : G.gold; }
-                        }
-                        pa := TouchArea { clicked => { S.alerts-open = false; stat.visible = !stat.visible; } mouse-cursor: pointer; }
-                        Tip { text: @tr("Состояние: связь, синхронизация, очередь"); on: pa.has-hover; }
                     }
                     // настройки — отдельной кнопкой
                     Rectangle {
@@ -596,17 +578,18 @@ export component AppWindow inherits Window {
             }
         }
         if S.alerts-open: Rectangle {
-            x: parent.width - 442px; y: 60px; width: 370px; height: min(440px, root.height - 78px);
+            x: parent.width - 442px; y: 60px; width: 370px;
+            height: S.alerts.length == 0 ? 108px : min(400px, 82px + S.alerts.length * 68px, root.height - 78px);
             z: 30; border-radius: 10px; border-width: 1px; border-color: G.line-strong;
             background: G.node; drop-shadow-blur: 24px; drop-shadow-color: #000b; clip: true;
             TouchArea { }
             Rectangle {
-                height: 42px; background: G.bg;
+                x: 0; y: 0; width: parent.width; height: 42px; background: G.bg;
                 Text { x: 14px; text: @tr("УВЕДОМЛЕНИЯ"); font-family: G.mono; font-size: 10.5px; letter-spacing: 1.3px; color: G.ink; vertical-alignment: center; height: parent.height; }
                 Text { x: parent.width - 28px; text: "×"; font-size: 17px; color: G.muted; vertical-alignment: center; height: parent.height;
                     TouchArea { clicked => { S.alerts-open = false; } mouse-cursor: pointer; } }
             }
-            if S.alerts.length == 0: Text { x: 16px; y: 60px; width: parent.width - 32px; text: @tr("Пока уведомлений нет"); font-size: 13px; color: G.muted; }
+            if S.alerts.length == 0: Text { x: 16px; y: 65px; width: parent.width - 32px; text: @tr("Пока уведомлений нет"); font-size: 13px; color: G.muted; }
             if S.alerts.length > 0: ScrollView {
                 x: 0; y: 42px; width: parent.width; height: parent.height - 82px;
                 content-height: S.alerts.length * 68px;
@@ -627,56 +610,6 @@ export component AppWindow inherits Window {
                 y: parent.height - 40px; height: 40px; background: G.bg;
                 Text { text: @tr("Прочитать всё"); font-size: 12px; color: G.accent; horizontal-alignment: center; vertical-alignment: center; height: parent.height; }
                 TouchArea { clicked => { S.alerts-read-all(); } mouse-cursor: pointer; }
-            }
-        }
-        // «Состояние» (G_Status, справа)
-        stat := Rectangle {
-            visible: false;
-            x: parent.width - 436px;
-            y: 60px;
-            width: 380px;
-            height: 34px + sl.preferred-height;
-            background: G.node;
-            border-radius: 8px;
-            border-width: 1px;
-            border-color: G.line;
-            drop-shadow-blur: 24px;
-            drop-shadow-color: #000b;
-            clip: true;
-            TouchArea { }
-            Rectangle { y: 0; height: 34px; background: S.status-ok && !S.offline ? #2E6B3E : #8A3A2E;
-                Text { x: 13px; text: @tr("СОСТОЯНИЕ"); font-family: G.mono; font-size: 10.5px; font-weight: 600; letter-spacing: 1.4px; color: #fff; vertical-alignment: center; height: parent.height; }
-                Text { x: parent.width - self.preferred-width - 13px; text: S.status-ok && !S.offline ? @tr("ВСЁ В ПОРЯДКЕ") : @tr("ЕСТЬ ВОПРОСЫ"); font-family: G.mono; font-size: 9.5px; letter-spacing: 1.4px; color: #ffffffd0; vertical-alignment: center; height: parent.height; } }
-            sl := VerticalLayout {
-                y: 34px;
-                height: self.preferred-height;
-                padding: 14px;
-                spacing: 0;
-                for r[i] in [
-                    { t: @tr("Google Задачи и Календарь"), s: S.offline ? @tr("Нет связи — правки уйдут, когда вернётся") : S.status, ok: !S.offline && S.error == "" },
-                    { t: @tr("Слой Спутника на Drive"), s: S.sync-info, ok: true },
-                    { t: @tr("Знания на Drive"), s: S.notes-sync-info, ok: S.notes-sync-ok },
-                    { t: @tr("Бот в Telegram"), s: S.bot-name == "" ? @tr("Не подключён — Настройки → Напоминания") : (S.bot-status == "" ? @tr("Работает") : S.bot-status), ok: S.bot-name != "" },
-                    { t: @tr("Входящие от Claude"), s: S.inbox-count == 0 ? @tr("Пусто") : @tr("Ждут ответа: {}", S.inbox-count), ok: S.inbox-count == 0 },
-                ]: Rectangle {
-                    height: 55px;
-                    Rectangle { x: 0; y: 13px; width: 7px; height: 7px; border-radius: 1.5px; background: r.ok ? G.green : G.gold; }
-                    Text { x: 20px; y: 8px; text: r.t; font-size: 13.5px; color: G.ink; }
-                    Text { x: 20px; y: 28px; text: r.s; font-size: 12px; color: #A3A5AE; overflow: elide; width: parent.width - 20px; }
-                    if i < 4: Rectangle { y: parent.height - 1px; height: 1px; background: G.line-soft; }
-                }
-                Rectangle { height: 1px; background: G.line; }
-                HorizontalLayout {
-                    padding-top: 12px;
-                    spacing: 20px;
-                    alignment: start;
-                    Rectangle {
-                        width: sb.preferred-width + 24px; height: 32px; border-radius: 6px; border-width: 1px; border-color: #8A8C96;
-                        sb := Text { text: @tr("Синхронизировать сейчас"); font-size: 13px; color: G.ink; horizontal-alignment: center; vertical-alignment: center; }
-                        TouchArea { clicked => { stat.visible = false; S.refresh(); } mouse-cursor: pointer; }
-                    }
-                    Text { text: @tr("Настройки"); font-size: 13px; color: G.accent; vertical-alignment: center; TouchArea { clicked => { stat.visible = false; S.go(5); } mouse-cursor: pointer; } }
-                }
             }
         }
         if S.confirm != "": Confirm { }

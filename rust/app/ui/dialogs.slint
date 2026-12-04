@@ -389,6 +389,7 @@ component TaskBody inherits Rectangle {
         x: root.width - 248px; y: 0; width: 248px; height: pv.preferred-height + labels.height;
         border-radius: 8px; border-width: 1px; border-color: G.line; background: G.bg;
         pv := VerticalLayout {
+            z: S.c-popen != "" ? 20 : 0;
             alignment: start;
             Cap { height: 32px; text: @tr("   СВОЙСТВА"); vertical-alignment: center; }
             for p[i] in S.c-props: Rectangle {
@@ -440,6 +441,7 @@ component PropsPanel inherits Rectangle {
     height: pv.preferred-height + (S.c-kind == 1 ? labels.height : 0px);
     border-radius: 8px; border-width: 1px; border-color: G.line; background: G.bg;
     pv := VerticalLayout {
+        z: S.c-popen != "" ? 20 : 0;
         alignment: start;
         Cap { height: 32px; text: @tr("   СВОЙСТВА"); vertical-alignment: center; }
         for p[i] in S.c-props: Rectangle {
