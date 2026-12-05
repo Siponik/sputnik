@@ -4393,3 +4393,123 @@ msgstr "lists"
 
 msgid "списков"
 msgstr "lists"
+
+msgid "Введи название"
+msgstr "Enter a name"
+
+msgid "Закрыть настройки без сохранения?"
+msgstr "Close settings without saving?"
+
+msgid "Сбросить изменения"
+msgstr "Discard changes"
+
+msgid "Такое название уже есть"
+msgstr "This name already exists"
+
+msgid "{} чел."
+msgstr "{} people"
+
+msgid "Только ты"
+msgstr "Only you"
+
+msgid "Убрано в архив"
+msgstr "Moved to archive"
+
+msgid "Убрать"
+msgstr "Remove"
+
+msgid "Убрать общую сферу «{}» из твоих сфер?"
+msgstr "Remove the shared sphere “{}” from your spheres?"
+
+msgid "Удалить общую сферу «{}» для всех участников? Общие списки и задачи будут удалены."
+msgstr "Delete the shared sphere “{}” for everyone? Its shared lists and tasks will be deleted."
+
+msgid "Пустой список"
+msgstr "Empty list"
+
+msgid "Список из шаблона"
+msgstr "List from template"
+
+msgid "+ Колонка"
+msgstr "+ Column"
+
+msgid "ИЗМЕНЕНИЯ СОХРАНЯЮТСЯ ПО КНОПКЕ"
+msgstr "CHANGES APPLY WHEN YOU SAVE"
+
+msgid "Исправь ошибки, чтобы сохранить"
+msgstr "Fix the errors before saving"
+
+msgid "Как список выглядит на доске"
+msgstr "How this list appears on the board"
+
+msgid "ЛИМИТ «В РАБОТЕ»"
+msgstr "WORK IN PROGRESS LIMIT"
+
+msgid "Метки задач этого списка"
+msgstr "Task labels for this list"
+
+msgid "Основное"
+msgstr "General"
+
+msgid "Порядок слева направо, как на доске"
+msgstr "Left to right, as on the board"
+
+msgid "Последняя колонка завершающая"
+msgstr "The last column completes tasks"
+
+msgid "Режим доски"
+msgstr "Board layout"
+
+msgid "Скрывать выполненные"
+msgstr "Hide completed tasks"
+
+msgid "Сразу"
+msgstr "Immediately"
+
+msgid "ТАК БУДЕТ ВЫГЛЯДЕТЬ ДОСКА"
+msgstr "BOARD PREVIEW"
+
+msgid "Удалить колонку"
+msgstr "Remove column"
+
+msgid "Удалить метку"
+msgstr "Remove label"
+
+msgid "Через 3 дня"
+msgstr "After 3 days"
+
+msgid "Через 7 дней"
+msgstr "After 7 days"
+
+msgid "Шаблон заменит вид, колонки, метки и поля карточек. Задачи из исчезнувших этапов перейдут в первую колонку."
+msgstr "The template replaces the layout, columns, labels, and card fields. Tasks from removed stages move to the first column."
+
+msgid "+ Пригласить"
+msgstr "+ Invite"
+
+msgid "{} на сегодня"
+msgstr "{} due today"
+
+msgid "{} откр."
+msgstr "{} open"
+
+msgid "{} просрочено"
+msgstr "{} overdue"
+
+msgid "В этой категории пока нет сфер"
+msgstr "There are no spheres in this category yet"
+
+msgid "Войти по коду"
+msgstr "Join with a code"
+
+msgid "Мои"
+msgstr "Mine"
+
+msgid "НАСТРОЙКИ СФЕРЫ"
+msgstr "SPHERE SETTINGS"
+
+msgid "Общие"
+msgstr "Shared"
+
+msgid "Срочного нет"
+msgstr "Nothing urgent"

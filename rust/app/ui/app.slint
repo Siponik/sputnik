@@ -113,19 +113,28 @@ export component AppWindow inherits Window {
     }
     keys := FocusScope {
         // Ctrl зажат или нет — для перехода по ссылкам Ctrl+кликом
-        capture-key-pressed(e) => { if (e.text == Key.Control) { S.ctrl-held = true; } reject }
+        capture-key-pressed(e) => {
+            if (S.ls-open && e.text == Key.Escape) {
+                if (S.confirm != "") { S.confirm-no(); } else { S.ls-close(); }
+                return accept;
+            }
+            if (S.ls-open && S.confirm == "" && e.modifiers.control && e.text == Key.Return) { S.ls-save(); return accept; }
+            if (e.text == Key.Control) { S.ctrl-held = true; }
+            reject
+        }
         capture-key-released(e) => { if (e.text == Key.Control) { S.ctrl-held = false; } reject }
         key-pressed(e) => {
             if (S.list-create-visible) {
                 if (e.text == Key.Escape) { S.list-create-close(); return accept; }
                 return reject;
             }
-            if (S.task-open || S.create-open || S.search-open || S.confirm != "" || S.ls-open || S.dp-open || S.menu-open || S.tp-open) {
+            if (S.ls-open) { return reject; }
+            if (S.task-open || S.create-open || S.search-open || S.confirm != "" ||  S.dp-open || S.menu-open || S.tp-open) {
                 if (e.text == Key.Escape && S.dp-open) { S.dp-cancel(); return accept; }
                 // меню сферы: Enter — править, Ctrl+E — в архив (п.40)
                 if (S.menu-open && S.menu-head.alpha > 0 && e.text == Key.Return) { S.menu-pick("sph-edit"); return accept; }
                 if (S.menu-open && S.menu-head.alpha > 0 && e.modifiers.control && (e.text == "e" || e.text == "у" || e.text == "\u{05}")) { S.menu-pick("sph-arch"); return accept; }
-                if (e.text == Key.Escape) { S.t-close(); S.c-close(); S.search-open-set(false); S.confirm-no(); S.ls-close(); S.dp-cancel(); S.menu-close(); S.tp-close(); S.card-key("esc"); return accept; }
+                if (e.text == Key.Escape) { S.t-close(); S.c-close(); S.search-open-set(false); S.confirm-no(); S.dp-cancel(); S.menu-close(); S.tp-close(); S.card-key("esc"); return accept; }
                 return reject;
             }
             // Окно настроек: цифры 1–6 и ↑↓ — его разделы (вкладки шапки в это время цифрами не переключаются),

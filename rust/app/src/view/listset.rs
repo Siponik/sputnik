@@ -1,106 +1,297 @@
-//! Настройки списка (G_ListSettings): название, сфера, порядок, «Сегодня», сводка.
+//! Черновик настроек одного списка. Доска и слой меняются только при сохранении.
 use super::*;
-use crate::Opt;
-use sputnik_core::t;
+use crate::{ListSettingRow, Opt};
 use serde_json::json;
+use slint::Model;
+use sputnik_core::{boardedit as be, templates as tp, t};
+
+pub struct Draft {
+    id: String,
+    original: Value,
+    data: Value,
+}
+
+impl Draft {
+    fn new(app: &App, id: &str) -> Option<Self> {
+        let list = app.list(id)?;
+        let ll = app.ll(id);
+        let board = app.board(id);
+        let mut data = tp::own_patch(&board);
+        data["template"] = board["id"].clone();
+        data["name"] = list["title"].clone();
+        data["sphere"] = json!(app.sphere_of(id).unwrap_or_default());
+        data["colw"] = json!(n(&ll["colw"]).unwrap_or(232.0).clamp(200.0, 360.0));
+        data["sort"] = json!(tp::sort_of(ll));
+        data["hidden"] = json!(ll["hidden"] == true);
+        data["quiet"] = json!(ll["quiet"] == true);
+        data["archive"] = json!(tp::archive_days(ll));
+        Some(Self { id: id.into(), original: data.clone(), data })
+    }
+
+    fn valid(&self) -> bool {
+        !s(&self.data["name"]).trim().is_empty()
+            && ["cols", "labels"].iter().all(|key| row_errors(a(&self.data[*key])).iter().all(String::is_empty))
+    }
+}
+
+pub fn open(app: &App, u: &mut Ui, id: &str) {
+    u.ls = Draft::new(app, id);
+}
+
+fn row_errors(rows: &[Value]) -> Vec<String> {
+    let names: Vec<_> = rows.iter().map(|row| s(&row["name"]).trim().to_lowercase()).collect();
+    names.iter().map(|name| {
+        if name.is_empty() { t!("Введи название").into() }
+        else if names.iter().filter(|other| *other == name).count() > 1 { t!("Такое название уже есть").into() }
+        else { String::new() }
+    }).collect()
+}
+
+// Сохраняет экземпляры полей и фокус при вводе названия или обновлении счётчика.
+fn update_rows(current: ModelRc<ListSettingRow>, rows: Vec<ListSettingRow>, replace: impl FnOnce(ModelRc<ListSettingRow>)) {
+    if let Some(model) = current.as_any().downcast_ref::<VecModel<ListSettingRow>>() {
+        if model.row_count() == rows.len() {
+            for (index, row) in rows.into_iter().enumerate() {
+                if model.row_data(index).as_ref() != Some(&row) {
+                    model.set_row_data(index, row);
+                }
+            }
+            return;
+        }
+    }
+    replace(model(rows));
+}
 
 pub fn render(app: &App, u: &Ui, g: &S) {
-    g.set_ls_open(u.ls);
-    if !u.ls { return; }
-    let id = u.board.as_str();
-    let ll = app.ll(id);
-    let title = app.lists.iter().find(|x| x["id"] == id).map(|x| text(&x["title"])).unwrap_or_default();
-    g.set_ls_name(ss(&title));
-    let current = app.sphere_of(id).unwrap_or_default();
-    let cur = current.as_str();
+    let Some(draft) = &u.ls else { g.set_ls_open(false); return };
+    let data = &draft.data;
+    let id = draft.id.as_str();
+    let cur = s(&data["sphere"]);
     let fixed = id.starts_with("sh:");
+    let mut spheres = vec![Opt { label: ss(t!("Без сферы")), on: cur.is_empty(), ..Default::default() }];
+    spheres.extend(app.spheres().iter().filter(|x| x["lost"] != true || x["id"] == cur).map(|x| Opt {
+        id: ss(text(&x["id"])), label: ss(text(&x["name"])),
+        hue: color(&sputnik_core::spheres::sphere_color(x)), on: cur == s(&x["id"]), ..Default::default()
+    }));
+    if fixed { spheres.retain(|option| option.on); }
+    g.set_ls_spheres(model(spheres));
     g.set_ls_sphere_fixed(fixed);
-    let mut sp = vec![Opt { id: ss(""), label: ss(t!("Без сферы")), hint: ss(""), hue: color(""), on: cur.is_empty() }];
-    sp.extend(app.spheres().iter().map(|x| Opt { id: ss(text(&x["id"])), label: ss(text(&x["name"])), hint: ss(""),
-        hue: color(&sputnik_core::spheres::sphere_color(x)), on: cur == s(&x["id"]) }));
-    if fixed { sp.retain(|option| option.on); }
-    g.set_ls_spheres(model(sp));
-    g.set_ls_sort(ss(match s(&ll["sort"]) { "due" => "due", "prio" => "prio", _ => "own" }));
-    g.set_ls_today(ll["hidden"] != true);
-    g.set_ls_quiet(ll["quiet"] == true);
-    g.set_ls_tpl(g.get_board_tpl());
-    // п.24: колонки списка; последняя — «Готово», её не удалить и не двигать
-    let cols = app.columns(id);
-    let n = cols.len();
-    g.set_ls_cols(model(cols.iter().enumerate().map(|(i, (c, ts))| {
-        let lim = int(&c["limit"]).unwrap_or(0);
-        Opt { id: ss(lim.to_string()), label: ss(text(&c["name"])), hint: ss(ts.len().to_string()),
-            hue: color(&sputnik_core::templates::col_color(c)), on: i + 1 == n }
+    g.set_ls_name(ss(s(&data["name"])));
+    g.set_ls_sort(ss(s(&data["sort"])));
+    g.set_ls_view(ss(s(&data["view"])));
+    g.set_ls_colw(n(&data["colw"]).unwrap_or(232.0) as f32);
+    g.set_ls_archive(int(&data["archive"]).unwrap_or(3) as i32);
+    g.set_ls_today(data["hidden"] != true);
+    g.set_ls_quiet(data["quiet"] == true);
+    g.set_ls_template_changed(data["template"] != draft.original["template"]);
+    g.set_ls_can_save(draft.valid());
+    let templates = tp::templates_from(&app.layer);
+    let selected = tp::template_of(&data["template"], &app.layer);
+    g.set_ls_tpl(ss(s(&selected["name"])));
+    g.set_ls_templates(model(templates.iter().map(|template| Opt {
+        id: ss(s(&template["id"])), label: ss(s(&template["name"])),
+        hint: ss(s(&template["hint"])), on: template["id"] == data["template"], ..Default::default()
     }).collect()));
-    g.set_ls_labels(model(a(&app.board(id)["labels"]).iter().map(|x| Opt { id: ss(text(&x["id"])), label: ss(text(&x["name"])), hint: ss(""),
-        hue: color(&sputnik_core::templates::col_color(x)), on: true }).collect()));
+
+    let old = app.board(id);
+    let old_cols = a(&old["cols"]);
+    let cols = a(&data["cols"]);
+    let labels = a(&data["labels"]);
+    let mut counts = std::collections::HashMap::new();
+    for task in app.tasks_of(id).iter().filter(|task| App::top(task)) {
+        let from = app.col_of(task, old_cols);
+        let to = target_column(&from, old_cols, cols);
+        *counts.entry(to).or_insert(0) += 1;
+    }
+    update_rows(g.get_ls_cols(), cols.iter().zip(row_errors(cols)).map(|(row, error)| ListSettingRow {
+        name: ss(s(&row["name"])), limit: int(&row["limit"]).unwrap_or(0) as i32,
+        count: counts.get(s(&row["id"])).copied().unwrap_or(0),
+        hue: color(&tp::col_color(row)), done: row["id"] == "done", error: ss(error),
+    }).collect(), |rows| g.set_ls_cols(rows));
+    update_rows(g.get_ls_labels(), labels.iter().zip(row_errors(labels)).map(|(row, error)| ListSettingRow {
+        name: ss(s(&row["name"])), hue: color(&tp::col_color(row)), error: ss(error), ..Default::default()
+    }).collect(), |rows| g.set_ls_labels(rows));
+    g.set_ls_open(true);
 }
 
-fn save_cols(app: &mut App, id: &str, cols: Vec<Value>) {
-    let d = json!({"cols": cols});
-    app.set_list_field(id, json!({"cols": sputnik_core::templates::own_patch(&d)["cols"]}));
-}
-
-pub fn set(app: &mut App, u: &mut Ui, key: &str, v: &str) {
-    let id = u.board.clone();
-    if id.is_empty() { return; }
+pub fn set(app: &App, u: &mut Ui, key: &str, value: &str) {
+    let Some(draft) = &mut u.ls else { return };
+    let data = &mut draft.data;
     match key {
-        "name" => { if !v.trim().is_empty() { app.rename_list(&id, v.trim()); } }
-        "sphere" if !id.starts_with("sh:") => app.set_list_field(&id, json!({"sphere": if v.is_empty() { Value::Null } else { json!(v) }})),
-        "sort" => app.set_list_field(&id, json!({"sort": v})),
-        "today" => { let h = app.ll(&id)["hidden"] == true; app.set_list_field(&id, json!({"hidden": !h})); }
-        "quiet" => { let q = app.ll(&id)["quiet"] == true; app.set_list_field(&id, json!({"quiet": !q})); }
-        _ if key.starts_with("col-") => col_edit(app, &id, key, v),
-        _ if key.starts_with("label-") => label_edit(app, &id, key, v),
+        "name" => data["name"] = json!(value),
+        "sphere" if !draft.id.starts_with("sh:") => data["sphere"] = json!(value),
+        "sort" if ["own", "due", "prio"].contains(&value) => data["sort"] = json!(value),
+        "view" if ["kanban", "pipe", "stickers", "list"].contains(&value) => data["view"] = json!(value),
+        "colw" => if let Ok(width) = value.parse::<f64>() { data["colw"] = json!(width.clamp(200.0, 360.0)); },
+        "archive" => if let Ok(days) = value.parse::<i64>() { if [0, 3, 7].contains(&days) { data["archive"] = json!(days); } },
+        "today" => data["hidden"] = json!(data["hidden"] != true),
+        "quiet" => data["quiet"] = json!(data["quiet"] != true),
+        "template" if data["template"] != value => {
+            if let Some(template) = tp::templates_from(&app.layer).into_iter().find(|template| template["id"] == value) {
+                for (field, v) in o(&tp::own_patch(&template)) {
+                    data[field] = v.clone();
+                }
+                data["template"] = json!(value);
+            }
+        }
+        "col-reset" | "label-reset" => {
+            let field = if key == "col-reset" { "cols" } else { "labels" };
+            data[field] = tp::template_of(&data["template"], &app.layer)[field].clone();
+        }
+        _ if key.starts_with("col-") || key.starts_with("label-") => edit_rows(data, key, value),
         _ => {}
     }
 }
 
-fn label_edit(app: &mut App, id: &str, key: &str, v: &str) {
-    use sputnik_core::templates as tp;
-    let mut labels = a(&app.board(id)["labels"]).to_vec();
-    if key == "label-reset" { app.set_list_field(id, json!({"labels": null})); return; }
-    if key == "label-add" {
-        labels.push(json!({"id": format!("l{}-{}", crate::state::now_ms(), labels.len()), "name": t!("Новая метка"), "color": 1}));
-    } else {
-        let (index, value) = v.split_once('|').unwrap_or((v, ""));
-        let Ok(i) = index.parse::<usize>() else { return };
-        if i >= labels.len() { return; }
-        match key {
-            "label-name" if !value.trim().is_empty() => labels[i]["name"] = json!(value.trim()),
-            "label-color" => labels[i]["color"] = json!((labels[i]["color"].as_i64().unwrap_or(0) + 1) % a(&tp::palette()).len() as i64),
-            "label-del" => { labels.remove(i); }
-            _ => return,
+fn edit_rows(data: &mut Value, key: &str, value: &str) {
+    let column = key.starts_with("col-");
+    let field = if column { "cols" } else { "labels" };
+    let Some(rows) = data[field].as_array_mut() else { return };
+    if key.ends_with("-add") {
+        let at = if column { rows.len().saturating_sub(1) } else { rows.len() };
+        let stamp = crate::state::now_ms() as u64;
+        let mut row = if column { be::new_col(stamp) }
+            else { json!({"id": format!("l{stamp}"), "name": t!("Новая метка"), "color": 1}) };
+        let prefix = text(&row["id"]);
+        let mut suffix = 1;
+        while rows.iter().any(|other| other["id"] == row["id"]) {
+            row["id"] = json!(format!("{prefix}-{suffix}"));
+            suffix += 1;
         }
+        rows.insert(at, row);
+        return;
     }
-    app.set_list_field(id, json!({"labels": labels}));
+    let (index, rest) = value.split_once('|').unwrap_or((value, ""));
+    let Ok(i) = index.parse::<usize>() else { return };
+    if i >= rows.len() { return; }
+    match key {
+        "col-name" | "label-name" => rows[i]["name"] = json!(rest),
+        "col-color" | "label-color" => rows[i] = be::recolor(&rows[i]),
+        "col-limit" => rows[i] = be::relimit(&rows[i], rest.parse().unwrap_or(0)),
+        "col-move" => *rows = be::move_col(rows, i as i64, rest.parse().unwrap_or(i as i64)),
+        "label-del" => { rows.remove(i); }
+        "col-del" if rows.len() > 2 && rows[i]["id"] != "done" => { rows.remove(i); }
+        _ => {}
+    }
 }
 
-/// Правки колонок из окна настроек: v — «номер» или «номер|значение».
-fn col_edit(app: &mut App, id: &str, key: &str, v: &str) {
-    use sputnik_core::boardedit as be;
-    let cols: Vec<Value> = a(&app.board(id)["cols"]).to_vec();
-    let (i, rest) = match v.split_once('|') { Some((a, b)) => (a, b), None => (v, "") };
-    let i: i64 = i.parse().unwrap_or(-1);
-    let ok = i >= 0 && (i as usize) < cols.len();
-    let mut out = cols.clone();
-    match key {
-        "col-add" => { let at = out.len().saturating_sub(1); out.insert(at, be::new_col(crate::state::now_ms() as u64)); }
-        "col-name" if ok => { let nm = rest.trim(); if nm.is_empty() { return; } out[i as usize]["name"] = json!(nm); }
-        "col-color" if ok => out[i as usize] = be::recolor(&cols[i as usize]),
-        "col-limit" if ok => out[i as usize] = be::relimit(&cols[i as usize], rest.parse().unwrap_or(0)),
-        "col-move" if ok => out = be::move_col(&cols, i, rest.parse().unwrap_or(i)),
-        "col-del" if ok => {
-            let r = be::drop_col(&cols, i, &[], 0);
-            if r.is_null() { return; }
-            // задачи удалённой колонки уходят в соседнюю
-            let from = text(&cols[i as usize]["id"]);
-            let to = text(&r["removed"][0]["to"]);
-            let moving: Vec<Value> = app.columns(id).into_iter().find(|c| text(&c.0["id"]) == from).map(|c| c.1).unwrap_or_default();
-            for t in moving { app.set_stage(id, &t, &to); }
-            out = a(&r["cols"]).to_vec();
-        }
-        _ => return,
+fn target_column<'a>(from: &str, old: &[Value], new: &'a [Value]) -> &'a str {
+    if from == "done" { return "done"; }
+    let open = new.iter().filter(|col| col["id"] != "done");
+    if let Some(same) = open.clone().find(|col| col["id"] == from) {
+        return s(&same["id"]);
     }
-    save_cols(app, id, out);
+    let title = old.iter().find(|col| col["id"] == from).map(|col| s(&col["name"]).trim().to_lowercase());
+    if let Some(same) = open.clone().find(|col| title.as_deref() == Some(&s(&col["name"]).trim().to_lowercase())) {
+        return s(&same["id"]);
+    }
+    open.clone().next().map(|col| s(&col["id"])).unwrap_or("inbox")
+}
+
+pub fn close(u: &mut Ui) {
+    if u.ls.as_ref().is_some_and(|draft| draft.data != draft.original) {
+        super::wire::ask(u, t!("Закрыть настройки без сохранения?"), t!("Сбросить изменения"), |_, u| u.ls = None);
+    } else {
+        u.ls = None;
+    }
+}
+
+pub fn save(app: &mut App, u: &mut Ui) {
+    let Some(draft) = u.ls.as_ref() else { return };
+    if !draft.valid() { return; }
+    if app.list(&draft.id).is_none() {
+        u.ls = None;
+        return;
+    }
+    if draft.data["sphere"] != draft.original["sphere"] && !s(&draft.data["sphere"]).is_empty()
+        && !app.spheres().iter().any(|sphere| sphere["id"] == draft.data["sphere"] && sphere["lost"] != true) {
+        app.say(t!("Выбранная сфера недоступна"));
+        return;
+    }
+    let Some(draft) = u.ls.take() else { return };
+    let id = &draft.id;
+    let data = &draft.data;
+    let old_board = app.board(id);
+    let structural = data["template"] != draft.original["template"];
+    let cols_changed = structural || data["cols"] != draft.original["cols"];
+    let labels_changed = structural || data["labels"] != draft.original["labels"];
+    let mut changes = Json::new();
+    let mut shape = tp::own_patch(data);
+    for row in shape["labels"].as_array_mut().into_iter().flatten() {
+        row["name"] = json!(s(&row["name"]).trim());
+    }
+    let template_defaults = tp::own_patch(&tp::template_of(&data["template"], &app.layer));
+    let use_defaults = !id.starts_with("sh:") || tp::is_builtin(&data["template"]);
+    for key in ["template", "view", "cols", "fields", "labels", "sphere", "colw", "sort", "hidden", "quiet", "archive"] {
+        if data[key] == draft.original[key] && !(structural && ["view", "cols", "fields", "labels"].contains(&key)) { continue; }
+        let value = match key {
+            "sphere" if s(&data[key]).is_empty() => Value::Null,
+            "view" | "cols" | "fields" | "labels" if use_defaults && shape[key] == template_defaults[key] => Value::Null,
+            "view" | "cols" | "fields" | "labels" => shape[key].clone(),
+            _ => data[key].clone(),
+        };
+        changes.insert(key.into(), value);
+    }
+    let mut task_updates = Vec::new();
+    if cols_changed || labels_changed {
+        for task in app.tasks_of(id).iter().filter(|task| App::top(task)) {
+            let key = s(&task["id"]);
+            let layer = app.lt(key);
+            let mut patch = Json::new();
+            if cols_changed && !App::is_done(task) {
+                let from = app.col_of(task, a(&old_board["cols"]));
+                let to = target_column(&from, a(&old_board["cols"]), a(&shape["cols"]));
+                let previous = s(&layer["status"]);
+                // Сохраняем старое положение первой колонки, даже если у задачи ещё нет status.
+                if (previous != to) && (from != to || (previous.is_empty() && Some(to) != a(&shape["cols"]).first().map(|col| s(&col["id"])))) {
+                    patch.insert("status".into(), json!(to));
+                }
+            }
+            if labels_changed {
+                let old = a(&layer["labels"]);
+                let next: Vec<_> = old.iter().filter_map(|label| {
+                    let available = a(&shape["labels"]);
+                    available.iter().find(|entry| entry["id"] == *label).or_else(|| {
+                        let name = a(&old_board["labels"]).iter().find(|entry| entry["id"] == *label)?;
+                        available.iter().find(|entry| entry["name"] == name["name"])
+                    }).map(|entry| entry["id"].clone())
+                }).collect();
+                if next != old { patch.insert("labels".into(), json!(next)); }
+            }
+            if !patch.is_empty() { task_updates.push((key.to_string(), Value::Object(patch))); }
+        }
+    }
+    if !changes.is_empty() { app.set_list_field(id, Value::Object(changes)); }
+    for (task, patch) in task_updates { app.set_task(&task, patch); }
+    if labels_changed && u.board == *id { u.board_label_filter.clear(); }
+    let name = s(&data["name"]).trim();
+    if name != s(&draft.original["name"]) { app.rename_list(id, name); }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{a, row_errors, target_column};
+    use serde_json::json;
+
+    #[test]
+    fn template_changes_keep_done_and_only_fall_back_to_an_open_column() {
+        let old = json!([
+            {"id":"todo","name":"Входящие"}, {"id":"doing","name":"В работе"},
+            {"id":"review","name":"Проверка"}, {"id":"done","name":"Готово"}
+        ]);
+        let next = json!([
+            {"id":"backlog","name":"Список"}, {"id":"progress","name":"В работе"},
+            {"id":"done","name":"Проверка"}
+        ]);
+        assert_eq!(target_column("doing", a(&old), a(&next)), "progress");
+        assert_eq!(target_column("review", a(&old), a(&next)), "backlog");
+        assert_eq!(target_column("done", a(&old), a(&next)), "done");
+    }
+
+    #[test]
+    fn blank_and_duplicate_names_prevent_saving() {
+        let rows = json!([{"name":" Art "},{"name":"art"},{"name":"Code"},{"name":" "}]);
+        let valid: Vec<_> = row_errors(a(&rows)).iter().map(String::is_empty).collect();
+        assert_eq!(valid, [false, false, true, false]);
+    }
 }

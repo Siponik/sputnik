@@ -35,8 +35,8 @@ component SideCol inherits Rectangle {
                     create-menu := PopupWindow {
                         x: parent.width - self.width;
                         y: parent.height + 4px;
-                        width: 170px;
-                        height: 74px;
+                        width: 184px;
+                        height: 107px;
                         close-policy: close-on-click-outside;
                         Pop {
                             from-right: true;
@@ -44,7 +44,7 @@ component SideCol inherits Rectangle {
                             background: G.node;
                             VerticalLayout {
                                 padding: 5px; spacing: 2px;
-                                for title[i] in [@tr("Новая сфера"), @tr("Новый список")]: Rectangle {
+                                for title[i] in [@tr("Новая сфера"), @tr("Пустой список"), @tr("Список из шаблона")]: Rectangle {
                                     height: 31px; border-radius: 5px;
                                     background: action.has-hover ? G.node-hover : transparent;
                                     Text {
@@ -56,6 +56,7 @@ component SideCol inherits Rectangle {
                                         clicked => {
                                             create-menu.close();
                                             if (i == 0) { S.sph-show(""); }
+                                            else if (i == 1) { S.list-create-seed(S.side-list-sphere, "blank-list"); }
                                             else { S.list-create-open(S.side-list-sphere); }
                                         }
                                     }
