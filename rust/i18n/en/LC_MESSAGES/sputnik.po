@@ -4384,3 +4384,12 @@ msgstr "List name"
 
 msgid "Шаблон"
 msgstr "Template"
+
+msgid "список"
+msgstr "list"
+
+msgid "списка"
+msgstr "lists"
+
+msgid "списков"
+msgstr "lists"
