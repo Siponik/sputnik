@@ -4010,6 +4010,12 @@ msgstr "→ {}"
 msgid "Работа"
 msgstr "Work"
 
+msgid "Разработка"
+msgstr "Development"
+
+msgid "Задачи команды с метками направлений разработки"
+msgstr "Team tasks tagged by development discipline"
+
 msgid "Заказы клиентов"
 msgstr "Client orders"
 
@@ -4321,3 +4327,39 @@ msgstr "renamed the task"
 
 msgid "изменил задачу"
 msgstr "changed the task"
+
+msgid "Email участника · Enter"
+msgstr "Member email · Enter"
+
+msgid "Войти"
+msgstr "Join"
+
+msgid "Код общей сферы"
+msgstr "Shared sphere code"
+
+msgid "Название общей сферы"
+msgstr "Shared sphere name"
+
+msgid "Не получилось создать общую сферу: {}"
+msgstr "Could not create shared sphere: {}"
+
+msgid "Общая сфера создана — пригласи участников"
+msgstr "Shared sphere created — invite members"
+
+msgid "Отказаться"
+msgstr "Decline"
+
+msgid "ПРИГЛАШЕНИЯ В ОБЩИЕ СФЕРЫ"
+msgstr "SHARED SPHERE INVITATIONS"
+
+msgid "Приглашения в общие сферы: {} · Открыть"
+msgstr "Shared sphere invitations: {} · Open"
+
+msgid "Укажи email участника"
+msgstr "Enter the member's email"
+
+msgid "Участников приглашает владелец сферы"
+msgstr "Only the sphere owner can invite members"
+
+msgid "＋ Общая"
+msgstr "＋ Shared"

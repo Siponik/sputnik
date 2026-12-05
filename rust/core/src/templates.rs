@@ -49,6 +49,13 @@ pub fn builtin() -> Value {
         {"id": "work", "name": "Работа", "title": "Работа", "hint": "Задачи: входящие → в работе → ревью → готово",
          "view": "kanban", "fields": ["due", "prio", "type", "labels"], "labels": [{"id":"urgent","name":"Срочно","color":3},{"id":"idea","name":"Идея","color":4},{"id":"blocked","name":"Ожидание","color":2}],
          "cols": [col("inbox", "Входящие", 0, 0), col("doing", "В работе", 2, 3), col("review", "На ревью", 3, 0), col("done", "Готово", 6, 0)]},
+        {"id": "development", "name": "Разработка", "title": "Разработка", "hint": "Задачи команды с метками направлений разработки",
+         "view": "kanban", "fields": ["due", "prio", "subtasks", "labels"],
+         "labels": [{"id":"art","name":"Art","color":2},{"id":"gd","name":"GD","color":4},{"id":"code","name":"Code","color":1},
+                    {"id":"sound","name":"Sound","color":3},{"id":"uiux","name":"UI/UX","color":6},{"id":"3d","name":"3D","color":5},
+                    {"id":"animation","name":"Animation","color":4},{"id":"techart","name":"Tech Art","color":2},
+                    {"id":"narrative","name":"Narrative","color":3},{"id":"qa","name":"QA","color":5},{"id":"production","name":"Production","color":0}],
+         "cols": [col("inbox", "Входящие", 0, 0), col("doing", "В работе", 2, 0), col("review", "На ревью", 3, 0), col("done", "Готово", 6, 0)]},
         {"id": "client", "name": "Заказы клиентов", "title": "Заказы", "hint": "Заявка → смета → работа → правки → сдано → оплачено",
          "view": "kanban", "fields": ["due", "prio", "client", "money", "labels"], "labels": [{"id":"urgent","name":"Срочно","color":3},{"id":"awaiting","name":"Ждём клиента","color":2}],
          "cols": [col("request", "Заявка", 0, 0), col("estimate", "Смета", 3, 0), col("doing", "В работе", 2, 2), col("revise", "Правки", 4, 0), col("delivered", "Сдано", 1, 0), col("done", "Оплачено", 6, 0)]},
@@ -161,7 +168,7 @@ pub fn template_of(id: &Value, lay: &Value) -> Value {
 }
 
 pub fn short_name(tt: &Value) -> String {
-    match s(&tt["id"]) { "work" => "работа", "client" => "заказы", "asset3d" => "3D", "personal" => "дела", "study" => "учёба", _ => "свой" }.into()
+    match s(&tt["id"]) { "work" => "работа", "development" => "разработка", "client" => "заказы", "asset3d" => "3D", "personal" => "дела", "study" => "учёба", _ => "свой" }.into()
 }
 
 pub const HABITS_TEMPLATE: &str = "habits";

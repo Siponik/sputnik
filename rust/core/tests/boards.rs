@@ -43,7 +43,7 @@ fn run_legacy(name: &str, mut f: impl FnMut(&str, &Value) -> Option<Value>) {
     for (i, case) in common::load(name).iter().enumerate() {
         let kind = s(&case["fn"]);
         let got = f(kind, case).expect("golden function missing");
-        if !same_unordered(&legacy_without_labels(got), &case["out"]) { bad.push(format!("#{i} {kind}")); }
+    if !same_unordered(&legacy_without_labels(got), &case["out"]) { bad.push(format!("#{i} {kind}")); }
     }
     assert!(bad.is_empty(), "{name}: {} differences: {}", bad.len(), bad.join(", "));
 }
@@ -56,8 +56,8 @@ fn same_unordered(left: &Value, right: &Value) -> bool {
     }
 }
 
-// Старые golden-кейсы сравнивают поведение исходного трекера, где меток ещё не было.
-// Новое наследование меток проверяется отдельным тестом ниже.
+// Старые golden-кейсы сравнивают поведение исходного трекера, где меток и
+// шаблона разработки ещё не было. Новое поведение проверяется отдельно ниже.
 fn legacy_without_labels(mut value: Value) -> Value {
     match &mut value {
         Value::Object(map) => {
@@ -65,7 +65,7 @@ fn legacy_without_labels(mut value: Value) -> Value {
             for child in map.values_mut() { *child = legacy_without_labels(child.take()); }
         }
         Value::Array(items) => {
-            items.retain(|item| item["id"] != "labels" && item != "labels");
+            items.retain(|item| item["id"] != "labels" && item["id"] != "development" && item != "labels");
             for item in items { *item = legacy_without_labels(item.take()); }
         }
         Value::String(text) => {
@@ -138,4 +138,17 @@ fn task_labels_follow_template_until_list_overrides_them() {
     assert!(t::is_own(&lay["lists"]["a"]));
     lay["lists"]["a"]["labels"] = Value::Null;
     assert_eq!(t::board_of("a", &lay)["labels"][0]["name"], "На сегодня");
+}
+
+#[test]
+fn development_template_has_editable_department_labels() {
+    let lay = json!({"lists": {"dev": {"template": "development"}}});
+    let board = t::board_of("dev", &lay);
+    assert_eq!(board["view"], "kanban");
+    assert_eq!(board["cols"][3]["id"], "done");
+    assert!(a(&board["fields"]).iter().any(|field| field == "labels"));
+    for id in ["art", "gd", "code", "sound", "uiux", "3d", "animation", "techart", "narrative", "qa", "production"] {
+        assert!(a(&board["labels"]).iter().any(|label| label["id"] == id), "missing label: {id}");
+    }
+    assert!(t::is_builtin(&json!("development")));
 }

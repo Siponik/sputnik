@@ -41,7 +41,7 @@ component SideCol inherits Rectangle {
                     border-radius: 6px; border-width: 1px; border-color: G.line-strong;
                     background: sph-add.has-hover ? G.node-hover : transparent;
                     Text { text: @tr("＋ Сфера"); font-size: 12.5px; color: G.ink; horizontal-alignment: center; vertical-alignment: center; }
-                    sph-add := TouchArea { clicked => { root.adding = false; S.sph-new(); } mouse-cursor: pointer; }
+                    sph-add := TouchArea { clicked => { root.adding = false; S.sph-show(""); } mouse-cursor: pointer; }
                 }
                 Rectangle {
                     border-radius: 6px; border-width: 1px; border-color: G.accent-line;

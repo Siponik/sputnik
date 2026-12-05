@@ -330,6 +330,11 @@ export component AppWindow inherits Window {
                 background: #3A2020;
                 Text { text: @tr("Нет связи с Google — правки сохранены здесь и уйдут сами, когда связь вернётся"); color: G.red; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
             }
+            if S.signed-in && S.sph-invite-count > 0: Rectangle {
+                height: 32px; background: G.accent-wash;
+                Text { text: @tr("Приглашения в общие сферы: {} · Открыть", S.sph-invite-count); font-size: 12px; color: G.accent; horizontal-alignment: center; vertical-alignment: center; }
+                TouchArea { clicked => { S.sph-show(""); } mouse-cursor: pointer; }
+            }
             // Тело
             Rectangle {
                 vertical-stretch: 1;

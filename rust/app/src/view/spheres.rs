@@ -79,6 +79,10 @@ fn arch_rows(app: &App, q: &str) -> Vec<ArchSph> {
 }
 
 pub fn render(app: &App, u: &Ui, g: &S) {
+    g.set_sph_invites(model(app.shared.invites().iter().map(|invite| Opt {
+        id: ss(text(&invite["cal"])), label: ss(text(&invite["name"])),
+        hint: ss(text(&invite["owner"]["name"])), hue: color(""), on: false,
+    }).collect()));
     let arch = arch_rows(app, &u.arch_q);
     g.set_arch_tab(u.arch_tab);
     g.set_sph_add(u.sph_add);
@@ -103,6 +107,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     }
     let na = sph::archived_spheres(&app.layer).len();
     g.set_sph_info(ss(format!("{} · {}{}", plural(sps.len(), "СФЕРА", "СФЕРЫ", "СФЕР"), plural(nl, "СПИСОК", "СПИСКА", "СПИСКОВ"), if na > 0 { t!(" · {} В АРХИВЕ", na) } else { String::new() })));
+    g.set_sph_cards_all(model(cards.clone()));
     let (l, r): (Vec<_>, Vec<_>) = cards.into_iter().enumerate().partition(|(i, _)| i % 2 == 0);
     g.set_sph_cards_l(model(l.into_iter().map(|x| x.1).collect()));
     g.set_sph_cards_r(model(r.into_iter().map(|x| x.1).collect()));
@@ -130,6 +135,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     g.set_sph_erows(model(rows.into_iter().enumerate().map(|(i, v)| SphRow { items: model(v), last: i + 1 == k }).collect()));
     let cal = sputnik_core::sharedcore::cal_of_sphere(&eid).map(String::from);
     g.set_sph_shared(cal.is_some());
+    g.set_sph_owner(cal.as_deref().is_some_and(|c| app.shared.is_owner(c)));
     g.set_sph_people(ss(match &cal {
         Some(c) => {
             let names: Vec<String> = app.shared.people(c).iter().map(sputnik_core::sharedcore::name_of).filter(|x| !x.is_empty()).collect();

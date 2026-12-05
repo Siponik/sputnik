@@ -477,6 +477,34 @@ pub fn wire(w: &AppWindow) {
         let id = app.spheres().iter().filter(|x| x["name"] == "Новая сфера").filter_map(|x| x["id"].as_str().map(String::from)).max();
         u.sph = Some(id.unwrap_or_default());
     }));
+    g.on_sph_new_shared(|name| act(|app, u| {
+        let name = name.trim().to_string();
+        if name.is_empty() { app.say(t!("Нужно название сферы")); return; }
+        u.tab = 2;
+        u.arch = false;
+        app.shared_job(Box::new(move |sh| {
+            let result = sh.create_sphere(&name, "clay", "star").map_err(|e| e.to_string());
+            Box::new(move |app| match result {
+                Ok(cal) => {
+                    ui_now(|u| { u.tab = 2; u.arch = false; u.sph = Some(sputnik_core::sharedcore::sphere_id(&cal)); });
+                    app.say(t!("Общая сфера создана — пригласи участников"));
+                    app.refresh();
+                }
+                Err(e) => app.say(t!("Не получилось создать общую сферу: {}", e)),
+            })
+        }));
+    }));
+    g.on_sph_invite(|id, email| act(|app, _| {
+        let Some(cal) = sputnik_core::sharedcore::cal_of_sphere(&id) else { return };
+        let email = email.trim();
+        if !app.shared.is_owner(cal) || !email.contains('@') { app.say(t!("Укажи email участника")); return; }
+        app.invite_person(cal, email);
+    }));
+    g.on_sph_join(|code| act(|app, _| {
+        if !code.trim().is_empty() { app.join_sphere(code.trim()); }
+    }));
+    g.on_sph_accept(|cal| act(|app, _| app.accept_invite(&cal)));
+    g.on_sph_decline(|cal| act(|app, _| app.decline_invite(&cal)));
     g.on_sph_add_list(|sp, t| act(|app, u| {
         u.sph_add = false;
         let t = t.trim().to_string();

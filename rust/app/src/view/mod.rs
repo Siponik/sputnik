@@ -312,6 +312,7 @@ fn render(app: &App) {
 }
 
 fn shell(app: &App, u: &Ui, g: &S) {
+    g.set_sph_invite_count(app.shared.invites().len() as i32);
     g.set_tab_order(model(settings::tab_order(app)));
     let f = &app.flags;
     g.set_tab(u.tab);

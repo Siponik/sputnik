@@ -548,6 +548,9 @@ export global S {
     in property <string> sph-info;
     in property <[SphCard]> sph-cards-l;
     in property <[SphCard]> sph-cards-r;
+    in property <[SphCard]> sph-cards-all;
+    in property <[Opt]> sph-invites;
+    in property <int> sph-invite-count;
     in property <[ArchSph]> sph-arch3;
     in property <[SphRow]> sph-erows;
     in property <string> sph-edit;
@@ -556,6 +559,7 @@ export global S {
     in property <[color]> sph-colors;
     in property <color> sph-ehead;
     in property <bool> sph-shared;
+    in property <bool> sph-owner;
     in property <string> sph-people;
     in property <bool> sph-add;
     in property <[ArchSph]> sph-arch;
@@ -566,6 +570,11 @@ export global S {
     callback sph-close();
     callback sph-save(string, int);         // название, цвет
     callback sph-new();
+    callback sph-new-shared(string);
+    callback sph-invite(string, string); // сфера, email
+    callback sph-join(string);           // код календаря
+    callback sph-accept(string);         // календарь приглашения
+    callback sph-decline(string);
     callback sph-add-list(string, string);  // сфера, название
     callback sph-archive(string, string, bool); // sphere | list, id, в архив / вернуть
     callback sph-delete(string, string);    // sphere | list, id — «удалить навсегда»

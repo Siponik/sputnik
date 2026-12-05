@@ -57,8 +57,9 @@ pub fn side(app: &App, cur: &str) -> Vec<SideRow> {
     let ch = sputnik_core::spheres::list_choices(&lists, &app.layer);
     let mut out = vec![];
     let mut groups: Vec<Value> = a(&ch["groups"]).to_vec();
-    // общие сферы — тоже группы
-    for sp in app.shared.sphere_items() {
+    // Включая пустые личные и общие сферы: новую сферу должно быть видно сразу.
+    for sp in app.spheres() {
+        if groups.iter().any(|g| g["id"] == sp["id"]) { continue; }
         groups.push(json!({"id": sp["id"], "name": sp["name"], "color": sputnik_core::spheres::sphere_color(&sp)}));
     }
     if groups.is_empty() {
@@ -67,9 +68,6 @@ pub fn side(app: &App, cur: &str) -> Vec<SideRow> {
     for gr in groups {
         let gid = text(&gr["id"]);
         let ls: Vec<&Value> = lists.iter().filter(|l| app.sphere_of(s(&l["id"])).unwrap_or_default() == gid).collect();
-        if ls.is_empty() {
-            continue;
-        }
         if !s(&gr["name"]).is_empty() {
             out.push(SideRow { id: ss(gid.clone()), name: ss(text(&gr["name"])), count: 0, header: true, hue: color(s(&gr["color"])), active: false, view: ss("") });
         }
