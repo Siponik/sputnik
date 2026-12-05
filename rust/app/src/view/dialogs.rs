@@ -456,7 +456,6 @@ fn props(app: &App, c: &Create, g: &S, x: &Value, dest: &str, mins: &[i64], ever
                 { let mut r = row("list", t!("Список"), app.list_name(dest)); r.hue = list_hue(app, dest); r },
                 row("col", t!("Этап"), if cols.len() > 1 { col_name.clone() } else { String::new() }),
                 row("prio", t!("Приоритет"), ["", t!("!!! Высокий"), t!("!! Средний"), t!("! Низкий")][prio.clamp(0, 3) as usize].into()),
-                row("remind", t!("Напомнить"), if day.is_empty() { String::new() } else { lead }),
                 row("repeat", t!("Повтор"), if every.is_empty() { String::new() } else { sputnik_core::repeat::repeat_label(&x["repeat"]) }),
             ];
             if dest.starts_with("sh:") {
