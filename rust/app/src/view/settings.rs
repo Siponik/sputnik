@@ -85,10 +85,10 @@ pub fn apply_lang(app: &App) {
 
 pub const LANGS: [(&str, &str); 3] = [("ru", "Русский"), ("en", "English"), ("sys", "Как в системе")];
 
-/// Порядок разделов в шапке (0 Сегодня … 4 Знания); по умолчанию подряд.
+/// Порядок разделов в шапке. По умолчанию Доска перед Календарём.
 pub fn tab_order(app: &App) -> Vec<i32> {
     let v: Vec<i32> = a(&app.layer["settings"]["tabOrder"]["v"]).iter().filter_map(|x| x.as_i64().map(|n| n as i32)).collect();
-    if v.len() == 5 && (0..5).all(|i| v.contains(&i)) { v } else { vec![0, 1, 2, 3, 4] }
+    if v.len() == 5 && (0..5).all(|i| v.contains(&i)) { v } else { vec![0, 2, 1, 3, 4] }
 }
 
 pub fn render(app: &App, u: &Ui, g: &S) {

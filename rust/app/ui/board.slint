@@ -140,10 +140,10 @@ component SideCol inherits Rectangle {
             Rectangle { y: 0; height: 1px; background: G.line; }
             HorizontalLayout {
                 padding-left: 10px; padding-right: 10px;
-                for d[i] in [@tr("ШАБЛОНЫ"), @tr("АРХИВ"), @tr("ПОКАЗЫВАТЬ")]: Text {
+                for d[i] in [@tr("ШАБЛОНЫ"), @tr("АРХИВ")]: Text {
                     text: d; font-family: G.mono; font-size: 9.5px; letter-spacing: 1.2px; color: da.has-hover ? G.ink : #8A8C96;
                     horizontal-alignment: center; vertical-alignment: center;
-                    da := TouchArea { clicked => { if (i == 0) { S.tp-show(); } else if (i == 1) { S.open-archive(); } else { S.go(5); } } mouse-cursor: pointer; }
+                    da := TouchArea { clicked => { if (i == 0) { S.tp-show(); } else { S.open-archive(); } } mouse-cursor: pointer; }
                 }
             }
         }

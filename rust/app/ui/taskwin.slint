@@ -55,7 +55,7 @@ component PRow inherits Rectangle {
     Icon { x: 10px; y: 8px; width: 15px; height: 15px; name: root.icon; c: G.muted; }
     Text { x: 33px; width: 92px; text: root.key; font-size: 12.5px; color: G.muted; vertical-alignment: center; height: parent.height; }
     Text { x: 133px; width: parent.width - 133px - 28px; text: root.val == "" ? "—" : root.val; font-size: 12.5px; font-weight: root.val == "" ? 400 : 600; color: root.val == "" ? #55575F : root.c; vertical-alignment: center; height: parent.height; overflow: elide; }
-    if arrow && val != "": Chev { x: parent.width - 20px; y: 13px; c: G.muted; }
+    if arrow: Chev { x: parent.width - 20px; y: 13px; c: G.muted; }
     pa := TouchArea { enabled: root.arrow; clicked => { root.clicked(); } mouse-cursor: root.arrow ? pointer : default; }
 }
 
@@ -205,7 +205,8 @@ export component TaskDialog inherits Overlay {
                 content-height: root.narrow && !root.note-full ? 320px + 10px + 560px : root.mid-h;
                 // левая колонка: подзадачи (не больше 40 %) и заметка до подвала
                 property <length> lh: root.narrow && !root.note-full ? 320px : root.mid-h - 12px;
-                property <length> sub-h: root.note-full ? 0px : min(lh * 0.4, 30px + (S.t-subs.length > 0 ? 11px : 0px) + S.t-subs-open.length * 32px + 32px + (S.t-subs-done > 0 ? 32px : 0px) + (root.done-open ? S.t-subs-donelist.length * 32px : 0px) + 2px);
+                property <length> sub-input-h: S.t-subs.length == 0 ? 50px : 32px;
+                property <length> sub-h: root.note-full ? 0px : min(lh * 0.4, 30px + (S.t-subs.length > 0 ? 11px : 0px) + S.t-subs-open.length * 32px + sub-input-h + (S.t-subs-done > 0 ? 32px : 0px) + (root.done-open ? S.t-subs-donelist.length * 32px : 0px) + 2px);
                 if !root.note-full: Card {
                     x: 24px; y: 0; width: root.lw; height: sub-h;
                     CardHead { y: 0; text: @tr("ПОДЗАДАЧИ"); right: S.t-subs.length > 0 ? S.t-subs-done + " / " + S.t-subs.length : ""; }
@@ -252,7 +253,7 @@ export component TaskDialog inherits Overlay {
                                 Icon { x: parent.width - 25px; y: 9px; width: 14px; height: 14px; name: "trash"; c: del.has-hover ? G.red : G.dim; }
                                 del := TouchArea { x: parent.width - 34px; width: 32px; clicked => { S.t-sub-delete(sb.id); } mouse-cursor: pointer; }
                             }
-                            SubtaskInput { add(t) => { S.t-sub-add(t); } }
+                            SubtaskInput { height: mid.sub-input-h; first: S.t-subs.length == 0; add(t) => { S.t-sub-add(t); } }
                             if S.t-subs-done > 0: Rectangle {
                                 height: 32px;
                                 Rectangle { y: 0; height: 1px; background: G.line-soft; }
@@ -399,7 +400,7 @@ export component TaskDialog inherits Overlay {
                     // Заметки «Знаний» про эту задачу: по ссылкам [[…]] и по названию
                     Card {
                         height: 30px + root.note-picker-h + max(1, S.t-note-links.length) * 32px + 4px;
-                        CardHead { y: 0; text: @tr("ЗАМЕТКИ"); }
+                        CardHead { y: 0; text: @tr("СВЯЗИ"); }
                         Rectangle {
                             x: parent.width - lt.preferred-width - 22px; y: 0; width: lt.preferred-width + 12px; height: 30px;
                             lt := Text { text: root.note-picker-open ? @tr("Закрыть") : @tr("＋ Связать"); font-size: 12.5px; color: la.has-hover ? G.accent-ink : G.accent; horizontal-alignment: center; vertical-alignment: center; }
@@ -429,7 +430,7 @@ export component TaskDialog inherits Overlay {
                         }
                         VerticalLayout {
                             y: 30px + root.note-picker-h; padding-left: 6px; padding-right: 6px; alignment: start;
-                            if S.t-note-links.length == 0: Text { x: 10px; height: 32px; text: root.note-picker-open ? @tr("Пока пусто") : @tr("Нет — напиши [[название]] в заметке"); font-size: 12px; color: #62646E; vertical-alignment: center; }
+                            if S.t-note-links.length == 0: Text { x: 10px; height: 32px; text: @tr("Нет связанных заметок"); font-size: 12px; color: G.muted; vertical-alignment: center; }
                             for n in S.t-note-links: Rectangle {
                                 height: 32px; border-radius: 6px; background: nla.has-hover ? G.node-hover : transparent;
                                 Rectangle { x: 8px; y: 13px; width: 6px; height: 6px; border-radius: 3px; background: n.hue; }
@@ -482,10 +483,10 @@ export component TaskDialog inherits Overlay {
                     }
                 }
             }
-            // меню ⋯
-            // клик мимо закрывает выпадающий список
+            // Ловушка над содержимым окна, под выпадающими меню.
             if root.menu || root.pop > 0 || root.lists-open: TouchArea { x: -4000px; y: -4000px; width: 8000px; height: 8000px; z: 19; clicked => { root.menu = false; root.pop = 0; root.lists-open = false; } }
             if root.menu: Pop {
+                z: 20;
                 from-right: true;
                 x: root.W - 200px; y: 34px; width: 176px; height: 84px;
                 border-radius: 8px; background: G.node; border-width: 1px; border-color: G.line;
@@ -507,9 +508,12 @@ export component TaskDialog inherits Overlay {
             }
             // выпадающий список: напоминания, приоритет или повтор — под своей строкой
             if root.pop > 0: Pop {
+                z: 20;
                 property <length> base: root.top + (root.narrow ? 330px : 0px) + mid.viewport-y + root.right-y;
+                property <length> below-row: base + (root.pop == 1 ? 102px : root.pop == 2 ? 118px + 30px + 32px : 118px + 30px + 64px);
+                up: below-row + self.height > root.H - 8px;
                 x: root.narrow ? 24px + 133px : root.W - 24px - root.RW + 133px;
-                y: base + (root.pop == 1 ? 102px : root.pop == 2 ? 118px + 30px + 32px : 118px + 30px + 64px);
+                y: max(8px, self.up ? below-row - (root.pop == 1 ? 30px : 32px) - self.height : below-row);
                 width: min(200px, root.W - self.x - 16px);
                 height: root.pop-items.length * 30px + 10px;
                 border-radius: 8px; background: G.node; border-width: 1px; border-color: G.line;
@@ -535,6 +539,7 @@ export component TaskDialog inherits Overlay {
             }
             // выбор списка — под полем «Список», прижат к окну
             if root.lists-open: Pop {
+                z: 20;
                 x: max(8px, root.W - 32px - root.RW + 100px - max(0px, 100px + 300px - root.RW));
                 y: root.top + 118px + 30px + 32px;
                 width: min(300px, root.W - 16px);

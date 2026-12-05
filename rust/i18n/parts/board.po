@@ -400,14 +400,11 @@ msgstr "Assignee"
 msgid "Я"
 msgstr "Me"
 
-msgid "ЗАМЕТКИ"
-msgstr "NOTES"
-
 msgid "＋ Связать"
 msgstr "＋ Link"
 
-msgid "Нет — напиши [[название]] в заметке"
-msgstr "None — write [[title]] in the note"
+msgid "Нет связанных заметок"
+msgstr "No linked notes"
 
 msgid "ИСТОРИЯ"
 msgstr "HISTORY"

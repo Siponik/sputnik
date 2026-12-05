@@ -358,8 +358,8 @@ msgstr "A folder of Markdown files (can be the same as Obsidian's). Notes stay i
 msgid "РАЗДЕЛ «ЗНАНИЯ» — ПЯТАЯ ВКЛАДКА В ШАПКЕ. ТАМ ЖЕ ПОИСК, СВЯЗИ И ГРАФ"
 msgstr "THE NOTES SECTION IS THE FIFTH TAB IN THE HEADER. SEARCH, LINKS AND GRAPH ARE THERE TOO"
 
-msgid "разделы: Сегодня, Календарь, Доска, Привычки, Знания"
-msgstr "sections: Today, Calendar, Board, Habits, Notes"
+msgid "разделы по порядку в шапке"
+msgstr "sections in header order"
 
 msgid "раздел левее / правее"
 msgstr "section left / right"

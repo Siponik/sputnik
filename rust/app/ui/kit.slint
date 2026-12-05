@@ -281,14 +281,16 @@ export component Field inherits Rectangle {
 
 // Одинаковая строка добавления подзадачи в новом и открытом задании.
 export component SubtaskInput inherits Rectangle {
+    in property <bool> first;
     callback add(string);
     callback edited(string);
     callback escape();
-    height: 32px;
+    height: first ? 50px : 32px;
     Rectangle { x: 0; y: 0; height: 1px; background: G.line-soft; }
     input := Field {
-        x: 4px; y: 0; width: parent.width - 8px; height: 32px;
-        bare: true; font-size: 12.5px; placeholder: @tr("＋ подзадача · Enter");
+        x: root.first ? 10px : 4px; y: root.first ? 8px : 0;
+        width: parent.width - 2 * self.x; height: root.first ? 34px : 32px;
+        bare: !root.first; font-size: 12.5px; placeholder: @tr("＋ подзадача · Enter");
         accepted(t) => { if (t != "") { root.add(t); self.clear(); self.grab(); } }
         edited(t) => { root.edited(t); }
         escape => { root.escape(); }
