@@ -19,10 +19,48 @@ component SideCol inherits Rectangle {
         Rectangle {
             height: 30px;
             HorizontalLayout {
-                padding-left: 12px; padding-right: 12px;
+                padding-left: 12px; padding-right: 5px; spacing: 6px;
                 Text { text: @tr("СФЕРЫ"); font-family: G.mono; font-size: 10.5px; font-weight: 500; letter-spacing: 1.5px; color: G.ink; vertical-alignment: center; }
                 Rectangle { }
                 Text { text: S.side-spheres; font-family: G.mono; font-size: 10.5px; color: #8A8C96; vertical-alignment: center; }
+                IconBtn {
+                    icon: "plus";
+                    accessible-role: button;
+                    accessible-label: @tr("Добавить");
+                    accessible-action-default => { create-menu.show(); }
+                    clicked => { create-menu.show(); }
+                    create-menu := PopupWindow {
+                        x: parent.width - self.width;
+                        y: parent.height + 4px;
+                        width: 170px;
+                        height: 74px;
+                        close-policy: close-on-click-outside;
+                        Pop {
+                            from-right: true;
+                            border-radius: 8px; border-width: 1px; border-color: G.line-strong;
+                            background: G.node;
+                            VerticalLayout {
+                                padding: 5px; spacing: 2px;
+                                for title[i] in [@tr("Новая сфера"), @tr("Новый список")]: Rectangle {
+                                    height: 31px; border-radius: 5px;
+                                    background: action.has-hover ? G.node-hover : transparent;
+                                    Text {
+                                        x: 10px; height: parent.height;
+                                        text: title; font-size: 13px; color: G.ink; vertical-alignment: center;
+                                    }
+                                    action := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => {
+                                            create-menu.close();
+                                            root.adding = i == 1;
+                                            if (i == 0) { S.sph-show(""); }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
             Rectangle { y: parent.height - 1px; height: 1px; background: G.line; }
         }
@@ -32,24 +70,6 @@ component SideCol inherits Rectangle {
             changed lf => { lff.grab(); }
             lff := Field { x: 10px; y: 10px; width: parent.width - 20px; height: 32px; font-size: 13px; placeholder: @tr("Список…"); edited(t) => { root.q = t; } }
             Text { x: parent.width - self.preferred-width - 20px; y: 10px; height: 32px; text: "CTRL ⇧ L"; font-family: G.mono; font-size: 9.5px; color: #62646E; vertical-alignment: center; }
-        }
-        Rectangle {
-            height: 44px;
-            HorizontalLayout {
-                padding-left: 10px; padding-right: 10px; padding-bottom: 10px; spacing: 8px;
-                Rectangle {
-                    border-radius: 6px; border-width: 1px; border-color: G.line-strong;
-                    background: sph-add.has-hover ? G.node-hover : transparent;
-                    Text { text: @tr("＋ Сфера"); font-size: 12.5px; color: G.ink; horizontal-alignment: center; vertical-alignment: center; }
-                    sph-add := TouchArea { clicked => { root.adding = false; S.sph-show(""); } mouse-cursor: pointer; }
-                }
-                Rectangle {
-                    border-radius: 6px; border-width: 1px; border-color: G.accent-line;
-                    background: root.adding || list-add.has-hover ? G.accent-wash : transparent;
-                    Text { text: @tr("＋ Список"); font-size: 12.5px; color: G.accent; horizontal-alignment: center; vertical-alignment: center; }
-                    list-add := TouchArea { clicked => { root.adding = true; } mouse-cursor: pointer; }
-                }
-            }
         }
         if root.adding: Rectangle {
             height: 42px;

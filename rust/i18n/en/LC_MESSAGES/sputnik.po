@@ -2462,6 +2462,12 @@ msgstr "Cancel"
 msgid "Добавить"
 msgstr "Add"
 
+msgid "Новая сфера"
+msgstr "New sphere"
+
+msgid "Новый список"
+msgstr "New list"
+
 msgid "ДУМАЕТ"
 msgstr "THINKING"
 
