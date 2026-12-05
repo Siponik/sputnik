@@ -4393,3 +4393,6 @@ msgstr "lists"
 
 msgid "списков"
 msgstr "lists"
+
+msgid "В этой сборке не настроен вход через Google. Скачай обновление со страницы релизов Спутника."
+msgstr "Google sign-in is unavailable in this build. Download an update from the Sputnik releases page."

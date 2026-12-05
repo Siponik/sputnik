@@ -43,7 +43,23 @@ jobs:
           echo "SPUTNIK_VERSION=$v" >> "$GITHUB_ENV"
       - name: Сборка
         working-directory: rust
-        run: cargo build --release -p sputnik
+        env:
+          # OAuth client for installed desktop apps, bundled for first sign-in.
+          SPUTNIK_GOOGLE_CLIENT: ${{ secrets.GOOGLE_CLIENT_JSON }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:SPUTNIK_GOOGLE_CLIENT)) {
+            throw 'Add the Google Desktop OAuth JSON to the GOOGLE_CLIENT_JSON repository secret.'
+          }
+          try {
+            $client = $env:SPUTNIK_GOOGLE_CLIENT.TrimStart([char]0xfeff) | ConvertFrom-Json -ErrorAction Stop
+          } catch {
+            throw 'GOOGLE_CLIENT_JSON is not valid JSON.'
+          }
+          if ($client.installed.client_id -notmatch '^[^\s]+\.apps\.googleusercontent\.com$' -or
+              [string]::IsNullOrWhiteSpace($client.installed.client_secret)) {
+            throw 'GOOGLE_CLIENT_JSON must contain the installed OAuth client ID and secret for a Google Desktop app.'
+          }
+          cargo build --release --locked -p sputnik
       - name: Подпись
         shell: bash
         env:

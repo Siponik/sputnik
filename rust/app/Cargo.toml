@@ -1,6 +1,6 @@
 [package]
 name = "sputnik"
-version = "0.5.1"
+version = "0.5.2"
 edition = "2021"
 description = "Спутник — трекер задач поверх Google Tasks и Calendar (Rust + Slint)"
 

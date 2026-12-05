@@ -1,6 +1,6 @@
 [package]
 name = "sputnik-core"
-version = "0.5.1"
+version = "0.5.2"
 edition = "2021"
 description = "Чистая логика Спутника: без окна, файлов и сети"
 

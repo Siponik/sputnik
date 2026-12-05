@@ -72,7 +72,7 @@ fn read_secret() -> Result<Secret, String> {
         .iter()
         .find_map(|p| std::fs::read_to_string(p).ok().and_then(|t| parse_secret(&t)))
         .or_else(|| BUILT_IN_SECRET.and_then(parse_secret))
-        .ok_or_else(|| "Нет ключа приложения (client_secret.json)".to_string())
+        .ok_or_else(|| sputnik_core::t!("В этой сборке не настроен вход через Google. Скачай обновление со страницы релизов Спутника.").into())
 }
 
 /// Вход: свой rust\token.json, иначе токен прежнего приложения (только чтение).
