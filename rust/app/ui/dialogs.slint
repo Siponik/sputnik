@@ -1,6 +1,6 @@
 // Окна поверх: задача, «Создать», поиск, подтверждение.
 import { G } from "theme.slint";
-import { Node, Mono, Button, Pill, Check, Field, SubtaskInput, IconBtn, Overlay, Link, Brackets, Icon, Chev, ScrollInput, ScrollView, Pop, LabelHint, PropertyPicker, PropertyChoices, LabelPicker } from "kit.slint";
+import { Node, Mono, Button, Pill, Check, Field, SubtaskInput, IconBtn, Overlay, Link, Brackets, Icon, Chev, ScrollInput, ScrollView, Pop, Tip, PropertyPicker, PropertyChoices, LabelPicker } from "kit.slint";
 import { Sat, Catch } from "kit.slint";
 import { LinkNote } from "linknote.slint";
 import { S, Opt, Sub, Found, DpCell } from "store.slint";
@@ -263,11 +263,10 @@ component ReminderBox inherits Box {
     out property <bool> open: S.c-kind == 0 && S.c-popen == "remind";
     width: 36px;
     border-color: root.open ? CK.accent : G.line;
-    IconBtn {
-        width: parent.width; height: parent.height;
-        icon: "bell"; tip: @tr("Напомнить"); on: root.open;
-        clicked => { S.drop = 0; S.c-prop("remind"); }
-    }
+    background: root.open ? CK.accent-wash : (button-touch.has-hover ? G.node-hover : G.bg);
+    Icon { name: "bell"; width: 14px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; c: root.open ? CK.accent-ink : G.muted; }
+    button-touch := TouchArea { clicked => { S.drop = 0; S.c-prop("remind"); } mouse-cursor: pointer; }
+    Tip { text: @tr("Напомнить"); on: button-touch.has-hover && !root.open; }
     if root.open: Catch { z: 19; clicked => { S.c-prop("remind"); } }
     if root.open: Pop {
         x: parent.width - self.width; y: parent.height + 4px; z: 20;
@@ -307,6 +306,7 @@ component PropsPanel inherits ScrollView {
             for p in S.c-props: PropertyPicker {
                 icon: p.id == "list" ? "board" : p.id == "col" ? "stage" : p.id == "prio" ? "priority" : p.id == "remind" ? "bell" : p.id == "repeat" ? "repeat" : p.id == "who" ? "share" : p.id == "watcher" ? "eye" : "calendar";
                 key: p.label; val: p.on ? p.hint : ""; value-dot: p.id == "list" ? p.hue : transparent;
+                color-choices: p.id == "list" || p.id == "col" || p.id == "cal";
                 highlight: CK.accent; open: p.id == S.c-popen; choices: self.open ? S.c-popts : [];
                 toggle => { S.drop = 0; S.c-prop(p.id); }
                 picked(id) => { S.c-prop-set(p.id, id); }
@@ -358,51 +358,59 @@ component TaskBody inherits Rectangle {
             }
         }
         Rectangle { height: 4px; }
-        VerticalLayout {
-            spacing: 10px;
+        details := ScrollView {
             vertical-stretch: 1;
-            // подзадачи: список прокручивается, окно не растёт
-            Box {
-                height: S.c-subs.length == 0 ? 30px + sub-input.height : 124px;
-                Cap { x: 10px; y: 0; height: 30px; text: @tr("ПОДЗАДАЧИ"); vertical-alignment: center; }
-                if S.c-subs.length > 0: Cap { x: parent.width - self.preferred-width - 10px; y: 0; height: 30px; text: "0 / " + S.c-subs.length; vertical-alignment: center; }
-                Rectangle { y: 30px; height: 1px; background: G.line; }
-                if S.c-subs.length > 0: ScrollView {
-                    y: 31px; height: parent.height - 31px - sub-input.height;
-                    VerticalLayout {
-                        alignment: start;
-                        for st[i] in S.c-subs: Rectangle {
-                            height: 30px;
-                            Rectangle { x: 10px; y: 8px; width: 14px; height: 14px; border-radius: 3px; border-width: 1.5px; border-color: G.line-strong; }
-                            Text { x: 32px; width: parent.width - 58px; text: st; font-size: 13px; color: G.ink; vertical-alignment: center; height: parent.height; overflow: elide; }
-                            Text { x: parent.width - 20px; text: "×"; visible: xa.has-hover; color: #A3A5AE; font-size: 13px; vertical-alignment: center; height: parent.height; }
-                            xa := TouchArea { x: parent.width - 26px; width: 26px; clicked => { S.c-sub-del(i); } mouse-cursor: pointer; }
-                            Rectangle { y: parent.height - 1px; height: 1px; background: G.line; }
+            min-height: 0px;
+            preferred-height: 0px;
+            content-height: max(self.height, fields.preferred-height);
+            fields := VerticalLayout {
+                x: 0; y: 0;
+                width: parent.width - (fields.preferred-height > details.height ? 12px : 0px);
+                height: max(details.height, self.preferred-height);
+                spacing: 10px;
+                // подзадачи: список прокручивается, окно не растёт
+                Box {
+                    height: S.c-subs.length == 0 ? 30px + sub-input.height : 124px;
+                    Cap { x: 10px; y: 0; height: 30px; text: @tr("ПОДЗАДАЧИ"); vertical-alignment: center; }
+                    if S.c-subs.length > 0: Cap { x: parent.width - self.preferred-width - 10px; y: 0; height: 30px; text: "0 / " + S.c-subs.length; vertical-alignment: center; }
+                    Rectangle { y: 30px; height: 1px; background: G.line; }
+                    if S.c-subs.length > 0: ScrollView {
+                        y: 31px; height: parent.height - 31px - sub-input.height;
+                        VerticalLayout {
+                            alignment: start;
+                            for st[i] in S.c-subs: Rectangle {
+                                height: 30px;
+                                Rectangle { x: 10px; y: 8px; width: 14px; height: 14px; border-radius: 3px; border-width: 1.5px; border-color: G.line-strong; }
+                                Text { x: 32px; width: parent.width - 58px; text: st; font-size: 13px; color: G.ink; vertical-alignment: center; height: parent.height; overflow: elide; }
+                                Text { x: parent.width - 20px; text: "×"; visible: xa.has-hover; color: #A3A5AE; font-size: 13px; vertical-alignment: center; height: parent.height; }
+                                xa := TouchArea { x: parent.width - 26px; width: 26px; clicked => { S.c-sub-del(i); } mouse-cursor: pointer; }
+                                Rectangle { y: parent.height - 1px; height: 1px; background: G.line; }
+                            }
                         }
                     }
+                    sub-input := SubtaskInput {
+                        first: S.c-subs.length == 0;
+                        x: 0; y: parent.height - self.height; width: parent.width;
+                        add(t) => { S.c-sub-add(t); root.sub-focus(); }
+                        edited(t) => { root.sub-focus(); }
+                        escape => { root.grab-line(); }
+                    }
                 }
-                sub-input := SubtaskInput {
-                    first: S.c-subs.length == 0;
-                    x: 0; y: parent.height - self.height; width: parent.width;
-                    add(t) => { S.c-sub-add(t); root.sub-focus(); }
-                    edited(t) => { root.sub-focus(); }
-                    escape => { root.grab-line(); }
-                }
-            }
-            // заметка
-            Box {
-                vertical-stretch: 1; min-height: 80px;
-                clip: true;
-                Cap { x: 10px; y: 0; height: 30px; text: @tr("ЗАМЕТКА"); vertical-alignment: center; }
-                Rectangle { y: 30px; height: 1px; background: G.line; }
-                TouchArea { clicked => { nt.grab(); root.sub-focus(); } mouse-cursor: text; }
-                Text { x: 10px; y: 38px; width: parent.width - 20px; visible: nt.text == ""; text: @tr("Ракурс, референсы…"); font-size: 12.5px; color: #6E7079; wrap: word-wrap; }
-                nt := LinkNote {
-                    x: 10px; y: 38px; width: parent.width - 20px; height: parent.height - 46px;
-                    text: S.c-notes;
-                    edited(t) => { S.c-notes-set(t); root.sub-focus(); }
-                    escape => { root.grab-line(); }
-                    opened => { S.c-close(); }
+                // заметка
+                Box {
+                    vertical-stretch: 1; min-height: 80px;
+                    clip: true;
+                    Cap { x: 10px; y: 0; height: 30px; text: @tr("ЗАМЕТКА"); vertical-alignment: center; }
+                    Rectangle { y: 30px; height: 1px; background: G.line; }
+                    TouchArea { clicked => { nt.grab(); root.sub-focus(); } mouse-cursor: text; }
+                    Text { x: 10px; y: 38px; width: parent.width - 20px; visible: nt.text == ""; text: @tr("Ракурс, референсы…"); font-size: 12.5px; color: #6E7079; wrap: word-wrap; }
+                    nt := LinkNote {
+                        x: 10px; y: 38px; width: parent.width - 20px; height: parent.height - 46px;
+                        text: S.c-notes;
+                        edited(t) => { S.c-notes-set(t); root.sub-focus(); }
+                        escape => { root.grab-line(); }
+                        opened => { S.c-close(); }
+                    }
                 }
             }
         }

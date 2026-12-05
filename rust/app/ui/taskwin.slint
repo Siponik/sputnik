@@ -320,10 +320,12 @@ export component TaskDialog inherits Overlay {
                                 picked(id) => { S.t-repeat(id); root.property-open = ""; }
                             }
                             if S.t-shared: PropertyPicker { icon: "share"; key: @tr("Исполнитель"); val: S.t-who; choices: S.t-assignees; open: root.property-open == "who";
+                                color-choices: true;
                                 toggle => { root.toggle-property("who"); }
                                 picked(id) => { S.t-person-set("who", id); root.property-open = ""; }
                             }
                             if S.t-shared: PropertyPicker { icon: "eye"; key: @tr("Смотритель"); val: S.t-watcher; choices: S.t-watchers; open: root.property-open == "watcher";
+                                color-choices: true;
                                 toggle => { root.toggle-property("watcher"); }
                                 picked(id) => { S.t-person-set("watcher", id); root.property-open = ""; }
                             }

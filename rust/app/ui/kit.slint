@@ -673,6 +673,7 @@ export component LabelHint inherits Rectangle {
 export component PropertyChoices inherits ScrollView {
     in property <[Opt]> choices;
     in property <color> highlight: G.accent;
+    in property <bool> color-choices;
     callback picked(string);
     clip: true;
     content-height: root.choices.length * 30px;
@@ -681,7 +682,7 @@ export component PropertyChoices inherits ScrollView {
         for option in root.choices: Rectangle {
             height: 30px; border-radius: 6px;
             background: option.on ? root.highlight.transparentize(0.86) : (pa.has-hover ? G.node-hover : transparent);
-            Rectangle { x: 8px; y: 10px; width: 9px; height: 9px; border-radius: 5px; background: option.hue; }
+            if root.color-choices: Rectangle { x: 8px; y: 10px; width: 9px; height: 9px; border-radius: 5px; background: option.hue; }
             LabelHint { x: 27px; width: parent.width - 54px; height: parent.height; label: option.label; hint: option.hint; label-color: option.on ? root.highlight.mix(#FFFFFF, 0.6) : G.ink; }
             if option.on: Icon { x: parent.width - 22px; y: 8px; width: 14px; height: 14px; name: "check"; c: root.highlight; }
             pa := TouchArea { clicked => { root.picked(option.id); } mouse-cursor: pointer; }
@@ -697,6 +698,7 @@ export component PropertyPicker inherits Rectangle {
     in property <bool> open;
     in property <color> value-dot;
     in property <color> highlight: G.accent;
+    in property <bool> color-choices;
     callback toggle();
     callback picked(string);
     property <length> options-h: min(6, choices.length) * 30px;
@@ -715,7 +717,7 @@ export component PropertyPicker inherits Rectangle {
     }
     if open: PropertyChoices {
         y: 35px; x: 8px; width: parent.width - 16px; height: root.options-h;
-        choices: root.choices; highlight: root.highlight;
+        choices: root.choices; highlight: root.highlight; color-choices: root.color-choices;
         picked(id) => { root.picked(id); }
     }
 }
