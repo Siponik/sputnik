@@ -49,7 +49,7 @@ fn items(app: &App, u: &Ui, m: &Menu) -> (String, Vec<MItem>) {
                         it("settings", t!("Переименовать"), "edit", ""),
                         it("settings", t!("Настроить список…"), "settings", "Ctrl ."),
                         MItem { sep: true, sub: true, ..it("sub:view", t!("Вид"), "board", "") },
-                        MItem { sub: true, ..it("sub:sphere", t!("Сфера"), "spheres", "") },
+                        MItem { sub: true, off: m.id.starts_with("sh:"), ..it("sub:sphere", t!("Сфера"), "spheres", "") },
                         MItem { sep: true, ..it("today", if ll["hidden"] == true { t!("Показывать в «Сегодня»") } else { t!("Скрыть из «Сегодня»") }, if ll["hidden"] == true { "eye" } else { "eyeoff" }, "") },
                         it("quiet", if ll["quiet"] == true { t!("Вернуть в сводку и бота") } else { t!("Без сводки и бота") }, "bell", ""),
                         it("arch", t!("В архив"), "archive", ""),
@@ -164,7 +164,7 @@ pub fn pick(app: &mut App, u: &mut Ui, id: &str) {
         let sid = m.id.clone();
         match id {
             "sph-edit" | "sph-share" => { u.tab = 2; u.arch = false; u.sph = Some(sid); }
-            "sph-list" => { u.tab = 2; u.arch = false; u.sph = Some(sid.clone()); u.list_create_sphere = Some(sid); }
+            "sph-list" => { u.tab = 2; u.arch = false; u.sph = Some(sid.clone()); super::spheres::open_list_create(u, &sid, "work"); }
             "sph-arch" => super::spheres::archive(app, u, "sphere", &sid, true),
             "sph-del" => super::spheres::ask_delete(app, u, sid),
             _ => {}
@@ -176,9 +176,9 @@ pub fn pick(app: &mut App, u: &mut Ui, id: &str) {
     let (k, v) = id.split_once(':').unwrap_or((id, ""));
     match k {
         "open" => { u.board = l; u.arch = false; }
-        "settings" => { u.board = l; u.arch = false; u.ls = true; }
+        "settings" => { super::listset::open(app, u, &l); }
         "view" => app.set_list_field(&l, json!({"view": v})),
-        "sphere" => app.set_list_field(&l, json!({"sphere": if v.is_empty() { Value::Null } else { json!(v) }})),
+        "sphere" if !l.starts_with("sh:") => app.set_list_field(&l, json!({"sphere": if v.is_empty() { Value::Null } else { json!(v) }})),
         "arch" => super::spheres::archive(app, u, "list", &l, true),
         "today" => { let h = app.ll(&l)["hidden"] == true; app.set_list_field(&l, json!({"hidden": !h})); }
         "quiet" => { let q = app.ll(&l)["quiet"] == true; app.set_list_field(&l, json!({"quiet": !q})); }

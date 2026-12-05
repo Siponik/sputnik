@@ -1,263 +1,361 @@
-// Настройки списка (G_ListSettings): окно по центру поверх доски.
+// Настройки списка: вкладки слева, рабочая область со своей прокруткой, действия закреплены снизу.
 import { G } from "theme.slint";
-import { Mono, Button, Node, Field, Brackets, Overlay, Icon, ScrollView, Chev, Pop } from "kit.slint";
+import { Field, Overlay, Icon, IconBtn, ScrollView, Chev } from "kit.slint";
+import { GBtn } from "spheres.slint";
 import { S, Opt } from "store.slint";
 
-component Seg3 inherits Rectangle {
-    in property <[Opt]> items;
-    callback picked(string);
-    height: 32px;
-    width: sl.preferred-width + 6px;
-    border-radius: 6px; border-width: 1px; border-color: G.line;
-    sl := HorizontalLayout {
-        padding: 3px; spacing: 2px;
-        for it in items: Rectangle {
-            width: st.preferred-width + 20px;
-            border-radius: 4px;
-            background: it.on ? G.ink : (sa.has-hover ? G.node-hover : transparent);
-            animate background { duration: G.motion == 2 ? 0ms : G.fast; }
-            st := Text { text: it.label.to-uppercase(); font-family: G.mono; font-size: 10px; font-weight: 600; letter-spacing: 1.2px; color: it.on ? #1C1D21 : #A3A5AE; horizontal-alignment: center; vertical-alignment: center; }
-            sa := TouchArea { clicked => { root.picked(it.id); } mouse-cursor: pointer; }
-        }
-    }
+component Caption inherits Text {
+    font-family: G.mono;
+    font-size: 11px;
+    letter-spacing: 0.8px;
+    color: G.muted;
 }
 
-component Switch inherits Rectangle {
-    in property <bool> on;
-    callback clicked;
-    width: 36px; height: 20px; border-radius: 10px;
-    background: on ? G.accent : G.line;
-    animate background { duration: G.fast; }
-    Rectangle { x: on ? parent.width - 18px : 2px; y: 2px; width: 16px; height: 16px; border-radius: 8px; background: #fff; animate x { duration: G.fast; } }
-    TouchArea { clicked => { root.clicked(); } mouse-cursor: pointer; }
-}
-
-component Row inherits Rectangle {
-    in property <string> label;
+component Heading inherits VerticalLayout {
+    in property <string> title;
     in property <string> hint;
-    min-height: 60px;
+    spacing: 3px;
+    Text { text: root.title; font-size: 18px; font-weight: 600; color: G.ink; }
+    if root.hint != "": Text { text: root.hint; font-size: 13px; color: G.muted; wrap: word-wrap; }
+}
+
+component Toggle inherits Rectangle {
+    in property <bool> checked;
+    in property <string> title;
+    in property <string> hint;
+    callback toggled;
+    height: root.hint == "" ? 40px : 54px;
     HorizontalLayout {
-        VerticalLayout {
-            alignment: center; spacing: 2px;
-            Text { text: root.label; color: G.ink; font-size: 13.5px; }
-            if root.hint != "": Text { text: root.hint; color: #8A8C96; font-size: 12px; }
+        spacing: 12px;
+        VerticalLayout { alignment: center; spacing: 3px;
+            Text { text: root.title; color: G.ink; font-size: 13.5px; }
+            if root.hint != "": Text { text: root.hint; color: G.muted; font-size: 12px; wrap: word-wrap; }
         }
-        Rectangle { }
-        HorizontalLayout { alignment: end; spacing: 6px; VerticalLayout { alignment: center; @children } }
+        Rectangle { horizontal-stretch: 1; }
+        Rectangle { width: 36px; height: 20px; y: (parent.height - self.height) / 2;
+            border-radius: 10px; background: root.checked ? G.accent : G.line;
+            Rectangle { x: root.checked ? 18px : 2px; y: 2px; width: 16px; height: 16px; border-radius: 8px; background: G.bg;
+                animate x { duration: G.fast; }
+            }
+        }
     }
+    TouchArea { clicked => { root.toggled(); } mouse-cursor: pointer; }
     Rectangle { y: parent.height - 1px; height: 1px; background: G.line-soft; }
 }
 
-
-// п.24: строка на колонку — ручка, цвет, имя по клику, лимит, корзина. «Готово» последняя и не удаляется.
-component ColEditor inherits VerticalLayout {
-    property <int> drag-from: -1;
-    property <int> drag-to: -1;
-    property <int> editing: -1;
-    property <length> dy;          // насколько утащили строку мышью
-    spacing: 0;
-    Rectangle {
-        height: 40px;
-        Text { x: 0; text: @tr("Колонки"); color: G.ink; font-size: 13.5px; vertical-alignment: center; height: parent.height; }
-        Text { x: parent.width - self.preferred-width; text: @tr("ИЗ ШАБЛОНА…"); font-family: G.mono; font-size: 10px; letter-spacing: 1.2px; color: tpa.has-hover ? G.accent : #8A8C96; vertical-alignment: center; height: parent.height;
-            tpa := TouchArea { clicked => { S.ls-close(); S.tp-show(); } mouse-cursor: pointer; }
+component Choices inherits Rectangle {
+    in property <[string]> titles;
+    in property <int> selected;
+    callback picked(int);
+    height: 30px;
+    width: content.preferred-width;
+    border-radius: 7px; border-width: 1px; border-color: G.line;
+    content := HorizontalLayout {
+        padding: 3px; spacing: 2px;
+        for title[i] in root.titles: Rectangle {
+            width: label.preferred-width + 16px;
+            border-radius: 4px; background: i == root.selected ? G.ink : (hit.has-hover ? G.node-hover : transparent);
+            label := Text { text: title.to-uppercase(); font-family: G.mono; font-size: 10.5px;
+                horizontal-alignment: center; vertical-alignment: center; color: i == root.selected ? G.bg : G.muted; }
+            hit := TouchArea { clicked => { root.picked(i); } mouse-cursor: pointer; }
         }
     }
-    // строки лежат на своих местах; при перетаскивании соседи плавно раздвигаются, взятая едет за мышью
-    Rectangle {
-      height: S.ls-cols.length * 44px;
-      for c[i] in S.ls-cols: Rectangle {
-        property <bool> held: root.drag-from == i;
-        property <int> slot: root.drag-from < 0 ? i
-            : (root.drag-from < root.drag-to && i > root.drag-from && i <= root.drag-to) ? i - 1
-            : (root.drag-to < root.drag-from && i >= root.drag-to && i < root.drag-from) ? i + 1 : i;
-        y: held ? i * 44px + root.dy : slot * 44px;
-        animate y { duration: held ? 0ms : 180ms; easing: ease-out; }
-        z: held ? 5 : 0;
-        height: 44px;
-        background: held ? G.node-hover : transparent;
-        drop-shadow-blur: held ? 14px : 0px; drop-shadow-color: #0008;
-        border-radius: 6px;
-        Rectangle { y: parent.height - 1px; height: 1px; background: G.line-soft; }
-        // ручка
+}
+
+component SphereChoice inherits Rectangle {
+    height: 38px;
+    border-radius: 8px; border-width: 1px; border-color: G.line; background: G.bg;
+    for option in S.ls-spheres: Rectangle {
+        visible: option.on;
+        if option.id != "": Rectangle { x: 11px; y: 15px; width: 8px; height: 8px; border-radius: 2px; background: option.hue; }
+        Text { x: option.id == "" ? 11px : 27px; width: parent.width - self.x - 26px; height: parent.height; vertical-alignment: center;
+            text: option.label; color: G.ink; font-size: 13px; overflow: elide; }
+    }
+    if !S.ls-sphere-fixed: Chev { x: parent.width - 22px; y: 14px; }
+    TouchArea { enabled: !S.ls-sphere-fixed; clicked => { popup.show(); } mouse-cursor: pointer; }
+    popup := PopupWindow {
+        x: 0; y: root.height + 4px; width: root.width;
+        height: min(218px, 10px + 30px * S.ls-spheres.length); close-policy: close-on-click-outside;
         Rectangle {
-            x: 0; width: 24px;
-            Icon { x: 4px; y: 14px; width: 16px; height: 16px; name: "drag"; c: c.on ? #45464D : (ha.has-hover || root.drag-from == i ? G.ink : #6E7079); }
-            ha := TouchArea {
-                enabled: !c.on;
-                mouse-cursor: c.on ? default : move;
-                pointer-event(e) => {
-                    if (e.kind == PointerEventKind.down) { root.drag-from = i; root.drag-to = i; root.dy = 0; }
-                    if (e.kind == PointerEventKind.up && root.drag-from >= 0) {
-                        if (root.drag-to != root.drag-from) { S.ls-set("col-move", root.drag-from + "|" + root.drag-to); }
-                        root.drag-from = -1; root.drag-to = -1; root.dy = 0;
+            border-radius: 8px; border-width: 1px; border-color: G.line-strong; background: G.node;
+            ScrollView {
+                VerticalLayout {
+                    padding: 5px;
+                    for option in S.ls-spheres: Rectangle {
+                        height: 30px; border-radius: 5px;
+                        background: option.on ? G.accent-wash : (pick.has-hover ? G.node-hover : transparent);
+                        Text { x: 9px; width: parent.width - 18px; height: parent.height; text: option.label; font-size: 13px; color: G.ink;
+                            vertical-alignment: center; overflow: elide; }
+                        pick := TouchArea { clicked => { popup.close(); S.ls-set("sphere", option.id); } mouse-cursor: pointer; }
                     }
                 }
-                moved => { if (root.drag-from >= 0) {
-                    root.dy = max(-i * 44px, min((S.ls-cols.length - 2 - i) * 44px, self.mouse-y - self.pressed-y));
-                    root.drag-to = max(0, min(S.ls-cols.length - 2, i + round(root.dy / 44px)));
-                } }
             }
         }
-        // цвет
-        Rectangle {
-            x: 30px; y: 13px; width: 18px; height: 18px; border-radius: 4px; background: c.hue;
-            border-width: 1px; border-color: cla.has-hover ? G.ink : transparent;
-            cla := TouchArea { clicked => { S.ls-set("col-color", i); } mouse-cursor: pointer; }
-        }
-        // имя
-        if root.editing != i: Text {
-            x: 60px; width: parent.width - 60px - 190px; height: parent.height;
-            text: c.label; color: G.ink; font-size: 13.5px; vertical-alignment: center; overflow: elide;
-            TouchArea { clicked => { root.editing = i; } mouse-cursor: text; }
-        }
-        if root.editing == i: Field {
-            x: 56px; y: 6px; width: parent.width - 56px - 190px; height: 32px; font-size: 13.5px;
-            text: c.label;
-            init => { self.grab(); }
-            escape => { root.editing = -1; }
-            accepted(t) => { S.ls-set("col-name", i + "|" + t); root.editing = -1; }
-        }
-        // лимит: − N +
-        HorizontalLayout {
-            x: parent.width - 108px; width: 74px; height: parent.height; spacing: 0;
-            Rectangle { width: 22px; Text { text: "−"; color: ma.has-hover ? G.ink : #8A8C96; font-size: 14px; horizontal-alignment: center; vertical-alignment: center; width: parent.width; height: parent.height; } ma := TouchArea { clicked => { S.ls-set("col-limit", i + "|-1"); } mouse-cursor: pointer; } }
-            Text { width: 30px; text: c.id == "0" ? @tr("НЕТ") : c.id; font-family: G.mono; font-size: 9.5px; color: c.id == "0" ? #62646E : G.ink; horizontal-alignment: center; vertical-alignment: center; }
-            Rectangle { width: 22px; Text { text: "+"; color: pa.has-hover ? G.ink : #8A8C96; font-size: 14px; horizontal-alignment: center; vertical-alignment: center; width: parent.width; height: parent.height; } pa := TouchArea { clicked => { S.ls-set("col-limit", i + "|1"); } mouse-cursor: pointer; } }
-        }
-        // корзина
-        if !c.on && S.ls-cols.length > 2: Rectangle {
-            x: parent.width - 26px; width: 22px;
-            Icon { x: 3px; y: 14px; width: 16px; height: 16px; name: "trash"; c: da.has-hover ? G.red : #6E7079; }
-            da := TouchArea { clicked => { S.ls-set("col-del", i); } mouse-cursor: pointer; }
-        }
-      }
     }
+}
+
+component MainSettings inherits VerticalLayout {
+    spacing: 12px;
+    Heading { title: @tr("Основное"); }
+    HorizontalLayout {
+        spacing: 12px;
+        VerticalLayout { spacing: 6px;
+            Text { text: @tr("Название"); color: G.muted; font-size: 13px; }
+            Field { text: S.ls-name; height: 38px; edited(t) => { S.ls-set("name", t); } escape => { S.ls-close(); } }
+        }
+        VerticalLayout { spacing: 6px;
+            Text { text: @tr("Сфера"); color: G.muted; font-size: 13px; }
+            SphereChoice { }
+        }
+    }
+    if S.ls-name == "": Text { text: @tr("Введи название"); color: G.red; font-size: 12px; }
+    Caption { text: @tr("Шаблон").to-uppercase(); }
+    VerticalLayout {
+        spacing: 7px;
+        for row in ceil(S.ls-templates.length / 2): HorizontalLayout {
+            spacing: 7px;
+            for side in 2: tile-box := Rectangle {
+                property <int> index: row * 2 + side;
+                property <Opt> option: S.ls-templates[min(self.index, S.ls-templates.length - 1)];
+                height: 62px; border-radius: 7px; border-width: self.index >= S.ls-templates.length ? 0px : 1px;
+                background: self.index >= S.ls-templates.length ? transparent : self.option.on ? G.accent-wash : tile.has-hover ? G.node-hover : G.bg;
+                border-color: self.option.on ? G.accent : G.line;
+                if self.index < S.ls-templates.length: VerticalLayout {
+                    padding: 9px; spacing: 3px; alignment: start;
+                    Text { text: tile-box.option.label; color: G.ink; font-size: 13px; font-weight: 600; overflow: elide; }
+                    Text { text: tile-box.option.hint; color: G.muted; font-size: 12px; height: 29px; wrap: word-wrap; }
+                }
+                tile := TouchArea { enabled: parent.index < S.ls-templates.length; clicked => { S.ls-set("template", parent.option.id); } mouse-cursor: pointer; }
+            }
+        }
+    }
+    if S.ls-template-changed: Text {
+        text: @tr("Шаблон заменит вид, колонки, метки и поля карточек. Задачи из исчезнувших этапов перейдут в первую колонку.");
+        font-size: 12px; color: G.accent-ink; wrap: word-wrap;
+    }
+    Toggle { title: @tr("Показывать в «Сегодня»"); hint: @tr("Задачи с датой попадают на главный экран"); checked: S.ls-today; toggled => { S.ls-set("today", ""); } }
+    Toggle { title: @tr("В сводке и боте"); hint: @tr("Выключи, если список тихий: доска и напоминания останутся"); checked: !S.ls-quiet; toggled => { S.ls-set("quiet", ""); } }
+}
+
+component ChipPreview inherits Rectangle {
+    height: 37px;
+    clip: true;
+    ScrollView {
+        content-width: max(self.visible-width, chips.preferred-width);
+        content-height: 28px;
+        chips := HorizontalLayout {
+            alignment: start; spacing: 5px;
+            for col in S.ls-cols: Rectangle {
+                width: min(162px, max(86px, label.preferred-width + count.preferred-width + 31px));
+                height: 27px; background: G.bg; border-radius: 5px; border-width: 1px; border-color: G.line;
+                Rectangle { x: 8px; y: 10px; width: 7px; height: 7px; border-radius: 2px; background: col.hue; }
+                label := Text { x: 20px; width: count.x - 25px; height: parent.height; text: col.name; font-size: 12px; color: G.ink;
+                    vertical-alignment: center; overflow: elide; }
+                count := Text { x: parent.width - self.preferred-width - 7px; height: parent.height; text: col.count; font-family: G.mono;
+                    font-size: 10px; color: G.muted; vertical-alignment: center; }
+            }
+        }
+    }
+}
+
+component ColumnEditor inherits VerticalLayout {
+    property <int> drag-from: -1;
+    property <int> drag-to: -1;
+    property <length> dy;
+    property <length> drag-start;
+    spacing: 10px;
+    HorizontalLayout {
+        Heading { title: @tr("Колонки"); hint: @tr("Порядок слева направо, как на доске"); }
+        Rectangle { horizontal-stretch: 1; }
+        Caption { text: @tr("ЛИМИТ «В РАБОТЕ»"); vertical-alignment: bottom; }
+    }
+    Caption { text: @tr("ТАК БУДЕТ ВЫГЛЯДЕТЬ ДОСКА"); }
+    ChipPreview { }
     Rectangle {
-        height: 40px;
-        Text { x: 4px; text: @tr("+ КОЛОНКА"); font-family: G.mono; font-size: 10.5px; letter-spacing: 1.2px; color: aa.has-hover ? G.accent : #A3A5AE; vertical-alignment: center; height: parent.height; }
-        aa := TouchArea { width: 120px; x: 0; clicked => { S.ls-set("col-add", ""); } mouse-cursor: pointer; }
+        height: S.ls-cols.length * 52px;
+        for col[i] in S.ls-cols: Rectangle {
+            property <bool> held: root.drag-from == i;
+            property <int> slot: root.drag-from < 0 ? i
+                : root.drag-from < root.drag-to && i > root.drag-from && i <= root.drag-to ? i - 1
+                : root.drag-to < root.drag-from && i >= root.drag-to && i < root.drag-from ? i + 1 : i;
+            y: held ? i * 52px + root.dy : slot * 52px;
+            animate y { duration: held || G.motion == 2 ? 0ms : 140ms; }
+            z: held ? 4 : 0;
+            height: 52px; border-radius: 6px;
+            background: held ? G.node-hover : transparent;
+            Rectangle {
+                x: 0px; y: 0px; width: 22px; height: 36px;
+                Icon { x: 2px; y: 10px; width: 16px; height: 16px; name: "drag"; c: col.done ? G.line : G.muted; }
+                TouchArea {
+                    enabled: !col.done; mouse-cursor: move;
+                    pointer-event(e) => {
+                        if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                            root.drag-from = i; root.drag-to = i; root.dy = 0px;
+                            root.drag-start = self.absolute-position.y + self.mouse-y;
+                        }
+                        if (e.kind == PointerEventKind.up && root.drag-from == i) {
+                            let destination = root.drag-to;
+                            root.drag-from = -1; root.drag-to = -1; root.dy = 0px;
+                            if (destination != i) { S.ls-set("col-move", i + "|" + destination); }
+                        }
+                    }
+                    moved => {
+                        if (root.drag-from == i) {
+                            root.dy = clamp(self.absolute-position.y + self.mouse-y - root.drag-start, -i * 52px, (S.ls-cols.length - 2 - i) * 52px);
+                            root.drag-to = clamp(i + round(root.dy / 52px), 0, S.ls-cols.length - 2);
+                        }
+                    }
+                }
+            }
+            Rectangle {
+                x: 26px; y: 7px; width: 23px; height: 23px; border-radius: 6px; background: col.hue;
+                TouchArea { mouse-cursor: pointer; clicked => { S.ls-set("col-color", i); } }
+            }
+            Field {
+                x: 60px; y: 0px; width: parent.width - 161px; height: 37px;
+                text: col.name; font-size: 13px; border-color: col.error != "" ? G.red : self.focused ? G.accent-line : G.line;
+                edited(t) => { S.ls-set("col-name", i + "|" + t); } escape => { S.ls-close(); }
+            }
+            if col.error != "": Text { x: 61px; y: 37px; text: col.error; color: G.red; font-size: 11px; }
+            HorizontalLayout {
+                x: parent.width - 95px; y: 0px; width: 70px; height: 37px;
+                Rectangle { width: 20px;
+                    Text { text: "−"; color: G.muted; horizontal-alignment: center; vertical-alignment: center; }
+                    TouchArea { clicked => { S.ls-set("col-limit", i + "|-1"); } mouse-cursor: pointer; }
+                }
+                Caption { text: col.limit == 0 ? @tr("НЕТ") : col.limit; horizontal-alignment: center; vertical-alignment: center; }
+                Rectangle { width: 20px;
+                    Text { text: "+"; color: G.muted; horizontal-alignment: center; vertical-alignment: center; }
+                    TouchArea { clicked => { S.ls-set("col-limit", i + "|1"); } mouse-cursor: pointer; }
+                }
+            }
+            if !col.done && S.ls-cols.length > 2: IconBtn { x: parent.width - 25px; y: 5px; width: 24px; icon: "close"; tip: @tr("Удалить колонку");
+                clicked => { S.ls-set("col-del", i); } }
+        }
+    }
+    HorizontalLayout {
+        height: 34px; spacing: 8px;
+        GBtn { text: @tr("+ Колонка"); clicked => { S.ls-set("col-add", ""); } }
+        GBtn { text: @tr("Из шаблона"); kind: "ghost"; clicked => { S.ls-set("col-reset", ""); } }
+        Rectangle { horizontal-stretch: 1; }
+        Text { text: @tr("Последняя колонка завершающая"); color: G.muted; font-size: 12px; vertical-alignment: center; overflow: elide; }
+    }
+}
+
+component LabelEditor inherits VerticalLayout {
+    spacing: 8px;
+    Heading { title: @tr("Метки"); hint: @tr("Метки задач этого списка"); }
+    for label[i] in S.ls-labels: Rectangle {
+        height: label.error == "" ? 38px : 52px;
+        Rectangle {
+            x: 0px; y: 7px; width: 23px; height: 23px; border-radius: 6px; background: label.hue;
+            TouchArea { mouse-cursor: pointer; clicked => { S.ls-set("label-color", i); } }
+        }
+        Field { x: 34px; y: 0px; width: parent.width - 68px; height: 37px; text: label.name; font-size: 13px;
+            border-color: label.error != "" ? G.red : self.focused ? G.accent-line : G.line;
+            edited(t) => { S.ls-set("label-name", i + "|" + t); } escape => { S.ls-close(); }
+        }
+        if label.error != "": Text { x: 35px; y: 38px; text: label.error; color: G.red; font-size: 11px; }
+        IconBtn { x: parent.width - 28px; y: 5px; icon: "close"; tip: @tr("Удалить метку");
+            clicked => { S.ls-set("label-del", i); } }
+    }
+    HorizontalLayout { height: 34px; spacing: 8px; alignment: start;
+        GBtn { text: @tr("+ Метка"); clicked => { S.ls-set("label-add", ""); } }
+        GBtn { text: @tr("Из шаблона"); kind: "ghost"; clicked => { S.ls-set("label-reset", ""); } }
+    }
+}
+
+component ViewSettings inherits VerticalLayout {
+    spacing: 12px;
+    Heading { title: @tr("Вид"); hint: @tr("Как список выглядит на доске"); }
+    HorizontalLayout { spacing: 8px;
+        Text { text: @tr("Режим доски"); font-size: 13px; color: G.ink; vertical-alignment: center; horizontal-stretch: 1; }
+        Choices { titles: [@tr("Канбан"), @tr("Конвейер"), @tr("Список"), @tr("Стикеры")];
+            selected: S.ls-view == "pipe" ? 1 : S.ls-view == "list" ? 2 : S.ls-view == "stickers" ? 3 : 0;
+            picked(i) => { S.ls-set("view", ["kanban", "pipe", "list", "stickers"][i]); } }
+    }
+    if S.ls-view == "kanban": HorizontalLayout { spacing: 8px;
+        Text { text: @tr("Ширина колонок"); font-size: 13px; color: G.ink; vertical-alignment: center; horizontal-stretch: 1; }
+        Choices { titles: [@tr("Узкие"), @tr("Обычные"), @tr("Широкие")];
+            selected: S.ls-colw < 216 ? 0 : S.ls-colw < 260 ? 1 : 2;
+            picked(i) => { S.ls-set("colw", ["200", "232", "288"][i]); } }
+    }
+    HorizontalLayout { spacing: 8px;
+        Text { text: @tr("Порядок задач"); font-size: 13px; color: G.ink; vertical-alignment: center; horizontal-stretch: 1; }
+        Choices { titles: [@tr("Свой"), @tr("По сроку"), @tr("По приоритету")];
+            selected: S.ls-sort == "due" ? 1 : S.ls-sort == "prio" ? 2 : 0;
+            picked(i) => { S.ls-set("sort", ["own", "due", "prio"][i]); } }
+    }
+    HorizontalLayout { spacing: 8px;
+        Text { text: @tr("Скрывать выполненные"); font-size: 13px; color: G.ink; vertical-alignment: center; horizontal-stretch: 1; }
+        Choices { titles: [@tr("Сразу"), @tr("Через 3 дня"), @tr("Через 7 дней")];
+            selected: S.ls-archive == 0 ? 0 : S.ls-archive == 7 ? 2 : 1;
+            picked(i) => { S.ls-set("archive", ["0", "3", "7"][i]); } }
     }
 }
 
 export component ListSettings inherits Overlay {
-    property <bool> sph-open;
-    property <length> sph-x;
-    property <length> sph-y;
+    property <int> active-tab;
+    changed active-tab => { settings-scroll.viewport-y = 0px; }
     close => { S.ls-close(); }
-    // клик мимо окна: набранное название сохраняется (пустое — нет), остальное и так сохраняется сразу
-    dismiss => { S.ls-set("name", root.typed-name); S.ls-close(); }
-    property <string> typed-name: S.ls-name;
     TouchArea { x: dlg.x; y: dlg.y; width: dlg.width; height: dlg.height; }
-    dlg := Node {
+    dlg := Rectangle {
         x: (parent.width - self.width) / 2;
-        y: max(8px, (parent.height - self.height) / 2);
-        width: min(640px, parent.width - 16px);
-        height: min(720px, 34px + bl.preferred-height, parent.height - 16px);
-        num: @tr("НАСТРОЙКИ СПИСКА"); title: "CTRL .";
-        aside: S.ls-tpl;
-        head: G.accent.darker(0.3);
-        border-color: G.accent-line;
-        drop-shadow-blur: 30px; drop-shadow-color: #000c;
-        body := ScrollView {
-            viewport-height: bl.preferred-height;
-            bl := VerticalLayout {
-            padding: 22px; padding-bottom: 14px; spacing: 0;
-            Text { text: @tr("Название"); color: #A3A5AE; font-size: 13px; }
-            Rectangle { height: 8px; }
-            name := Field { height: 38px; font-size: 14px; text: S.ls-name; edited(t) => { root.typed-name = t; } accepted(t) => { S.ls-set("name", t); } }
-            Rectangle { height: 6px; }
-            Row { label: @tr("Сфера");
-                // выпадающий выбор сферы: текущая на кнопке, список — поверх окна
-                sb := Rectangle {
-                    width: 220px; height: 32px;
-                    border-radius: 6px; border-width: 1px; border-color: sba.has-hover || root.sph-open ? G.accent : G.line;
-                    property <int> cur: -1;
-                    for o[i] in S.ls-spheres: Rectangle {
-                        visible: o.on;
-                        if o.id != "": Rectangle { x: 10px; y: 12px; width: 7px; height: 7px; border-radius: 4px; background: o.hue; }
-                        Text { x: o.id == "" ? 10px : 24px; width: parent.width - self.x - 28px; text: o.label; color: G.ink; font-size: 13px; vertical-alignment: center; height: parent.height; overflow: elide; }
-                    }
-                    Chev { x: parent.width - 20px; y: 11px; up: root.sph-open; visible: !S.ls-sphere-fixed; }
-                    sba := TouchArea {
-                        enabled: !S.ls-sphere-fixed;
-                        clicked => {
-                            root.sph-x = sb.absolute-position.x - dlg.absolute-position.x;
-                            root.sph-y = sb.absolute-position.y - dlg.absolute-position.y + sb.height + 4px;
-                            root.sph-open = !root.sph-open;
-                        }
-                        mouse-cursor: pointer;
-                    }
-                }
+        y: (parent.height - self.height) / 2;
+        width: min(982px, parent.width - 32px);
+        height: min(718px, parent.height - 36px);
+        border-radius: 9px; border-width: 1px; border-color: G.accent-line; background: G.node; clip: true;
+        VerticalLayout {
+            Rectangle {
+                height: 37px; background: G.head-main.darker(0.08);
+                Caption { x: 12px; height: parent.height; text: @tr("НАСТРОЙКИ СПИСКА") + " · CTRL ."; color: #fff; vertical-alignment: center; }
+                GBtn { x: parent.width - self.width - 5px; y: 4px; sm: true; kind: "ghost"; ink: #fff; text: "ESC"; clicked => { S.ls-close(); } }
             }
-            Rectangle { height: 6px; }
-            ColEditor { }
-            Rectangle { height: 6px; }
-            Text { text: @tr("Метки задач"); color: G.ink; font-size: 13.5px; }
-            Text { text: @tr("Для этого списка · цвет меняется по клику, название — Enter"); color: G.muted; font-size: 12px; }
-            for label[i] in S.ls-labels: HorizontalLayout {
-                height: 34px; spacing: 8px; alignment: start;
-                Rectangle { width: 20px; height: 20px; y: 7px; border-radius: 5px; background: label.hue;
-                    TouchArea { clicked => { S.ls-set("label-color", i); } mouse-cursor: pointer; }
-                }
-                Field { width: 240px; height: 30px; text: label.label; accepted(t) => { S.ls-set("label-name", i + "|" + t); } }
-                Rectangle { width: 26px; height: 30px;
-                    Text { text: "×"; color: G.muted; font-size: 18px; horizontal-alignment: center; vertical-alignment: center; }
-                    TouchArea { clicked => { S.ls-set("label-del", i); } mouse-cursor: pointer; }
-                }
-            }
-            HorizontalLayout { height: 30px; spacing: 16px; alignment: start;
-                Button { text: @tr("+ Метка"); clicked => { S.ls-set("label-add", ""); } }
-                Button { text: @tr("Из шаблона"); clicked => { S.ls-set("label-reset", ""); } }
-            }
-            Rectangle { height: 8px; }
-            Row { label: @tr("Ширина колонок"); hint: @tr("Для вида «Канбан»");
-                Seg3 {
-                    items: [{ id: "200", label: @tr("Узкие"), on: S.board-colw < 216px }, { id: "232", label: @tr("Обычные"), on: S.board-colw >= 216px && S.board-colw < 260px }, { id: "288", label: @tr("Широкие"), on: S.board-colw >= 260px }];
-                    picked(id) => { S.board-colw-set(id.to-float() * 1px); }
-                }
-            }
-            Rectangle { height: 6px; }
-            Row { label: @tr("Порядок задач"); hint: @tr("Как сортировать карточки в колонках");
-                Seg3 {
-                    items: [{ id: "own", label: @tr("Свой"), on: S.ls-sort == "own" }, { id: "due", label: @tr("По сроку"), on: S.ls-sort == "due" }, { id: "prio", label: @tr("По приоритету"), on: S.ls-sort == "prio" }];
-                    picked(id) => { S.ls-set("sort", id); }
-                }
-            }
-            Row { label: @tr("Показывать в «Сегодня»"); hint: @tr("Задачи с датой попадают на главный экран");
-                Switch { on: S.ls-today; clicked => { S.ls-set("today", ""); } }
-            }
-            Row { label: @tr("В сводке и боте"); hint: @tr("Выключи, если список тихий: доска и напоминания останутся");
-                Switch { on: !S.ls-quiet; clicked => { S.ls-set("quiet", ""); } }
-            }
-            Rectangle { height: 14px; }
             HorizontalLayout {
-                spacing: 8px;
-                Rectangle { }
-                Button { text: @tr("Готово"); primary: true; clicked => { S.ls-set("name", name.text); S.ls-close(); } }
+                vertical-stretch: 1;
+                Rectangle {
+                    width: dlg.width < 820px ? 174px : 234px;
+                    background: G.bg;
+                    VerticalLayout {
+                        padding: 12px; spacing: 4px;
+                        for tab[i] in [@tr("Основное"), @tr("Колонки"), @tr("Метки"), @tr("Вид")]: Rectangle {
+                            height: 42px; border-radius: 6px; border-width: root.active-tab == i ? 1px : 0px; border-color: G.accent-line;
+                            background: root.active-tab == i ? G.accent-wash : (nav.has-hover ? G.node-hover : transparent);
+                            Text { x: 11px; width: parent.width - 42px; height: parent.height; text: tab; font-size: 13.5px; color: G.ink; vertical-alignment: center; }
+                            if i == 1 || i == 2: Caption { x: parent.width - 39px; width: 26px; height: parent.height;
+                                text: i == 1 ? S.ls-cols.length : S.ls-labels.length; horizontal-alignment: right; vertical-alignment: center; }
+                            nav := TouchArea { clicked => { root.active-tab = i; } mouse-cursor: pointer; }
+                        }
+                        Rectangle { vertical-stretch: 1; }
+                        Text { text: @tr("Шаблон") + ": " + S.ls-tpl; color: G.muted; font-size: 12px; overflow: elide; }
+                    }
+                    Rectangle { x: parent.width - 1px; width: 1px; background: G.line; }
+                }
+                settings-scroll := ScrollView {
+                    horizontal-stretch: 1;
+                    VerticalLayout {
+                        padding-top: 21px; padding-left: dlg.width < 820px ? 18px : 32px; padding-right: dlg.width < 820px ? 18px : 32px; padding-bottom: 20px;
+                        alignment: start;
+                        if root.active-tab == 0: MainSettings { }
+                        if root.active-tab == 1: ColumnEditor { }
+                        if root.active-tab == 2: LabelEditor { }
+                        if root.active-tab == 3: ViewSettings { }
+                    }
+                }
             }
-            }
-        }
-    }
-    Brackets { x: dlg.x; y: dlg.y; width: dlg.width; height: dlg.height; }
-    // клик мимо закрывает список сфер
-    if root.sph-open: TouchArea { x: -4000px; y: -4000px; width: 8000px; height: 8000px; clicked => { root.sph-open = false; } }
-    if root.sph-open: Pop {
-        x: dlg.x + root.sph-x; y: dlg.y + root.sph-y; width: 220px; height: min(300px, S.ls-spheres.length * 30px + 10px);
-        border-radius: 8px; background: G.node; border-width: 1px; border-color: G.line;
-        drop-shadow-blur: 16px; drop-shadow-color: #0009;
-        ScrollView {
-            content-height: sv.preferred-height;
-            sv := VerticalLayout {
-                padding: 5px;
-                for o in S.ls-spheres: Rectangle {
-                    height: 30px; border-radius: 5px;
-                    background: soa.has-hover ? G.node-hover : transparent;
-                    animate background { duration: G.motion == 2 ? 0ms : G.fast; }
-                    if o.id != "": Rectangle { x: 10px; y: 11.5px; width: 7px; height: 7px; border-radius: 4px; background: o.hue; }
-                    Text { x: o.id == "" ? 10px : 24px; width: parent.width - self.x - 30px; text: o.label; color: o.on ? G.accent-ink : G.ink; font-size: 13px; vertical-alignment: center; height: parent.height; overflow: elide; }
-                    if o.on: Icon { x: parent.width - 24px; y: 8px; width: 14px; height: 14px; name: "check"; c: G.accent; }
-                    soa := TouchArea { clicked => { root.sph-open = false; S.ls-set("sphere", o.id); } mouse-cursor: pointer; }
+            Rectangle {
+                height: 62px;
+                Rectangle { y: 0px; height: 1px; background: G.line; }
+                HorizontalLayout {
+                    padding-left: 18px; padding-right: 18px; spacing: 8px;
+                    Caption { text: S.ls-can-save ? @tr("ИЗМЕНЕНИЯ СОХРАНЯЮТСЯ ПО КНОПКЕ") : @tr("Исправь ошибки, чтобы сохранить");
+                        color: S.ls-can-save ? G.muted : G.red; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                    Caption { text: "CTRL ENTER"; vertical-alignment: center; }
+                    VerticalLayout { alignment: center; GBtn { text: @tr("Отмена"); kind: "ghost"; clicked => { S.ls-close(); } } }
+                    VerticalLayout { alignment: center;
+                        GBtn { text: @tr("Сохранить"); kind: S.ls-can-save ? "acc" : "sec"; opacity: S.ls-can-save ? 1 : 0.55;
+                            clicked => { if (S.ls-can-save) { S.ls-save(); } } }
+                    }
                 }
             }
         }

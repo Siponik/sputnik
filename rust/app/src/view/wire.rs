@@ -414,7 +414,8 @@ pub fn wire(w: &AppWindow) {
             app.add_task(&l, &title, x["due"].as_str(), patch, if col.is_empty() { None } else { Some(&col) }, "");
         }
     }));
-    g.on_list_create_open(|sphere| act(|_, u| { u.list_create_sphere = Some(str_(&sphere)); }));
+    g.on_list_create_open(|sphere| act(|_, u| super::spheres::open_list_create(u, &sphere, "work")));
+    g.on_list_create_seed(|sphere, template| act(|_, u| super::spheres::open_list_create(u, &sphere, &template)));
     g.on_list_create_close(|| act(|_, u| { u.list_create_sphere = None; }));
     g.on_new_list(|title, sphere, template| act(|app, u| {
         if u.list_create_sphere.is_none() { return; }
@@ -425,7 +426,8 @@ pub fn wire(w: &AppWindow) {
             app.say(t!("Выбранная сфера недоступна"));
             return;
         }
-        if !sputnik_core::templates::templates_from(&app.layer).iter().any(|item| item["id"] == template.as_str()) { return; }
+        if template != sputnik_core::templates::BLANK_LIST
+            && !sputnik_core::templates::templates_from(&app.layer).iter().any(|item| item["id"] == template.as_str()) { return; }
         let sphere = (!sphere.is_empty()).then_some(sphere);
         u.list_create_sphere = None;
         app.create_list(title, &template, sphere, None, Some(Box::new(|app: &mut App, id: String| {
@@ -466,6 +468,7 @@ pub fn wire(w: &AppWindow) {
     g.on_today_fold(|i| act(|_, u| if i == 0 { u.today_more = !u.today_more } else { u.today_done = !u.today_done }));
     g.on_arch_tab_set(|i| act(|_, u| u.arch_tab = i));
     // ---------- Сферы (п.40) и архив сфер и списков (п.41) ----------
+    g.on_sph_filter(|filter| act(|_, u| u.sphere_filter = filter.clamp(0, 2)));
     g.on_sph_show(|id| act(|_, u| { u.tab = 2; u.arch = false; u.sph = Some(str_(&id)); }));
     g.on_sph_close(|| act(|_, u| { u.sph = None; }));
     g.on_sph_save(|name, ci| act(|app, u| {
@@ -918,7 +921,7 @@ pub fn wire(w: &AppWindow) {
         }
     }
     g.on_dp_cancel(|| act(|_, u| u.dp = None));
-    g.on_ls_show(|| act(|_, u| u.ls = true));
+    g.on_ls_show(|| act(|app, u| { let id = u.board.clone(); super::listset::open(app, u, &id); }));
     g.on_tp_show(|| act(|app, u| u.tp = Some(super::tpl::open(app, &sputnik_core::j::text(&sputnik_core::templates::board_of(&u.board, &app.layer)["id"])))));
     g.on_tp_close(|| act(|_, u| u.tp = None));
     g.on_tp_pick(|id| act(|app, u| u.tp = Some(super::tpl::open(app, &id))));
@@ -932,14 +935,25 @@ pub fn wire(w: &AppWindow) {
     g.on_tp_new(|| act(|_, u| super::tpl::new(u)));
     g.on_tp_dup(|| act(|_, u| super::tpl::dup(u)));
     g.on_tp_reset(|| act(|app, u| super::tpl::reset(app, u)));
-    g.on_ls_close(|| act(|_, u| u.ls = false));
+    g.on_ls_close(|| act(|_, u| super::listset::close(u)));
+    g.on_ls_save(|| act(super::listset::save));
     g.on_menu_ctx(|k, id, x, y| act(|_, u| {
         u.menu = Some(super::menu::Menu { kind: str_(&k), id: str_(&id), x, y, sub: String::new() })
     }));
     g.on_note_mention_link(|p| act(|app, u| super::notefile::link_mention(app, u, &p)));
     g.on_menu_close(|| act(|_, u| u.menu = None));
     g.on_menu_pick(|id| act(|app, u| super::menu::pick(app, u, &id)));
-    g.on_ls_set(|k, v| act(|app, u| super::listset::set(app, u, &k, &v)));
+    let list_settings_window = w.as_weak();
+    g.on_ls_set(move |k, v| {
+        // Пока правки в черновике, нет причин пересчитывать доску и список сфер.
+        crate::state::bg::with_quiet(|app| UI.with(|ui| {
+            let Ok(mut u) = ui.try_borrow_mut() else { return };
+            super::listset::set(app, &mut u, &k, &v);
+            if let Some(window) = list_settings_window.upgrade() {
+                super::listset::render(app, &u, &window.global::<S>());
+            }
+        }));
+    });
     g.on_t_due_set(|t| act(|app, u| {
         let Some((l, id)) = cur(u) else { return };
         let Some(tk) = task_of(app, &l, &id) else { return };

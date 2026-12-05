@@ -28,11 +28,12 @@ export struct Block { title: string, sub: string, y: float, h: float, x: float, 
 export struct WkBg { y: float, h: float, text: string, top: bool, bot: bool }
 export struct Label { text: string, y: float, small: bool }
 export struct Day { ymd: string, label: string, num: string, today: bool, sel: bool, all: [Chip], blocks: [Block], habits: string, load: float, more: int, in-month: bool, hdots: [int], all-tips: [CalTip], bg: [WkBg], up: string, down: string, up-h: int, down-h: int }
-export struct SphList { id: string, name: string, letter: string, count: int }
-export struct SphCard { id: string, name: string, head: color, aside: string }
+export struct SphList { id: string, name: string, letter: string, count: int, info: string, overdue: int, today: int }
+export struct SphCard { id: string, name: string, head: color, aside: string, shared: bool, owner: bool, people: string, members: [string], lists: [SphList], overdue: int, today: int }
 export struct ArchSph { kind: string, id: string, name: string, meta: string, date: string, head: color, letter: string, group: string, first: bool }
 export struct MItem { id: string, label: string, icon: string, key: string, red: bool, sep: bool, sub: bool, off: bool, on: bool, hue: color }
 export struct EdOut { text: string, a: int, b: int }
+export struct ListSettingRow { name: string, limit: int, count: int, hue: color, done: bool, error: string }
 export struct Opt { id: string, label: string, hint: string, hue: color, on: bool }
 export struct Sub { id: string, title: string, done: bool }
 // блок подзадач этапа в раскрытой строке конвейера (п.32): state 0 пройден, 1 сейчас, 2 следующий
@@ -224,9 +225,12 @@ export global S {
     callback add-card(string, string, string); // список, колонка, текст
     in property <bool> list-create-visible;
     in property <string> list-create-sphere;
+    in property <string> list-create-template;
+    in property <bool> list-create-blank;
     in property <[Opt]> list-create-spheres;
     in property <[Opt]> list-create-templates;
     callback list-create-open(string);
+    callback list-create-seed(string, string);
     callback list-create-close();
     callback new-list(string, string, string); // название, сфера, шаблон
     callback rename-list(string, string);
@@ -517,11 +521,18 @@ export global S {
     in property <bool> ls-today;
     in property <bool> ls-quiet;
     in property <string> ls-tpl;
-    in property <[Opt]> ls-cols;                // колонки: label имя, id лимит, hint задач, on — «Готово»
-    in property <[Opt]> ls-labels;
+    in property <[ListSettingRow]> ls-cols;
+    in property <[ListSettingRow]> ls-labels;
+    in property <[Opt]> ls-templates;
+    in property <bool> ls-template-changed;
+    in property <bool> ls-can-save;
+    in property <string> ls-view;
+    in property <float> ls-colw;
+    in property <int> ls-archive;
     callback ls-show();
     callback ls-set(string, string);
     callback ls-close();
+    callback ls-save();
     // шаблоны досок (G_Templates)
     in property <bool> tp-open;
     in property <[Opt]> tp-list;
@@ -552,6 +563,8 @@ export global S {
     // Сферы (G_Spheres, п.40) и архив сфер и списков (G_Archive, п.41)
     in property <bool> sph-open;
     in property <string> sph-info;
+    in property <int> sph-filter-index;
+    callback sph-filter(int);
     in property <[SphCard]> sph-cards-l;
     in property <[SphCard]> sph-cards-r;
     in property <[SphList]> sph-lists;

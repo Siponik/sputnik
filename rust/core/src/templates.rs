@@ -161,14 +161,23 @@ fn shown_cols(mut cols: Value) -> Value {
     cols
 }
 
+pub const BLANK_LIST: &str = "blank-list";
+
+fn blank_list() -> Value {
+    json!({"id": BLANK_LIST, "name": crate::t!("Пустой список"), "view": "kanban",
+        "cols": [col("inbox", crate::t!("Входящие"), 0, 0), col("done", crate::t!("Готово"), 6, 0)],
+        "fields": [], "labels": []})
+}
+
 /// Шаблон по id; неизвестный — «Работа».
 pub fn template_of(id: &Value, lay: &Value) -> Value {
+    if id == BLANK_LIST { return blank_list(); }
     let all = templates_from(lay);
     all.iter().find(|x| x["id"] == *id).cloned().unwrap_or_else(|| all[0].clone())
 }
 
 pub fn short_name(tt: &Value) -> String {
-    match s(&tt["id"]) { "work" => "работа", "development" => "разработка", "client" => "заказы", "asset3d" => "3D", "personal" => "дела", "study" => "учёба", _ => "свой" }.into()
+    match s(&tt["id"]) { BLANK_LIST => crate::t!("Пустой список"), "work" => "работа", "development" => "разработка", "client" => "заказы", "asset3d" => "3D", "personal" => "дела", "study" => "учёба", _ => "свой" }.into()
 }
 
 pub const HABITS_TEMPLATE: &str = "habits";

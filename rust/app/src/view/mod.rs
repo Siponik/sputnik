@@ -44,7 +44,7 @@ pub struct Ui {
     pub tf: notetable::Focus,
     /// Открытый выбор даты и времени (G_DateTime).
     pub dp: Option<datetime::Dp>,
-    pub ls: bool,
+    pub ls: Option<listset::Draft>,
     pub menu: Option<menu::Menu>,
     pub tp: Option<tpl::Tp>,
     pub tab: i32,
@@ -128,6 +128,8 @@ pub struct Ui {
     pub today_more: bool,
     pub today_done: bool,
     pub list_create_sphere: Option<String>,
+    pub list_create_template: String,
+    pub sphere_filter: i32,
     pub pipe_gallery: bool,
     pub pipe_stage: i32,
     pub arch_q: String,
@@ -252,7 +254,7 @@ pub fn start(app: App) -> AppWindow {
             }
             ["note", p] => u.note_path = p.to_string(),
             ["pipe", p] => u.pipe_open = p.to_string(),
-            ["listset"] => u.ls = true,
+            ["listset"] => { let id = u.board.clone(); listset::open(&app, &mut u, &id); }
             ["sph", id] => u.sph = Some(id.to_string()),
             ["arch", k] => { u.arch = true; u.arch_tab = k.parse().unwrap_or(0); }
             ["templates"] => u.tp = Some(tpl::open(&app, "work")),

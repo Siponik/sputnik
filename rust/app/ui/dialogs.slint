@@ -1089,20 +1089,21 @@ component ListCreateChoice inherits Rectangle {
 }
 
 export component ListCreateDialog inherits Overlay {
+    property <string> selected-template: S.list-create-template;
     close => { S.list-create-close(); }
     function submit(title: string) {
-        if (title != "") { S.new-list(title, sphere.value, template.value); }
+        if (title != "") { S.new-list(title, sphere.value, root.selected-template); }
     }
     TouchArea { x: form.x; y: form.y; width: form.width; height: form.height; }
     form := Rectangle {
-        width: min(420px, parent.width - 24px);
+        width: min(S.list-create-blank ? 420px : 526px, parent.width - 24px);
         height: body.preferred-height;
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
         border-radius: 10px; background: G.node; border-width: 1px; border-color: G.line-strong;
         body := VerticalLayout {
             padding: 18px; spacing: 8px;
-            Text { text: @tr("Новый список"); color: G.ink; font-size: 17px; font-weight: 600; }
+            Text { text: S.list-create-blank ? @tr("Пустой список") : @tr("Список из шаблона"); color: G.ink; font-size: 17px; font-weight: 600; }
             Text { text: @tr("Название"); color: G.muted; font-size: 13px; }
             name := Field { height: 36px; placeholder: @tr("Название списка");
                 init => { self.grab(); }
@@ -1111,8 +1112,26 @@ export component ListCreateDialog inherits Overlay {
             }
             Text { text: @tr("Сфера"); color: G.muted; font-size: 13px; }
             sphere := ListCreateChoice { options: S.list-create-spheres; value: S.list-create-sphere; }
-            Text { text: @tr("Шаблон"); color: G.muted; font-size: 13px; }
-            template := ListCreateChoice { options: S.list-create-templates; value: "work"; }
+            if !S.list-create-blank: Text { text: @tr("Шаблон"); color: G.muted; font-size: 13px; }
+            if !S.list-create-blank: ScrollView {
+                height: min(216px, list-template-rows.preferred-height);
+                list-template-rows := VerticalLayout {
+                    padding-right: 8px; spacing: 5px;
+                    for row in ceil(S.list-create-templates.length / 2): HorizontalLayout {
+                        spacing: 5px;
+                        for side in 2: Rectangle {
+                            property <int> index: row * 2 + side;
+                            property <Opt> option: S.list-create-templates[min(index, S.list-create-templates.length - 1)];
+                            height: 60px; border-radius: 6px; border-width: index < S.list-create-templates.length ? 1px : 0px;
+                            border-color: option.id == root.selected-template ? G.accent : G.line;
+                            background: index >= S.list-create-templates.length ? transparent : option.id == root.selected-template ? G.accent-wash : (pick.has-hover ? G.node-hover : G.bg);
+                            Text { x: 8px; y: 7px; width: parent.width - 16px; text: parent.option.label; color: G.ink; font-size: 13px; overflow: elide; visible: parent.index < S.list-create-templates.length; }
+                            Text { x: 8px; y: 25px; width: parent.width - 16px; height: 28px; text: parent.option.hint; color: G.muted; font-size: 11px; wrap: word-wrap; visible: parent.index < S.list-create-templates.length; }
+                            pick := TouchArea { enabled: parent.index < S.list-create-templates.length; clicked => { root.selected-template = parent.option.id; } mouse-cursor: pointer; }
+                        }
+                    }
+                }
+            }
             HorizontalLayout {
                 alignment: end; spacing: 8px;
                 Button { text: @tr("Отмена"); clicked => { root.close(); } }
