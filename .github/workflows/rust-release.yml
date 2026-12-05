@@ -32,6 +32,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust
+          # rust-cache excludes the workspace-only manifest from its default key.
+          # Its release profile must match the cached build artifacts.
+          key: ${{ hashFiles('rust/Cargo.toml') }}
       - name: Версия из Cargo.toml
         shell: bash
         run: |
