@@ -22,7 +22,7 @@ jobs:
       CARGO_PROFILE_RELEASE_LTO: ${{ matrix.lto }}
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@1.100.1
+      - uses: dtolnay/rust-toolchain@stable
       - name: Build and measure
         run: |
           $watch = [Diagnostics.Stopwatch]::StartNew()
