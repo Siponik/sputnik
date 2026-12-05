@@ -473,9 +473,8 @@ pub fn wire(w: &AppWindow) {
         u.tab = 2;
         u.arch = false;
         let n0 = app.spheres().len();
-        app.save_sphere(None, json!({"name": "Новая сфера", "color": sputnik_core::spheres::PICKER[n0 % 7]}));
-        let id = app.spheres().iter().filter(|x| x["name"] == "Новая сфера").filter_map(|x| x["id"].as_str().map(String::from)).max();
-        u.sph = Some(id.unwrap_or_default());
+        let id = app.save_sphere(None, json!({"name": "Новая сфера", "color": sputnik_core::spheres::PICKER[n0 % 7]}));
+        u.sph = Some(id);
     }));
     g.on_sph_new_shared(|name| act(|app, u| {
         let name = name.trim().to_string();

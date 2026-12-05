@@ -473,10 +473,18 @@ impl Shared {
         let _ = api("PATCH", &format!("{CAL}/users/me/calendarList/{}", enc(&id)), Some(&json!({"selected": false, "hidden": true})));
         self.stores.insert(id.clone(), json!({"cal": id, "title": c["summary"], "role": "owner", "sync": "", "recs": {}, "accepted": true}));
         let owner = if self.me.is_empty() { Value::Null } else { json!(self.me) };
-        self.write(&id, core::make(core::SPHERE_KEY, &json!({"name": name, "color": color, "icon": icon, "owner": owner}), None))?;
-        if !self.me.is_empty() {
-            let me = self.me.clone();
-            self.write(&id, core::make(&core::member_key(&me), &json!({"email": me, "order": 0, "joined": true}), None))?;
+        let initialized = (|| -> R<()> {
+            self.write(&id, core::make(core::SPHERE_KEY, &json!({"name": name, "color": color, "icon": icon, "owner": owner}), None))?;
+            if !self.me.is_empty() {
+                let me = self.me.clone();
+                self.write(&id, core::make(&core::member_key(&me), &json!({"email": me, "order": 0, "joined": true}), None))?;
+            }
+            Ok(())
+        })();
+        if let Err(e) = initialized {
+            let _ = api("DELETE", &format!("{CAL}/calendars/{}", enc(&id)), None);
+            self.stores.shift_remove(&id);
+            return Err(e);
         }
         Ok(id)
     }

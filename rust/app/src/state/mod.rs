@@ -942,19 +942,27 @@ impl App {
         }
     }
 
-    pub fn save_sphere(&mut self, id: Option<&str>, fields: Value) {
+    pub fn save_sphere(&mut self, id: Option<&str>, fields: Value) -> String {
         if let Some(cal) = id.and_then(sputnik_core::sharedcore::cal_of_sphere) {
             let cal = cal.to_string();
             self.shared_patch(&cal, sputnik_core::sharedcore::SPHERE_KEY, &fields);
-            return;
+            return sputnik_core::sharedcore::sphere_id(&cal);
         }
-        let sid = id.map(String::from).unwrap_or_else(|| format!("sp-{}", now_ms() as i64));
+        let sid = id.map(String::from).unwrap_or_else(|| {
+            let mut n = now_ms() as i64;
+            loop {
+                let candidate = format!("sp-{n}");
+                if self.layer["spheres"][&candidate].is_null() { break candidate; }
+                n += 1;
+            }
+        });
         let mut f = fields;
         if id.is_none() {
             let order = self.spheres().iter().filter_map(|x| n(&x["order"])).filter(|x| *x < 1000.0).fold(0.0, f64::max) + 1.0;
             f["order"] = num(order);
         }
         self.touch("spheres", &sid, f);
+        sid
     }
 
     /// Архив сфер и списков (п.41): только отметка в слое, задачи в Google остаются.

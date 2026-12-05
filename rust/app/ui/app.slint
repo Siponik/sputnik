@@ -348,7 +348,7 @@ export component AppWindow inherits Window {
                     width: fr.content-width;
                     height: fr.content-height;
                     property <length> mx: 8px;
-                    property <length> nw: (self.width - 2 * self.mx - 3 * 42px) / 4;
+                    property <length> nw: (self.width - 2 * self.mx - 2 * 42px) / 3.4;
                     Text { x: parent.mx; y: 14px; text: @tr("Первый запуск"); font-size: 60px; font-weight: 200; color: G.ink; }
                     Text { x: parent.mx; y: 90px; text: @tr("ТРИ ШАГА · ОКОЛО МИНУТЫ · ВСЁ МОЖНО ПОМЕНЯТЬ В НАСТРОЙКАХ"); font-family: G.mono; font-size: 9.5px; letter-spacing: 1.4px; color: #8A8C96; }
                     // 01 · вход и доступы
