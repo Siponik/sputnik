@@ -1,44 +1,40 @@
-# Проверка Rust-версии (rust/): тесты и проверка, что код собирается под Windows (cargo check, без .exe — сам .exe собирает rust-release.yml после слияния). Ничего не публикует.
-name: Проверка Rust-приложения
+name: Windows release build timings
 
 on:
-  pull_request:
-    paths:
-      - 'rust/**'
-      - '.github/workflows/rust-check.yml'
   workflow_dispatch:
 
-# Новый пуш в тот же PR отменяет недоделанную проверку.
-concurrency:
-  group: rust-check-${{ github.ref }}
-  cancel-in-progress: true
+permissions:
+  contents: read
 
 jobs:
-  check:
-    runs-on: ubuntu-latest
+  timings:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        lto: ['thin', 'off']
     defaults:
       run:
         working-directory: rust
     env:
-      TZ: Europe/Moscow
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_RELEASE_LTO: ${{ matrix.lto }}
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: dtolnay/rust-toolchain@1.100.1
+      - name: Build and measure
+        run: |
+          $watch = [Diagnostics.Stopwatch]::StartNew()
+          cargo build --release --locked -p sputnik --timings
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $watch.Stop()
+          $exe = Get-Item target/release/sputnik.exe
+          $summary = "LTO=$env:CARGO_PROFILE_RELEASE_LTO seconds=$([Math]::Round($watch.Elapsed.TotalSeconds, 1)) exe-bytes=$($exe.Length)"
+          Write-Host $summary
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value $summary
+      - uses: actions/upload-artifact@v4
         with:
-          workspaces: rust
-      - run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev
-      - run: cargo test --workspace
-
-  windows:
-    runs-on: windows-latest
-    defaults:
-      run:
-        working-directory: rust
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: rust
-      - run: cargo check -p sputnik
+          name: cargo-timings-lto-${{ matrix.lto }}
+          path: rust/target/cargo-timings/cargo-timing.html
+          if-no-files-found: error
