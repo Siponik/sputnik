@@ -88,6 +88,7 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
         u.board = lists.first().map(|l| text(&l["id"])).unwrap_or_default();
     }
     let id = u.board.clone();
+    g.set_side_list_sphere(ss(u.sph.as_ref().filter(|s| !s.is_empty()).cloned().unwrap_or_else(|| app.sphere_of(&id).unwrap_or_default())));
     g.set_side(model(side(app, &id)));
     g.set_arch_open(u.arch);
     if u.arch {

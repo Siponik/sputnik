@@ -8,6 +8,7 @@ import { SpheresPage, ArchSpheres } from "spheres.slint";
 
 component SideCol inherits Rectangle {
     property <string> q;
+    property <bool> adding;
     width: 220px;
     border-radius: 8px;
     background: G.node;
@@ -31,6 +32,34 @@ component SideCol inherits Rectangle {
             changed lf => { lff.grab(); }
             lff := Field { x: 10px; y: 10px; width: parent.width - 20px; height: 32px; font-size: 13px; placeholder: @tr("Список…"); edited(t) => { root.q = t; } }
             Text { x: parent.width - self.preferred-width - 20px; y: 10px; height: 32px; text: "CTRL ⇧ L"; font-family: G.mono; font-size: 9.5px; color: #62646E; vertical-alignment: center; }
+        }
+        Rectangle {
+            height: 44px;
+            HorizontalLayout {
+                padding-left: 10px; padding-right: 10px; padding-bottom: 10px; spacing: 8px;
+                Rectangle {
+                    border-radius: 6px; border-width: 1px; border-color: G.line-strong;
+                    background: sph-add.has-hover ? G.node-hover : transparent;
+                    Text { text: @tr("＋ Сфера"); font-size: 12.5px; color: G.ink; horizontal-alignment: center; vertical-alignment: center; }
+                    sph-add := TouchArea { clicked => { root.adding = false; S.sph-new(); } mouse-cursor: pointer; }
+                }
+                Rectangle {
+                    border-radius: 6px; border-width: 1px; border-color: G.accent-line;
+                    background: root.adding || list-add.has-hover ? G.accent-wash : transparent;
+                    Text { text: @tr("＋ Список"); font-size: 12.5px; color: G.accent; horizontal-alignment: center; vertical-alignment: center; }
+                    list-add := TouchArea { clicked => { root.adding = true; } mouse-cursor: pointer; }
+                }
+            }
+        }
+        if root.adding: Rectangle {
+            height: 42px;
+            nl := Field {
+                x: 10px; y: 0; width: parent.width - 20px; height: 32px;
+                font-size: 12.5px; placeholder: @tr("Название списка · Enter");
+                init => { self.grab(); }
+                accepted(t) => { if (t != "") { S.new-list(t, S.side-list-sphere); } root.adding = false; }
+                escape => { root.adding = false; }
+            }
         }
         ScrollView {
             vertical-stretch: 1;
@@ -78,12 +107,6 @@ component SideCol inherits Rectangle {
                         pointer-event(e) => { if (e.button == PointerEventButton.right && e.kind == PointerEventKind.down) { S.menu-ctx("list", r.id, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y); } } }
                 }
                 Rectangle { height: 6px; }
-                nl := Field {
-                    height: 30px;
-                    font-size: 12.5px;
-                    placeholder: @tr("＋ Новый список");
-                    accepted(t) => { if (t != "") { S.new-list(t); self.clear(); } }
-                }
             }
         }
         // совет енота: высота всегда одна, чтобы блок не прыгал при смене списка

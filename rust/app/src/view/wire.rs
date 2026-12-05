@@ -414,12 +414,15 @@ pub fn wire(w: &AppWindow) {
             app.add_task(&l, &title, x["due"].as_str(), patch, if col.is_empty() { None } else { Some(&col) }, "");
         }
     }));
-    g.on_new_list(|t| act(|app, u| {
-        let tpl = if u.board.is_empty() { "work".to_string() } else { text(&app.ll(&u.board)["template"]) };
+    g.on_new_list(|t, sphere| act(|app, u| {
+        let title = t.trim();
+        if title.is_empty() { return; }
+        let sphere = str_(&sphere);
+        let tpl = if u.board.is_empty() || app.sphere_of(&u.board).unwrap_or_default() != sphere { "work".to_string() } else { text(&app.ll(&u.board)["template"]) };
         let tpl = if tpl.is_empty() { "work".into() } else { tpl };
-        app.create_list(&t, &tpl, None, None, Some(Box::new(|app: &mut App, id: String| {
+        app.create_list(title, &tpl, if sphere.is_empty() { None } else { Some(sphere) }, None, Some(Box::new(|app: &mut App, id: String| {
             app.say(t!("Список создан"));
-            ui_now(|u| u.board = id);
+            ui_now(|u| { u.board = id; u.sph = None; u.arch = false; });
         })));
     }));
     g.on_rename_list(|id, t| act(|app, _| {
@@ -467,6 +470,8 @@ pub fn wire(w: &AppWindow) {
         app.say(t!("Сфера сохранена"));
     }));
     g.on_sph_new(|| act(|app, u| {
+        u.tab = 2;
+        u.arch = false;
         let n0 = app.spheres().len();
         app.save_sphere(None, json!({"name": "Новая сфера", "color": sputnik_core::spheres::PICKER[n0 % 7]}));
         let id = app.spheres().iter().filter(|x| x["name"] == "Новая сфера").filter_map(|x| x["id"].as_str().map(String::from)).max();
