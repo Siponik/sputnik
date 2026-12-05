@@ -8,7 +8,6 @@ import { SpheresPage, ArchSpheres } from "spheres.slint";
 
 component SideCol inherits Rectangle {
     property <string> q;
-    property <bool> adding;
     width: 220px;
     border-radius: 8px;
     background: G.node;
@@ -20,7 +19,11 @@ component SideCol inherits Rectangle {
             height: 30px;
             HorizontalLayout {
                 padding-left: 12px; padding-right: 5px; spacing: 6px;
-                Text { text: @tr("СФЕРЫ"); font-family: G.mono; font-size: 10.5px; font-weight: 500; letter-spacing: 1.5px; color: G.ink; vertical-alignment: center; }
+                Text {
+                    text: @tr("СФЕРЫ"); font-family: G.mono; font-size: 10.5px; font-weight: 500;
+                    letter-spacing: 1.5px; color: overview.has-hover ? G.accent : G.ink; vertical-alignment: center;
+                    overview := TouchArea { clicked => { S.sph-show(""); } mouse-cursor: pointer; }
+                }
                 Rectangle { }
                 Text { text: S.side-spheres; font-family: G.mono; font-size: 10.5px; color: #8A8C96; vertical-alignment: center; }
                 IconBtn {
@@ -52,8 +55,8 @@ component SideCol inherits Rectangle {
                                         mouse-cursor: pointer;
                                         clicked => {
                                             create-menu.close();
-                                            root.adding = i == 1;
                                             if (i == 0) { S.sph-show(""); }
+                                            else { S.list-create-open(S.side-list-sphere); }
                                         }
                                     }
                                 }
@@ -71,23 +74,13 @@ component SideCol inherits Rectangle {
             lff := Field { x: 10px; y: 10px; width: parent.width - 20px; height: 32px; font-size: 13px; placeholder: @tr("Список…"); edited(t) => { root.q = t; } }
             Text { x: parent.width - self.preferred-width - 20px; y: 10px; height: 32px; text: "CTRL ⇧ L"; font-family: G.mono; font-size: 9.5px; color: #62646E; vertical-alignment: center; }
         }
-        if root.adding: Rectangle {
-            height: 42px;
-            nl := Field {
-                x: 10px; y: 0; width: parent.width - 20px; height: 32px;
-                font-size: 12.5px; placeholder: @tr("Название списка · Enter");
-                init => { self.grab(); }
-                accepted(t) => { if (t != "") { S.new-list(t, S.side-list-sphere); } root.adding = false; }
-                escape => { root.adding = false; }
-            }
-        }
         ScrollView {
             vertical-stretch: 1;
             VerticalLayout {
                 padding-left: 8px;
                 padding-right: 8px;
                 for r in S.side: Rectangle {
-                    visible: root.q == "" || r.header || r.name.to-lowercase() == root.q.to-lowercase();
+                    visible: root.q == "" || r.header || r.name.to-lowercase().starts-with(root.q.to-lowercase());
                     height: !self.visible ? 0 : r.header ? 26px : 30px;
                     border-radius: 6px;
                     background: r.active && !S.sph-open && !S.arch-open ? G.accent-wash : (sa.has-hover && !r.header ? G.node-hover : transparent);

@@ -431,9 +431,12 @@ impl Shared {
         Ok(())
     }
 
-    pub fn create_list(&mut self, cal: &str, title: &str) -> R<Value> {
+    pub fn create_list(&mut self, cal: &str, title: &str, settings: &Value) -> R<Value> {
         let key = core::new_key("l", &mut rnd);
-        let r = self.write(cal, core::make(&key, &json!({"title": title, "created": now_ms()}), None))?;
+        let mut fields = core::shared_of(settings, "list");
+        fields.insert("title".into(), json!(title));
+        fields.insert("created".into(), json!(now_ms()));
+        let r = self.write(cal, core::make(&key, &Value::Object(fields), None))?;
         Ok(core::list_view(&r, &json!(cal)))
     }
 
@@ -664,20 +667,24 @@ impl App {
     pub fn shared_create_list(&mut self, cal: &str, title: &str, template: String, sphere: Option<String>, view: Option<String>,
         then: Option<Box<dyn FnOnce(&mut App, String) + Send>>) {
         let (c, ti) = (cal.to_string(), title.to_string());
+        let mut settings = json!({"template": template, "sphere": sphere});
+        // Пользовательские шаблоны не синхронизируются между аккаунтами.
+        // Копируем их поля в сам общий список.
+        if !sputnik_core::templates::is_builtin(&settings["template"]) {
+            let template = sputnik_core::templates::template_of(&settings["template"], &self.layer);
+            extend(settings.as_object_mut().unwrap(), o(&sputnik_core::templates::own_patch(&template)));
+        }
+        if let Some(view) = view {
+            settings["view"] = json!(view);
+        }
         self.shared_job(Box::new(move |sh| {
-            let r = sh.create_list(&c, &ti).map_err(|e| e.to_string());
+            let r = sh.create_list(&c, &ti, &settings).map_err(|e| e.to_string());
             Box::new(move |app: &mut App| match r {
                 Ok(l) => {
                     let id = text(&l["id"]);
                     app.lists.push(l);
-                    let mut p = json!({"template": template});
-                    if let Some(sp) = sphere {
-                        p["sphere"] = json!(sp);
-                    }
-                    if let Some(v) = view {
-                        p["view"] = json!(v);
-                    }
-                    app.touch("lists", &id, p);
+                    super::lay::touch(&mut app.layer, "lists", &id, &settings, now_ms());
+                    app.save_layer();
                     if let Some(f) = then {
                         f(app, id);
                     }
@@ -724,7 +731,7 @@ impl App {
                 let cal = sh.create_sphere(&name, &color, &icon)?;
                 let mut touches = vec![];
                 for (old, title, ll, ts) in plan {
-                    let nl = sh.create_list(&cal, &title)?;
+                    let nl = sh.create_list(&cal, &title, &Value::Null)?;
                     let nid = text(&nl["id"]);
                     let mut lp = ll.clone();
                     lp.insert("sphere".into(), json!(core::sphere_id(&cal)));

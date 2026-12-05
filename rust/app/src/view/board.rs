@@ -53,25 +53,20 @@ fn t_(v: &Value) -> bool {
 }
 
 pub fn side(app: &App, cur: &str) -> Vec<SideRow> {
-    let lists = app.board_lists();
-    let ch = sputnik_core::spheres::list_choices(&lists, &app.layer);
+    let mut groups = app.spheres();
+    let lists: Vec<_> = app.browsable_lists().map(|list| (list, app.list_sphere(list).unwrap_or_default())).collect();
+    if lists.iter().any(|(_, sphere)| sphere.is_empty()) {
+        let name = if groups.is_empty() { "" } else { t!("Без сферы") };
+        groups.push(json!({"id": "", "name": name}));
+    }
     let mut out = vec![];
-    let mut groups: Vec<Value> = a(&ch["groups"]).to_vec();
-    // Включая пустые личные и общие сферы: новую сферу должно быть видно сразу.
-    for sp in app.spheres() {
-        if groups.iter().any(|g| g["id"] == sp["id"]) { continue; }
-        groups.push(json!({"id": sp["id"], "name": sp["name"], "color": sputnik_core::spheres::sphere_color(&sp)}));
-    }
-    if groups.is_empty() {
-        groups.push(json!({"id": "", "name": "", "color": ""}));
-    }
     for gr in groups {
         let gid = text(&gr["id"]);
-        let ls: Vec<&Value> = lists.iter().filter(|l| app.sphere_of(s(&l["id"])).unwrap_or_default() == gid).collect();
         if !s(&gr["name"]).is_empty() {
-            out.push(SideRow { id: ss(gid.clone()), name: ss(text(&gr["name"])), count: 0, header: true, hue: color(s(&gr["color"])), active: false, view: ss("") });
+            out.push(SideRow { id: ss(gid.clone()), name: ss(text(&gr["name"])), count: 0, header: true,
+                hue: color(&sputnik_core::spheres::sphere_color(&gr)), active: false, view: ss("") });
         }
-        for l in ls {
+        for (l, _) in lists.iter().filter(|(_, group)| group == &gid) {
             let id = s(&l["id"]);
             let open = app.tasks_of(id).iter().filter(|t| App::top(t) && !App::is_done(t)).count();
             out.push(SideRow { id: ss(id), name: ss(text(&l["title"])), count: open as i32, header: false, hue: list_hue(app, id), active: id == cur, view: ss(view_of(app, id)) });
@@ -81,12 +76,12 @@ pub fn side(app: &App, cur: &str) -> Vec<SideRow> {
 }
 
 pub fn render(app: &App, u: &mut Ui, g: &S) {
-    let lists = app.board_lists();
+    let lists: Vec<_> = app.browsable_lists().collect();
     if u.board.is_empty() || !lists.iter().any(|l| l["id"] == u.board.as_str()) {
         u.board = lists.first().map(|l| text(&l["id"])).unwrap_or_default();
     }
     let id = u.board.clone();
-    g.set_side_list_sphere(ss(u.sph.as_ref().filter(|s| !s.is_empty()).cloned().unwrap_or_else(|| app.sphere_of(&id).unwrap_or_default())));
+    g.set_side_list_sphere(ss(u.sph.clone().unwrap_or_else(|| app.sphere_of(&id).unwrap_or_default())));
     g.set_side(model(side(app, &id)));
     g.set_arch_open(u.arch);
     if u.arch {

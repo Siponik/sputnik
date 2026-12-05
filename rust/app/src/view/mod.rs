@@ -127,8 +127,7 @@ pub struct Ui {
     /// «Сегодня» при многих задачах (п.39): раскрыты «Ещё N задач» и «Сделано».
     pub today_more: bool,
     pub today_done: bool,
-    /// Открыть в правке сферы поле нового списка.
-    pub sph_add: bool,
+    pub list_create_sphere: Option<String>,
     pub pipe_gallery: bool,
     pub pipe_stage: i32,
     pub arch_q: String,
@@ -303,6 +302,7 @@ fn render(app: &App) {
         habitedit::render(app, &mut u, &g);
         datetime::render(app, &u, &g);
         listset::render(app, &u, &g);
+        spheres::render_list_create(app, &u, &g);
         tpl::render(app, &u, &g);
         menu::render(app, &u, &g);
         g.set_ed_cmd(ss(u.ed_cmd.0.clone()));

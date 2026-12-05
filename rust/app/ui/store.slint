@@ -29,12 +29,11 @@ export struct WkBg { y: float, h: float, text: string, top: bool, bot: bool }
 export struct Label { text: string, y: float, small: bool }
 export struct Day { ymd: string, label: string, num: string, today: bool, sel: bool, all: [Chip], blocks: [Block], habits: string, load: float, more: int, in-month: bool, hdots: [int], all-tips: [CalTip], bg: [WkBg], up: string, down: string, up-h: int, down-h: int }
 export struct SphList { id: string, name: string, letter: string, count: int }
-export struct SphCard { id: string, name: string, head: color, aside: string, sel: bool, lists: [SphList] }
+export struct SphCard { id: string, name: string, head: color, aside: string }
 export struct ArchSph { kind: string, id: string, name: string, meta: string, date: string, head: color, letter: string, group: string, first: bool }
 export struct MItem { id: string, label: string, icon: string, key: string, red: bool, sep: bool, sub: bool, off: bool, on: bool, hue: color }
 export struct EdOut { text: string, a: int, b: int }
 export struct Opt { id: string, label: string, hint: string, hue: color, on: bool }
-export struct SphRow { items: [Opt], last: bool }
 export struct Sub { id: string, title: string, done: bool }
 // блок подзадач этапа в раскрытой строке конвейера (п.32): state 0 пройден, 1 сейчас, 2 следующий
 export struct PipeBlock { stage-id: string, name: string, state: int, info: string, done-n: int, total: int, subs: [Sub] }
@@ -223,7 +222,13 @@ export global S {
     callback card-select(string, string);      // список, задача — выбрать карточку
     callback card-key(string);                 // left | right | up | down | open | esc
     callback add-card(string, string, string); // список, колонка, текст
-    callback new-list(string, string); // название, сфера (пусто — без сферы)
+    in property <bool> list-create-visible;
+    in property <string> list-create-sphere;
+    in property <[Opt]> list-create-spheres;
+    in property <[Opt]> list-create-templates;
+    callback list-create-open(string);
+    callback list-create-close();
+    callback new-list(string, string, string); // название, сфера, шаблон
     callback rename-list(string, string);
     callback delete-list(string);
     callback pin-card(string, string);
@@ -507,6 +512,7 @@ export global S {
     in property <bool> ls-open;
     in property <string> ls-name;
     in property <[Opt]> ls-spheres;
+    in property <bool> ls-sphere-fixed;
     in property <string> ls-sort;
     in property <bool> ls-today;
     in property <bool> ls-quiet;
@@ -548,11 +554,10 @@ export global S {
     in property <string> sph-info;
     in property <[SphCard]> sph-cards-l;
     in property <[SphCard]> sph-cards-r;
-    in property <[SphCard]> sph-cards-all;
+    in property <[SphList]> sph-lists;
     in property <[Opt]> sph-invites;
     in property <int> sph-invite-count;
     in property <[ArchSph]> sph-arch3;
-    in property <[SphRow]> sph-erows;
     in property <string> sph-edit;
     in property <string> sph-ename;
     in property <int> sph-ecolor;
@@ -561,7 +566,6 @@ export global S {
     in property <bool> sph-shared;
     in property <bool> sph-owner;
     in property <string> sph-people;
-    in property <bool> sph-add;
     in property <[ArchSph]> sph-arch;
     in property <int> arch-tab;
     in property <int> arch-n;
@@ -575,7 +579,6 @@ export global S {
     callback sph-join(string);           // код календаря
     callback sph-accept(string);         // календарь приглашения
     callback sph-decline(string);
-    callback sph-add-list(string, string);  // сфера, название
     callback sph-archive(string, string, bool); // sphere | list, id, в архив / вернуть
     callback sph-delete(string, string);    // sphere | list, id — «удалить навсегда»
     callback arch-tab-set(int);

@@ -228,7 +228,7 @@ pub fn wire(w: &AppWindow) {
     // ---------- Доска ----------
     g.on_pick_list(|id| act(|app, u| {
         u.arch = false; u.sph = None;
-        let ls = app.board_lists();
+        let ls: Vec<_> = app.browsable_lists().collect();
         let id = str_(&id);
         let i = ls.iter().position(|l| l["id"] == u.board.as_str()).unwrap_or(0);
         let next = match id.as_str() {
@@ -414,13 +414,21 @@ pub fn wire(w: &AppWindow) {
             app.add_task(&l, &title, x["due"].as_str(), patch, if col.is_empty() { None } else { Some(&col) }, "");
         }
     }));
-    g.on_new_list(|t, sphere| act(|app, u| {
-        let title = t.trim();
+    g.on_list_create_open(|sphere| act(|_, u| { u.list_create_sphere = Some(str_(&sphere)); }));
+    g.on_list_create_close(|| act(|_, u| { u.list_create_sphere = None; }));
+    g.on_new_list(|title, sphere, template| act(|app, u| {
+        if u.list_create_sphere.is_none() { return; }
+        let title = title.trim();
         if title.is_empty() { return; }
         let sphere = str_(&sphere);
-        let tpl = if u.board.is_empty() || app.sphere_of(&u.board).unwrap_or_default() != sphere { "work".to_string() } else { text(&app.ll(&u.board)["template"]) };
-        let tpl = if tpl.is_empty() { "work".into() } else { tpl };
-        app.create_list(title, &tpl, if sphere.is_empty() { None } else { Some(sphere) }, None, Some(Box::new(|app: &mut App, id: String| {
+        if !sphere.is_empty() && !app.spheres().iter().any(|item| item["id"] == sphere.as_str() && item["lost"] != true) {
+            app.say(t!("Выбранная сфера недоступна"));
+            return;
+        }
+        if !sputnik_core::templates::templates_from(&app.layer).iter().any(|item| item["id"] == template.as_str()) { return; }
+        let sphere = (!sphere.is_empty()).then_some(sphere);
+        u.list_create_sphere = None;
+        app.create_list(title, &template, sphere, None, Some(Box::new(|app: &mut App, id: String| {
             app.say(t!("Список создан"));
             ui_now(|u| { u.board = id; u.sph = None; u.arch = false; });
         })));
@@ -458,8 +466,8 @@ pub fn wire(w: &AppWindow) {
     g.on_today_fold(|i| act(|_, u| if i == 0 { u.today_more = !u.today_more } else { u.today_done = !u.today_done }));
     g.on_arch_tab_set(|i| act(|_, u| u.arch_tab = i));
     // ---------- Сферы (п.40) и архив сфер и списков (п.41) ----------
-    g.on_sph_show(|id| act(|_, u| { u.tab = 2; u.arch = false; u.sph_add = false; u.sph = Some(str_(&id)); }));
-    g.on_sph_close(|| act(|_, u| { u.sph = None; u.sph_add = false; }));
+    g.on_sph_show(|id| act(|_, u| { u.tab = 2; u.arch = false; u.sph = Some(str_(&id)); }));
+    g.on_sph_close(|| act(|_, u| { u.sph = None; }));
     g.on_sph_save(|name, ci| act(|app, u| {
         let Some(id) = u.sph.clone().filter(|x| !x.is_empty()) else { return };
         let name = name.trim().to_string();
@@ -504,12 +512,6 @@ pub fn wire(w: &AppWindow) {
     }));
     g.on_sph_accept(|cal| act(|app, _| app.accept_invite(&cal)));
     g.on_sph_decline(|cal| act(|app, _| app.decline_invite(&cal)));
-    g.on_sph_add_list(|sp, t| act(|app, u| {
-        u.sph_add = false;
-        let t = t.trim().to_string();
-        if t.is_empty() { return; }
-        app.create_list(&t, "work", Some(str_(&sp)), None, Some(Box::new(|app: &mut App, _id: String| { app.say(t!("Список создан")); })));
-    }));
     g.on_sph_archive(|k, id, on| act(|app, u| super::spheres::archive(app, u, &k, &id, on)));
     g.on_sph_delete(|k, id| act(|app, u| {
         let id = str_(&id);

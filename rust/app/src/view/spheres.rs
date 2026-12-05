@@ -1,6 +1,6 @@
 //! Сферы (G_Spheres, п.40): обзор сфер, правка выбранной, меню сферы; архив сфер и списков (G_Archive, п.41).
 use super::*;
-use crate::{ArchSph, MItem, SphCard, SphList, SphRow};
+use crate::{ArchSph, MItem, SphCard, SphList};
 use sputnik_core::{spheres as sph, t};
 
 /// Тёмная шапка ноды по цвету сферы (FILL макетов).
@@ -32,8 +32,8 @@ fn letter(view: &str) -> &'static str {
 }
 
 /// Списки сферы (без архивных), что видны на доске.
-fn lists_of(app: &App, id: &str) -> Vec<Value> {
-    app.board_lists().into_iter().filter(|l| app.sphere_of(s(&l["id"])).as_deref() == Some(id)).collect()
+fn lists_of<'a>(app: &'a App, id: &str) -> Vec<&'a Value> {
+    app.browsable_lists().filter(|list| app.list_sphere(list).as_deref() == Some(id)).collect()
 }
 
 fn open_n(app: &App, l: &str) -> usize {
@@ -85,7 +85,6 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     }).collect()));
     let arch = arch_rows(app, &u.arch_q);
     g.set_arch_tab(u.arch_tab);
-    g.set_sph_add(u.sph_add);
     g.set_sph_arch3(model(arch.iter().take(3).cloned().collect()));
     g.set_arch_n(arch.len() as i32);
     g.set_sph_arch(model(arch));
@@ -93,47 +92,39 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     g.set_sph_open(open);
     if !open { return }
     let sps = app.spheres();
-    let mut cards = vec![];
-    let mut nl = 0;
-    for x in &sps {
-        let id = text(&x["id"]);
-        let ls = lists_of(app, &id);
-        nl += ls.len();
-        let cal = sputnik_core::sharedcore::cal_of_sphere(&id).map(String::from);
-        let aside = match &cal { Some(c) => t!("ВМЕСТЕ · {}", app.shared.people(c).len().max(1)), None => t!("{} СП.", ls.len()) };
-        cards.push(SphCard { id: ss(id.clone()), name: ss(text(&x["name"]).to_uppercase()), head: head(&sph::sphere_color(x)), aside: ss(aside),
-            sel: u.sph.as_deref() == Some(id.as_str()),
-            lists: model(ls.iter().map(|l| { let lid = text(&l["id"]); SphList { name: ss(text(&l["title"])), letter: ss(letter(&super::board::view_of(app, &lid))), count: open_n(app, &lid) as i32, id: ss(lid) } }).collect()) });
+    let eid = u.sph.as_deref().unwrap_or_default();
+    let rec = sps.iter().find(|x| x["id"] == eid).cloned().unwrap_or(Value::Null);
+    if rec.is_null() {
+        let mut cards = vec![];
+        let mut nl = 0;
+        for sphere in &sps {
+            let id = s(&sphere["id"]);
+            let count = lists_of(app, id).len();
+            nl += count;
+            let lists = plural(count, t!("список"), t!("списка"), t!("списков"));
+            let aside = match sputnik_core::sharedcore::cal_of_sphere(id) {
+                Some(cal) => format!("{lists} · {}", t!("ВМЕСТЕ · {}", app.shared.people(cal).len().max(1))),
+                None => lists,
+            };
+            cards.push(SphCard { id: ss(id), name: ss(text(&sphere["name"])), head: head(&sph::sphere_color(sphere)), aside: ss(aside) });
+        }
+        let na = sph::archived_spheres(&app.layer).len();
+        g.set_sph_info(ss(format!("{} · {}{}", plural(sps.len(), "СФЕРА", "СФЕРЫ", "СФЕР"), plural(nl, "СПИСОК", "СПИСКА", "СПИСКОВ"), if na > 0 { t!(" · {} В АРХИВЕ", na) } else { String::new() })));
+        let (left, right): (Vec<_>, Vec<_>) = cards.into_iter().enumerate().partition(|(index, _)| index % 2 == 0);
+        g.set_sph_cards_l(model(left.into_iter().map(|(_, card)| card).collect()));
+        g.set_sph_cards_r(model(right.into_iter().map(|(_, card)| card).collect()));
+    } else {
+        g.set_sph_lists(model(lists_of(app, eid).iter().map(|list| {
+            let id = s(&list["id"]);
+            SphList { id: ss(id), name: ss(text(&list["title"])), letter: ss(letter(&super::board::view_of(app, id))), count: open_n(app, id) as i32 }
+        }).collect()));
     }
-    let na = sph::archived_spheres(&app.layer).len();
-    g.set_sph_info(ss(format!("{} · {}{}", plural(sps.len(), "СФЕРА", "СФЕРЫ", "СФЕР"), plural(nl, "СПИСОК", "СПИСКА", "СПИСКОВ"), if na > 0 { t!(" · {} В АРХИВЕ", na) } else { String::new() })));
-    g.set_sph_cards_all(model(cards.clone()));
-    let (l, r): (Vec<_>, Vec<_>) = cards.into_iter().enumerate().partition(|(i, _)| i % 2 == 0);
-    g.set_sph_cards_l(model(l.into_iter().map(|x| x.1).collect()));
-    g.set_sph_cards_r(model(r.into_iter().map(|x| x.1).collect()));
-    // правка
-    let eid = u.sph.clone().unwrap_or_default();
-    let rec = sps.iter().find(|x| x["id"] == eid.as_str()).cloned().unwrap_or(Value::Null);
-    g.set_sph_edit(ss(if rec.is_null() { String::new() } else { eid.clone() }));
     g.set_sph_ename(ss(text(&rec["name"])));
     let c = s(&rec["color"]);
     g.set_sph_ecolor(sph::PICKER.iter().position(|x| *x == c).map(|i| i as i32).unwrap_or(if c == "done" { -1 } else { 0 }));
     g.set_sph_colors(model(sph::PICKER.iter().map(|x| color(x)).collect()));
     g.set_sph_ehead(head(&sph::sphere_color(&rec)));
-    // фишки списков по строкам: ширину прикидываем по числу букв (13px Onest ≈ 7.3px на букву)
-    let mut rows: Vec<Vec<Opt>> = vec![vec![]];
-    let mut w = 0.0;
-    for l in lists_of(app, &eid) {
-        let name = text(&l["title"]);
-        let cw = 24.0 + 7.3 * name.chars().count() as f32;
-        if w > 0.0 && w + cw > 284.0 { rows.push(vec![]); w = 0.0; }
-        w += cw + 6.0;
-        rows.last_mut().unwrap().push(Opt { id: ss(text(&l["id"])), label: ss(name), hint: ss(""), hue: color(""), on: true });
-    }
-    if w > 0.0 && w + 100.0 > 284.0 { rows.push(vec![]); }
-    let k = rows.len();
-    g.set_sph_erows(model(rows.into_iter().enumerate().map(|(i, v)| SphRow { items: model(v), last: i + 1 == k }).collect()));
-    let cal = sputnik_core::sharedcore::cal_of_sphere(&eid).map(String::from);
+    let cal = sputnik_core::sharedcore::cal_of_sphere(eid).map(String::from);
     g.set_sph_shared(cal.is_some());
     g.set_sph_owner(cal.as_deref().is_some_and(|c| app.shared.is_owner(c)));
     g.set_sph_people(ss(match &cal {
@@ -143,6 +134,21 @@ pub fn render(app: &App, u: &Ui, g: &S) {
         }
         None => t!("Пока только ты.").into(),
     }));
+    g.set_sph_edit(ss(if rec.is_null() { "" } else { eid }));
+}
+
+pub fn render_list_create(app: &App, u: &Ui, g: &S) {
+    g.set_list_create_visible(u.list_create_sphere.is_some());
+    let Some(sphere) = &u.list_create_sphere else { return };
+    g.set_list_create_sphere(ss(sphere));
+    let mut options = vec![Opt { label: ss(t!("Без сферы")), ..Default::default() }];
+    options.extend(app.spheres().into_iter().filter(|item| item["lost"] != true).map(|item| Opt {
+        id: ss(text(&item["id"])), label: ss(text(&item["name"])), ..Default::default()
+    }));
+    g.set_list_create_spheres(model(options));
+    g.set_list_create_templates(model(sputnik_core::templates::templates_from(&app.layer).iter().map(|item| Opt {
+        id: ss(text(&item["id"])), label: ss(text(&item["name"]).max(text(&item["title"]))), ..Default::default()
+    }).collect()));
 }
 
 /// Пункты меню сферы (тот же вид, что меню списка).

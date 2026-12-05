@@ -273,16 +273,17 @@ impl App {
         t["parent"].is_null() && !s(&t["title"]).trim().is_empty() && t["deleted"] != true
     }
 
-    /// Списки для доски и «Сегодня»: не скрытые, не удалённые, не «Привычки».
+    /// Списки, которые можно открыть на доске и в сфере.
+    pub fn browsable_lists(&self) -> impl Iterator<Item = &Value> {
+        self.lists.iter().filter(|list| {
+            let id = s(&list["id"]);
+            self.ll(id)["gone"] != true && !tpl::is_habit_list(list, &self.layer) && !sph::list_archived(id, &self.layer)
+        })
+    }
+
+    /// Списки для рабочих подборок, в которых учитывается настройка «Сегодня».
     pub fn board_lists(&self) -> Vec<Value> {
-        self.lists
-            .iter()
-            .filter(|l| {
-                let ll = self.ll(s(&l["id"]));
-                ll["hidden"] != true && ll["gone"] != true && !tpl::is_habit_list(l, &self.layer) && !sph::list_archived(s(&l["id"]), &self.layer)
-            })
-            .cloned()
-            .collect()
+        self.browsable_lists().filter(|list| self.ll(s(&list["id"]))["hidden"] != true).cloned().collect()
     }
 
     pub fn board(&self, list: &str) -> Value {
@@ -855,7 +856,19 @@ impl App {
     }
 
     pub fn sphere_of(&self, list: &str) -> Option<String> {
-        sph::sphere_of(list, &self.layer)
+        self.list(list).and_then(|row| self.list_sphere(row))
+    }
+
+    pub fn list_sphere(&self, list: &Value) -> Option<String> {
+        if let Some(cal) = list["shared"].as_str() {
+            return Some(sputnik_core::sharedcore::sphere_id(cal));
+        }
+        let list = s(&list["id"]);
+        sph::sphere_of(list, &self.layer).or_else(|| {
+            let id = s(&self.ll(list)["sphere"]);
+            sputnik_core::sharedcore::cal_of_sphere(id)?;
+            self.shared.sphere_items().iter().any(|sphere| sphere["id"] == id).then(|| id.to_string())
+        })
     }
 
     pub fn create_list(&mut self, title: &str, template: &str, sphere: Option<String>, view: Option<String>, then: Option<Box<dyn FnOnce(&mut App, String) + Send>>) {

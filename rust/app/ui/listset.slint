@@ -178,8 +178,9 @@ export component ListSettings inherits Overlay {
                         if o.id != "": Rectangle { x: 10px; y: 12px; width: 7px; height: 7px; border-radius: 4px; background: o.hue; }
                         Text { x: o.id == "" ? 10px : 24px; width: parent.width - self.x - 28px; text: o.label; color: G.ink; font-size: 13px; vertical-alignment: center; height: parent.height; overflow: elide; }
                     }
-                    Chev { x: parent.width - 20px; y: 11px; up: root.sph-open; }
+                    Chev { x: parent.width - 20px; y: 11px; up: root.sph-open; visible: !S.ls-sphere-fixed; }
                     sba := TouchArea {
+                        enabled: !S.ls-sphere-fixed;
                         clicked => {
                             root.sph-x = sb.absolute-position.x - dlg.absolute-position.x;
                             root.sph-y = sb.absolute-position.y - dlg.absolute-position.y + sb.height + 4px;

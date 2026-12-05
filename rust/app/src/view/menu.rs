@@ -163,8 +163,8 @@ pub fn pick(app: &mut App, u: &mut Ui, id: &str) {
     if m.kind == "sphere" {
         let sid = m.id.clone();
         match id {
-            "sph-edit" => { u.tab = 2; u.arch = false; u.sph = Some(sid); }
-            "sph-list" => { u.tab = 2; u.arch = false; u.sph = Some(sid); u.sph_add = true; }
+            "sph-edit" | "sph-share" => { u.tab = 2; u.arch = false; u.sph = Some(sid); }
+            "sph-list" => { u.tab = 2; u.arch = false; u.sph = Some(sid.clone()); u.list_create_sphere = Some(sid); }
             "sph-arch" => super::spheres::archive(app, u, "sphere", &sid, true),
             "sph-del" => super::spheres::ask_delete(app, u, sid),
             _ => {}

@@ -1048,3 +1048,76 @@ export component Confirm inherits Overlay {
     }
     init => { if (S.confirm-field) { f.grab(); } }
 }
+
+component ListCreateChoice inherits Rectangle {
+    in property <[Opt]> options;
+    in-out property <string> value;
+    height: 36px;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: trigger.has-hover ? G.accent-line : G.line;
+    background: G.bg;
+    for option in root.options: Text {
+        visible: option.id == root.value;
+        x: 10px; width: parent.width - 36px; height: parent.height;
+        text: option.label; color: G.ink; font-size: 13px;
+        vertical-alignment: center; overflow: elide;
+    }
+    Chev { x: parent.width - 22px; y: 13px; }
+    trigger := TouchArea { clicked => { choices.show(); } mouse-cursor: pointer; }
+    choices := PopupWindow {
+        x: 0; y: root.height + 4px; width: root.width;
+        height: min(210px, root.options.length * 31px + 10px);
+        close-policy: close-on-click-outside;
+        Rectangle {
+            background: G.node; border-radius: 6px; border-width: 1px; border-color: G.line-strong;
+            ScrollView {
+                x: 5px; y: 5px; width: parent.width - 10px; height: parent.height - 10px;
+                VerticalLayout {
+                    alignment: start;
+                    for option in root.options: Rectangle {
+                        height: 31px; border-radius: 4px;
+                        background: option.id == root.value ? G.accent-wash : (row.has-hover ? G.node-hover : transparent);
+                        Text { x: 6px; width: parent.width - 12px; height: parent.height;
+                            text: option.label; color: G.ink; font-size: 13px; vertical-alignment: center; overflow: elide; }
+                        row := TouchArea { clicked => { root.value = option.id; choices.close(); } mouse-cursor: pointer; }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component ListCreateDialog inherits Overlay {
+    close => { S.list-create-close(); }
+    function submit(title: string) {
+        if (title != "") { S.new-list(title, sphere.value, template.value); }
+    }
+    TouchArea { x: form.x; y: form.y; width: form.width; height: form.height; }
+    form := Rectangle {
+        width: min(420px, parent.width - 24px);
+        height: body.preferred-height;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: 10px; background: G.node; border-width: 1px; border-color: G.line-strong;
+        body := VerticalLayout {
+            padding: 18px; spacing: 8px;
+            Text { text: @tr("Новый список"); color: G.ink; font-size: 17px; font-weight: 600; }
+            Text { text: @tr("Название"); color: G.muted; font-size: 13px; }
+            name := Field { height: 36px; placeholder: @tr("Название списка");
+                init => { self.grab(); }
+                accepted(t) => { root.submit(t); }
+                escape => { root.close(); }
+            }
+            Text { text: @tr("Сфера"); color: G.muted; font-size: 13px; }
+            sphere := ListCreateChoice { options: S.list-create-spheres; value: S.list-create-sphere; }
+            Text { text: @tr("Шаблон"); color: G.muted; font-size: 13px; }
+            template := ListCreateChoice { options: S.list-create-templates; value: "work"; }
+            HorizontalLayout {
+                alignment: end; spacing: 8px;
+                Button { text: @tr("Отмена"); clicked => { root.close(); } }
+                Button { text: @tr("Создать"); primary: true; clicked => { root.submit(name.text); } }
+            }
+        }
+    }
+}

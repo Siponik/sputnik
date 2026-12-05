@@ -4369,3 +4369,18 @@ msgstr "Only the sphere owner can invite members"
 
 msgid "＋ Общая"
 msgstr "＋ Shared"
+
+msgid "Все сферы"
+msgstr "All spheres"
+
+msgid "В этой сфере пока нет списков"
+msgstr "This sphere has no lists yet"
+
+msgid "Выбранная сфера недоступна"
+msgstr "The selected sphere is unavailable"
+
+msgid "Название списка"
+msgstr "List name"
+
+msgid "Шаблон"
+msgstr "Template"

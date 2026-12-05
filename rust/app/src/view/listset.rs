@@ -11,10 +11,14 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     let ll = app.ll(id);
     let title = app.lists.iter().find(|x| x["id"] == id).map(|x| text(&x["title"])).unwrap_or_default();
     g.set_ls_name(ss(&title));
-    let cur = s(&ll["sphere"]);
+    let current = app.sphere_of(id).unwrap_or_default();
+    let cur = current.as_str();
+    let fixed = id.starts_with("sh:");
+    g.set_ls_sphere_fixed(fixed);
     let mut sp = vec![Opt { id: ss(""), label: ss(t!("Без сферы")), hint: ss(""), hue: color(""), on: cur.is_empty() }];
     sp.extend(app.spheres().iter().map(|x| Opt { id: ss(text(&x["id"])), label: ss(text(&x["name"])), hint: ss(""),
         hue: color(&sputnik_core::spheres::sphere_color(x)), on: cur == s(&x["id"]) }));
+    if fixed { sp.retain(|option| option.on); }
     g.set_ls_spheres(model(sp));
     g.set_ls_sort(ss(match s(&ll["sort"]) { "due" => "due", "prio" => "prio", _ => "own" }));
     g.set_ls_today(ll["hidden"] != true);
@@ -42,7 +46,7 @@ pub fn set(app: &mut App, u: &mut Ui, key: &str, v: &str) {
     if id.is_empty() { return; }
     match key {
         "name" => { if !v.trim().is_empty() { app.rename_list(&id, v.trim()); } }
-        "sphere" => app.set_list_field(&id, json!({"sphere": if v.is_empty() { Value::Null } else { json!(v) }})),
+        "sphere" if !id.starts_with("sh:") => app.set_list_field(&id, json!({"sphere": if v.is_empty() { Value::Null } else { json!(v) }})),
         "sort" => app.set_list_field(&id, json!({"sort": v})),
         "today" => { let h = app.ll(&id)["hidden"] == true; app.set_list_field(&id, json!({"hidden": !h})); }
         "quiet" => { let q = app.ll(&id)["quiet"] == true; app.set_list_field(&id, json!({"quiet": !q})); }
