@@ -188,7 +188,6 @@ component Kanban inherits Rectangle {
     property <length> gy;
     property <int> drop-col;      // колонка под курсором
     property <int> drop-i;        // место в ней (0 — перед первой)
-    property <string> adding: "";
     fl := Flickable {
         // тащить мышью можно только карточки; доска листается колесом
         interactive: false;
@@ -358,22 +357,17 @@ component Kanban inherits Rectangle {
                                 Sat { x: (parent.width - 40px) / 2; y: 16px; width: 40px; height: 40px; c: G.grey; opacity: 0.8; }
                                 Text { y: 68px; width: parent.width; text: @tr("ТУТ ПОКА ПУСТОВАТО"); font-family: G.mono; font-size: 9.5px; letter-spacing: 1.2px; color: #8A8C96; horizontal-alignment: center; }
                             }
-                            // добавить в колонку
-                            if root.adding == col.id: Field {
-                                placeholder: @tr("Название · Enter — добавить, Esc — отмена");
-                                font-size: 13px;
-                                init => { self.grab(); }
-                                accepted(t) => { if (t != "") { S.add-card(S.board-id, col.id, t); self.clear(); } }
-                                escape => { root.adding = ""; }
-                            }
-                            if root.adding != col.id && ci == 0: Rectangle {
+                            Rectangle {
                                 height: 36px;
                                 border-radius: 8px;
                                 border-width: 1px;
                                 border-color: aa.has-hover ? G.accent : G.line-strong;
-                                Text { x: 12px; text: @tr("＋ Добавить задачу"); color: #A3A5AE; font-size: 13px; vertical-alignment: center; }
-                                Text { x: parent.width - 20px; text: "N"; font-family: G.mono; font-size: 10px; color: #62646E; vertical-alignment: center; }
-                                aa := TouchArea { clicked => { root.adding = col.id; } mouse-cursor: pointer; }
+                                HorizontalLayout {
+                                    x: 12px; height: parent.height; spacing: 4px; alignment: start;
+                                    Text { text: "＋"; color: aa.has-hover ? G.ink : #A3A5AE; font-size: 13px; vertical-alignment: center; }
+                                    Text { text: @tr("Создать"); color: aa.has-hover ? G.ink : #A3A5AE; font-size: 13px; vertical-alignment: center; }
+                                }
+                                aa := TouchArea { clicked => { S.create-in-column(S.board-id, col.id); } mouse-cursor: pointer; }
                             }
                         }
                     }
