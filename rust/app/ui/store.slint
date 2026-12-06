@@ -223,6 +223,7 @@ export global S {
     callback card-select(string, string);      // список, задача — выбрать карточку
     callback card-key(string);                 // left | right | up | down | open | esc
     callback add-card(string, string, string); // список, колонка, текст
+    callback create-in-column(string, string); // открыть окно создания для списка и этапа
     in property <bool> list-create-visible;
     in property <string> list-create-sphere;
     in property <string> list-create-template;

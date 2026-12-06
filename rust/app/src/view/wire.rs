@@ -414,6 +414,10 @@ pub fn wire(w: &AppWindow) {
             app.add_task(&l, &title, x["due"].as_str(), patch, if col.is_empty() { None } else { Some(&col) }, "");
         }
     }));
+    g.on_create_in_column(|list, col| act(|_, u| {
+        let list = str_(&list);
+        u.create = Some(Create { cur: Some(list.clone()), dest: Some(list), col: Some(str_(&col)), ..Default::default() });
+    }));
     g.on_list_create_open(|sphere| act(|_, u| super::spheres::open_list_create(u, &sphere, "work")));
     g.on_list_create_seed(|sphere, template| act(|_, u| super::spheres::open_list_create(u, &sphere, &template)));
     g.on_list_create_close(|| act(|_, u| { u.list_create_sphere = None; }));
