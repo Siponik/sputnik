@@ -159,7 +159,7 @@ export component TaskDialog inherits Overlay {
                 content-height: root.narrow && !root.note-full ? 320px + 10px + 560px : root.mid-h;
                 // левая колонка: подзадачи (не больше 40 %) и заметка до подвала
                 property <length> lh: root.narrow && !root.note-full ? 320px : root.mid-h - 12px;
-                property <length> sub-input-h: S.t-subs.length == 0 ? 50px : 32px;
+                property <length> sub-input-h: 50px;
                 property <length> sub-h: root.note-full ? 0px : min(lh * 0.4, 30px + (S.t-subs.length > 0 ? 11px : 0px) + S.t-subs-open.length * 32px + sub-input-h + (S.t-subs-done > 0 ? 32px : 0px) + (root.done-open ? S.t-subs-donelist.length * 32px : 0px) + 2px);
                 if !root.note-full: Card {
                     x: 24px; y: 0; width: root.lw; height: sub-h;
@@ -207,7 +207,7 @@ export component TaskDialog inherits Overlay {
                                 Icon { x: parent.width - 25px; y: 9px; width: 14px; height: 14px; name: "trash"; c: del.has-hover ? G.red : G.dim; }
                                 del := TouchArea { x: parent.width - 34px; width: 32px; clicked => { S.t-sub-delete(sb.id); } mouse-cursor: pointer; }
                             }
-                            SubtaskInput { height: mid.sub-input-h; first: S.t-subs.length == 0; add(t) => { S.t-sub-add(t); } }
+                            SubtaskInput { height: mid.sub-input-h; add(t) => { S.t-sub-add(t); } }
                             if S.t-subs-done > 0: Rectangle {
                                 height: 32px;
                                 Rectangle { y: 0; height: 1px; background: G.line-soft; }
@@ -368,7 +368,7 @@ export component TaskDialog inherits Overlay {
                         }
                         VerticalLayout {
                             y: 30px + root.note-picker-h; padding-left: 6px; padding-right: 6px; alignment: start;
-                            if S.t-note-links.length == 0: Text { x: 10px; height: 32px; text: @tr("Нет связанных заметок"); font-size: 12px; color: G.muted; vertical-alignment: center; }
+                            if S.t-note-links.length == 0: Text { x: 4px; height: 26px; text: @tr("Нет связанных заметок"); font-size: 12px; color: G.muted; vertical-alignment: center; }
                             for n in S.t-note-links: Rectangle {
                                 height: 32px; border-radius: 6px; background: nla.has-hover ? G.node-hover : transparent;
                                 Rectangle { x: 8px; y: 13px; width: 6px; height: 6px; border-radius: 3px; background: n.hue; }
