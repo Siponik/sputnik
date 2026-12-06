@@ -389,7 +389,6 @@ component TaskBody inherits Rectangle {
                         }
                     }
                     sub-input := SubtaskInput {
-                        first: S.c-subs.length == 0;
                         x: 0; y: parent.height - self.height; width: parent.width;
                         add(t) => { S.c-sub-add(t); root.sub-focus(); }
                         edited(t) => { root.sub-focus(); }
