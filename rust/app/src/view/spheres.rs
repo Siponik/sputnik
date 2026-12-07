@@ -1,6 +1,6 @@
 //! Сферы (G_Spheres, п.40): обзор сфер, правка выбранной, меню сферы; архив сфер и списков (G_Archive, п.41).
 use super::*;
-use crate::{ArchSph, MItem, SphCard, SphList};
+use crate::{ArchSph, MItem, SphCard, SphList, SphMember};
 use sputnik_core::{spheres as sph, t};
 
 /// Тёмная шапка ноды по цвету сферы (FILL макетов).
@@ -148,15 +148,11 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     let cal = sputnik_core::sharedcore::cal_of_sphere(eid).map(String::from);
     g.set_sph_shared(cal.is_some());
     g.set_sph_owner(cal.as_deref().is_some_and(|c| app.shared.is_owner(c)));
-    g.set_sph_people(ss(match &cal {
-        Some(c) => {
-            let names: Vec<String> = app.shared.people(c).iter()
-                .filter(|person| person["joined"] == true && person["email"] != app.shared.me.as_str())
-                .map(|person| text(&person["name"])).filter(|name| !name.is_empty()).collect();
-            if names.is_empty() { t!("Общая сфера.").into() } else { t!("С тобой работают {}.", names.join(", ")) }
-        }
-        None => t!("Пока только ты.").into(),
-    }));
+    let members: Vec<SphMember> = cal.as_deref().map(|calendar| app.shared.people(calendar).into_iter().map(|person| SphMember {
+        email: ss(text(&person["email"])), name: ss(text(&person["name"])), letter: ss(text(&person["letter"])),
+        hue: color(&text(&person["color"])), owner: person["owner"] == true,
+    }).collect()).unwrap_or_default();
+    g.set_sph_members(model(members));
     g.set_sph_edit(ss(if rec.is_null() { "" } else { eid }));
 }
 

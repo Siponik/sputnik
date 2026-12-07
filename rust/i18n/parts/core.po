@@ -436,6 +436,18 @@ msgstr "Me"
 msgid "Без исполнителя"
 msgstr "Unassigned"
 
+msgid "Канал обновлений"
+msgstr "Update channel"
+
+msgid "Бета"
+msgstr "Beta"
+
+msgid "Бета получает сборки из ветки beta. Вернуться к стабильным можно здесь же."
+msgstr "Beta receives builds from the beta branch. You can switch back to stable here."
+
+msgid "Основной канал получает только стабильные сборки из main."
+msgstr "The main channel receives stable builds from main only."
+
 msgid "Общая сфера"
 msgstr "Shared sphere"
 

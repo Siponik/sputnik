@@ -892,6 +892,21 @@ msgstr "Create list"
 msgid "＋ Создать список"
 msgstr "＋ Create list"
 
+msgid "Владелец"
+msgstr "Owner"
+
+msgid "Убрать участника"
+msgstr "Remove member"
+
+msgid "Что будет в архиве"
+msgstr "About archiving"
+
+msgid "Убрать"
+msgstr "Remove"
+
+msgid "Убрать {} из сферы? Доступ к общей сфере закроется."
+msgstr "Remove {} from the sphere? They will lose access to the shared sphere."
+
 msgid "Шаблон · можно не выбирать"
 msgstr "Template · optional"
 
@@ -1116,6 +1131,48 @@ msgstr "Task labels · defaults for lists · Enter saves the name"
 
 msgid "цветные метки списка на карточке"
 msgstr "colored list labels on the card"
+
+msgid "ИСПОЛНИТЕЛЬ"
+msgstr "ASSIGNEE"
+
+msgid "ПРИОРИТЕТ"
+msgstr "PRIORITY"
+
+msgid "СРОК"
+msgstr "DUE DATE"
+
+msgid "Фильтры доски"
+msgstr "Board filters"
+
+msgid "Все исполнители"
+msgstr "All assignees"
+
+msgid "Без исполнителя"
+msgstr "Unassigned"
+
+msgid "Все приоритеты"
+msgstr "All priorities"
+
+msgid "Высокий"
+msgstr "High"
+
+msgid "Средний"
+msgstr "Medium"
+
+msgid "Низкий"
+msgstr "Low"
+
+msgid "Без приоритета"
+msgstr "No priority"
+
+msgid "Любой срок"
+msgstr "Any due date"
+
+msgid "Сбросить фильтры"
+msgstr "Clear filters"
+
+msgid "Без меток"
+msgstr "No labels"
 
 msgid "Добавить стикер"
 msgstr "Add sticker"

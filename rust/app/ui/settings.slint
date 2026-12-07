@@ -440,6 +440,12 @@ export component SettingsPage inherits Rectangle {
             if S.set-tab == 3: Sec {
                 num: "02"; title: @tr("ОБНОВЛЕНИЯ"); aside: @tr("СТОИТ {}", S.version);
                 Text { text: @tr("Спутник {} — Rust + Slint. Данные в Google Tasks и Календаре, свой слой — на этом компьютере и в скрытой папке приложения на Google Drive. Своего сервера нет.", S.version); color: G.ink; font-size: 13px; wrap: word-wrap; }
+                Text { text: @tr("Канал обновлений"); color: G.muted; font-size: 12px; }
+                HorizontalLayout { alignment: start; spacing: 8px;
+                    TChip { o: Opt { id: "main"; label: @tr("Основной"); hint: ""; hue: #00000000; on: S.upd-channel != "beta"; } clicked => { S.upd-channel-set("main"); } }
+                    TChip { o: Opt { id: "beta"; label: @tr("Бета"); hint: ""; hue: #00000000; on: S.upd-channel == "beta"; } clicked => { S.upd-channel-set("beta"); } }
+                }
+                Text { text: S.upd-channel == "beta" ? @tr("Бета получает сборки из ветки beta. Вернуться к стабильным можно здесь же.") : @tr("Основной канал получает только стабильные сборки из main."); color: G.dim; font-size: 12px; wrap: word-wrap; }
                 if S.upd-rows.length > 0: VerticalLayout {
                     spacing: 4px;
                     alignment: start;

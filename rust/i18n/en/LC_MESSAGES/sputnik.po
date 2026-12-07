@@ -4537,3 +4537,54 @@ msgstr "Members share lists and tasks. Names come from their profiles; each pers
 
 msgid "Открытые"
 msgstr "Open"
+
+msgid "Владелец"
+msgstr "Owner"
+
+msgid "Убрать участника"
+msgstr "Remove member"
+
+msgid "Что будет в архиве"
+msgstr "About archiving"
+
+msgid "Убрать {} из сферы? Доступ к общей сфере закроется."
+msgstr "Remove {} from the sphere? They will lose access to the shared sphere."
+
+msgid "ИСПОЛНИТЕЛЬ"
+msgstr "ASSIGNEE"
+
+msgid "ПРИОРИТЕТ"
+msgstr "PRIORITY"
+
+msgid "Фильтры доски"
+msgstr "Board filters"
+
+msgid "Все исполнители"
+msgstr "All assignees"
+
+msgid "Все приоритеты"
+msgstr "All priorities"
+
+msgid "Без приоритета"
+msgstr "No priority"
+
+msgid "Любой срок"
+msgstr "Any due date"
+
+msgid "Сбросить фильтры"
+msgstr "Clear filters"
+
+msgid "Без меток"
+msgstr "No labels"
+
+msgid "Канал обновлений"
+msgstr "Update channel"
+
+msgid "Бета"
+msgstr "Beta"
+
+msgid "Бета получает сборки из ветки beta. Вернуться к стабильным можно здесь же."
+msgstr "Beta receives builds from the beta branch. You can switch back to stable here."
+
+msgid "Основной канал получает только стабильные сборки из main."
+msgstr "The main channel receives stable builds from main only."

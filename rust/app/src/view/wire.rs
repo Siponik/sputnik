@@ -240,12 +240,24 @@ pub fn wire(w: &AppWindow) {
             u.board = n0.clone();
             u.board_sel.clear();
             u.board_label_filter.clear();
+            u.board_who_filter.clear();
+            u.board_prio_filter.clear();
+            u.board_due_filter.clear();
             app.set_setting("lastBoard", json!(n0));
         }
     }));
     g.on_board_label_filter_set(|id| act(|app, u| {
         let id = str_(&id);
         u.board_label_filter = if id.is_empty() || a(&app.board(&u.board)["labels"]).iter().any(|label| s(&label["id"]) == id) { id } else { String::new() };
+    }));
+    g.on_board_who_filter_set(|id| act(|app, u| {
+        let id = str_(&id);
+        u.board_who_filter = if id.is_empty() || id == "__none__" || app.tasks_of(&u.board).iter().any(|task| s(&app.lt(s(&task["id"]))["who"]) == id) { id } else { String::new() };
+    }));
+    g.on_board_prio_filter_set(|value| act(|_, u| { u.board_prio_filter = str_(&value); }));
+    g.on_board_due_filter_set(|value| act(|_, u| { u.board_due_filter = str_(&value); }));
+    g.on_board_filters_clear(|| act(|_, u| {
+        u.board_label_filter.clear(); u.board_who_filter.clear(); u.board_prio_filter.clear(); u.board_due_filter.clear();
     }));
     g.on_board_colw_set(|w| act(|app, u| {
         let b = u.board.clone();
@@ -514,6 +526,14 @@ pub fn wire(w: &AppWindow) {
         let email = email.trim();
         if !app.shared.is_owner(cal) || !email.contains('@') { app.say(t!("Укажи email участника")); return; }
         app.invite_person(cal, email);
+    }));
+    g.on_sph_remove_member(|id, email| act(|app, u| {
+        let Some(cal) = sputnik_core::sharedcore::cal_of_sphere(&id).map(str::to_string) else { return };
+        let email = str_(&email).trim().to_lowercase();
+        if !app.shared.is_owner(&cal) || email.is_empty() || email == app.shared.me { return; }
+        let name = app.shared.people(&cal).iter().find(|person| person["email"] == email)
+            .map(|person| text(&person["name"])).unwrap_or_else(|| email.clone());
+        ask(u, t!("Убрать {} из сферы? Доступ к общей сфере закроется.", name), t!("Убрать"), move |app, _| app.remove_person(&cal, &email));
     }));
     g.on_sph_join(|code| act(|app, _| {
         if !code.trim().is_empty() { app.join_sphere(code.trim()); }
@@ -1412,6 +1432,22 @@ pub fn wire(w: &AppWindow) {
         ss(format!("{}{}", sputnik_core::wikilink::insert(head, title.as_str()), tail))
     });
     g.on_upd_check(|| act(|app, _| app.update_check(true)));
+    g.on_upd_channel_set(|channel| act(|app, _| {
+        if matches!(app.update.phase, crate::state::update::Phase::Downloading | crate::state::update::Phase::Installing) { return; }
+        let channel = if str_(&channel) == "beta" { "beta" } else { "main" };
+        if app.setting("updateChannel").as_str() == Some(channel) { return; }
+        app.set_setting("updateChannel", json!(channel));
+        app.update.request_id = app.update.request_id.wrapping_add(1);
+        app.update.phase = crate::state::update::Phase::Idle;
+        app.update.version.clear();
+        app.update.notes.clear();
+        app.update.url.clear();
+        app.update.sig.clear();
+        app.update.gz = false;
+        app.update.checked = None;
+        app.update.popped.clear();
+        app.update_check(false);
+    }));
     g.on_upd_install(|| act(|app, _| app.update_install()));
     g.on_upd_later(|| act(|app, _| app.update.open = false));
     g.on_upd_toggle(|| act(|app, _| app.update.open = !app.update.open));

@@ -33,31 +33,32 @@ component Kind inherits Rectangle {
 component ListRow inherits Rectangle {
     in property <SphList> entry;
     in property <bool> detail;
+    width: parent.width;
     height: root.detail ? 66px : 33px;
     border-radius: 6px; border-width: root.detail ? 1px : 0px; border-color: G.line;
     background: open-list.has-hover ? G.node-hover : (root.detail ? G.node : transparent);
     Kind { x: 8px; y: (parent.height - 16px) / 2; t: root.entry.letter; }
-    Text { x: 32px; width: parent.width - (root.detail ? 300px : 124px); y: root.detail ? 10px : 0px;
+    Text { x: 32px; width: parent.width - (root.detail ? 180px : 124px); y: root.detail ? 10px : 0px;
         height: root.detail ? 18px : parent.height; vertical-alignment: center;
-        text: root.entry.name; font-size: 13px; color: G.ink; overflow: elide; }
-    if root.detail: Text { x: 32px; y: 36px; width: parent.width - 300px; height: 15px;
+        text: root.entry.name; font-size: root.detail ? 15px : 13px; color: G.ink; overflow: elide; }
+    if root.detail: Text { x: 32px; y: 36px; width: parent.width - 180px; height: 15px;
         text: root.entry.info.to-uppercase(); font-family: G.mono; font-size: 10px; color: G.muted; overflow: elide; }
-    Text { x: root.detail ? parent.width - 256px : parent.width - 105px; width: 69px;
+    Text { x: root.detail ? parent.width - 156px : parent.width - 105px; width: 69px;
         y: root.detail && (root.entry.overdue > 0 || root.entry.today > 0) ? 14px : 0px;
         height: root.detail && (root.entry.overdue > 0 || root.entry.today > 0) ? 17px : parent.height;
         text: @tr("{} откр.", root.entry.count); font-family: G.mono; font-size: 10.5px; color: G.muted;
         horizontal-alignment: right; vertical-alignment: center; }
     if root.detail && (root.entry.overdue > 0 || root.entry.today > 0): Text {
-        x: parent.width - 260px; y: 36px; width: 74px; height: 15px;
+        x: parent.width - 160px; y: 36px; width: 74px; height: 15px;
         text: root.entry.overdue > 0 ? @tr("{} просрочено", root.entry.overdue) : @tr("{} на сегодня", root.entry.today);
         font-size: 10px; color: root.entry.overdue > 0 ? G.red : G.accent; horizontal-alignment: right; vertical-alignment: center; overflow: elide;
     }
-    if root.detail: GBtn { x: parent.width - 180px; y: (parent.height - 30px) / 2; text: @tr("Править"); sm: true;
+    if root.detail: IconBtn { x: parent.width - 72px; y: (parent.height - 28px) / 2; icon: "edit"; tip: @tr("Править");
         clicked => { S.list-open-settings(root.entry.id); } }
-    if root.detail: GBtn { x: parent.width - 95px; y: (parent.height - 30px) / 2; text: @tr("Удалить"); sm: true; ink: G.red;
+    if root.detail: IconBtn { x: parent.width - 36px; y: (parent.height - 28px) / 2; icon: "trash"; tip: @tr("Удалить");
         clicked => { S.delete-list(root.entry.id); } }
     open-list := TouchArea {
-        width: parent.width - (root.detail ? 280px : 34px);
+        width: parent.width - (root.detail ? 76px : 34px);
         clicked => { S.pick-list(root.entry.id); } mouse-cursor: pointer;
         pointer-event(e) => {
             if (e.button == PointerEventButton.right && e.kind == PointerEventKind.down) {
@@ -134,7 +135,8 @@ component SphEditor inherits Rectangle {
     in property <length> available-height;
     property <int> ci: S.sph-ecolor;
     property <string> eid: S.sph-edit;
-    changed eid => { root.ci = S.sph-ecolor; nf.text = S.sph-ename; }
+    property <bool> archive-help-open;
+    changed eid => { root.ci = S.sph-ecolor; nf.text = S.sph-ename; root.archive-help-open = false; }
     height: min(root.available-height, 32px + ev.preferred-height);
     border-radius: 8px; background: G.node; border-width: 1px; border-color: G.line; clip: true;
     Rectangle {
@@ -166,12 +168,17 @@ component SphEditor inherits Rectangle {
         }
         VerticalLayout { spacing: 8px;
             Label { text: @tr("Вместе с другими"); }
-            HorizontalLayout { spacing: 6px; alignment: start;
-                Text { text: S.sph-people; font-size: 12.5px; color: G.muted; vertical-alignment: center; }
-            }
-            if S.sph-shared: Text {
-                text: @tr("Участники видят общие списки и задачи. Имена берутся из профилей участников; каждый может изменить своё имя в своём профиле.");
-                font-size: 12px; color: G.dim; wrap: word-wrap;
+            if S.sph-shared: VerticalLayout {
+                spacing: 4px;
+                for member in S.sph-members: HorizontalLayout {
+                    height: 32px; spacing: 8px; alignment: center;
+                    Rectangle { width: 24px; height: 24px; border-radius: 12px; background: member.hue;
+                        Text { text: member.letter; font-family: G.mono; font-size: 10px; font-weight: 500; color: G.bg; horizontal-alignment: center; vertical-alignment: center; }
+                    }
+                    Text { text: member.name; font-size: 13px; color: G.ink; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                    if member.owner: Text { text: @tr("Владелец"); font-family: G.mono; font-size: 9px; color: G.blue; vertical-alignment: center; }
+                    if S.sph-owner && !member.owner: IconBtn { icon: "close"; tip: @tr("Убрать участника"); clicked => { S.sph-remove-member(S.sph-edit, member.email); } }
+                }
             }
             if S.sph-shared && S.sph-owner: Field {
                 height: 34px; font-size: 13px; placeholder: @tr("Email участника · Enter");
@@ -186,11 +193,13 @@ component SphEditor inherits Rectangle {
             HorizontalLayout { spacing: 8px; height: 32px;
                 GBtn { text: @tr("Сохранить"); kind: "acc"; clicked => { S.sph-save(nf.text, root.ci); } }
                 if !S.sph-shared: GBtn { text: @tr("В архив"); clicked => { S.sph-archive("sphere", S.sph-edit, true); } }
+                if !S.sph-shared: IconBtn { icon: "info"; tip: @tr("Что будет в архиве"); on: root.archive-help-open;
+                    clicked => { root.archive-help-open = !root.archive-help-open; } }
                 Rectangle { }
                 GBtn { text: @tr("Удалить"); kind: "ghost"; ink: G.red; clicked => { S.sph-delete("sphere", S.sph-edit); } }
             }
-            Text { text: @tr("В архиве сфера со всеми списками пропадает из колонки, «Сегодня», доски и календаря. Задачи остаются в Google, вернуть можно в любой момент.");
-                font-size: 12px; color: G.dim; wrap: word-wrap; min-height: 70px; }
+            if !S.sph-shared && root.archive-help-open: Text { text: @tr("В архиве сфера со всеми списками пропадает из колонки, «Сегодня», доски и календаря. Задачи остаются в Google, вернуть можно в любой момент.");
+                font-size: 12px; color: G.dim; wrap: word-wrap; }
         }
     }
     }

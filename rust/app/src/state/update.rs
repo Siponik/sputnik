@@ -15,7 +15,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-const FEED: &str = "https://github.com/Siponik/sputnik/releases/download/rust-latest/latest.json";
+const MAIN_FEED: &str = "https://github.com/Siponik/sputnik/releases/download/rust-main-latest/latest.json";
+const BETA_FEED: &str = "https://github.com/Siponik/sputnik/releases/download/rust-beta-latest/latest.json";
 /// Открытый ключ обновлений (тот же, что был у трекера в tauri.conf.json).
 const PUBKEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEZGRjVGMDBCOTRGMkI2NkUKUldSdXR2S1VDL0QxLzlxYzdlUlVYNUNIakExdHdDY0N6UnNzaDdTK2xOcnp4aEp3NzFiSlNMV2MK";
 
@@ -74,6 +75,8 @@ pub struct Update {
     pub popped: String,
     pub cancel: Arc<AtomicBool>,
     pub checked: Option<String>,
+    /// Отбрасывает ответ старого запроса, если пользователь переключил канал.
+    pub request_id: u64,
     /// «Что нового» по версиям, которые приложение видело: version → {date, notes} (updnotes.json, #203).
     pub history: Value,
 }
@@ -235,11 +238,21 @@ impl App {
         if self.flags.demo || self.update.busy() {
             return;
         }
+        let channel = self.setting("updateChannel").as_str().filter(|x| *x == "beta").unwrap_or("main").to_string();
+        let feed = if channel == "beta" { BETA_FEED } else { MAIN_FEED };
+        self.update.request_id = self.update.request_id.wrapping_add(1);
+        let request_id = self.update.request_id;
         let was = self.update.phase;
         self.update.phase = Phase::Checking;
         run(
-            || -> Result<Value, String> { agent().get(FEED).timeout(Duration::from_secs(60)).call().map_err(|e| e.to_string())?.into_json::<Value>().map_err(|e| e.to_string()) },
+            move || -> Result<Value, String> { agent().get(feed).timeout(Duration::from_secs(60)).call().map_err(|e| e.to_string())?.into_json::<Value>().map_err(|e| e.to_string()) },
             move |app, r| {
+                if app.update.request_id != request_id { return; }
+                let active_channel = app.setting("updateChannel").as_str().filter(|x| *x == "beta").unwrap_or("main");
+                if active_channel != channel {
+                    app.update.phase = Phase::Idle;
+                    return;
+                }
                 app.update.phase = if was == Phase::Failed { Phase::Failed } else { Phase::Idle };
                 app.update.checked = Some(chrono::Local::now().format("%H:%M").to_string());
                 match r {
