@@ -4585,7 +4585,7 @@ dependencies = [
 
 [[package]]
 name = "sputnik"
-version = "0.5.6"
+version = "0.5.7"
 dependencies = [
  "arboard",
  "base64 0.22.1",
@@ -4612,7 +4612,7 @@ dependencies = [
 
 [[package]]
 name = "sputnik-core"
-version = "0.5.6"
+version = "0.5.7"
 dependencies = [
  "chrono",
  "fancy-regex",

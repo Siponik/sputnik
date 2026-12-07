@@ -594,6 +594,7 @@ pub fn wire(w: &AppWindow) {
         let f = str_(&f);
         if let Some(i) = u.cal_off.iter().position(|x| *x == f) { u.cal_off.remove(i); } else { u.cal_off.push(f); }
     }));
+    g.on_cal_sphere_pick(|id| act(|_, u| u.cal_sphere = str_(&id)));
     g.on_cal_free_take(|| act(|_, u| {
         if let Some((d, t)) = u.cal_free.clone() { u.cal_sel = d; u.add_time = t; }
     }));
