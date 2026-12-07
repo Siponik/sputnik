@@ -125,7 +125,7 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
         hue: color(&tpl::col_color(label)), on: s(&label["id"]) == u.board_label_filter,
     }).collect()));
     let mut assignees: Vec<(String, String)> = app.tasks_of(&id).iter().filter(|task| App::top(task)).map(|task| {
-        let who = s(&app.lt(s(&task["id"]))["who"]);
+        let who = s(&app.lt(s(&task["id"]))["who"]).to_string();
         let name = if who.is_empty() { t!("Без исполнителя").to_string() }
             else if who == app.shared.me { t!("я").to_string() }
             else { sputnik_core::sharedcore::name_of(&json!(who)) };
