@@ -418,7 +418,7 @@ pub fn wire(w: &AppWindow) {
         let list = str_(&list);
         u.create = Some(Create { cur: Some(list.clone()), dest: Some(list), col: Some(str_(&col)), ..Default::default() });
     }));
-    g.on_list_create_open(|sphere| act(|_, u| super::spheres::open_list_create(u, &sphere, "work")));
+    g.on_list_create_open(|sphere| act(|_, u| super::spheres::open_list_create(u, &sphere, sputnik_core::templates::BLANK_LIST)));
     g.on_list_create_seed(|sphere, template| act(|_, u| super::spheres::open_list_create(u, &sphere, &template)));
     g.on_list_create_close(|| act(|_, u| { u.list_create_sphere = None; }));
     g.on_new_list(|title, sphere, template| act(|app, u| {
@@ -452,6 +452,7 @@ pub fn wire(w: &AppWindow) {
             u.board.clear();
         });
     }));
+    g.on_list_open_settings(|id| act(|app, u| super::listset::open(app, u, &str_(&id))));
     g.on_pin_card(|l, id| act(|app, _| {
         let pin = sputnik_core::j::t(&app.lt(&id)["pin"]);
         let _ = l;
