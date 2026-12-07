@@ -175,9 +175,11 @@ pub fn render_list_create(app: &App, u: &Ui, g: &S) {
         id: ss(text(&item["id"])), label: ss(text(&item["name"])), ..Default::default()
     }));
     g.set_list_create_spheres(model(options));
-    g.set_list_create_templates(model(sputnik_core::templates::templates_from(&app.layer).iter().map(|item| Opt {
+    let mut templates = vec![Opt { id: ss(sputnik_core::templates::BLANK_LIST), label: ss(t!("Без шаблона · пустой список")), hint: ss(t!("Три базовые колонки: Открытые, В работе, Готово")), ..Default::default() }];
+    templates.extend(sputnik_core::templates::templates_from(&app.layer).iter().map(|item| Opt {
         id: ss(text(&item["id"])), label: ss(text(&item["name"]).max(text(&item["title"]))), hint: ss(s(&item["hint"])), ..Default::default()
-    }).collect()));
+    }));
+    g.set_list_create_templates(model(templates));
     g.set_list_create_visible(true);
 }
 
@@ -188,7 +190,7 @@ pub fn menu_items(app: &App, id: &str) -> (String, Vec<MItem>) {
     let it = |id: &str, label: &str, icon: &str, key: &str| MItem { id: ss(id), label: ss(label), icon: ss(icon), key: ss(key), ..Default::default() };
     (name, vec![
         it("sph-edit", t!("Править сферу"), "settings", "Enter"),
-        it("sph-list", t!("Новый список в сфере"), "plus", ""),
+        it("sph-list", t!("Создать список"), "plus", ""),
         MItem { off: !shared, ..it("sph-share", if shared { t!("Участники") } else { t!("Поделиться") }, "share", "") },
         MItem { sep: true, off: shared, ..it("sph-arch", t!("В архив"), "archive", "Ctrl E") },
         MItem { red: true, ..it("sph-del", t!("Удалить сферу"), "close", "") },

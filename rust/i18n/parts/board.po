@@ -316,6 +316,9 @@ msgstr "SPHERE · EDIT"
 msgid "Цвет шапки"
 msgstr "Header color"
 
+msgid "Цвет сферы"
+msgstr "Sphere color"
+
 msgid "Списки в сфере"
 msgstr "Lists in the sphere"
 
@@ -882,6 +885,24 @@ msgstr "Edit sphere"
 
 msgid "Новый список в сфере"
 msgstr "New list in sphere"
+
+msgid "Создать список"
+msgstr "Create list"
+
+msgid "＋ Создать список"
+msgstr "＋ Create list"
+
+msgid "Шаблон · можно не выбирать"
+msgstr "Template · optional"
+
+msgid "Без шаблона · пустой список"
+msgstr "No template · empty list"
+
+msgid "Три базовые колонки: Открытые, В работе, Готово"
+msgstr "Three basic columns: Open, In progress, Done"
+
+msgid "Участники видят общие списки и задачи. Имена берутся из профилей участников; каждый может изменить своё имя в своём профиле."
+msgstr "Members share lists and tasks. Names come from their profiles; each person can change their own name in their profile."
 
 msgid "Участники"
 msgstr "Members"

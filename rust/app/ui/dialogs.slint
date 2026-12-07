@@ -1031,14 +1031,14 @@ export component ListCreateDialog inherits Overlay {
     }
     TouchArea { x: form.x; y: form.y; width: form.width; height: form.height; }
     form := Rectangle {
-        width: min(S.list-create-blank ? 420px : 526px, parent.width - 24px);
+        width: min(526px, parent.width - 24px);
         height: body.preferred-height;
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
         border-radius: 10px; background: G.node; border-width: 1px; border-color: G.line-strong;
         body := VerticalLayout {
             padding: 18px; spacing: 8px;
-            Text { text: S.list-create-blank ? @tr("Пустой список") : @tr("Список из шаблона"); color: G.ink; font-size: 17px; font-weight: 600; }
+            Text { text: @tr("Создать список"); color: G.ink; font-size: 17px; font-weight: 600; }
             Text { text: @tr("Название"); color: G.muted; font-size: 13px; }
             name := Field { height: 36px; placeholder: @tr("Название списка");
                 init => { self.grab(); }
@@ -1047,8 +1047,8 @@ export component ListCreateDialog inherits Overlay {
             }
             Text { text: @tr("Сфера"); color: G.muted; font-size: 13px; }
             sphere := ListCreateChoice { options: S.list-create-spheres; value: S.list-create-sphere; }
-            if !S.list-create-blank: Text { text: @tr("Шаблон"); color: G.muted; font-size: 13px; }
-            if !S.list-create-blank: ScrollView {
+            Text { text: @tr("Шаблон · можно не выбирать"); color: G.muted; font-size: 13px; }
+            ScrollView {
                 height: min(216px, list-template-rows.preferred-height);
                 list-template-rows := VerticalLayout {
                     padding-right: 8px; spacing: 5px;

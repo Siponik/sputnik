@@ -165,7 +165,7 @@ pub const BLANK_LIST: &str = "blank-list";
 
 fn blank_list() -> Value {
     json!({"id": BLANK_LIST, "name": crate::t!("Пустой список"), "view": "kanban",
-        "cols": [col("inbox", crate::t!("Входящие"), 0, 0), col("done", crate::t!("Готово"), 6, 0)],
+        "cols": [col("inbox", crate::t!("Открытые"), 0, 0), col("doing", crate::t!("В работе"), 2, 0), col("done", crate::t!("Готово"), 6, 0)],
         "fields": [], "labels": []})
 }
 

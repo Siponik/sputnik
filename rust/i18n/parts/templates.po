@@ -40,6 +40,9 @@ msgstr "Courses and lessons: planned → in progress → completed"
 msgid "Входящие"
 msgstr "Inbox"
 
+msgid "Открытые"
+msgstr "Open"
+
 msgid "В работе"
 msgstr "In progress"
 
