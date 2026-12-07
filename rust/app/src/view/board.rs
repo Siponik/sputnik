@@ -16,21 +16,38 @@ fn board_filter_matches(app: &App, task: &Value, u: &Ui) -> bool {
     if !u.board_who_filters.is_empty() && !u.board_who_filters.iter().any(|filter| if filter == "__none__" { who.is_empty() } else { who == filter.as_str() }) { return false; }
     let prio = n(&meta["priority"]).unwrap_or(0.0) as i32;
     if !u.board_prio_filters.is_empty() && !u.board_prio_filters.iter().any(|filter| match filter.as_str() { "high" => prio == 1, "medium" => prio == 2, "low" => prio == 3, "none" => prio == 0, _ => false }) { return false; }
-    if !u.board_due_filters.is_empty() {
-        let due = day10(&task["due"]);
+    let due = day10(&task["due"]);
+    let range_from = filter_date(&u.board_due_from);
+    let range_to = filter_date(&u.board_due_to);
+    let range_active = range_from.is_some() || range_to.is_some();
+    let range_match = range_active && !due.is_empty()
+        && range_from.as_ref().map_or(true, |from| due.as_str() >= from.as_str())
+        && range_to.as_ref().map_or(true, |to| due.as_str() <= to.as_str());
+    let due_filter_match = if !u.board_due_filters.is_empty() {
         let today = today_s();
         let tomorrow = sputnik_core::dates::ymd(sputnik_core::dates::add_days(sputnik_core::dates::parse_ymd(&today).unwrap(), 1));
         let week = sputnik_core::dates::ymd(sputnik_core::dates::add_days(sputnik_core::dates::parse_ymd(&today).unwrap(), 7));
-        if !u.board_due_filters.iter().any(|filter| match filter.as_str() {
+        u.board_due_filters.iter().any(|filter| match filter.as_str() {
             "overdue" => !due.is_empty() && due < today && !App::is_done(task),
             "today" => due == today,
             "tomorrow" => due == tomorrow,
             "week" => !due.is_empty() && due > today && due <= week,
             "none" => due.is_empty(),
             _ => false,
-        }) { return false; }
-    }
+        })
+    } else { false };
+    if (!u.board_due_filters.is_empty() || range_active) && !(due_filter_match || range_match) { return false; }
     true
+}
+
+fn filter_date(input: &str) -> Option<String> {
+    let value = input.trim();
+    if sputnik_core::dates::parse_ymd(value).is_some() { return Some(value.to_string()); }
+    let mut parts = value.split('.');
+    let (Some(day), Some(month), Some(year), None) = (parts.next(), parts.next(), parts.next(), parts.next()) else { return None };
+    if day.len() != 2 || month.len() != 2 || year.len() != 4 { return None; }
+    let ymd = format!("{year}-{month}-{day}");
+    sputnik_core::dates::parse_ymd(&ymd).map(|_| ymd)
 }
 
 fn card(app: &App, list: &str, t: &Value, sel: &str) -> Card {
@@ -183,13 +200,16 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
     }).collect()));
     g.set_board_filter_label_query(ss(u.board_label_query.clone()));
     g.set_board_filter_who_query(ss(u.board_who_query.clone()));
+    g.set_board_due_from(ss(u.board_due_from.clone()));
+    g.set_board_due_to(ss(u.board_due_to.clone()));
     let result_count = task_rows.iter().filter(|task| board_filter_matches(app, task, u)).count() as i32;
     g.set_board_filter_result_count(result_count);
-    g.set_board_filter_active_count((u.board_label_filters.len() + u.board_who_filters.len() + u.board_prio_filters.len() + u.board_due_filters.len()) as i32);
+    let range_active = filter_date(&u.board_due_from).is_some() || filter_date(&u.board_due_to).is_some();
+    g.set_board_filter_active_count((u.board_label_filters.len() + u.board_who_filters.len() + u.board_prio_filters.len() + u.board_due_filters.len() + if range_active { 1 } else { 0 }) as i32);
     g.set_board_label_selected_count(u.board_label_filters.len() as i32);
     g.set_board_who_selected_count(u.board_who_filters.len() as i32);
     g.set_board_priority_selected_count(u.board_prio_filters.len() as i32);
-    g.set_board_due_selected_count(u.board_due_filters.len() as i32);
+    g.set_board_due_selected_count((u.board_due_filters.len() + if range_active { 1 } else { 0 }) as i32);
     g.set_board_quick_mine(id.starts_with("sh:") && !app.shared.me.is_empty());
     g.set_board_tpl(ss(if t_(&b["own"]) { t!("СВОЯ ДОСКА").to_string() } else { t!("ПО ШАБЛОНУ «{}»", text(&b["name"]).to_uppercase()) }));
     g.set_side_spheres(side(app, &id).iter().filter(|r| r.header).count() as i32);

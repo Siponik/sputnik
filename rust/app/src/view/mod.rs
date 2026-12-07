@@ -57,6 +57,8 @@ pub struct Ui {
     pub board_who_filters: Vec<String>,
     pub board_prio_filters: Vec<String>,
     pub board_due_filters: Vec<String>,
+    pub board_due_from: String,
+    pub board_due_to: String,
     pub board_label_query: String,
     pub board_who_query: String,
     pub cal_sel: String,

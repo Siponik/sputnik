@@ -248,6 +248,8 @@ pub fn wire(w: &AppWindow) {
             u.board_who_filters.clear();
             u.board_prio_filters.clear();
             u.board_due_filters.clear();
+            u.board_due_from.clear();
+            u.board_due_to.clear();
             u.board_label_query.clear();
             u.board_who_query.clear();
             app.set_setting("lastBoard", json!(n0));
@@ -269,10 +271,12 @@ pub fn wire(w: &AppWindow) {
     }));
     g.on_board_prio_filter_set(|value| act(|_, u| { toggle_filter(&mut u.board_prio_filters, str_(&value)); }));
     g.on_board_due_filter_set(|value| act(|_, u| { toggle_filter(&mut u.board_due_filters, str_(&value)); }));
+    g.on_board_due_from_set(|value| act(|_, u| { u.board_due_from = str_(&value); }));
+    g.on_board_due_to_set(|value| act(|_, u| { u.board_due_to = str_(&value); }));
     g.on_board_filter_label_query_set(|value| act(|_, u| { u.board_label_query = str_(&value); }));
     g.on_board_filter_who_query_set(|value| act(|_, u| { u.board_who_query = str_(&value); }));
     g.on_board_filter_preset(|preset| act(|app, u| {
-        u.board_label_filters.clear(); u.board_who_filters.clear(); u.board_prio_filters.clear(); u.board_due_filters.clear();
+        u.board_label_filters.clear(); u.board_who_filters.clear(); u.board_prio_filters.clear(); u.board_due_filters.clear(); u.board_due_from.clear(); u.board_due_to.clear();
         match str_(&preset).as_str() {
             "mine" if !app.shared.me.is_empty() => u.board_who_filters.push(app.shared.me.clone()),
             "overdue" => u.board_due_filters.push("overdue".into()),
@@ -281,7 +285,7 @@ pub fn wire(w: &AppWindow) {
         }
     }));
     g.on_board_filters_clear(|| act(|_, u| {
-        u.board_label_filters.clear(); u.board_who_filters.clear(); u.board_prio_filters.clear(); u.board_due_filters.clear();
+        u.board_label_filters.clear(); u.board_who_filters.clear(); u.board_prio_filters.clear(); u.board_due_filters.clear(); u.board_due_from.clear(); u.board_due_to.clear();
     }));
     g.on_board_colw_set(|w| act(|app, u| {
         let b = u.board.clone();

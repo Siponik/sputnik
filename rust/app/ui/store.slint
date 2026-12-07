@@ -171,6 +171,8 @@ export global S {
     in property <[Opt]> board-dues;
     in property <string> board-filter-label-query;
     in property <string> board-filter-who-query;
+    in property <string> board-due-from;
+    in property <string> board-due-to;
     in property <int> board-filter-result-count;
     in property <int> board-filter-active-count;
     in property <int> board-label-selected-count;
@@ -183,6 +185,8 @@ export global S {
     callback board-who-filter-set(string);
     callback board-prio-filter-set(string);
     callback board-due-filter-set(string);
+    callback board-due-from-set(string);
+    callback board-due-to-set(string);
     callback board-filter-label-query-set(string);
     callback board-filter-who-query-set(string);
     callback board-filter-preset(string);
