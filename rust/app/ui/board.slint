@@ -947,13 +947,18 @@ export component BoardPage inherits Rectangle {
                 Rectangle {
                     height: parent.height - 138px;
                     VerticalLayout { padding: 14px; spacing: 12px;
-                        HorizontalLayout { height: 87px; spacing: 14px;
+                        HorizontalLayout { height: 113px; spacing: 14px;
                             VerticalLayout { width: parent.width / 2 - 22px; spacing: 7px;
                                 Rectangle { height: 24px;
                                     Text { text: @tr("ПРИОРИТЕТ · {} ВЫБРАНО", S.board-priority-selected-count); color: G.ink; font-family: G.mono; font-size: 10.5px; font-weight: 600; letter-spacing: 1px; vertical-alignment: center; height: parent.height; }
                                 }
-                                HorizontalLayout { height: 38px; spacing: 4px;
-                                    for option in S.board-priorities: PriorityChoice { horizontal-stretch: 1; item: option; picked => { S.board-prio-filter-set(option.id); } }
+                                VerticalLayout { spacing: 6px;
+                                    HorizontalLayout { height: 38px; spacing: 6px;
+                                        for i in 2: PriorityChoice { horizontal-stretch: 1; item: S.board-priorities[i]; picked => { S.board-prio-filter-set(S.board-priorities[i].id); } }
+                                    }
+                                    HorizontalLayout { height: 38px; spacing: 6px;
+                                        for i in 2: PriorityChoice { horizontal-stretch: 1; item: S.board-priorities[i + 2]; picked => { S.board-prio-filter-set(S.board-priorities[i + 2].id); } }
+                                    }
                                 }
                             }
                             VerticalLayout { width: parent.width / 2 - 22px; spacing: 7px;
@@ -975,7 +980,7 @@ export component BoardPage inherits Rectangle {
                         HorizontalLayout { height: 34px; spacing: 6px;
                             for option in S.board-dues: DueQuick { width: (parent.width - 24px) / 5; item: option; picked => { S.board-due-filter-set(option.id); } }
                         }
-                        HorizontalLayout { height: 226px; spacing: 14px;
+                        HorizontalLayout { height: 202px; spacing: 14px;
                             VerticalLayout { width: parent.width / 2 - 22px; spacing: 6px;
                                 Rectangle { height: 24px;
                                     Text { text: @tr("МЕТКИ · {} ВЫБРАНО", S.board-label-selected-count); color: G.ink; font-family: G.mono; font-size: 10.5px; font-weight: 600; letter-spacing: 1px; vertical-alignment: center; height: parent.height; }
