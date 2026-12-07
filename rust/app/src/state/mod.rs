@@ -97,6 +97,8 @@ impl App {
         extend(layer.as_object_mut().unwrap(), o(&crate::data::store::read_layer()));
         let cache = crate::data::store::read("cache.json").unwrap_or(Value::Null);
         let ops = crate::data::store::read("outbox.json").and_then(|v| v.as_array().cloned()).unwrap_or_default();
+        let shared = shared::Shared::load();
+        let restore_shared = shared.is_some();
         let mut app = App {
             lists: a(&cache["lists"]).to_vec(),
             tasks: if cache["tasks"].is_object() { cache["tasks"].clone() } else { json!({}) },
@@ -111,7 +113,7 @@ impl App {
             notes_sync: Default::default(),
             toast: None,
             outbox: sync::Outbox::new(ops),
-            shared: shared::Shared::load(),
+            shared: shared.unwrap_or_default(),
             bot_err: String::new(),
             bot_at: None,
             bot_last: String::new(),
@@ -131,6 +133,8 @@ impl App {
         app.flags.need_login = !crate::data::google::signed_in();
         if demo::on() {
             demo::fill(&mut app);
+        } else if restore_shared {
+            app.shared.restore_cached_lists(&mut app.lists, &mut app.tasks);
         }
         app.migrate_sticker_topics();
         app.flags.started = true;
