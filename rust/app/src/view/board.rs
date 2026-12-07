@@ -1,0 +1,523 @@
+//! Модели «Доски»: колонка списков по сферам, доска в одном из четырёх видов.
+use super::*;
+use crate::{ArchRow, Card, Column, StkItem, Opt, PipeBlock, PipeRow, PipeSeg, SideRow, Sub};
+use sputnik_core::{stickers as stk, templates as tpl, t};
+
+pub fn view_of(app: &App, list: &str) -> String {
+    let b = app.board(list);
+    let v = s(&b["view"]);
+    if v.is_empty() { "kanban".into() } else { v.into() }
+}
+
+fn board_filter_matches(app: &App, task: &Value, u: &Ui) -> bool {
+    let meta = app.lt(s(&task["id"]));
+    if !u.board_label_filter.is_empty() && !a(&meta["labels"]).iter().any(|id| s(id) == u.board_label_filter) { return false; }
+    let who = s(&meta["who"]);
+    if u.board_who_filter == "__none__" && !who.is_empty() { return false; }
+    if !u.board_who_filter.is_empty() && u.board_who_filter != "__none__" && who != u.board_who_filter { return false; }
+    let prio = n(&meta["priority"]).unwrap_or(0.0) as i32;
+    let prio_filter = match u.board_prio_filter.as_str() { "high" => 1, "medium" => 2, "low" => 3, "none" => 0, _ => -1 };
+    if prio_filter >= 0 && prio != prio_filter { return false; }
+    let due_filter = u.board_due_filter.as_str();
+    if !due_filter.is_empty() {
+        let due = day10(&task["due"]);
+        let today = today_s();
+        let week = sputnik_core::dates::ymd(sputnik_core::dates::add_days(sputnik_core::dates::parse_ymd(&today).unwrap(), 7));
+        let matches = match due_filter {
+            "overdue" => !due.is_empty() && due < today && !App::is_done(task),
+            "today" => due == today,
+            "week" => !due.is_empty() && due > today && due <= week,
+            "none" => due.is_empty(),
+            _ => true,
+        };
+        if !matches { return false; }
+    }
+    true
+}
+
+fn card(app: &App, list: &str, t: &Value, sel: &str) -> Card {
+    let id = s(&t["id"]);
+    let l = app.lt(id);
+    let definitions = app.board(list);
+    let selected: Vec<&Value> = a(&l["labels"]).iter().filter_map(|id| a(&definitions["labels"]).iter().find(|x| x["id"] == *id)).collect();
+    let (due, late) = due_text(t, &l["slot"]);
+    let subs = app.subtasks(list, id);
+    let who = if list.starts_with("sh:") && t_(&l["who"]) {
+        let w = s(&l["who"]);
+        if w == app.shared.me { t!("я").to_string() } else { sputnik_core::sharedcore::name_of(&l["who"]) }
+    } else { t!("Без исполнителя").to_string() };
+    Card {
+        list_id: ss(list),
+        id: ss(id),
+        title: ss(text(&t["title"])),
+        hue: list_hue(app, list),
+        due: ss(if due.is_empty() { t!("БЕЗ СРОКА").to_string() } else { due.replace(&t!("просрочено · {}", ""), "").replace(&t!("сегодня, {}", ""), "").to_uppercase() }),
+        overdue: late && !App::is_done(t),
+        prio: n(&l["priority"]).unwrap_or(0.0) as i32,
+        subs: ss(if subs.is_empty() { String::new() } else { format!("{}/{}", subs.iter().filter(|x| App::is_done(x)).count(), subs.len()) }),
+        note: !s(&t["notes"]).trim().is_empty(),
+        done: App::is_done(t),
+        who: ss(who),
+        pin: t_(&l["pin"]),
+        sub_done: subs.iter().filter(|x| App::is_done(x)).count() as i32,
+        sub_total: subs.len() as i32,
+        tag: ss({ let p = text(&l["project"]); if p.is_empty() { text(&l["client"]) } else { p } }.to_uppercase()),
+        labels: ss(selected.iter().map(|x| text(&x["name"])).collect::<Vec<_>>().join(" · ")),
+        label_hue: selected.first().map(|x| color(&tpl::col_color(x))).unwrap_or(color("")),
+        sel: !sel.is_empty() && sel == id,
+    }
+}
+
+fn t_(v: &Value) -> bool {
+    sputnik_core::j::t(v)
+}
+
+pub fn side(app: &App, cur: &str) -> Vec<SideRow> {
+    let mut groups = app.spheres();
+    let lists: Vec<_> = app.browsable_lists().map(|list| (list, app.list_sphere(list).unwrap_or_default())).collect();
+    if lists.iter().any(|(_, sphere)| sphere.is_empty()) {
+        let name = if groups.is_empty() { "" } else { t!("Без сферы") };
+        groups.push(json!({"id": "", "name": name}));
+    }
+    let mut out = vec![];
+    for gr in groups {
+        let gid = text(&gr["id"]);
+        if !s(&gr["name"]).is_empty() {
+            out.push(SideRow { id: ss(gid.clone()), name: ss(text(&gr["name"])), count: 0, header: true,
+                hue: color(&sputnik_core::spheres::sphere_color(&gr)), active: false, view: ss("") });
+        }
+        for (l, _) in lists.iter().filter(|(_, group)| group == &gid) {
+            let id = s(&l["id"]);
+            let open = app.tasks_of(id).iter().filter(|t| App::top(t) && !App::is_done(t)).count();
+            out.push(SideRow { id: ss(id), name: ss(text(&l["title"])), count: open as i32, header: false, hue: list_hue(app, id), active: id == cur, view: ss(view_of(app, id)) });
+        }
+    }
+    out
+}
+
+pub fn render(app: &App, u: &mut Ui, g: &S) {
+    let lists: Vec<_> = app.browsable_lists().collect();
+    if u.board.is_empty() || !lists.iter().any(|l| l["id"] == u.board.as_str()) {
+        u.board = lists.first().map(|l| text(&l["id"])).unwrap_or_default();
+    }
+    let id = u.board.clone();
+    g.set_side_list_sphere(ss(u.sph.clone().unwrap_or_else(|| app.sphere_of(&id).unwrap_or_default())));
+    g.set_side(model(side(app, &id)));
+    g.set_arch_open(u.arch);
+    if u.arch {
+        archive(app, u, g);
+    }
+    super::spheres::render(app, u, g);
+    g.set_board_id(ss(id.clone()));
+    if id.is_empty() {
+        g.set_board_title("".into());
+        return;
+    }
+    g.set_board_title(ss(app.list_name(&id)));
+    g.set_board_hue(list_hue(app, &id));
+    let b = app.board(&id);
+    if !u.board_label_filter.is_empty() && !a(&b["labels"]).iter().any(|label| s(&label["id"]) == u.board_label_filter) {
+        u.board_label_filter.clear();
+    }
+    g.set_board_label_filter(ss(u.board_label_filter.clone()));
+    g.set_board_labels(model(a(&b["labels"]).iter().map(|label| Opt {
+        id: ss(text(&label["id"])), label: ss(text(&label["name"])), hint: ss(""),
+        hue: color(&tpl::col_color(label)), on: s(&label["id"]) == u.board_label_filter,
+    }).collect()));
+    let mut assignees: Vec<(String, String)> = app.tasks_of(&id).iter().filter(|task| App::top(task)).map(|task| {
+        let who = s(&app.lt(s(&task["id"]))["who"]).to_string();
+        let name = if who.is_empty() { t!("Без исполнителя").to_string() }
+            else if who == app.shared.me { t!("я").to_string() }
+            else { sputnik_core::sharedcore::name_of(&json!(who)) };
+        (who, name)
+    }).collect();
+    assignees.sort_by(|x, y| x.1.to_lowercase().cmp(&y.1.to_lowercase()));
+    assignees.dedup_by(|x, y| x.0 == y.0);
+    g.set_board_assignees(model(std::iter::once(Opt { id: ss("__none__"), label: ss(t!("Без исполнителя").to_string()), hint: ss(""), hue: color(""), on: u.board_who_filter == "__none__" })
+        .chain(assignees.into_iter().filter(|x| !x.0.is_empty()).map(|(who, name)| Opt { id: ss(who.clone()), label: ss(name), hint: ss(""), hue: color(""), on: u.board_who_filter == who })).collect()));
+    g.set_board_who_filter(ss(u.board_who_filter.clone()));
+    g.set_board_prio_filter(ss(u.board_prio_filter.clone()));
+    g.set_board_due_filter(ss(u.board_due_filter.clone()));
+    g.set_board_tpl(ss(if t_(&b["own"]) { t!("СВОЯ ДОСКА").to_string() } else { t!("ПО ШАБЛОНУ «{}»", text(&b["name"]).to_uppercase()) }));
+    g.set_side_spheres(side(app, &id).iter().filter(|r| r.header).count() as i32);
+    let view = view_of(app, &id);
+    g.set_board_view(ss(view.clone()));
+    g.set_board_colw(n(&app.ll(&id)["colw"]).unwrap_or(232.0).clamp(200.0, 360.0) as f32);
+    g.set_archived(app.archived(&id).len() as i32);
+    let cols = app.columns(&id);
+    g.set_board_tip(ss(t!("Стрелка на строке переводит задачу на следующий этап.")));
+    match view.as_str() {
+        "list" => {
+            let mut cs = stickers_by_due(app, &id, "", u);
+            for c in cs.iter_mut() {
+                let open: Vec<Card> = slint::Model::iter(&c.cards).filter(|x| !x.done).collect();
+                c.count = open.len() as i32;
+                c.cards = model(open);
+            }
+            cs.retain(|c| c.count > 0);
+            g.set_board_open(cs.iter().map(|c| c.count).sum());
+            g.set_board_tip(ss(t!("Вид «Список» удобен для учёбы: видно, сколько уроков пройдено.")));
+            g.set_columns(model(cs));
+        }
+        "stickers" => {
+            g.set_stk_by(ss(if u.stk_by == "due" { "due" } else { "label" }));
+            g.set_stk_visible_width(u.stk_width);
+            let cols = if u.stk_by == "due" { stickers_by_due(app, &id, &u.board_sel, u) } else { stickers(app, &id, &u.board_sel, u) };
+            stk_place(g, &cols, u);
+            g.set_columns(model(cols));
+            let week = sputnik_core::dates::ymd(sputnik_core::dates::add_days(sputnik_core::dates::parse_ymd(&today_s()).unwrap(), -7));
+            let mut done: Vec<Value> = app.tasks_of(&id).iter().filter(|t| App::top(t) && App::is_done(t) && day10(&t["completed"]) >= week).cloned().collect();
+            done.sort_by(|a0, b0| s(&b0["completed"]).cmp(s(&a0["completed"])));
+            g.set_stk_jar(done.len() as i32);
+            g.set_stk_last(ss(done.first().map(|t| t!("Последнее: «{}» · {}. Сделанный стикер падает сюда.", text(&t["title"]),
+                sputnik_core::when::when_text(&day10(&t["completed"]), None, sputnik_core::dates::parse_ymd(&today_s()).unwrap()).0.to_lowercase())).unwrap_or_else(|| t!("Сделанный стикер падает сюда.").into())));
+            g.set_board_tip(ss(t!("Сделанное уходит в баночку сразу.")));
+        }
+        "pipe" => {
+            let names: Vec<String> = cols.iter().map(|c| text(&c.0["name"])).collect();
+            g.set_stages(strings(names.clone()));
+            let tdy = today_s();
+            let mut rows = vec![];
+            for (ci, (c, ts)) in cols.iter().enumerate() {
+                for t in ts {
+                    if !board_filter_matches(app, t, u) { continue; }
+                    let l = app.lt(s(&t["id"]));
+                    let (due, late) = due_text(t, &l["slot"]);
+                    let days = sputnik_core::dates::parse_ymd(&day10(&l["stageAt"])).zip(sputnik_core::dates::parse_ymd(&tdy)).map(|(a0, b0)| (b0 - a0).num_days()).unwrap_or(-1);
+                    let p = text(&l["project"]);
+                    let prio = n(&l["priority"]).unwrap_or(2.0) as i32;
+                    let mut meta = vec![];
+                    if !p.is_empty() { meta.push(p.clone()) }
+                    meta.push(if days >= 0 { t!("{} {} дн", text(&c["name"]).to_lowercase(), days) } else { text(&c["name"]).to_lowercase() });
+                    if prio == 1 { meta.push("!!!".into()) }
+                    let board_labels = a(&b["labels"]);
+                    let task_labels: Vec<String> = a(&l["labels"]).iter().filter_map(|label_id| board_labels.iter().find(|label| label["id"] == *label_id).map(|label| text(&label["name"]))).collect();
+                    meta.push(if task_labels.is_empty() { t!("Без меток").to_string() } else { task_labels.join(" · ") });
+                    let assigned = s(&l["who"]);
+                    meta.push(if assigned.is_empty() { t!("Без исполнителя").to_string() } else if assigned == app.shared.me { t!("я").to_string() } else { sputnik_core::sharedcore::name_of(&json!(assigned)) });
+                    rows.push(PipeRow {
+                        list_id: ss(id.clone()), id: ss(s(&t["id"])), title: ss(text(&t["title"])), stage: ci as i32,
+                        stage_name: ss(text(&c["name"])), project: ss(p), due: ss(if late { due.replace(&t!("просрочено · {}", ""), "") } else { due }), overdue: late && !App::is_done(t),
+                        prio, done: App::is_done(t), meta: ss(meta.join(" · ")),
+                        next_name: ss(names.get(ci + 1).cloned().unwrap_or_default()), group: ss(""), group_info: ss(""), first: false,
+                        thumb: thumb(&l["preview"]).unwrap_or_default(), has_thumb: thumb(&l["preview"]).is_some(),
+                        size: ss(if l["preview"]["w"].is_number() { format!("{} × {}", l["preview"]["w"], l["preview"]["h"]) } else { String::new() }),
+                    });
+                }
+            }
+            let by_stage = u.pipe_by == "stage";
+            rows.sort_by(|a0, b0| a0.done.cmp(&b0.done).then(if by_stage { a0.stage.cmp(&b0.stage) } else { a0.project.cmp(&b0.project) }));
+            let key = |r: &PipeRow| if r.done { t!("Готово").to_string() } else if by_stage { r.stage_name.to_string() } else if r.project.is_empty() { t!("Без проекта").to_string() } else { r.project.to_string() };
+            let projects = { let mut v: Vec<String> = rows.iter().map(|r| r.project.to_string()).filter(|x| !x.is_empty()).collect(); v.sort(); v.dedup(); v.len() };
+            for i in 0..rows.len() {
+                let k = key(&rows[i]);
+                let first = i == 0 || key(&rows[i - 1]) != k;
+                rows[i].group = ss(k.clone());
+                rows[i].first = first;
+                if first {
+                    let cnt = rows.iter().filter(|r| key(r) == k).count();
+                    rows[i].group_info = ss(format!("{cnt} {}", sputnik_core::habits::plural(cnt as i64, ["ассет", "ассета", "ассетов"])));
+                }
+            }
+            g.set_pipe_info(ss(format!("{} {} · {} {}", rows.len(), sputnik_core::habits::plural(rows.len() as i64, ["ассет", "ассета", "ассетов"]), projects, sputnik_core::habits::plural(projects as i64, ["проект", "проекта", "проектов"]))));
+            g.set_pipe_by(ss(if by_stage { "stage" } else { "project" }));
+            g.set_pipe_open(ss(u.pipe_open.clone()));
+            g.set_pipe_gallery(u.pipe_gallery);
+            g.set_pipe_stage(u.pipe_stage - 1);
+            if u.pipe_gallery {
+                g.set_board_tip(ss(t!("Перетащи картинку на ассет, чтобы поставить превью.")));
+            }
+            if let Some(t) = app.task(&id, &u.pipe_open).cloned() {
+                let tid = s(&t["id"]).to_string();
+                let l = app.lt(&tid);
+                g.set_pipe_subs(model(app.subtasks(&id, &tid).iter().map(|x| Sub { id: ss(text(&x["id"])), title: ss(text(&x["title"])), done: App::is_done(x) }).collect()));
+                g.set_pipe_note(ss(text(&t["notes"])));
+                super::notes::sync_task_note(g, true, &format!("{id}|{tid}"), &text(&t["notes"]));
+                g.set_pipe_client(ss(text(&l["client"])));
+                let d = day10(&t["due"]);
+                g.set_pipe_due(ss(if d.is_empty() { t!("Без срока").to_string() } else { sputnik_core::when::when_text(&d, None, sputnik_core::habits::now().date()).0 }));
+                // п.42: время и напоминания — как в окне задачи
+                let (st, lab) = super::dialogs::time_of(&l["slot"]);
+                g.set_pipe_time(ss(st));
+                g.set_pipe_time_label(ss(lab));
+                let (rv, k) = super::dialogs::reminds_of(&l["remind"]);
+                g.set_pipe_reminds(model(rv));
+                g.set_pipe_remind_n(k);
+                g.set_pipe_prio(n(&l["priority"]).unwrap_or(2.0) as i32);
+                let ci = rows.iter().find(|r| r.id.as_str() == tid).map(|r| r.stage as usize).unwrap_or(0);
+                pipe_detail(app, &id, &t, &cols, ci, g);
+                g.set_pipe_prev(ss(if ci > 0 { t!("{} назад к {}", names[ci], names[ci - 1]) } else { String::new() }));
+            }
+            if u.pipe_gallery && u.pipe_stage > 0 {
+                rows.retain(|r| r.stage == u.pipe_stage - 1);
+            }
+            g.set_pipe(model(rows));
+        }
+        _ => {
+            let last = cols.len().saturating_sub(1);
+            let out: Vec<Column> = cols.iter().enumerate().map(|(i, (c, ts))| {
+                let limit = n(&c["limit"]).unwrap_or(0.0) as i32;
+                let done_col = i == last || c["id"] == "done";
+                let filtered: Vec<&Value> = ts.iter().filter(|t| board_filter_matches(app, t, u)).collect();
+                let mut cards: Vec<Card> = filtered.iter().map(|t| card(app, &id, t, &u.board_sel)).collect();
+                if done_col && view == "kanban" && cards.len() > 6 {
+                    cards.truncate(6);
+                }
+                Column {
+                    id: ss(text(&c["id"])), name: ss(text(&c["name"])), count: filtered.len() as i32, limit,
+                    over: limit > 0 && filtered.len() as i32 > limit, done: done_col, hue: color(&tpl::col_color(c)), cards: model(cards),
+                }
+            }).collect();
+            g.set_board_flow(ss(out.iter().map(|c| c.name.to_uppercase()).collect::<Vec<_>>().join(" → ") + &t!(" · СТРЕЛКА НА КАРТОЧКЕ — СЛЕДУЮЩИЙ ЭТАП")));
+            g.set_board_tip(ss(match out.iter().find(|c| c.limit > 0) {
+                Some(c) if c.count >= c.limit => t!("В «{}» уже {} из {}. Закончи одну до новой.", c.name, c.count, c.limit),
+                Some(c) => t!("В «{}» {} из {}. Можно взять ещё {}.", c.name, c.count, c.limit, c.limit - c.count),
+                None => t!("Стрелка на карточке переводит её на следующий этап.").into(),
+            }));
+            g.set_columns(model(out));
+        }
+    }
+}
+
+/// Стикеры по меткам списка; сделанные сегодня ещё видны, раньше — в «баночке» (архив).
+fn stickers(app: &App, id: &str, sel: &str, u: &Ui) -> Vec<Column> {
+    let labels = a(&app.board(id)["labels"]).to_vec();
+    let tdy = today_s();
+    let items: Vec<Value> = app.tasks_of(id).iter().filter(|t| App::top(t) && (!App::is_done(t) || day10(&t["completed"]) == tdy) && board_filter_matches(app, t, u)).cloned().collect();
+    let ordered = stk::order(&items, &app.layer["tasks"], &tdy, s(&app.ll(id)["sort"]));
+    let mut lanes: Vec<(Value, Vec<Value>)> = labels.iter().map(|label| (label.clone(), vec![])).collect();
+    let mut misc = vec![];
+    for t in ordered {
+        let selected = a(&app.lt(s(&t["id"]))["labels"]);
+        let primary = if u.board_label_filter.is_empty() {
+            selected.iter().find_map(|selected| labels.iter().find(|label| s(&label["id"]) == s(selected)).map(|label| text(&label["id"]))).unwrap_or_default()
+        } else { u.board_label_filter.clone() };
+        match lanes.iter_mut().find(|lane| s(&lane.0["id"]) == primary) {
+            Some(x) => x.1.push(t),
+            None => misc.push(t),
+        }
+    }
+    let mut out: Vec<Column> = lanes.into_iter().filter(|x| !x.1.is_empty()).map(|(label, ts)| Column {
+        id: ss(text(&label["id"])), name: ss(text(&label["name"])), count: ts.len() as i32, limit: 0, over: false, done: false,
+        hue: color(&tpl::col_color(&label)), cards: model(ts.iter().map(|t| card(app, id, t, sel)).collect()),
+    }).collect();
+    out.push(Column { id: ss(""), name: ss(t!("Разное")), count: misc.len() as i32, limit: 0, over: false, done: false, hue: color(""),
+        cards: model(misc.iter().map(|t| card(app, id, t, sel)).collect()) });
+    // пустые метки — тоже колонкой, чтобы было куда добавить
+    for label in &labels {
+        if !out.iter().any(|c| c.id.as_str() == s(&label["id"])) {
+            out.push(Column { id: ss(text(&label["id"])), name: ss(text(&label["name"])), count: 0, limit: 0, over: false, done: false,
+                hue: color(&tpl::col_color(label)), cards: model(vec![]) });
+        }
+    }
+    out
+}
+
+/// Стикеры по срокам: просрочено, сегодня, завтра, на неделе, позже, без срока.
+fn stickers_by_due(app: &App, id: &str, sel: &str, u: &Ui) -> Vec<Column> {
+    let tdy = today_s();
+    let d0 = sputnik_core::dates::parse_ymd(&tdy).unwrap();
+    let plus = |k| sputnik_core::dates::ymd(sputnik_core::dates::add_days(d0, k));
+    let (tmr, wk) = (plus(1), plus(7));
+    let items: Vec<Value> = app.tasks_of(id).iter().filter(|t| App::top(t) && (!App::is_done(t) || day10(&t["completed"]) == tdy) && board_filter_matches(app, t, u)).cloned().collect();
+    let lanes = [("late", "Просрочено", "red"), ("today", "Сегодня", "accent"), ("tmr", "Завтра", "gold"), ("week", "На неделе", "blue"), ("later", "Позже", "violet"), ("none", "Без срока", "")];
+    lanes.iter().map(|(k, name, c)| {
+        let ts: Vec<&Value> = items.iter().filter(|t| {
+            let d = day10(&t["due"]);
+            let b = if d.is_empty() { "none" } else if d < tdy && !App::is_done(t) { "late" } else if d <= tdy { "today" } else if d == tmr { "tmr" } else if d <= wk { "week" } else { "later" };
+            b == *k
+        }).collect();
+        Column { id: ss(*k), name: ss(sputnik_core::i18n::tr(name)), count: ts.len() as i32, limit: 0, over: false, done: false, hue: color(c), cards: model(ts.iter().map(|t| card(app, id, t, sel)).collect()) }
+    }).filter(|c| c.count > 0 || c.id.as_str() == "today").collect()
+}
+
+/// Архив: выполненные больше N дней назад по всем спискам, группы «Вчера / На этой неделе / месяц».
+fn archive(app: &App, u: &Ui, g: &S) {
+    let tdy = today_s();
+    let d0 = sputnik_core::dates::parse_ymd(&tdy).unwrap();
+    let ymd = |k| sputnik_core::dates::ymd(sputnik_core::dates::add_days(d0, k));
+    let (yday, week) = (ymd(-1), ymd(-(chrono::Datelike::weekday(&d0).num_days_from_monday() as i64)));
+    let q = u.arch_q.to_lowercase().replace('ё', "е");
+    let mut all: Vec<(String, Value)> = vec![];
+    for l in app.board_lists() {
+        let lid = text(&l["id"]);
+        if !u.arch_sphere.is_empty() && app.sphere_of(&lid).unwrap_or_default() != u.arch_sphere { continue }
+        for t in app.archived(&lid) {
+            if !q.is_empty() && !text(&t["title"]).to_lowercase().replace('ё', "е").contains(&q) { continue }
+            all.push((lid.clone(), t));
+        }
+    }
+    all.sort_by(|a0, b0| s(&b0.1["completed"]).cmp(s(&a0.1["completed"])));
+    let mut rows: Vec<ArchRow> = vec![];
+    for (lid, t) in &all {
+        let d = day10(&t["completed"]);
+        let grp = if d >= yday { t!("Вчера").to_string() } else if d >= week { t!("На этой неделе").to_string() } else {
+            d.get(5..7).and_then(|m| m.parse::<usize>().ok()).map(|m| sputnik_core::i18n::month((m + 11) % 12).to_string()).unwrap_or_default()
+        };
+        let first = rows.last().map(|r| r.group.as_str() != grp).unwrap_or(true);
+        rows.push(ArchRow { list_id: ss(lid.clone()), id: ss(text(&t["id"])), title: ss(text(&t["title"])), list: ss(app.list_name(lid)), hue: list_hue(app, lid),
+            date: ss(if d.len() == 10 { format!("{}.{}", &d[8..10], &d[5..7]) } else { d.clone() }), group: ss(grp), first });
+    }
+    let (asp, alst) = (sputnik_core::spheres::archived_spheres(&app.layer).len(), app.lists.iter().filter(|l| sputnik_core::spheres::is_archived(app.ll(s(&l["id"])))).count());
+    g.set_arch_info(ss(format!("{}{}{}", super::spheres::plural(rows.len(), "ЗАДАЧА", "ЗАДАЧИ", "ЗАДАЧ"),
+        if asp > 0 { format!(" · {}", super::spheres::plural(asp, "СФЕРА", "СФЕРЫ", "СФЕР")) } else { String::new() },
+        if alst > 0 { format!(" · {}", super::spheres::plural(alst, "СПИСОК", "СПИСКА", "СПИСКОВ")) } else { String::new() })));
+    g.set_arch_tn(rows.len() as i32);
+    let mut sp = vec![Opt { id: ss(""), label: ss(t!("Все списки")), hint: ss(""), hue: color(""), on: u.arch_sphere.is_empty() }];
+    sp.extend(app.spheres().iter().map(|x| Opt { id: ss(text(&x["id"])), label: ss(text(&x["name"])), hint: ss(""), hue: color(&sputnik_core::spheres::sphere_color(x)), on: u.arch_sphere == s(&x["id"]) }));
+    g.set_arch_spheres(model(if u.arch_tab == 0 { sp } else { vec![] }));
+    g.set_arch_rows(model(rows));
+}
+
+/// Раскрытая строка конвейера: подзадачи по этапам (п.32) и время по этапам (п.33).
+fn pipe_detail(app: &App, list: &str, t: &Value, cols: &[(Value, Vec<Value>)], ci: usize, g: &S) {
+    use sputnik_core::stagelog as sl;
+    let tid = s(&t["id"]);
+    let now = crate::state::now_ms();
+    let log = &app.lt(tid)["stageLog"];
+    let spans = sl::spans(log, now);
+    let ids: Vec<String> = cols.iter().map(|c| text(&c.0["id"])).collect();
+    let name_of = |id: &str| cols.iter().find(|c| s(&c.0["id"]) == id).map(|c| text(&c.0["name"])).unwrap_or_else(|| id.to_string());
+    let dm = |d: &str| if d.len() >= 10 { format!("{}.{}", &d[8..10], &d[5..7]) } else { String::new() };
+    let subs = app.subtasks(list, tid);
+    let cur_id = ids.get(ci).cloned().unwrap_or_default();
+    let stage_of = |x: &Value| { let st = text(&app.lt(s(&x["id"]))["stage"]); if st.is_empty() || !ids.contains(&st) { cur_id.clone() } else { st } };
+    let mut blocks = vec![];
+    for (i, sid) in ids.iter().enumerate() {
+        // показываем прошлый, текущий и следующий этап (последняя колонка «Готово» — без подзадач)
+        if i + 1 == ids.len() || (i + 1 < ci) || i > ci + 1 { continue; }
+        let state = if i < ci { 0 } else if i == ci { 1 } else { 2 };
+        let mine: Vec<Sub> = subs.iter().filter(|x| stage_of(x) == *sid).map(|x| Sub { id: ss(text(&x["id"])), title: ss(text(&x["title"])), done: App::is_done(x) }).collect();
+        let done_n = mine.iter().filter(|x| x.done).count() as i32;
+        let total = mine.len() as i32;
+        let sp: Vec<&Value> = spans.iter().filter(|x| s(&x["stage"]) == sid.as_str()).collect();
+        let days: i64 = sp.iter().map(|x| x["days"].as_i64().unwrap_or(0)).sum();
+        let info = match state {
+            0 => {
+                let mut v = vec![t!("{} из {}", done_n, total)];
+                if days > 0 { v.push(t!("{} дн", days)); }
+                if let (Some(a0), Some(b0)) = (sp.first(), sp.last()) { v.push(format!("{}–{}", dm(s(&a0["from"])), dm(s(&b0["to"])))); }
+                v.join(" · ")
+            }
+            1 => t!("СЕЙЧАС · {} ИЗ {}", done_n, total),
+            _ => if total > 0 { t!("заготовлено {}", total) } else { t!("можно накидать заранее").into() },
+        };
+        blocks.push(PipeBlock { stage_id: ss(sid.clone()), name: ss(name_of(sid)), state, info: ss(info), done_n, total, subs: model(mine) });
+    }
+    g.set_pipe_blocks(model(blocks));
+    // полоска времени
+    let total = sl::total_days(log, now);
+    let left = sputnik_core::dates::parse_ymd(&day10(&t["due"])).zip(sputnik_core::dates::parse_ymd(&today_s())).map(|(d, n0)| (d - n0).num_days()).filter(|x| *x > 0).unwrap_or(0);
+    let full = (total + left).max(1) as f32;
+    let mut segs = vec![];
+    let mut cap = vec![];
+    for x in &spans {
+        let cur = x["cur"] == true;
+        let d = x["days"].as_i64().unwrap_or(0);
+        let nm = name_of(s(&x["stage"]));
+        segs.push(PipeSeg { w: d as f32 / full, kind: if cur { 1 } else { 0 }, tip: ss(t!("{} · {} ДН · {} → {}", nm.to_uppercase(), d, dm(s(&x["from"])), dm(s(&x["to"])))) });
+        cap.push(format!("{} {}{}", nm.to_uppercase(), d, if cur { t!(" ИДЁТ") } else { "" }));
+    }
+    if left > 0 {
+        segs.push(PipeSeg { w: left as f32 / full, kind: 2, tip: ss(t!("ДО СРОКА {} ДН", left)) });
+        cap.push(t!("ДО СРОКА {}", left));
+    }
+    g.set_pipe_segs(model(segs));
+    g.set_pipe_total(ss(if total > 0 { t!("{} дн всего", total) } else { String::new() }));
+    g.set_pipe_caption(ss(cap.join(" · ")));
+    // подсказки на чипах этапов: пройденный — «СКЕТЧ · 2 ДН · 10.11 → 12.11»
+    g.set_pipe_tips(strings(ids.iter().map(|sid| {
+        let sp: Vec<&Value> = spans.iter().filter(|x| s(&x["stage"]) == sid.as_str()).collect();
+        let days: i64 = sp.iter().map(|x| x["days"].as_i64().unwrap_or(0)).sum();
+        match (sp.first(), sp.last()) {
+            (Some(a0), Some(b0)) => t!("{} · {} ДН · {} → {}", name_of(sid).to_uppercase(), days, dm(s(&a0["from"])), dm(s(&b0["to"]))),
+            _ => String::new(),
+        }
+    }).collect()));
+}
+
+// Раскладка стикеров одним списком (по id): при смене «по темам / по срокам» или переносе строки
+// модели не пересоздаются, а меняют x/y — Slint плавно ведёт стикер на новое место.
+thread_local! {
+    static STK: std::rc::Rc<slint::VecModel<StkItem>> = std::rc::Rc::new(slint::VecModel::default());
+}
+
+/// Ширина колонки стикеров и зазор (как в board.slint).
+const STK_W: f32 = 236.0;
+const STK_GAP: f32 = 22.0;
+/// Верх первого стикера: шапка метки 22 + 12, поле «+ Стикер» 46 + 12.
+const STK_TOP: f32 = 92.0;
+
+/// Высота стикера по длине названия (строки ~22 знака при 14.5 px).
+pub fn stk_height(title: &str) -> f32 {
+    let lines = (title.chars().count() as f32 / 22.0).ceil().max(1.0);
+    (lines * 20.0 + 104.0).max(142.0)
+}
+
+fn sticker_slots(counts: &[usize], width: f32) -> Vec<usize> {
+    let mut slots = vec![1; counts.len()];
+    let capacity = ((width.max(0.0) + STK_GAP) / (STK_W + STK_GAP)).floor() as usize;
+    for _ in counts.len()..capacity {
+        let Some(i) = (0..counts.len()).filter(|&i| counts[i] > slots[i])
+            .max_by(|&a, &b| (counts[a] as f32 / slots[a] as f32).total_cmp(&(counts[b] as f32 / slots[b] as f32))) else { break };
+        slots[i] += 1;
+    }
+    slots
+}
+
+fn stk_place(g: &S, cols: &[Column], u: &mut Ui) {
+    use slint::Model;
+    let mut items: Vec<StkItem> = vec![];
+    let mut bottom: f32 = STK_TOP;
+    let slots = sticker_slots(&cols.iter().map(|c| c.cards.row_count()).collect::<Vec<_>>(), u.stk_width);
+    let mut lane_x = Vec::new();
+    let mut lane_w = Vec::new();
+    let mut x = 0.0;
+    u.stk_lane_rights.clear();
+    for (li, c) in cols.iter().enumerate() {
+        let columns = slots[li];
+        let width = columns as f32 * STK_W + (columns - 1) as f32 * STK_GAP;
+        lane_x.push(x);
+        lane_w.push(width);
+        u.stk_lane_rights.push(x + width);
+        let mut y = STK_TOP;
+        for first in (0..c.cards.row_count()).step_by(columns) {
+            let mut row_h = 0.0_f32;
+            for col in 0..columns {
+                let Some(card) = c.cards.row_data(first + col) else { break };
+                let h = stk_height(card.title.as_str());
+                row_h = row_h.max(h);
+                items.push(StkItem { card, lane: c.id.clone(), hue: c.hue, x: x + col as f32 * (STK_W + STK_GAP), y, h });
+            }
+            y += row_h + 12.0;
+        }
+        bottom = bottom.max(y);
+        x += width + STK_GAP;
+    }
+    g.set_stk_lane_x(model(lane_x));
+    g.set_stk_lane_w(model(lane_w));
+    g.set_stk_content_w(if cols.is_empty() { 0.0 } else { x - STK_GAP });
+    items.sort_by(|a, b| a.card.id.cmp(&b.card.id));
+    STK.with(|m| {
+        let same = m.row_count() == items.len() && (0..items.len()).all(|i| m.row_data(i).map(|r| r.card.id == items[i].card.id).unwrap_or(false));
+        if same {
+            for (i, it) in items.into_iter().enumerate() { m.set_row_data(i, it); }
+        } else {
+            m.set_vec(items);
+        }
+        g.set_stk_items(slint::ModelRc::from(m.clone()));
+    });
+    g.set_stk_h(bottom + 8.0);
+}
+
+#[cfg(test)]
+mod sticker_layout_tests {
+    use super::{sticker_slots, STK_GAP, STK_W};
+
+    #[test]
+    fn spare_width_goes_to_populated_lane() {
+        let width = 4.0 * STK_W + 3.0 * STK_GAP;
+        assert_eq!(sticker_slots(&[1, 11, 0], width), vec![1, 2, 1]);
+        assert_eq!(sticker_slots(&[1, 11, 0], 3.0 * STK_W + 2.0 * STK_GAP), vec![1, 1, 1]);
+    }
+}

@@ -1,0 +1,1077 @@
+// Окна поверх: задача, «Создать», поиск, подтверждение.
+import { G } from "theme.slint";
+import { Node, Mono, Button, Pill, Check, Field, SubtaskInput, IconBtn, Overlay, Link, Brackets, Icon, Chev, ScrollInput, ScrollView, Pop, Tip, PropertyPicker, PropertyChoices, LabelPicker } from "kit.slint";
+import { Sat, Catch } from "kit.slint";
+import { LinkNote } from "linknote.slint";
+import { S, Opt, Sub, Found, DpCell } from "store.slint";
+import { TextEdit } from "std-widgets.slint";
+
+component Row inherits HorizontalLayout {
+    in property <string> label;
+    spacing: 10px;
+    min-height: 30px;
+    Mono { text: label; width: 92px; vertical-alignment: center; }
+    @children
+}
+
+// Окно задачи по макету G_TaskPanel: «Куда» сверху, название крупно, главные поля в серой плашке,
+// подзадачи, заметка, «▸ Ещё» и строка «Сохранено» внизу.
+component MChip inherits Rectangle {
+    in property <string> text;
+    in property <bool> on;
+    in property <bool> x-mark;
+    in property <color> hue: G.accent;
+    callback clicked;
+    height: 28px;
+    width: mt.preferred-width + (x-mark ? 36px : 22px);
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: on ? hue : G.line;
+    background: on ? hue.transparentize(0.9) : (ma.has-hover ? G.node-hover : transparent);
+    mt := Text { x: 11px; text: root.text; font-family: G.mono; font-size: 10.5px; font-weight: 600; letter-spacing: 1.2px; color: on ? (hue == G.accent ? G.accent-ink : G.ink) : #A3A5AE; vertical-alignment: center; height: parent.height; }
+    if x-mark: Text { x: parent.width - 17px; text: "×"; font-size: 12px; color: #A3A5AE; vertical-alignment: center; height: parent.height; }
+    ma := TouchArea { clicked => { root.clicked(); } mouse-cursor: pointer; }
+}
+
+component TRow inherits Rectangle {
+    in property <string> label;
+    Text { x: 0; y: 0; height: 28px; text: root.label; font-family: G.mono; font-size: 9.5px; letter-spacing: 1.4px; color: #A3A5AE; vertical-alignment: center; }
+    @children
+}
+
+// «Создать»: вид, умная строка, «Понял», «Куда», поля по виду.
+// Акцент окна «Создать» — под цвет вида: задача рыжая, событие синее, привычка зелёная, день рождения фиолетовый.
+global CK {
+    out property <color> accent: S.c-kind == 1 ? G.blue : S.c-kind == 2 ? G.gold : S.c-kind == 3 ? G.violet : G.accent;
+    out property <color> accent-wash: S.c-kind == 0 ? G.accent-wash : accent.mix(#1C1D21, 0.18);
+    out property <color> accent-line: S.c-kind == 0 ? G.accent-line : accent.mix(#1C1D21, 0.45);
+    out property <color> accent-ink: S.c-kind == 0 ? G.accent-ink : accent.mix(#FFFFFF, 0.6);
+    out property <color> on-accent: S.c-kind == 0 ? G.on-accent : accent.mix(#000000, 0.2);
+}
+
+component CChip inherits Rectangle {
+    in property <string> text;
+    in property <bool> on;
+    in property <bool> x-mark;
+    callback clicked;
+    height: 32px;
+    width: ct.preferred-width + (x-mark ? 40px : 26px);
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: on ? CK.accent : G.line;
+    background: on ? CK.accent-wash : (ca.has-hover ? G.node-hover : transparent);
+    ct := Text { x: 13px; text: root.text; font-size: 13px; color: G.ink; vertical-alignment: center; height: parent.height; }
+    if x-mark: Text { x: parent.width - 18px; text: "×"; font-size: 12px; color: #A3A5AE; vertical-alignment: center; height: parent.height; }
+    ca := TouchArea { clicked => { root.clicked(); } mouse-cursor: pointer; }
+}
+
+// Превью «Появится на доске» — нода вне окна, провод цвета вида (§19).
+component Preview inherits Rectangle {
+    width: 236px;
+    height: S.c-kind == 1 ? 30px + 4 * 28px + 12px : S.c-kind == 2 ? 30px + 118px : 30px + 92px;
+    border-radius: 8px; background: G.node; border-width: 1px; border-color: G.line;
+    drop-shadow-blur: 16px; drop-shadow-color: #0008;
+    property <color> hue: S.c-kind == 0 ? S.c-dest-hue : S.c-kind == 2 ? G.gold : (S.c-kind == 3 ? G.violet : G.blue);
+    property <string> name: S.c-title == "" ? @tr("Название") : S.c-title;
+    Text { x: 12px; y: 8px; text: S.c-kind == 0 ? @tr("ПОЯВИТСЯ НА ДОСКЕ") : S.c-kind == 2 ? @tr("ПОЯВИТСЯ В «ПРИВЫЧКАХ»") : @tr("ПОЯВИТСЯ В КАЛЕНДАРЕ"); font-family: G.mono; font-size: 9.5px; letter-spacing: 1px; color: #A3A5AE; }
+    Rectangle {
+        x: 8px; y: 30px; width: parent.width - 16px; height: parent.height - 38px;
+        border-radius: 6px; border-width: 1px; border-color: G.line; background: G.bg; clip: true;
+        // задача — карточка доски
+        if S.c-kind == 0: Rectangle {
+            Rectangle {
+                y: 0; height: 26px; background: root.hue.mix(#1C1D21, 0.55);
+                Text { x: 10px; width: parent.width - 20px; text: S.c-dest.to-uppercase(); font-family: G.mono; font-size: 9.5px; font-weight: 600; letter-spacing: 1.2px; color: #fff; vertical-alignment: center; height: parent.height; overflow: elide; }
+            }
+            Rectangle {
+                x: 10px; y: 38px; width: 36px; height: 36px; border-radius: 6px; background: root.hue.mix(#1C1D21, 0.3);
+                Icon { x: 9px; y: 9px; width: 18px; height: 18px; name: "check"; c: #fff; }
+            }
+            Text { x: 56px; y: 38px; width: parent.width - 66px; text: root.name; font-size: 13.5px; font-weight: 600; color: S.c-title == "" ? #6E7079 : G.ink; overflow: elide; }
+            Text { x: 56px; y: 58px; width: parent.width - 66px; text: S.c-meta + (S.c-subs.length > 0 ? " · 0 / " + S.c-subs.length : ""); font-size: 11.5px; color: #A3A5AE; overflow: elide; }
+        }
+        // событие — кусок дня в календаре
+        if S.c-kind == 1: Rectangle {
+            for h[i] in S.c-pv-hours: Rectangle {
+                y: 6px + i * 28px; height: 28px;
+                Text { x: 10px; y: 0; text: h; font-family: G.mono; font-size: 10px; color: #8A8C96; }
+                Rectangle { y: 0; x: 52px; width: parent.width - 60px; height: 1px; background: G.line; }
+            }
+            Rectangle {
+                x: 54px; y: 6px + 28px + 2px; width: parent.width - 64px; height: 44px;
+                border-radius: 5px; border-width: 1px; border-color: G.blue; background: G.blue.mix(#1C1D21, 0.25);
+                Text { x: 8px; y: 5px; width: parent.width - 16px; text: root.name; font-size: 12.5px; font-weight: 600; color: G.ink; overflow: elide; }
+                Text { x: 8px; y: 23px; text: S.c-pv-sub; font-size: 11px; color: #C8CAD2; }
+            }
+        }
+        // привычка — карточка с серией
+        if S.c-kind == 2: Rectangle {
+            Rectangle {
+                x: 10px; y: 10px; width: 24px; height: 24px; border-radius: 5px; background: G.gold;
+                Icon { x: 5px; y: 5px; width: 14px; height: 14px; name: "habits"; c: #2A1A0A; }
+            }
+            Text { x: 42px; y: 10px; height: 24px; width: parent.width - 100px; text: root.name; font-size: 13.5px; font-weight: 600; color: S.c-title == "" ? #6E7079 : G.ink; vertical-alignment: center; overflow: elide; }
+            Text { x: parent.width - self.preferred-width - 10px; y: 10px; height: 24px; text: S.c-pv-b; font-family: G.mono; font-size: 9.5px; letter-spacing: 1px; color: #A3A5AE; vertical-alignment: center; }
+            Rectangle { y: 44px; height: 1px; background: G.line; }
+            big := Text { x: 14px; y: 50px; text: S.c-pv-a; font-size: 40px; font-weight: 300; color: G.ink; }
+            Text { x: 24px + big.preferred-width; y: 76px; text: @tr("ДН ПОДРЯД"); font-family: G.mono; font-size: 9.5px; letter-spacing: 1px; color: #A3A5AE; }
+        }
+        // день рождения — плашка с датой
+        if S.c-kind == 3: Rectangle {
+            Rectangle {
+                x: 12px; y: 14px; width: 40px; height: 48px; border-radius: 5px; background: G.violet.mix(#1C1D21, 0.55);
+                Text { y: 4px; width: parent.width; text: S.c-pv-a; font-size: 18px; font-weight: 600; color: #fff; horizontal-alignment: center; }
+                Text { y: 30px; width: parent.width; text: S.c-pv-b; font-family: G.mono; font-size: 9px; letter-spacing: 1px; color: #fff; horizontal-alignment: center; }
+            }
+            // название в 2 строки не наезжает на «через N дней»: столбиком
+            VerticalLayout {
+                x: 62px; y: 12px; width: parent.width - 72px; spacing: 3px; alignment: start;
+                Text { text: S.c-title == "" ? @tr("День рождения") : @tr("День рождения {}", S.c-title); font-size: 13px; font-weight: 600; color: G.ink; wrap: word-wrap; }
+                Text { text: S.c-pv-sub; font-size: 11.5px; color: #A3A5AE; wrap: word-wrap; }
+            }
+        }
+    }
+}
+
+component Cap inherits Text {
+    font-family: G.mono; font-size: 10px; letter-spacing: 1.2px; color: #A3A5AE;
+}
+
+component Box inherits Rectangle {
+    border-radius: 6px; border-width: 1px; border-color: G.line; background: G.bg;
+}
+
+// Поле даты со своим выпадающим календарём (не большое окно «Срок»).
+component DateBox inherits Box {
+    in property <bool> dated: true;
+    property <int> my;
+    out property <bool> open: root.my > 0 && S.drop == root.my;
+    function toggle() { if (root.open) { S.drop = 0; } else { if (S.c-popen != "") { S.c-prop(S.c-popen); } S.drop-n += 1; root.my = S.drop-n; S.drop = root.my; } }
+    border-color: root.open ? CK.accent : G.line;
+    Icon { x: 12px; y: (parent.height - 14px) / 2; width: 14px; height: 14px; name: "calendar"; c: #A3A5AE; }
+    Text { x: 36px; width: max(0px, parent.width - 60px); text: S.c-day; font-size: 13.5px; font-weight: 600; color: root.dated ? G.ink : #8A8C96; vertical-alignment: center; height: parent.height; overflow: elide; }
+    Chev { x: parent.width - 20px; y: (parent.height - 10px) / 2; }
+    TouchArea { clicked => { root.toggle(); } mouse-cursor: pointer; }
+    // клик мимо закрывает выпадающий список
+    if root.open: TouchArea { x: -4000px; y: -4000px; width: 8000px; height: 8000px; z: 19; clicked => { S.drop = 0; } }
+    if root.open: Pop {
+        x: 0; y: parent.height + 4px; width: 7 * 36px + 20px; height: 44px + 26px + ceil(S.c-cal.length / 7) * 32px + 10px; z: 20;
+        border-radius: 8px; background: G.node; border-width: 1px; border-color: G.line;
+        drop-shadow-blur: 16px; drop-shadow-color: #0009;
+        TouchArea { }
+        Text { x: 12px; y: 0; height: 40px; text: S.c-cal-month; font-size: 13.5px; font-weight: 600; color: G.ink; vertical-alignment: center; }
+        for st[k] in [-1, 1]: Rectangle {
+            x: parent.width - 70px + k * 30px; y: 8px; width: 26px; height: 24px; border-radius: 5px;
+            border-width: 1px; border-color: G.line; background: sa.has-hover ? G.node-hover : transparent;
+            Text { text: st < 0 ? "‹" : "›"; color: G.ink; font-size: 14px; horizontal-alignment: center; vertical-alignment: center; }
+            sa := TouchArea { clicked => { S.c-cal-step(st); } mouse-cursor: pointer; }
+        }
+        for d[i] in [@tr("ПН"), @tr("ВТ"), @tr("СР"), @tr("ЧТ"), @tr("ПТ"), @tr("СБ"), @tr("ВС")]: Text {
+            x: 10px + i * 36px; y: 44px; width: 36px; text: d; font-family: G.mono; font-size: 9.5px; color: #8A8C96; horizontal-alignment: center;
+        }
+        for c[i] in S.c-cal: Rectangle {
+            x: 10px + mod(i, 7) * 36px; y: 64px + floor(i / 7) * 32px; width: 34px; height: 30px; border-radius: 5px;
+            background: c.sel ? CK.accent : (ca.has-hover ? G.node-hover : transparent);
+            border-width: c.today && !c.sel ? 1px : 0; border-color: CK.accent-line;
+            Text { text: c.n; font-size: 13px; color: c.sel ? CK.on-accent : (c.other ? #5A5C66 : G.ink); horizontal-alignment: center; vertical-alignment: center; }
+            ca := TouchArea { clicked => { S.c-strip-set(c.day); S.drop = 0; } mouse-cursor: pointer; }
+        }
+    }
+}
+
+// Поле времени с выпадающим списком (шаг 15 минут); пустое — «—:—». clearable — строка «без времени».
+export component TimeBox inherits Box {
+    callback picked(string);
+    in property <string> val;
+    in property <string> label;          // что показать вместо val (например, интервал «12:30–13:30»)
+    in property <string> empty: "—:—";
+    in property <bool> clearable;
+    property <int> my;
+    out property <bool> open: root.my > 0 && S.drop == root.my;
+    function toggle() { if (root.open) { S.drop = 0; } else { if (S.c-popen != "") { S.c-prop(S.c-popen); } root.typed = ""; S.drop-n += 1; root.my = S.drop-n; S.drop = root.my; } }
+    width: 104px;
+    border-color: root.open ? CK.accent : G.line;
+    function put(raw: string) {
+        if (raw == "") { return; }
+        if (raw == "none") { root.picked(""); S.drop = 0; return; }
+        let t = S.c-tnorm(raw, root.val);
+        if (t != "") { root.picked(t); }
+    }
+    Icon { x: 12px; y: (parent.height - 14px) / 2; width: 14px; height: 14px; name: "clock"; c: #A3A5AE; }
+    Text { x: 32px; width: parent.width - 52px; overflow: elide; text: root.val == "" ? root.empty : root.label != "" ? root.label : root.val; font-family: root.empty != "—:—" ? G.sans : G.mono; font-size: root.empty != "—:—" ? 13px : 13.5px; color: root.val == "" ? (root.empty != "—:—" ? G.ink : #6E7079) : G.ink; vertical-alignment: center; height: parent.height; }
+    Chev { x: parent.width - 18px; y: (parent.height - 10px) / 2; }
+    TouchArea {
+        clicked => { root.toggle(); }
+        mouse-cursor: pointer;
+        // колесо: ±15 минут без открытия выбора
+        scroll-event(e) => {
+            if (e.delta-y > 0) { root.put("+15"); return accept; }
+            if (e.delta-y < 0) { root.put("-15"); return accept; }
+            reject
+        }
+    }
+    // клик мимо: набранное в поле время ставится (если понятно), потом список закрывается
+    property <string> typed;
+    if root.open: Catch { z: 19; clicked => { root.put(root.typed); S.drop = 0; } }
+    if root.open: Pop {
+        x: 0; y: parent.height + 4px; width: 344px; height: 12px + 34px + 8px + 30px + 10px + 4 * 30px + 12px; z: 20;
+        border-radius: 8px; background: G.node; border-width: 1px; border-color: G.line;
+        drop-shadow-blur: 16px; drop-shadow-color: #0009;
+        TouchArea { }
+        inp := Field {
+            x: 12px; y: 12px; width: parent.width - 24px; height: 34px; mono: true;
+            placeholder: "1730, 17, 5pm…";
+            edited(t) => { root.typed = t; }
+            accepted(t) => { root.put(t); S.drop = 0; }
+            escape => { S.drop = 0; }
+        }
+        HorizontalLayout {
+            x: 12px; y: 54px; width: parent.width - 24px; height: 30px; spacing: 4px;
+            for q[i] in [@tr("Через час"), @tr("Утром 9:00"), @tr("Вечером 19:00"), @tr("Без времени")]: Rectangle {
+                visible: i < 3 || root.clearable;
+                // ширина по тексту + поля по 8 px, чтобы подписи не прилипали к рамке
+                horizontal-stretch: qt.preferred-width / 1px;
+                min-width: qt.preferred-width + 16px;
+                border-radius: 5px; border-width: 1px; border-color: G.line; background: qa.has-hover ? G.node-hover : transparent;
+                qt := Text { text: q; font-size: 11px; color: G.ink; horizontal-alignment: center; vertical-alignment: center; }
+                qa := TouchArea { clicked => { root.put(["hour", "09:00", "19:00", "none"][i]); S.drop = 0; } mouse-cursor: pointer; }
+            }
+        }
+        // часы 6×4 и минуты
+        for h[i] in 24: Rectangle {
+            x: 12px + mod(i, 6) * 44px; y: 94px + floor(i / 6) * 30px; width: 41px; height: 27px; border-radius: 5px;
+            property <string> hs: (i < 10 ? "0" : "") + i;
+            property <string> nx: (i + 1 < 10 ? "0" : "") + (i + 1);
+            property <bool> on: root.val != "" && root.val >= hs + ":00" && root.val < nx + ":00";
+            background: on ? CK.accent-wash : (ha.has-hover ? G.node-hover : transparent);
+            border-width: 1px; border-color: on ? CK.accent : G.line;
+            Text { text: parent.hs; font-family: G.mono; font-size: 12px; color: parent.on ? CK.accent : G.ink; horizontal-alignment: center; vertical-alignment: center; }
+            ha := TouchArea { clicked => { root.put("h" + parent.hs); } mouse-cursor: pointer; }
+        }
+        for m[i] in ["00", "15", "30", "45"]: Rectangle {
+            x: parent.width - 12px - 46px; y: 94px + i * 30px; width: 46px; height: 27px; border-radius: 5px;
+            background: ma.has-hover ? G.node-hover : transparent;
+            border-width: 1px; border-color: G.line;
+            Text { text: ":" + m; font-family: G.mono; font-size: 12px; color: G.ink; horizontal-alignment: center; vertical-alignment: center; }
+            ma := TouchArea { clicked => { root.put("m" + m); S.drop = 0; } mouse-cursor: pointer; }
+        }
+        init => { inp.grab(); }
+    }
+}
+
+component ReminderBox inherits Box {
+    out property <bool> open: S.c-kind == 0 && S.c-popen == "remind";
+    width: 36px;
+    border-color: root.open ? CK.accent : G.line;
+    background: root.open ? CK.accent-wash : (button-touch.has-hover ? G.node-hover : G.bg);
+    Icon { name: "bell"; width: 14px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; c: root.open ? CK.accent-ink : G.muted; }
+    button-touch := TouchArea { clicked => { S.drop = 0; S.c-prop("remind"); } mouse-cursor: pointer; }
+    Tip { text: @tr("Напомнить"); on: button-touch.has-hover && !root.open; }
+    if root.open: Catch { z: 19; clicked => { S.c-prop("remind"); } }
+    if root.open: Pop {
+        x: parent.width - self.width; y: parent.height + 4px; z: 20;
+        width: 200px; height: min(6, S.c-popts.length) * 30px + 10px;
+        from-right: true; border-radius: 8px; border-width: 1px; border-color: G.line;
+        background: G.node; drop-shadow-blur: 16px; drop-shadow-color: #0009;
+        TouchArea { }
+        PropertyChoices {
+            x: 5px; y: 5px; width: parent.width - 10px; height: parent.height - 10px;
+            choices: S.c-popts; highlight: CK.accent;
+            picked(id) => { S.c-prop-set("remind", id); }
+        }
+    }
+}
+
+// Состав строк зависит от вида окна.
+component PropsPanel inherits ScrollView {
+    in property <length> available-height;
+    property <length> scroll-y;
+    property <length> panel-height: properties.preferred-height + 8px;
+    width: 260px;
+    height: min(root.available-height, root.panel-height);
+    content-height: root.panel-height;
+    viewport-y <=> root.scroll-y;
+    clip: true;
+    function clamp-scroll() {
+        root.scroll-y = max(min(0px, root.scroll-y), min(0px, root.height - root.panel-height));
+    }
+    changed panel-height => { root.clamp-scroll(); }
+    changed height => { root.clamp-scroll(); }
+    Rectangle {
+        x: 0; y: 0; width: 248px; height: root.panel-height;
+        border-radius: 8px; border-width: 1px; border-color: G.line; background: G.bg;
+        properties := VerticalLayout {
+            y: 0; alignment: start;
+            Cap { height: 32px; text: @tr("   СВОЙСТВА"); vertical-alignment: center; }
+            for p in S.c-props: PropertyPicker {
+                icon: p.id == "list" ? "board" : p.id == "col" ? "stage" : p.id == "prio" ? "priority" : p.id == "remind" ? "bell" : p.id == "repeat" ? "repeat" : p.id == "who" ? "share" : p.id == "watcher" ? "eye" : "calendar";
+                key: p.label; val: p.on ? p.hint : ""; value-dot: p.id == "list" ? p.hue : transparent;
+                color-choices: p.id == "list" || p.id == "col" || p.id == "cal";
+                highlight: CK.accent; open: p.id == S.c-popen; choices: self.open ? S.c-popts : [];
+                toggle => { S.drop = 0; S.c-prop(p.id); }
+                picked(id) => { S.c-prop-set(p.id, id); }
+            }
+            if S.c-kind == 0 || S.c-kind == 1: LabelPicker {
+                choices: S.c-labels; summary: S.c-label-rich; has-selected: S.c-label-count > 0;
+                picked(id) => { S.c-label-toggle(id); }
+            }
+        }
+    }
+}
+
+// Тело окна задачи (§18–19): «Когда», полоса дней, «Попадёт», подзадачи и заметка; справа «Свойства».
+component TaskBody inherits Rectangle {
+    callback sub-focus;
+    callback grab-line;
+    property <length> LW: self.width - 248px - 22px;
+    property <bool> dated: S.c-day != "Без срока";
+    lv := VerticalLayout {
+        x: 0; y: 0;
+        width: root.LW; height: root.height;
+        spacing: 8px;
+        Cap { text: @tr("КОГДА"); }
+        HorizontalLayout {
+            height: 36px; spacing: 8px;
+            z: wdate1.open || wtime0.open || reminder.open ? 20 : 0;
+            // время — то же поле, что у события: ввод с клавиатуры, быстрые варианты, колесо ±15 мин
+            wtime0 := TimeBox { width: 112px; val: S.c-time; clearable: true; picked(t) => { S.c-time-set(t); root.grab-line(); } }
+            wdate1 := DateBox { dated: root.dated; }
+            reminder := ReminderBox { }
+        }
+        HorizontalLayout {
+            spacing: 6px; alignment: start;
+            for q in S.c-quick: CChip { text: q.label; on: q.on; clicked => { S.c-quick-set(q.id); root.grab-line(); } }
+        }
+        HorizontalLayout {
+            spacing: 6px; alignment: start; height: 24px;
+            Text { text: @tr("→ Попадёт"); font-size: 12.5px; font-weight: 600; color: CK.accent; vertical-alignment: center; }
+            for l in S.c-lands: Rectangle {
+                width: lt.preferred-width + 16px; border-radius: 4px; background: G.node-hover;
+                lt := Text { text: l; font-size: 12px; color: G.ink; horizontal-alignment: center; vertical-alignment: center; }
+            }
+        }
+        for l in S.c-lands2: HorizontalLayout {
+            alignment: start; height: 24px; padding-left: 78px;
+            Rectangle {
+                width: lt2.preferred-width + 16px; border-radius: 4px; background: G.node-hover;
+                lt2 := Text { text: l; font-size: 12px; color: G.ink; horizontal-alignment: center; vertical-alignment: center; }
+            }
+        }
+        Rectangle { height: 4px; }
+        details := ScrollView {
+            vertical-stretch: 1;
+            min-height: 0px;
+            preferred-height: 0px;
+            content-height: max(self.height, fields.preferred-height);
+            fields := VerticalLayout {
+                x: 0; y: 0;
+                width: parent.width - (fields.preferred-height > details.height ? 12px : 0px);
+                height: max(details.height, self.preferred-height);
+                spacing: 10px;
+                // подзадачи: список прокручивается, окно не растёт
+                Box {
+                    height: S.c-subs.length == 0 ? 30px + sub-input.height : 124px;
+                    Cap { x: 10px; y: 0; height: 30px; text: @tr("ПОДЗАДАЧИ"); vertical-alignment: center; }
+                    if S.c-subs.length > 0: Cap { x: parent.width - self.preferred-width - 10px; y: 0; height: 30px; text: "0 / " + S.c-subs.length; vertical-alignment: center; }
+                    Rectangle { y: 30px; height: 1px; background: G.line; }
+                    if S.c-subs.length > 0: ScrollView {
+                        y: 31px; height: parent.height - 31px - sub-input.height;
+                        VerticalLayout {
+                            alignment: start;
+                            for st[i] in S.c-subs: Rectangle {
+                                height: 30px;
+                                Rectangle { x: 10px; y: 8px; width: 14px; height: 14px; border-radius: 3px; border-width: 1.5px; border-color: G.line-strong; }
+                                Text { x: 32px; width: parent.width - 58px; text: st; font-size: 13px; color: G.ink; vertical-alignment: center; height: parent.height; overflow: elide; }
+                                Text { x: parent.width - 20px; text: "×"; visible: xa.has-hover; color: #A3A5AE; font-size: 13px; vertical-alignment: center; height: parent.height; }
+                                xa := TouchArea { x: parent.width - 26px; width: 26px; clicked => { S.c-sub-del(i); } mouse-cursor: pointer; }
+                                Rectangle { y: parent.height - 1px; height: 1px; background: G.line; }
+                            }
+                        }
+                    }
+                    sub-input := SubtaskInput {
+                        x: 0; y: parent.height - self.height; width: parent.width;
+                        add(t) => { S.c-sub-add(t); root.sub-focus(); }
+                        edited(t) => { root.sub-focus(); }
+                        escape => { root.grab-line(); }
+                    }
+                }
+                // заметка
+                Box {
+                    vertical-stretch: 1; min-height: 80px;
+                    clip: true;
+                    Cap { x: 10px; y: 0; height: 30px; text: @tr("ЗАМЕТКА"); vertical-alignment: center; }
+                    Rectangle { y: 30px; height: 1px; background: G.line; }
+                    TouchArea { clicked => { nt.grab(); root.sub-focus(); } mouse-cursor: text; }
+                    Text { x: 10px; y: 38px; width: parent.width - 20px; visible: nt.text == ""; text: @tr("Ракурс, референсы…"); font-size: 12.5px; color: #6E7079; wrap: word-wrap; }
+                    nt := LinkNote {
+                        x: 10px; y: 38px; width: parent.width - 20px; height: parent.height - 46px;
+                        text: S.c-notes;
+                        edited(t) => { S.c-notes-set(t); root.sub-focus(); }
+                        escape => { root.grab-line(); }
+                        opened => { S.c-close(); }
+                    }
+                }
+            }
+        }
+    }
+    PropsPanel { x: root.width - 248px; y: 0; available-height: root.height; }
+}
+
+// Заметка во всю ширину левой колонки (событие, привычка, день рождения).
+component NoteBox inherits Box {
+    callback sub-focus;
+    callback grab-line;
+    in property <string> hint: @tr("Заметка…");
+    height: 124px;
+    Cap { x: 10px; y: 0; height: 30px; text: @tr("ЗАМЕТКА"); vertical-alignment: center; }
+    Rectangle { y: 30px; height: 1px; background: G.line; }
+    TouchArea { clicked => { nt.grab(); root.sub-focus(); } mouse-cursor: text; }
+    Text { x: 10px; y: 38px; width: parent.width - 20px; visible: nt.text == ""; text: root.hint; font-size: 12.5px; color: #6E7079; wrap: word-wrap; }
+    nt := LinkNote {
+        x: 10px; y: 38px; width: parent.width - 20px; height: parent.height - 46px;
+        text: S.c-notes;
+        edited(t) => { S.c-notes-set(t); root.sub-focus(); }
+        escape => { root.grab-line(); }
+        opened => { S.c-close(); }
+    }
+}
+
+// Событие (G_CreateEvent): «Когда» (время, дата, быстрые кнопки, полоса дней), «Длится», «свободно до…», место, заметка.
+component EventBody inherits Rectangle {
+    in property <length> props-max-height;
+    callback sub-focus;
+    callback grab-line;
+    property <length> LW: self.width - 248px - 22px;
+    property <bool> dated: S.c-day != "Без срока";
+    height: max(lv.preferred-height, pp.height);
+    lv := VerticalLayout {
+        x: 0; y: 0;
+        width: root.LW;
+        spacing: 8px;
+        alignment: start;
+        Cap { text: @tr("КОГДА"); }
+        HorizontalLayout {
+            height: 36px; spacing: 8px;
+            z: wtime.open || wdate2.open ? 20 : 0;
+            wtime := TimeBox { val: S.c-time; clearable: true; picked(t) => { S.c-time-set(t); root.grab-line(); } }
+            wdate2 := DateBox { dated: root.dated; }
+        }
+        HorizontalLayout {
+            spacing: 6px; alignment: start;
+            for q in S.c-quick: CChip { text: q.label; on: q.on; clicked => { S.c-quick-set(q.id); root.grab-line(); } }
+        }
+        Cap { text: @tr("ДЛИТСЯ"); }
+        HorizontalLayout {
+            spacing: 6px; alignment: start;
+            z: wend.open ? 20 : 0;
+            for d in S.c-durs: CChip { text: d.label; on: d.on; clicked => { S.c-dur-set(d.id); root.grab-line(); } }
+            Text { text: @tr("  или до"); font-size: 12.5px; color: #A3A5AE; vertical-alignment: center; }
+            wend := TimeBox { height: 32px; val: S.c-end; picked(t) => { S.c-end-set(t); root.grab-line(); } }
+        }
+        if S.c-free != "": HorizontalLayout {
+            height: 26px; spacing: 8px; alignment: start;
+            Rectangle { y: 9px; width: 8px; height: 8px; border-radius: 4px; background: S.c-free-warn ? G.red : G.green; }
+            Text { text: S.c-free; font-size: 12.5px; font-weight: 600; color: S.c-free-warn ? G.red : G.green; vertical-alignment: center; }
+        }
+        Cap { text: @tr("МЕСТО"); }
+        Field {
+            height: 36px;
+            placeholder: @tr("Адрес или ссылка на созвон");
+            text: S.c-place;
+            edited(t) => { S.c-place-set(t); root.sub-focus(); }
+            accepted => { root.grab-line(); }
+            escape => { root.grab-line(); }
+        }
+        Rectangle { height: 4px; }
+        NoteBox { height: 76px; hint: @tr("Повестка, ссылки…"); sub-focus => { root.sub-focus(); } grab-line => { root.grab-line(); } }
+    }
+    pp := PropsPanel { x: root.width - 248px; y: 0; available-height: root.props-max-height; }
+}
+
+// Привычка (G_CreateHabit): значок, «Как часто» (свои дни / N раз), окно времени и часть дня, заметка.
+component HabitBody inherits Rectangle {
+    in property <length> props-max-height;
+    callback sub-focus;
+    callback grab-line;
+    property <length> LW: self.width - 248px - 22px;
+    height: max(lv.preferred-height, pp.height);
+    lv := VerticalLayout {
+        x: 0; y: 0;
+        width: root.LW;
+        spacing: 8px;
+        alignment: start;
+        Cap { text: @tr("ЗНАЧОК"); }
+        HorizontalLayout {
+            spacing: 6px; alignment: start;
+            for ic in S.c-hicons: Rectangle {
+                width: 34px; height: 32px; border-radius: 6px; border-width: 1px;
+                border-color: ic.on ? CK.accent : G.line; background: ic.on ? CK.accent-wash : (ia.has-hover ? G.node-hover : transparent);
+                Icon { x: 9px; y: 8px; width: 16px; height: 16px; name: ic.id; c: ic.on ? CK.accent : G.ink; }
+                ia := TouchArea { clicked => { S.c-hicon(ic.id); root.grab-line(); } mouse-cursor: pointer; }
+            }
+            Text { height: 32px; text: @tr("будет в списке привычек"); font-size: 11.5px; color: #8A8C96; vertical-alignment: center; }
+        }
+        Cap { text: @tr("КОГДА"); }
+        HorizontalLayout {
+            height: 36px; spacing: 8px; alignment: start;
+            z: ws.open || we.open ? 20 : 0;
+            ws := TimeBox { val: S.c-hwin-s; picked(t) => { S.c-hwin-s-set(t); root.grab-line(); } }
+            Text { text: @tr("до"); font-size: 12.5px; color: #A3A5AE; vertical-alignment: center; }
+            we := TimeBox { val: S.c-hwin-e; picked(t) => { S.c-hwin-e-set(t); root.grab-line(); } }
+            for p in S.c-hpart: CChip { text: p.label; on: p.on; clicked => { S.c-hpart-set(p.id); root.grab-line(); } }
+        }
+        Cap { text: @tr("КАК ЧАСТО"); }
+        HorizontalLayout {
+            spacing: 6px; alignment: start;
+            for fq in S.c-hfreq: CChip { text: fq.label; on: fq.on; clicked => { S.c-hfreq-set(fq.id); root.grab-line(); } }
+        }
+        if S.c-hfreq.length > 2 && S.c-hfreq[2].on: HorizontalLayout {
+            spacing: 6px; alignment: start;
+            for d[i] in S.c-hdays: CChip { text: d.label; on: d.on; clicked => { S.c-hday(i); root.grab-line(); } }
+        }
+        if S.c-hfreq.length > 3 && S.c-hfreq[3].on: HorizontalLayout {
+            spacing: 6px; alignment: start;
+            for p in S.c-hper: CChip { text: p.label; on: p.on; clicked => { S.c-hper-set(p.id); root.grab-line(); } }
+            Text { height: 32px; text: @tr("в неделю"); font-size: 11.5px; color: #8A8C96; vertical-alignment: center; }
+        }
+        Rectangle { height: 4px; }
+        NoteBox { hint: @tr("Зачем и как…"); sub-focus => { root.sub-focus(); } grab-line => { root.grab-line(); } }
+    }
+    pp := PropsPanel { x: root.width - 248px; y: 0; available-height: root.props-max-height; }
+}
+
+// День рождения (G_CreateBday): дата и год, «подарок заранее», заметка.
+component BdayBody inherits Rectangle {
+    in property <length> props-max-height;
+    callback sub-focus;
+    callback grab-line;
+    property <length> LW: self.width - 248px - 22px;
+    height: max(lv.preferred-height, pp.height);
+    lv := VerticalLayout {
+        x: 0; y: 0;
+        width: root.LW;
+        spacing: 8px;
+        alignment: start;
+        Cap { text: @tr("КОГДА"); }
+        HorizontalLayout {
+            height: 36px; spacing: 8px;
+            z: wdate3.open ? 20 : 0;
+            wdate3 := DateBox { dated: true; }
+            Field {
+                width: 90px; height: 36px; mono: true;
+                placeholder: @tr("год");
+                text: S.c-year;
+                edited(t) => { S.c-year-set(t); root.sub-focus(); }
+                accepted => { root.grab-line(); }
+                escape => { root.grab-line(); }
+            }
+        }
+        Cap { text: @tr("КАЖДЫЙ ГОД · ГОД НЕОБЯЗАТЕЛЕН — НУЖЕН ДЛЯ «ИСПОЛНИТСЯ N»"); }
+        Rectangle { height: 2px; }
+        // напоминания — можно несколько сразу
+        Cap { text: @tr("НАПОМНИТЬ · МОЖНО НЕСКОЛЬКО"); }
+        HorizontalLayout {
+            spacing: 6px; alignment: start;
+            for r in S.c-reminds: CChip { text: (r.on ? "✓ " : "") + r.label; on: r.on; clicked => { S.c-prop-set("remind", r.id); root.grab-line(); } }
+        }
+        Rectangle { height: 2px; }
+        // Спутник сам заведёт задачу «Подарок …», когда подойдёт выбранный день
+        Cap { text: @tr("ЗАДАЧА «КУПИТЬ ПОДАРОК» — ЗАВЕСТИ ЗАРАНЕЕ"); }
+        HorizontalLayout {
+            spacing: 6px; alignment: start;
+            for gf in S.c-gift: CChip { text: gf.label; on: gf.on; clicked => { S.c-gift-set(gf.id); root.grab-line(); } }
+        }
+        Text { text: S.c-gift-hint; font-size: 11.5px; color: #8A8C96; wrap: word-wrap; }
+        Rectangle { height: 4px; }
+        NoteBox { hint: @tr("Идеи подарков, размеры, что любит…"); sub-focus => { root.sub-focus(); } grab-line => { root.grab-line(); } }
+    }
+    pp := PropsPanel { x: root.width - 248px; y: 0; available-height: root.props-max-height; }
+}
+
+// Окно «Создать» (как в старом трекере): строка понимает дату, время, !!!, @список, #тип и повтор — в название они не идут;
+// всё понятое — чипы «×» (вернуть в название), срок и приоритет — ещё и кнопками (кнопка главнее текста, текст не трогает).
+// Клавиши работают и из строки: Alt+1…4 вид, Alt+L список/календарь, Alt+D срок, Ctrl+Enter добавить,
+// Tab — выйти из строки (тогда те же клавиши без Alt), Esc — закрыть.
+export component CreateDialog inherits Overlay {
+    property <bool> dp: S.dp-open;
+    changed dp => { if (self.dp) { keys.focus(); } else { line.grab(); } }
+    close => { S.c-close(); }
+    // клик мимо окна: есть название — создать (если всего хватает), иначе просто закрыть
+    dismiss => { S.c-dismiss(line.text); }
+    property <bool> inner;   // фокус в подзадаче или заметке — клавиши без Alt не перехватывать
+    property <length> W: min(920px, self.width - 32px);
+    property <length> H: min(700px, self.height - 48px);
+    property <length> body-space: max(0px, root.H - 132px - 60px - 18px);
+    // превью — отдельная нода справа от окна, если хватает места
+    property <bool> side: self.width >= root.W + 300px;
+    property <color> hue: S.c-kind == 0 ? S.c-dest-hue : S.c-kind == 2 ? G.gold : (S.c-kind == 3 ? G.violet : G.blue);
+    // цвет окна по виду: задача — рыжий, событие — синий, привычка — зелёный, день рождения — фиолетовый
+    property <color> kc: S.c-kind == 1 ? #2F5A9A : S.c-kind == 2 ? #8A6A1E : S.c-kind == 3 ? #6A4A9A : G.head-main;
+    property <bool> fits: hl.preferred-width < line.width - 4px && S.c-text == line.text;
+    function submit(more: bool) {
+        if (line.text == "") { line.grab(); return; }
+        S.c-submit(line.text, more);
+        if (more) { line.clear(); line.grab(); }
+    }
+    // общие клавиши; bare — строка не в фокусе (можно без Alt)
+    function hk(e: KeyEvent, bare: bool) -> bool {
+        if (e.text == Key.Escape) {
+            if (S.c-popen != "") { S.c-prop(S.c-popen); } else { S.c-close(); }
+            return true;
+        }
+        if (e.text == Key.Return && e.modifiers.control) { root.submit(false); return true; }
+        if (e.text == Key.Tab && !e.modifiers.control) {
+            if (line.focused) { keys.focus(); } else { line.grab(); }
+            return true;
+        }
+        if (!(e.modifiers.alt || bare) || e.modifiers.control) { return false; }
+        if (e.text == "1") { S.c-kind-set(0); return true; }
+        if (e.text == "2") { S.c-kind-set(1); return true; }
+        if (e.text == "3") { S.c-kind-set(2); return true; }
+        if (e.text == "4") { S.c-kind-set(3); return true; }
+        if (e.text == "l" || e.text == "L" || e.text == "д" || e.text == "Д") {
+            if (S.c-kind == 0 || S.c-kind == 2) { S.c-prop("list"); }
+            if (S.c-kind == 1 || S.c-kind == 3) { S.c-prop("cal"); }
+            return true;
+        }
+        if (e.text == "d" || e.text == "D" || e.text == "в" || e.text == "В") {
+            if (S.c-kind != 2) { S.c-pick-date(); }
+            return true;
+        }
+        if (bare && e.text == Key.Return) { root.submit(e.modifiers.shift); return true; }
+        false
+    }
+    keys := FocusScope {
+        capture-key-pressed(e) => {
+            if (S.dp-open || self.has-focus || root.inner) { return reject; }
+            if (root.hk(e, false)) { return accept; }
+            reject
+        }
+        key-pressed(e) => {
+            if (S.dp-open) { return reject; }
+            if (root.hk(e, true)) { return accept; }
+            reject
+        }
+    win := Rectangle {
+        x: (parent.width - root.W - (root.side ? 270px : 0)) / 2;
+        y: max(24px, (parent.height - root.H) / 2 - 10px);
+        width: root.W;
+        height: root.H;
+        border-radius: 12px;
+        background: G.node;
+        border-width: 1px;
+        border-color: root.kc;
+        drop-shadow-blur: 32px;
+        drop-shadow-color: #000c;
+        // без clip: выпадающие списки «Свойств» не должны обрезаться краем окна
+        // клик по пустому месту — выйти из строки (клавиши без Alt)
+        TouchArea { clicked => { keys.focus(); } }
+        // вкладки видов
+        Rectangle {
+            height: 46px; y: 0;
+            border-top-left-radius: 12px; border-top-right-radius: 12px;
+            background: root.kc;
+            animate background { duration: 150ms; }
+            // плашка выбранного вида плавно едет к новому
+            Rectangle {
+                x: 12px + S.c-kind * (root.W - 66px) / 4; y: 7px;
+                width: (root.W - 66px) / 4 - 4px; height: 32px; border-radius: 6px; background: G.ink;
+                animate x { duration: G.motion == 0 ? 200ms : 0ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+            }
+            for k[i] in [@tr("Задача"), @tr("Событие"), @tr("Привычка"), @tr("День рождения")]: Rectangle {
+                x: 12px + i * (root.W - 66px) / 4;
+                y: 7px;
+                width: (root.W - 66px) / 4 - 4px;
+                height: 32px;
+                border-radius: 6px;
+                background: S.c-kind != i && ka.has-hover ? #0002 : transparent;
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: 8px;
+                    Icon { y: (parent.height - 14px) / 2; width: 14px; height: 14px; name: ["check", "event", "habits", "birthday"][i]; c: S.c-kind == i ? root.kc.mix(#000, 0.6) : #fff; }
+                    Text { text: k; font-size: 14px; font-weight: 500; color: S.c-kind == i ? root.kc.mix(#000, 0.6) : #fff; vertical-alignment: center; }
+                    Text { text: "ALT " + (i + 1); font-family: G.mono; font-size: 9px; letter-spacing: 1px; color: S.c-kind == i ? root.kc.mix(#000, 0.8) : #ffffff90; vertical-alignment: center; }
+                }
+                ka := TouchArea { clicked => { S.c-kind-set(i); line.grab(); } mouse-cursor: pointer; }
+            }
+            Icon { x: root.W - 36px; y: 15px; width: 16px; height: 16px; name: "close"; c: #fff; TouchArea { clicked => { S.c-close(); } mouse-cursor: pointer; } }
+        }
+        // умная строка
+        Rectangle {
+            x: 22px; y: 64px; width: root.W - 44px; height: 52px;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: line.focused ? CK.accent : G.line;
+            background: G.bg;
+            TouchArea { clicked => { line.grab(); } mouse-cursor: text; }
+            // подсветка понятого: та же строка в цвете под прозрачным текстом поля; не влезает — обычный текст
+            hl := StyledText {
+                x: 16px; y: (parent.height - self.preferred-height) / 2;
+                text: S.c-line-md; default-font-size: 17px; default-font-family: G.sans; default-color: G.ink; max-lines: 1;
+                visible: line.text != "" && root.fits;
+            }
+            line := Field {
+                x: 16px; width: parent.width - 32px; height: parent.height;
+                bare: true;
+                ink: root.fits && line.text != "" ? transparent : G.ink;
+                font-size: 17px;
+                text: S.c-text;
+                placeholder: S.c-kind == 0 ? @tr("Сделать иконки для клиента завтра 15:00 @работа !!") : S.c-kind == 1 ? @tr("Созвон с Олей в пт 14:00") : S.c-kind == 2 ? @tr("Вода 8 стаканов каждый день") : @tr("Мама 12 марта");
+                edited(t) => { S.c-changed(t); }
+                accepted(t) => { root.submit(false); }
+                shift-enter(t) => { root.submit(true); }
+                escape => { S.c-close(); }
+            }
+        }
+        // смена вида: тело въезжает на 16 px (не больше полей окна 22 px — за край не вылезает)
+        // §19: задача — «Когда» слева, «Свойства» справа
+        tb := TaskBody {
+            visible: S.c-kind == 0;
+            x: 22px + max(-16px, min(16px, (S.c-kind - 0) * 16px)); opacity: S.c-kind == 0 ? 1 : 0;
+            animate x, opacity { duration: 220ms; easing: ease-out; }
+             y: 132px; width: root.W - 44px; height: root.body-space;
+            sub-focus => { root.inner = true; }
+            grab-line => { root.inner = false; line.grab(); }
+        }
+        // виды 1–3 (§18–19): главное слева, «Свойства» справа
+        eb := EventBody {
+            props-max-height: root.body-space;
+            visible: S.c-kind == 1;
+            x: 22px + max(-16px, min(16px, (S.c-kind - 1) * 16px)); opacity: S.c-kind == 1 ? 1 : 0;
+            animate x, opacity { duration: 220ms; easing: ease-out; }
+             y: 132px; width: root.W - 44px;
+            sub-focus => { root.inner = true; }
+            grab-line => { root.inner = false; line.grab(); }
+        }
+        hb2 := HabitBody {
+            props-max-height: root.body-space;
+            visible: S.c-kind == 2;
+            x: 22px + max(-16px, min(16px, (S.c-kind - 2) * 16px)); opacity: S.c-kind == 2 ? 1 : 0;
+            animate x, opacity { duration: 220ms; easing: ease-out; }
+             y: 132px; width: root.W - 44px;
+            sub-focus => { root.inner = true; }
+            grab-line => { root.inner = false; line.grab(); }
+        }
+        bb := BdayBody {
+            props-max-height: root.body-space;
+            visible: S.c-kind == 3;
+            x: 22px + max(-16px, min(16px, (S.c-kind - 3) * 16px)); opacity: S.c-kind == 3 ? 1 : 0;
+            animate x, opacity { duration: 220ms; easing: ease-out; }
+             y: 132px; width: root.W - 44px;
+            sub-focus => { root.inner = true; }
+            grab-line => { root.inner = false; line.grab(); }
+        }
+        // низ
+        Rectangle {
+            y: root.H - 60px; height: 60px;
+            Rectangle { y: 0; height: 1px; background: G.line; }
+            Text { x: 22px; width: root.W - 22px - bl.preferred-width - 40px; text: @tr("Enter — добавить · Esc — закрыть"); font-size: 12px; color: #A3A5AE; vertical-alignment: center; height: parent.height; overflow: elide; }
+            bl := HorizontalLayout {
+                x: root.W - 22px - self.preferred-width; y: 11px; height: 38px;
+                spacing: 10px;
+                Rectangle {
+                    width: mt.preferred-width + 30px;
+                    border-radius: 6px; border-width: 1px; border-color: #8A8C96;
+                    background: ma.has-hover ? G.node-hover : transparent;
+                    mt := Text { text: @tr("Добавить и ещё"); font-size: 13.5px; font-weight: 500; color: G.ink; horizontal-alignment: center; vertical-alignment: center; }
+                    ma := TouchArea { clicked => { root.submit(true); } mouse-cursor: pointer; }
+                }
+                Rectangle {
+                    width: pt.preferred-width + 34px;
+                    border-radius: 6px;
+                    background: pa.has-hover ? CK.accent-ink : CK.accent;
+                    pt := Text { text: [@tr("Добавить задачу"), @tr("Добавить событие"), @tr("Добавить привычку"), @tr("Добавить день рождения")][S.c-kind]; font-size: 13.5px; font-weight: 600; color: CK.on-accent; horizontal-alignment: center; vertical-alignment: center; }
+                    pa := TouchArea { clicked => { root.submit(false); } mouse-cursor: pointer; }
+                }
+            }
+        }
+    }
+    Brackets { x: win.x; y: win.y; width: win.width; height: win.height; }
+    if root.side: Preview { x: win.x + win.width + 34px; y: win.y + 132px; }
+    if root.side: Rectangle {
+        x: win.x + win.width; y: win.y + 132px + 46px; width: 34px; height: 2px;
+        background: root.hue;
+        Rectangle { x: 30px; y: -3px; width: 8px; height: 8px; border-radius: 4px; background: root.hue; }
+    }
+    }
+    init => { line.grab(); }
+}
+
+// Поиск Ctrl+K (макет G_Search): панель по центру сверху — поле, группы с числом найденного,
+// клавиши ↑ ↓ / Enter / Esc, «ё = е».
+// Поиск (G_Search, п.8): поле «Найти» в шапке вырастает до 400 px, результаты — прямо под ним, 560 px по правому краю.
+export component SearchDialog inherits Overlay {
+    in property <length> right: root.width - 300px;
+    in property <length> top: 14px;
+    // ширина поля «Найти» в шапке: из неё поле и вырастает
+    in property <length> from-w: 172px;
+    property <int> cur;
+    property <string> q-text;
+    // открытие (каталог G_Motion): поле растёт до 400 px 180 мс, список выпадает на 6 px + fade 160 мс;
+    // закрытие быстрее — 120 мс. «Минимум» — только затухания, «выкл» — сразу.
+    // shown ставит Overlay через кадр после открытия; у поиска своё появление
+    win-pop: false;
+    property <bool> closing;
+    property <bool> open: root.shown && !root.closing;
+    property <bool> has-res: root.open && root.q-text != "";
+    property <bool> moves: G.motion == 0;
+    property <duration> t-in: G.motion == 2 ? 0ms : G.motion == 1 ? 120ms : 180ms;
+    property <duration> t-out: G.motion == 2 ? 0ms : 120ms;
+    // в списке видно не больше 14 строк — стрелки дальше не уходят
+    property <int> last: min(S.found.length, 14) - 1;
+    background: transparent;
+    close => { root.shut(); }
+    function shut() { if (G.motion == 2) { S.search-open-set(false); } else { root.closing = true; } }
+    function up() { root.cur = max(0, root.cur - 1); }
+    function down() { root.cur = max(0, min(root.last, root.cur + 1)); }
+    // первый кадр — свёрнутое поле (shown из Overlay ещё false), потом оно раскрывается
+    Timer { interval: max(1ms, root.t-out); running: root.closing; triggered => { S.search-open-set(false); } }
+    property <length> fw: root.open || !root.moves ? 400px : root.from-w;
+    animate fw { duration: root.moves ? (root.closing ? root.t-out : root.t-in) : 0ms; easing: root.closing ? cubic-bezier(0.4, 0, 1, 1) : cubic-bezier(0.2, 0.8, 0.2, 1); }
+    property <length> pw: min(560px, root.right - 16px);
+    keys := FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.DownArrow) { root.down(); return accept; }
+            if (e.text == Key.UpArrow) { root.up(); return accept; }
+            reject
+        }
+        // поле на месте «Найти»
+        Rectangle {
+            x: root.right - root.fw; y: root.top; width: root.fw; height: 32px;
+            border-radius: 8px; background: G.node; border-width: 1px; border-color: G.accent;
+            opacity: root.open ? 1 : (root.moves ? 1 : 0);
+            animate opacity { duration: root.closing ? root.t-out : root.t-in; easing: ease-out; }
+            drop-shadow-blur: root.open ? 18px : 0px;
+            drop-shadow-color: #0008;
+            clip: true;
+            TouchArea { }
+            Icon { name: "search"; x: 10px; width: 14px; y: 9px; c: G.muted; }
+            q := Field {
+                x: 30px; width: max(0px, parent.width - 120px); height: 30px; y: 1px;
+                bare: true;
+                font-size: 13.5px;
+                arrows: true;
+                opacity: root.open ? 1 : 0;
+                animate opacity { duration: root.closing ? root.t-out : root.t-in; easing: ease-out; }
+                placeholder: @tr("Найти задачу, заметку, раздел…");
+                edited(t) => { root.cur = 0; root.q-text = t; S.search(t); }
+                accepted => { if (!root.closing) { S.search-go(root.cur); } }
+                escape => { root.shut(); }
+                up => { root.up(); }
+                down => { root.down(); }
+            }
+            Text { x: parent.width - self.preferred-width - 10px; text: root.q-text == "" ? "CTRL K" : @tr("{} найдено", S.found.length); font-family: G.mono; font-size: 9.5px; letter-spacing: 1px; color: #8A8C96; vertical-alignment: center; height: parent.height; }
+        }
+        // результаты под полем: выпадают на 6 px и проявляются
+        Rectangle {
+            visible: root.has-res || self.opacity > 0.01;
+            opacity: root.has-res ? 1 : 0;
+            animate opacity { duration: root.has-res ? (G.motion == 2 ? 0ms : 160ms) : root.t-out; easing: ease-out; }
+            x: root.right - root.pw; y: root.top + 38px - (root.has-res || !root.moves ? 0px : 6px); width: root.pw;
+            animate y { duration: root.moves ? (root.has-res ? 160ms : root.t-out) : 0ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+            height: min(root.height - root.top - 38px - 16px, rl.preferred-height + 41px);
+            border-radius: 12px;
+            background: G.node;
+            border-width: 1px;
+            border-color: G.accent;
+            drop-shadow-blur: 24px;
+            drop-shadow-color: #000b;
+            clip: true;
+            TouchArea { }
+            rl := VerticalLayout {
+                y: 0; width: parent.width;
+                padding: 6px; padding-top: 4px;
+                alignment: start;
+                if S.found.length == 0: Text { height: 52px; x: 10px; text: @tr("Ничего не нашлось — попробуй другое слово"); color: #A3A5AE; font-size: 13px; vertical-alignment: center; }
+                for f[i] in S.found: VerticalLayout {
+                    visible: i < 14;
+                    if f.head != "": Text {
+                        height: 30px;
+                        text: "    " + f.head;
+                        font-size: 12.5px; color: #A3A5AE; vertical-alignment: center;
+                    }
+                    // заметка (G_NotesSearch): значок ¶, название и кусок текста вокруг найденного, папка справа
+                    if f.kind == "заметка": Rectangle {
+                        height: 52px;
+                        border-radius: 6px;
+                        background: i == root.cur || na.has-hover ? G.node-hover : transparent;
+                        Icon { name: "read"; x: 12px; y: 11px; width: 14px; c: G.muted; }
+                        StyledText { x: 36px; y: 8px; width: parent.width - 150px; text: f.mark; default-color: G.ink; default-font-size: 13.5px; max-lines: 1; }
+                        StyledText { x: 36px; y: 29px; width: parent.width - 150px; text: f.smark; default-color: #A3A5AE; default-font-size: 11.5px; max-lines: 1; }
+                        if f.sub != "": HorizontalLayout {
+                            x: parent.width - self.preferred-width - 12px; height: parent.height; spacing: 7px;
+                            Rectangle { width: 6px; Rectangle { y: (parent.height - 6px) / 2; height: 6px; border-radius: 1.5px; background: f.hue; } }
+                            Text { text: f.sub; color: #A3A5AE; font-size: 12.5px; vertical-alignment: center; }
+                        }
+                        na := TouchArea { clicked => { S.search-go(i); } mouse-cursor: pointer; }
+                    }
+                    if f.kind != "заметка": Rectangle {
+                        height: 38px;
+                        border-radius: 6px;
+                        background: i == root.cur || fa.has-hover ? G.node-hover : transparent;
+                        if f.kind == "задача": Rectangle { x: 10px; y: 12px; width: 14px; height: 14px; border-radius: 3px; border-width: 1.2px; border-color: #8A8C96; }
+                        if f.kind == "действие": Text { x: 12px; width: 14px; text: "+"; font-size: 16px; color: G.muted; horizontal-alignment: center; vertical-alignment: center; }
+                        if f.kind == "раздел": Rectangle { x: 13px; y: 16px; width: 6px; height: 6px; border-radius: 3px; background: f.hue; }
+                        StyledText { x: f.kind == "раздел" ? 30px : 36px; width: parent.width - 240px; y: (parent.height - self.preferred-height) / 2; text: f.mark; default-color: G.ink; default-font-size: 13.5px; max-lines: 1; }
+                        HorizontalLayout {
+                            x: parent.width - self.preferred-width - 12px; height: parent.height; spacing: 16px;
+                            if f.sub != "" && f.kind == "задача": HorizontalLayout {
+                                spacing: 7px;
+                                Rectangle { width: 6px; Rectangle { y: (parent.height - 6px) / 2; height: 6px; border-radius: 3px; background: f.hue; } }
+                                Text { text: f.sub; color: #A3A5AE; font-size: 12.5px; vertical-alignment: center; }
+                            }
+                            if f.due != "": Text { text: f.due; color: #A3A5AE; font-size: 12.5px; vertical-alignment: center; }
+                        }
+                        fa := TouchArea { clicked => { S.search-go(i); } mouse-cursor: pointer; }
+                    }
+                }
+            }
+            // подвал с клавишами
+            Rectangle {
+                y: parent.height - 41px; height: 41px; width: parent.width;
+                Rectangle { y: 0; height: 1px; background: G.line; }
+                HorizontalLayout {
+                    x: 14px; spacing: 6px; alignment: start;
+                    for k[i] in ["↑ ↓", "ENTER", "ESC"]: HorizontalLayout {
+                        spacing: 6px;
+                        Rectangle {
+                            y: 11px; height: 18px; width: kt.preferred-width + 12px;
+                            border-radius: 3px; border-width: 1px; border-color: G.line;
+                            kt := Text { text: k; font-family: G.mono; font-size: 8.5px; color: #A3A5AE; horizontal-alignment: center; vertical-alignment: center; }
+                        }
+                        Text { text: [@tr("выбрать"), @tr("открыть"), @tr("закрыть")][i]; font-size: 12px; color: #A3A5AE; vertical-alignment: center; }
+                        Rectangle { width: 8px; }
+                    }
+                }
+                Text { x: parent.width - self.preferred-width - 14px; text: @tr("ё = е"); font-size: 12px; color: #8A8C96; vertical-alignment: center; height: parent.height; }
+            }
+        }
+    }
+    init => { q.text = S.search-q; root.q-text = S.search-q; root.cur = 0; q.grab(); }
+}
+
+export component Confirm inherits Overlay {
+    close => { S.confirm-no(); }
+    Node {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: min(420px, parent.width - 32px);
+        // высота по тексту вопроса: длинный вопрос не прячет кнопки
+        height: max(170px, 30px + cl.preferred-height);
+        num: "!!";
+        title: S.confirm-field ? @tr("НАЗВАНИЕ") : @tr("ТОЧНО?");
+        head: S.confirm-field ? #3A3C46 : #8A3A2E;
+        TouchArea { }
+        cl := VerticalLayout {
+            padding: 16px;
+            spacing: 14px;
+            Text { text: S.confirm; color: G.ink; font-size: 14px; wrap: word-wrap; vertical-stretch: 1; }
+            f := Field {
+                visible: S.confirm-field;
+                height: S.confirm-field ? 34px : 0;
+                text: S.confirm-input;
+                accepted(t) => { S.confirm-yes(t); }
+                escape => { S.confirm-no(); }
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: end;
+                b := Button { text: @tr("Отмена"); clicked => { S.confirm-no(); } }
+                Button { text: S.confirm-yes-label; primary: true; clicked => { S.confirm-yes(f.text); } }
+            }
+        }
+    }
+    init => { if (S.confirm-field) { f.grab(); } }
+}
+
+component ListCreateChoice inherits Rectangle {
+    in property <[Opt]> options;
+    in-out property <string> value;
+    height: 36px;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: trigger.has-hover ? G.accent-line : G.line;
+    background: G.bg;
+    for option in root.options: Text {
+        visible: option.id == root.value;
+        x: 10px; width: parent.width - 36px; height: parent.height;
+        text: option.label; color: G.ink; font-size: 13px;
+        vertical-alignment: center; overflow: elide;
+    }
+    Chev { x: parent.width - 22px; y: 13px; }
+    trigger := TouchArea { clicked => { choices.show(); } mouse-cursor: pointer; }
+    choices := PopupWindow {
+        x: 0; y: root.height + 4px; width: root.width;
+        height: min(210px, root.options.length * 31px + 10px);
+        close-policy: close-on-click-outside;
+        Rectangle {
+            background: G.node; border-radius: 6px; border-width: 1px; border-color: G.line-strong;
+            ScrollView {
+                x: 5px; y: 5px; width: parent.width - 10px; height: parent.height - 10px;
+                VerticalLayout {
+                    alignment: start;
+                    for option in root.options: Rectangle {
+                        height: 31px; border-radius: 4px;
+                        background: option.id == root.value ? G.accent-wash : (row.has-hover ? G.node-hover : transparent);
+                        Text { x: 6px; width: parent.width - 12px; height: parent.height;
+                            text: option.label; color: G.ink; font-size: 13px; vertical-alignment: center; overflow: elide; }
+                        row := TouchArea { clicked => { root.value = option.id; choices.close(); } mouse-cursor: pointer; }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component ListCreateDialog inherits Overlay {
+    property <string> selected-template: S.list-create-template;
+    close => { S.list-create-close(); }
+    function submit(title: string) {
+        if (title != "") { S.new-list(title, sphere.value, root.selected-template); }
+    }
+    TouchArea { x: form.x; y: form.y; width: form.width; height: form.height; }
+    form := Rectangle {
+        width: min(526px, parent.width - 24px);
+        height: body.preferred-height;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: 10px; background: G.node; border-width: 1px; border-color: G.line-strong;
+        body := VerticalLayout {
+            padding: 18px; spacing: 8px;
+            Text { text: @tr("Создать список"); color: G.ink; font-size: 17px; font-weight: 600; }
+            Text { text: @tr("Название"); color: G.muted; font-size: 13px; }
+            name := Field { height: 36px; placeholder: @tr("Название списка");
+                init => { self.grab(); }
+                accepted(t) => { root.submit(t); }
+                escape => { root.close(); }
+            }
+            Text { text: @tr("Сфера"); color: G.muted; font-size: 13px; }
+            sphere := ListCreateChoice { options: S.list-create-spheres; value: S.list-create-sphere; }
+            Text { text: @tr("Шаблон · можно не выбирать"); color: G.muted; font-size: 13px; }
+            ScrollView {
+                height: min(216px, list-template-rows.preferred-height);
+                list-template-rows := VerticalLayout {
+                    padding-right: 8px; spacing: 5px;
+                    for row in ceil(S.list-create-templates.length / 2): HorizontalLayout {
+                        spacing: 5px;
+                        for side in 2: Rectangle {
+                            property <int> index: row * 2 + side;
+                            property <Opt> option: S.list-create-templates[min(index, S.list-create-templates.length - 1)];
+                            height: 60px; border-radius: 6px; border-width: index < S.list-create-templates.length ? 1px : 0px;
+                            border-color: option.id == root.selected-template ? G.accent : G.line;
+                            background: index >= S.list-create-templates.length ? transparent : option.id == root.selected-template ? G.accent-wash : (pick.has-hover ? G.node-hover : G.bg);
+                            Text { x: 8px; y: 7px; width: parent.width - 16px; text: parent.option.label; color: G.ink; font-size: 13px; overflow: elide; visible: parent.index < S.list-create-templates.length; }
+                            Text { x: 8px; y: 25px; width: parent.width - 16px; height: 28px; text: parent.option.hint; color: G.muted; font-size: 11px; wrap: word-wrap; visible: parent.index < S.list-create-templates.length; }
+                            pick := TouchArea { enabled: parent.index < S.list-create-templates.length; clicked => { root.selected-template = parent.option.id; } mouse-cursor: pointer; }
+                        }
+                    }
+                }
+            }
+            HorizontalLayout {
+                alignment: end; spacing: 8px;
+                Button { text: @tr("Отмена"); clicked => { root.close(); } }
+                Button { text: @tr("Создать"); primary: true; clicked => { root.submit(name.text); } }
+            }
+        }
+    }
+}

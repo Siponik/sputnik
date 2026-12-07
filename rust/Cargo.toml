@@ -1,0 +1,13 @@
+# Спутник на Rust + Slint (третье поколение приложения, docs/rust-architecture.md).
+[workspace]
+resolver = "2"
+members = ["core", "app"]
+
+[profile.release]
+# Полная LTO и один codegen unit заново собирали приложение ~13 минут на Windows
+# даже при попадании зависимостей в кэш. Thin LTO сохраняет межмодульную
+# оптимизацию, а несколько units позволяют компилятору работать параллельно.
+codegen-units = 8
+lto = "thin"
+opt-level = 3
+strip = true

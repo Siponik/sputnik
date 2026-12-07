@@ -1,0 +1,915 @@
+// Связь окна с Rust: модели экранов (их собирает src/view/*) и действия (их ловит src/view/wire.rs).
+// Окно ничего не считает само — только показывает и сообщает, что нажали. Так отклик мгновенный:
+// Rust меняет память, перерисовывает модели, а Google обновляется фоном.
+
+export struct TaskRow { list-id: string, id: string, title: string, list: string, hue: color, when: string, overdue: bool, done: bool, prio: int, sub: string }
+export struct Chip { title: string, hue: color, done: bool, kind: int, list-id: string, id: string, time: string }
+export struct Card { list-id: string, id: string, title: string, hue: color, due: string, overdue: bool, prio: int, subs: string, note: bool, done: bool, who: string, pin: bool, sub-done: int, sub-total: int, tag: string, labels: string, label-hue: color, sel: bool }
+// стикер, разложенный по месту: x/y/h считает Rust, Slint только едет к ним (перелёт при смене раскладки)
+export struct StkItem { card: Card, lane: string, hue: color, x: length, y: length, h: length }
+export struct Column { id: string, name: string, count: int, limit: int, over: bool, done: bool, hue: color, cards: [Card] }
+export struct PipeRow { list-id: string, id: string, title: string, stage: int, stage-name: string, project: string, due: string, overdue: bool, prio: int, done: bool, meta: string, next-name: string, group: string, group-info: string, first: bool, thumb: image, has-thumb: bool, size: string }
+export struct SideRow { id: string, name: string, count: int, header: bool, hue: color, active: bool, view: string }
+export struct SrcRow { title: string, right: string, done: bool, accent: bool, fold: bool, hue: color }
+export struct SrcNode { title: string, label: string, hue: color, y: float, h: float, rows: [SrcRow], dashed: bool }
+export struct Wire { y1: float, y2: float, hue: color, dashed: bool }
+export struct ArchRow { list-id: string, id: string, title: string, list: string, hue: color, date: string, group: string, first: bool }
+export struct InboxRow { list-id: string, id: string, title: string, list: string, when: string }
+export struct AlertRow { id: string, title: string, body: string, when: string, read: bool }
+export struct HabitChip { id: string, name: string, icon: string, hue: color, done: bool, count: int, goal: int }
+export struct HabitCard { id: string, name: string, icon: string, hue: color, streak: int, streak-label: string, line: string, sched: string, done: bool, count: int, goal: int, week: [int], off: bool, sched-up: string, unit-up: string, foot: string, foot-hi: bool, now-i: int, letter: string }
+export struct MonthRow { id: string, name: string, icon: string, hue: color, cells: [int] }
+// всплывашка дела в неделе: название, «ЧТ 19 НОЯ · 11:00–13:00 · 2 Ч», «РАБОТА · ЗАКАЗ», заметка
+export struct CalTip { title: string, when: string, src: string, note: string, hue: color }
+export struct BlockRow { chip: Chip, tip: CalTip }
+// блок недели: kind 0 событие · 1 задача · 2 привычка · 3 ДР · 4 «N дел» (rows, more — «+N ещё»); one — в одну строку
+export struct Block { title: string, sub: string, y: float, h: float, x: float, w: float, hue: color, done: bool, kind: int, list-id: string, id: string, one: bool, tip: CalTip, rows: [BlockRow], more: int }
+// длинная привычка — фон дня (п. 47); top/bot — видны ли начало и конец
+export struct WkBg { y: float, h: float, text: string, top: bool, bot: bool }
+export struct Label { text: string, y: float, small: bool }
+export struct Day { ymd: string, label: string, num: string, today: bool, sel: bool, all: [Chip], blocks: [Block], habits: string, load: float, more: int, in-month: bool, hdots: [int], all-tips: [CalTip], bg: [WkBg], up: string, down: string, up-h: int, down-h: int }
+export struct SphList { id: string, name: string, letter: string, count: int, info: string, overdue: int, today: int }
+export struct SphMember { email: string, name: string, letter: string, hue: color, owner: bool }
+export struct SphCard { id: string, name: string, head: color, aside: string, shared: bool, owner: bool, people: string, members: [string], lists: [SphList], overdue: int, today: int }
+export struct ArchSph { kind: string, id: string, name: string, meta: string, date: string, head: color, letter: string, group: string, first: bool }
+export struct MItem { id: string, label: string, icon: string, key: string, red: bool, sep: bool, sub: bool, off: bool, on: bool, hue: color }
+export struct EdOut { text: string, a: int, b: int }
+export struct ListSettingRow { name: string, limit: int, count: int, hue: color, done: bool, error: string }
+export struct Opt { id: string, label: string, hint: string, hue: color, on: bool }
+export struct Sub { id: string, title: string, done: bool }
+// блок подзадач этапа в раскрытой строке конвейера (п.32): state 0 пройден, 1 сейчас, 2 следующий
+export struct PipeBlock { stage-id: string, name: string, state: int, info: string, done-n: int, total: int, subs: [Sub] }
+// отрезок полоски времени (п.33): kind 0 пройден, 1 сейчас, 2 до срока; w — доля
+export struct PipeSeg { w: float, kind: int, tip: string }
+export struct DpCell { n: int, day: string, other: bool, today: bool, sel: bool }
+export struct Found { kind: string, title: string, sub: string, list-id: string, id: string, head: string, mark: styled-text, hue: color, due: string, smark: styled-text }
+export struct NoteRow { path: string, title: string, sub: string, cur: bool }
+// top/tn — строка таблицы: первая строка таблицы и сколько в ней строк (иначе -1 и 0); block — вся таблица (у первой строки)
+export struct MdRow { kind: string, raw: string, md: styled-text, plain: string, top: int, tn: int, block: string, image: image, image-rev: string }
+// Таблица заметки: ячейки по строкам (rows × cols), ширина колонок в em (w, сумма — sum), выравнивание 0–3
+export struct TModel { rows: int, cols: int, head: bool, cells: [MdRow], w: [float], sum: float, align: [int] }
+export struct CvNode { id: string, kind: string, x: float, y: float, w: float, h: float, title: string, tag: string,
+    rows: [MdRow], img: image, missing: bool, head: color, colored: bool, text: string, sel: bool, mv: bool, main: bool, path: string, page: bool, fill: color,
+    shape: string, draw-path: string, draw-w: float, draw-h: float, stroke-width: float, gif-frames: [image], sticker-body: string }
+export struct CvGif { title: string, url: string, preview: image }
+export struct CvEdge { id: string, ax: float, ay: float, c1x: float, c1y: float, c2x: float, c2y: float, bx: float, by: float,
+    aid: string, bid: string, aside: int, bside: int,
+    amv: bool, bmv: bool, label: string, sel: bool, arrow: bool, color: color, colored: bool }
+// Строка заметки в режиме «Чтение»: kind — h1/h2/h3/p/li/todo/done/quote/code/hr/img.
+export struct GDot { x: float, y: float, r: float, title: string, path: string, missing: bool, near: bool, cur: bool, hue: color, dim: bool, label: bool, id: string }
+// строка дерева «Знаний» (G_Notes): kind — dir / note / canvas; у папки path — путь папки
+export struct TreeRow { path: string, title: string, kind: string, depth: int, open: bool, n: string, hue: color, own: bool }
+export struct GLine { x1: float, y1: float, x2: float, y2: float, near: bool, hue: color }
+
+export global S {
+    // ---------- оболочка ----------
+    in-out property <int> tab: 0;              // 0 Сегодня · 1 Календарь · 2 Доска · 3 Привычки · 4 Знания · 5 Настройки
+    in property <bool> signed-in;
+    in property <bool> logging-in;
+    in property <bool> busy;
+    in property <bool> offline;
+    in property <string> status;               // «синхр. 14:02», ошибка
+    in property <string> error;
+    in property <int> inbox-count;
+    in property <int> alert-unread;
+    in property <[AlertRow]> alerts;
+    in-out property <bool> alerts-open;
+    callback alert-pick(string);
+    callback alerts-read-all();
+    in property <int> today-count;
+    in property <string> toast;
+    in property <string> toast-label;
+    in property <int> toast-id;
+    in property <string> version;
+    callback go(int);                       // 5 — открыть окно настроек поверх раздела
+    in property <bool> set-open;            // окно настроек открыто
+    callback set-close();
+    callback tab-step(int, int) -> int;    // соседняя вкладка по порядку пользователя (Q/E): id, направление ±1 → id
+    callback win-drag();
+    callback win-min();
+    callback win-max();
+    callback win-close();
+    in-out property <bool> win-maxed;
+    callback win-resize(int);              // 0 угол · 1 право · 2 низ · 3 лево
+    callback login();
+    callback cancel-login();
+    callback refresh();
+    callback toast-act();
+    in property <string> confirm;              // вопрос «Удалить…?»; пусто — окна нет
+    in property <string> confirm-yes-label;
+    in property <bool> confirm-field;          // в окне есть поле ввода (переименование)
+    in property <string> confirm-input;        // его начальный текст
+    callback confirm-yes(string);              // ответ: текст поля (без поля — пусто)
+    callback confirm-no();
+
+    // ---------- Сегодня ----------
+    in property <string> today-label;
+    in property <[TaskRow]> today;
+    in property <[TaskRow]> overdue;
+    in property <[SrcNode]> today-src;
+    in property <[Wire]> today-wires;
+    in property <[TaskRow]> day-rows;
+    in property <int> next-at: -1;
+    in property <float> rows-top;
+    in property <float> habits-y;
+    in property <float> habits-top;
+    in property <float> center-h;
+    // низ схемы «Сегодня» (источники и середина) — для прокрутки
+    in property <float> today-h;
+    in property <[color]> hour-cells;
+    in property <float> claude-y;
+    // п.39 (G_TodayMany): когда задач и списков много — свёрнутые строки «Ещё N задач» и «Сделано · N»
+    in property <bool> today-many;
+    in property <float> more-y: -1;
+    in property <int> more-n;
+    in property <float> fold-y: -1;
+    in property <int> fold-n;
+    in property <bool> fold-open;
+    in property <float> hub-y;
+    in property <[float]> row-ys;
+    callback today-fold(int);   // 0 — «Ещё N задач», 1 — «Сделано»
+    in property <int> habits-done;
+    in property <string> now-label;
+    in property <bool> status-ok: true;
+    in property <string> next-time;
+    in property <string> next-meta;
+    in property <[Chip]> today-events;
+    in property <[HabitChip]> today-habits;
+    in property <[InboxRow]> inbox;
+    in property <int> done-count;
+    in property <int> total-count;
+    in property <string> next-title;
+    in property <string> next-why;
+    in property <[string]> understood;         // «Понял: завтра · 17:00 · → Работа»
+    in property <string> dest;                 // куда ляжет задача из строки
+    callback quick-changed(string);
+    callback quick-add(string);
+    callback quick-full(string);
+    callback toggle(string, string);
+    callback open-task(string, string);
+    callback habit-tap(string);
+    callback accept(string, string);
+    callback reject(string, string);
+    callback accept-all();
+
+    // ---------- Доска ----------
+    in property <[SideRow]> side;
+    in property <string> board-id;
+    in property <string> board-title;
+    in property <string> board-tpl;
+    in property <color> board-hue;
+    in property <int> board-open;
+    in property <string> board-tip;
+    in property <string> board-flow;
+    in property <int> side-spheres;
+    in property <string> side-list-sphere;
+    in property <length> board-colw: 232px;     // ширина колонок канбана, 200–360 (п.26)
+    callback board-colw-set(length);
+    in property <string> board-view;           // kanban | pipe | stickers | list
+    in property <[Opt]> board-labels;
+    in property <string> board-label-filter;
+    callback board-label-filter-set(string);
+    in property <[Opt]> board-assignees;
+    in property <string> board-who-filter;
+    callback board-who-filter-set(string);
+    in property <string> board-prio-filter;
+    callback board-prio-filter-set(string);
+    in property <string> board-due-filter;
+    callback board-due-filter-set(string);
+    callback board-filters-clear();
+    in property <[Column]> columns;
+    in property <[string]> stages;
+    in property <[PipeRow]> pipe;
+    in property <string> pipe-open;
+    in property <bool> pipe-gallery;
+    in property <int> pipe-stage: -1;
+    callback pipe-gallery-set(bool);
+    callback pipe-stage-set(int);
+    in property <string> stk-by;               // label | due
+    in property <int> stk-jar;
+    in property <[StkItem]> stk-items;
+    in property <length> stk-h;                // высота поля стикеров (до баночки)
+    in property <[length]> stk-lane-x;
+    in property <[length]> stk-lane-w;
+    in property <length> stk-content-w;
+    in property <length> stk-visible-width;
+    callback stk-width-set(length);
+    pure callback stk-lane-at(length) -> int;
+    callback stk-drop(string, string, string); // список, задача, метка/срок — бросили стикер в колонку
+    in property <string> stk-last;
+    callback stk-by-set(string);
+    callback open-archive();
+    in property <bool> arch-open;
+    in property <[ArchRow]> arch-rows;
+    in property <[Opt]> arch-spheres;
+    in property <string> arch-info;
+    callback arch-close();
+    callback arch-q-set(string);
+    callback arch-sphere-set(string);
+    in property <string> pipe-by;              // project | stage
+    in property <string> pipe-info;
+    in property <[Sub]> pipe-subs;
+    in property <string> pipe-note;
+    in property <string> pipe-client;
+    in property <string> pipe-due;
+    in property <int> pipe-prio;
+    in property <string> pipe-prev;
+    in property <[PipeBlock]> pipe-blocks;
+    in property <[PipeSeg]> pipe-segs;
+    in property <string> pipe-total;     // «5 дн всего»
+    in property <string> pipe-caption;   // «СКЕТЧ 2 · БЛОКИНГ 3 ИДЁТ · ДО СРОКА 4»
+    in property <[string]> pipe-tips;    // подсказки на чипах этапов открытой строки
+    callback pipe-toggle(string);
+    callback pipe-by-set(string);
+    callback pipe-sub-add(string, string, string, string); // список, задача, этап, текст
+    callback pipe-prio-set(string, string, int);
+    callback pipe-back(string, string);
+    in property <int> archived;
+    callback pick-list(string);
+    callback set-view(string);
+    callback move-card(string, string, int, int); // список, задача, номер колонки, место в ней
+    callback next-stage(string, string);
+    callback card-select(string, string);      // список, задача — выбрать карточку
+    callback card-key(string);                 // left | right | up | down | open | esc
+    callback add-card(string, string, string); // список, колонка, текст
+    callback create-in-column(string, string); // открыть окно создания для списка и этапа
+    in property <bool> list-create-visible;
+    in property <string> list-create-sphere;
+    in property <string> list-create-template;
+    in property <bool> list-create-blank;
+    in property <[Opt]> list-create-spheres;
+    in property <[Opt]> list-create-templates;
+    callback list-create-open(string);
+    callback list-create-seed(string, string);
+    callback list-create-close();
+    callback new-list(string, string, string); // название, сфера, шаблон
+    callback rename-list(string, string);
+    callback delete-list(string);
+    callback list-open-settings(string);
+    callback pin-card(string, string);
+    callback card-menu(string, string, string); // список, задача, действие: dup | del | prio1..3 | today | tomorrow
+
+    // ---------- Календарь ----------
+    in property <string> cal-title;
+    in property <string> cal-mode;             // week | month
+    in property <[Day]> days;
+    in property <[Label]> hours;
+    in property <bool> cal-up;                // неделя раскрыта вверх/вниз кликом по чипу
+    in property <bool> cal-down;
+    in property <bool> cal-any-up;            // хоть у одного дня есть чип «↑ раньше» / «↓ позже»
+    in property <bool> cal-any-down;
+    in property <int> today-col: -1;          // колонка сегодня (now-col — только если «сейчас» в видимых часах)
+    in property <float> grid-h;
+    in property <float> now-y;
+    in property <int> now-col;
+    in property <string> day-title;
+    in property <[Chip]> day-items;
+    in property <[Opt]> cal-filters;
+    in property <[Opt]> cal-spheres;
+    in property <string> cal-sphere-label;
+    in property <string> free-hint;
+    in property <string> cal-sub;              // «НЕДЕЛЯ 45» · «5 ИЗ 30»
+    in property <string> cal-head;             // «НЕДЕЛЯ · 02–08 НОЯБРЯ»
+    in property <string> cal-head-r;           // «ЗАНЯТО 31 Ч»
+    in property <int> free-col: -1;
+    in property <float> free-y;
+    in property <float> free-h;
+    in property <int> free-free: -1;           // свободный день — дремлющий енот
+    in property <string> day-head;             // «ЧТ 05 · СЕГОДНЯ»
+    in property <string> day-count;
+    in property <int> day-next: -1;
+    in property <[Opt]> day-habits;
+    in property <string> day-habits-sum;
+    in property <string> cal-foot;
+    in property <string> cal-foot-hl;
+    in property <string> cal-rule;
+    in property <[string]> cal-stamp;
+    callback cal-free-take();
+    callback cal-add-close();
+    callback cal-shift(int);
+    callback cal-today();
+    callback cal-goto(int, int);              // год, месяц (0–11) из выбора по клику на «МАРТ 2027»
+    in property <int> cal-y;                  // выбранный год и месяц (0–11)
+    in property <int> cal-m;
+    in property <int> cal-now-y;              // сейчас
+    in property <int> cal-now-m;
+    in property <int> cal-pos;                // номер показанной недели/месяца — в какую сторону листать
+    in property <bool> cal-away;              // ушли с текущей недели/месяца — «к сейчас» ярче
+    callback cal-mode-set(string);
+    callback cal-pick(string);
+    callback cal-filter(string);
+    callback cal-sphere-pick(string);
+    callback cal-add(string, string, string, bool); // день, время, название, событие?
+    callback cal-drop(string, string, string, float); // список, задача, день, y в сетке (−1 — весь день)
+    // добавление кликом (п. 48): наведение спрашивает, куда встанет рамка; протяжка/клик — черновик; окно рядом
+    pure callback cal-snap(float) -> float;          // y под курсором → y начала (шаг 15 мин)
+    pure callback cal-time-at(float) -> string;      // y → «17:00»
+    callback cal-draft(string, float, float);        // день, y начала и конца протяжки
+    callback cal-draft-cancel();
+    callback cal-avail(float);                       // высота под сетку недели изменилась
+    callback cal-draft-kind(bool);                   // тип в окне сменили — запомнить
+    callback cal-draft-add(string, bool);            // название, событие?
+    in property <int> draft-col: -1;
+    in property <float> draft-y;
+    in property <float> draft-h;
+    in property <string> draft-time;
+    in property <string> draft-head;
+    in property <bool> draft-event;
+    in property <string> add-time;
+    callback cal-edge(bool, int);             // чип «↑ раньше» (true) / «↓ позже»: раскрыть до часа или свернуть
+    callback open-event(string);
+
+    // ---------- Привычки ----------
+    in property <[HabitCard]> habits;
+    in property <[MonthRow]> habit-month;
+    in property <[string]> month-days;
+    in property <string> habit-mode;           // today | month
+    in property <string> habit-tip;
+    in property <[Opt]> parts;
+    callback habit-mode-set(string);
+    callback habit-part(string);
+    callback habit-cell(string, int);          // привычка, день месяца
+    callback habit-add(string);
+    callback habit-remove(string);
+    callback habit-pick(string);
+    callback habit-day-set(string, int, string); // done | skip | none
+    callback habit-all();
+    callback habit-new();
+    in property <string> habit-meta;           // «6 ПРИВЫЧЕК · СЕГОДНЯ 1 / 5»
+    in property <string> hp-id;
+    in property <string> hp-name;
+    in property <color> hp-hue;
+    in property <string> hp-sched;
+    in property <int> hp-streak;
+    in property <string> hp-label;
+    in property <float> hp-ms;                 // 0..1 по дорожке вех 7·21·50·100
+    in property <string> hp-month;
+    in property <[Opt]> hp-cells;              // id — число, hint — состояние: done/today/miss/fut/off/blank
+    in property <[string]> hp-stats;           // лучшая, всего, % за месяц
+    in property <string> hp-win;
+    in property <string> hp-part;
+    in property <bool> hp-tg;
+    in property <bool> hp-winrem;
+    in property <string> hm-title;
+    in property <[string]> hm-wd;              // дни недели над числами месяца
+    in property <[string]> hm-pct;
+    in property <[string]> hm-sum;             // три карточки итога: заголовок|текст
+    in property <int> hm-today;
+    // окно правки привычки (G_HabitEdit, #193): правки пишутся в слой сразу, серия не сбрасывается
+    in property <bool> he-open;
+    in property <string> he-name;
+    in property <color> he-hue;
+    in property <int> he-streak;               // «серия N дней не сбросится»
+    in property <[Opt]> he-icons;              // значки (id — имя иконки), on — выбран
+    in property <string> he-icon;              // текущий значок ("" — не выбран)
+    in property <[Opt]> he-freq;               // как часто: daily | weekdays | days | week
+    in property <[Opt]> he-days;               // свои дни Пн–Вс (id — номер дня 0–6)
+    in property <[Opt]> he-per;                // «N раз в неделю» (2..6)
+    in property <[Opt]> he-part;               // утро/день/вечер/любое (все off — своё окно)
+    in property <string> he-win-s;             // окно «с …»
+    in property <string> he-win-e;             // окно «до …»
+    in property <string> he-goal;              // цель строкой: «Сделать» | «8 раз»
+    in property <int> he-goal-n;               // цель числом: 0 — просто «сделать»
+    in property <bool> he-tg;                  // напомнить в Telegram
+    in property <bool> he-wrem;                // напомнить в Windows
+    in property <string> he-notes;
+    callback habit-edit(string);               // открыть правку привычки
+    callback he-close();
+    callback he-name-set(string);
+    callback he-icon-set(string);
+    callback he-freq-set(string);
+    callback he-day(int);                      // переключить свой день
+    callback he-per-set(string);
+    callback he-part-set(string);
+    callback he-win-s-set(string);             // "" — убрать своё окно, останется часть дня
+    callback he-win-e-set(string);
+    callback he-goal-set(string);              // "0" — без цели, иначе число раз в день
+    callback he-remind(string, bool);          // tg | win
+    callback he-notes-set(string);
+    callback he-delete();
+
+    // ---------- Окно задачи ----------
+    in property <bool> task-open;
+    in property <string> t-list;
+    in property <string> t-id;
+    in property <string> t-title;
+    in property <string> t-notes;
+    in property <string> t-list-name;
+    in property <string> t-due;
+    in property <string> t-due-label;
+    in property <string> t-time;        // начало «12:30» или пусто — весь день
+    in property <string> t-time-label;  // «12:30–13:30»
+    callback t-time-set(string);
+    in property <string> pipe-time;
+    in property <string> pipe-time-label;
+    in property <[Opt]> pipe-reminds;
+    in property <int> pipe-remind-n;
+    callback w-time(string, string, string);   // список, задача, «12:30» или ""
+    callback w-date(string, string);           // открыть выбор даты для задачи
+    callback w-remind(string, string, string); // список, задача, минуты
+    in property <int> t-prio;
+    in property <bool> t-shared;
+    in property <string> t-who;
+    in property <string> t-watcher;
+    in property <[Opt]> t-assignees;
+    in property <[Opt]> t-watchers;
+    callback t-person-set(string, string);
+    in property <[Opt]> t-cols;
+    in property <[Opt]> t-labels;
+    in property <int> t-label-count;
+    in property <styled-text> t-label-rich;
+    in property <[Sub]> t-subs;
+    in property <[Opt]> t-reminds;
+    in property <int> t-remind-n;
+    // открытый выпадающий список: одновременно только один (номер выдаёт drop-n)
+    in-out property <length> ul-x;            // черта под активной вкладкой шапки
+    in-out property <length> ul-y;
+    in-out property <length> ul-w;
+    in-out property <int> fly-n;              // ←/→ на канбане: карточка «перелетает» в соседнюю колонку
+    in-out property <int> fly-dir;
+    in-out property <int> list-find;          // Ctrl+Shift+L: +1 — фокус в поле «Список…» на доске
+    in-out property <int> drop;
+    in-out property <int> drop-n;             // сколько напоминаний включено
+    in property <[Opt]> t-repeats;
+    in property <[Opt]> t-lists;
+    in property <string> t-saved;
+    in property <color> t-hue;              // цвет сферы — шапка окна
+    in property <string> t-path;            // «РАБОТА · КЛИЕНТЫ › В РАБОТЕ»
+    in property <string> t-meta;            // «создана 12.11 · в этой колонке 3 дн · всего 5 дн»
+    in property <[Opt]> t-hist;             // история: label, hint — время, hue
+    in property <[Opt]> t-hist-recent;
+    in property <[Sub]> t-subs-open;
+    in property <[Sub]> t-subs-donelist;
+    in property <int> t-subs-done;
+    in property <string> t-next-id;
+    in property <string> t-next-name;
+    // ссылки [[…]] на «Знания» в заметке (п.37)
+    in property <[Opt]> t-links;              // label — название, id — путь заметки ("" — такой нет)
+    in property <[Opt]> link-found;           // подсказка после «[[»: label — название, id — путь
+    callback link-search(string);             // текст заметки — ищет по набранному после «[[»
+    pure callback link-insert(string, string) -> string;
+    callback note-link-q(string, int);        // строка заметки и курсор: подсказка по «[[» перед курсором
+    pure callback note-link-put(string, int, string) -> string; // вставить [[Название]] на месте «[[запроса» перед курсором
+    pure callback link-chips(string) -> [Opt];
+    pure callback table-model(string) -> TModel;   // таблица (строки файла через \n) для показа и правки
+    pure callback md-rows(string) -> [MdRow];      // текст заметки по строкам для показа markdown   // ссылки [[…]] из текста: label — название, id — путь ("" — нет такой)
+    callback pipe-notes-set(string, string, string); // список, задача, текст заметки в конвейере
+    callback t-close();
+    callback t-title-set(string);
+    callback t-notes-set(string);
+    // окно задачи, блок «Заметки»: id — путь заметки, hint — папка
+    in property <[Opt]> t-note-links;
+    pure callback t-note-find(string) -> [Opt];
+    callback t-note-link(string);
+    callback t-col(string);
+    callback t-prio-set(int);
+    callback t-label-toggle(string);
+    callback t-due-set(string);
+    callback t-sub-add(string);
+    callback t-sub-toggle(string);
+    callback t-sub-delete(string);
+    callback sub-move(string, string, string, string); // список, задача, подзадача, перед какой ("" — в конец)
+    callback t-remind(string);
+    callback t-repeat(string);
+    callback t-move(string);
+    callback t-delete();
+    callback t-dup();
+
+    // ---------- Создать ----------
+    in property <bool> create-open;
+    in-out property <int> c-kind;              // 0 задача · 1 событие · 2 привычка · 3 день рождения
+    in property <string> c-text;
+    in property <[string]> c-understood;  // привычка: что понято из строки
+    in property <[Opt]> c-toks;       // понято из строки (id: when|prio|repeat|at|tag, on — перебито кнопкой); «×» возвращает в название
+    in property <string> c-when;      // итоговый срок: «Завтра, 12 ноября · 15:00–16:00» | «Без срока»
+    in property <[Opt]> c-quick;      // быстрые сроки: none/today/tomorrow/fri/mon
+    in property <[Opt]> c-reps;       // повтор: "", day, weekdays, week, month
+    in property <string> c-notes;
+    in property <string> c-dest;
+    in property <string> c-dest-why;
+    in property <color> c-dest-hue;
+    in property <[Opt]> c-lists;
+    in property <[Opt]> c-labels;
+    in property <int> c-label-count;
+    in property <styled-text> c-label-rich;
+    in property <[Opt]> c-cals;
+    in property <[Opt]> c-durs;
+    in property <[Opt]> c-reminds;
+    in property <string> c-gift-hint;           // «задача появится 3 ноября в «Дела по дому»»
+    in property <string> c-hint;
+    in property <string> c-free;
+    in property <bool> c-free-warn;   // «свободно до…» пересекается с другим событием
+    // выбор даты и времени (G_DateTime)
+    in property <bool> dp-open;
+    in property <string> dp-drop;          // «task» / «pipe» — выпадашка у поля даты вместо большого окна
+    in property <string> dp-title;
+    in property <string> dp-month;
+    in property <[DpCell]> dp-cells;
+    in property <[int]> dp-busy;
+    in property <int> dp-hour;
+    in property <int> dp-min;
+    in property <string> dp-exact;
+    in property <int> dp-dur;
+    in property <string> dp-dur-long;
+    in property <string> dp-summary;
+    in property <string> dp-said;
+    in property <[Opt]> dp-quick;
+    callback dp-open-task();               // открыть для текущей задачи
+    callback dp-words(string);
+    callback dp-day(string);
+    callback dp-quick-set(string);
+    callback dp-month-step(int);
+    callback dp-hour-set(int);
+    callback dp-min-set(int);
+    callback dp-exact-set(string);
+    callback dp-dur-set(int);
+    callback dp-done();
+    callback dp-dismiss();                     // клик мимо окна «Когда»: сохранить выбор, если меняли
+    callback dp-cancel();
+    // настройки списка (G_ListSettings)
+    in property <bool> ls-open;
+    in property <string> ls-name;
+    in property <[Opt]> ls-spheres;
+    in property <bool> ls-sphere-fixed;
+    in property <string> ls-sort;
+    in property <bool> ls-today;
+    in property <bool> ls-quiet;
+    in property <string> ls-tpl;
+    in property <[ListSettingRow]> ls-cols;
+    in property <[ListSettingRow]> ls-labels;
+    in property <[Opt]> ls-templates;
+    in property <bool> ls-template-changed;
+    in property <bool> ls-can-save;
+    in property <string> ls-view;
+    in property <float> ls-colw;
+    in property <int> ls-archive;
+    callback ls-show();
+    callback ls-set(string, string);
+    callback ls-close();
+    callback ls-save();
+    // шаблоны досок (G_Templates)
+    in property <bool> tp-open;
+    in property <[Opt]> tp-list;
+    in property <string> tp-id;
+    in property <string> tp-name;
+    in property <bool> tp-builtin;
+    in property <string> tp-view;
+    in property <[Opt]> tp-cols;      // label — имя, hint — лимит, on — последняя (не удаляется)
+    in property <[Opt]> tp-fields;
+    in property <[Opt]> tp-labels;
+    in property <string> tp-used;
+    callback tp-show();
+    callback tp-close();
+    callback tp-pick(string);
+    callback tp-set(string, string);
+    callback tp-col(int, string, string);
+    callback tp-save();
+    callback tp-dismiss();                     // клик мимо окна шаблонов: сохранить, если правили, и закрыть
+    callback tp-new();
+    callback tp-dup();
+    callback tp-reset();
+    // меню по правому клику (G_ListMenu): строит Rust, рисует CtxMenu
+    in property <bool> menu-open;
+    in property <length> menu-x;
+    in property <length> menu-y;
+    in property <string> menu-title;
+    in property <color> menu-head;
+    // Сферы (G_Spheres, п.40) и архив сфер и списков (G_Archive, п.41)
+    in property <bool> sph-open;
+    in property <string> sph-info;
+    in property <int> sph-filter-index;
+    callback sph-filter(int);
+    in property <[SphCard]> sph-cards-l;
+    in property <[SphCard]> sph-cards-r;
+    in property <[SphList]> sph-lists;
+    in property <[Opt]> sph-invites;
+    in property <int> sph-invite-count;
+    in property <[ArchSph]> sph-arch3;
+    in property <string> sph-edit;
+    in property <string> sph-ename;
+    in property <int> sph-ecolor;
+    in property <[color]> sph-colors;
+    in property <color> sph-ehead;
+    in property <bool> sph-shared;
+    in property <bool> sph-owner;
+    in property <[SphMember]> sph-members;
+    in property <[ArchSph]> sph-arch;
+    in property <int> arch-tab;
+    in property <int> arch-n;
+    in property <int> arch-tn;
+    callback sph-show(string);              // открыть экран «Сферы»: "" — без правки, id — правка
+    callback sph-close();
+    callback sph-save(string, int);         // название, цвет
+    callback sph-new();
+    callback sph-new-shared(string);
+    callback sph-invite(string, string); // сфера, email
+    callback sph-remove-member(string, string); // сфера, email
+    callback sph-join(string);           // код календаря
+    callback sph-accept(string);         // календарь приглашения
+    callback sph-decline(string);
+    callback sph-archive(string, string, bool); // sphere | list, id, в архив / вернуть
+    callback sph-delete(string, string);    // sphere | list, id — «удалить навсегда»
+    callback arch-tab-set(int);
+    in property <[MItem]> menu-items;
+    callback menu-ctx(string, string, length, length);   // что, id, x, y
+    // меню правки строки заметки: команда для строки, которую сейчас правят (номер растёт с каждой командой)
+    in property <string> ed-cmd;
+    in property <int> ed-cmd-n;
+    pure callback ed-apply(string, int, int, string) -> EdOut;
+    pure callback ed-apply-document(string, int, int, string) -> EdOut;
+    pure callback ed-shortcut(string, bool, bool, bool) -> string;
+    pure callback ed-sel(string, int, int) -> string;
+    // таблица: строка с заменённой ячейкой и пустая строка той же ширины
+    callback note-tcell(int, int, int, string);   // таблица, где строка заметки i: ячейка (r, c) = текст
+    callback note-top(int, string, int, int);     // таблица, где строка i: команда (row-below, col-left…) у ячейки (r, c)
+    // куда встать в таблице после правки: tf-line — первая строка таблицы; tf-n растёт с каждой правкой
+    in property <int> tf-line: -1;
+    in property <int> tf-r;
+    in property <int> tf-c;
+    in property <int> tf-n;
+    in property <bool> tf-all;
+    in-out property <int> tf-done;
+    // вход в таблицу стрелкой из соседней строки заметки: tk-r — строка таблицы (999 — последняя)
+    in-out property <int> tk-line: -1;
+    in-out property <int> tk-r;
+    in-out property <int> tk-n;
+    in-out property <int> tk-done;
+    callback menu-pick(string);
+    callback menu-close();
+    in property <styled-text> c-line-md;        // строка с подсвеченными распознанными кусками
+    in property <string> c-title;              // название без даты, «!!!», @списка
+    in property <string> c-meta;               // «Завтра 17:00 · !!!»
+    in property <int> c-prio;                  // 0 нет · 1 высокий · 2 средний · 3 низкий
+    // §18–19: «Когда», полоса дней, «Попадёт», «Свойства», подзадачи
+    in property <string> c-time;               // «17:00» | ""
+    in property <string> c-day;                // «Пт, 6 ноября» | «Без срока»
+    in property <[string]> c-times;            // шаг 15 минут
+    in property <[Opt]> c-strip;               // 7 дней: id день, label «ПТ», hint «6», on — выбран
+    in property <[string]> c-lands;            // «→ Попадёт»: первые два
+    in property <[string]> c-lands2;           // и остальное — второй строкой
+    in property <[Opt]> c-props;               // id ключ, label название, hint значение, on — задано
+    in property <string> c-popen;              // открытое свойство
+    in property <[Opt]> c-popts;               // его варианты
+    in property <[string]> c-subs;
+    in property <string> c-cal-month;          // «Ноябрь 2026» — выпадающий календарь у поля даты
+    in property <[DpCell]> c-cal;
+    callback c-cal-step(int);
+    in property <string> c-end;                // событие: конец «15:30»
+    callback c-end-set(string);                // своё время конца — длительность считается сама
+    in property <string> c-pv-a;               // превью: число (день рождения — день, привычка — серия)
+    in property <string> c-pv-b;               // месяц «НОЯ» | часть дня «УТРО»
+    in property <string> c-pv-sub;             // «Исполнится 32 · через 7 дней» | «15:00 – 16:00»
+    in property <[string]> c-pv-hours;         // событие: часы вокруг начала
+    pure callback c-tnorm(string, string) -> string;   // ввод времени → «17:30» ("" — не понял); второе — текущее значение
+    callback c-time-set(string);
+    callback c-strip-set(string);
+    callback c-prop(string);                   // открыть/закрыть выбор свойства
+    callback c-prop-set(string, string);       // ключ, значение
+    callback c-sub-add(string);
+    callback c-sub-del(int);
+    callback c-label-toggle(string);
+    callback c-tok-off(string);                // «×» у понятого куска: вернуть его в название
+    callback c-quick-set(string);              // быстрый срок кнопкой
+    callback c-pick-date();                    // окно «Когда» (Alt+D)
+    callback c-prio-set(int);                  // приоритет кнопкой, 0 — нет
+    callback c-rep-set(string);
+    callback c-notes-set(string);
+    callback create(string);
+    callback c-close();
+    callback c-changed(string);
+    callback c-dismiss(string);                // клик мимо окна: создать, если можно, и закрыть
+    callback c-submit(string, bool);           // текст, «и ещё»
+    callback c-kind-set(int);
+    callback c-dest-set(string);
+    callback c-cal-set(string);
+    callback c-dur-set(string);
+    callback c-remind(string);
+    // виды 1–3 (#195): событие, привычка, день рождения
+    in property <string> c-place;              // событие: место
+    in property <string> c-year;               // день рождения: год (пусто — без года)
+    in property <[Opt]> c-gift;                // «подарок заранее»: 0/7/14/30 дней
+    in property <[Opt]> c-hfreq;               // привычка, как часто: daily/weekdays/days/week
+    in property <[Opt]> c-hdays;               // свои дни Пн–Вс (id — номер дня 0–6)
+    in property <[Opt]> c-hper;                // «N раз в неделю» (2..6)
+    in property <[Opt]> c-hpart;               // утро/день/вечер/любое
+    in property <string> c-hwin-s;             // своё окно «с …»
+    in property <string> c-hwin-e;             // своё окно «до …»
+    in property <[Opt]> c-hicons;              // значки привычки (emoji в label и id)
+    callback c-place-set(string);
+    callback c-year-set(string);
+    callback c-gift-set(string);
+    callback c-hfreq-set(string);
+    callback c-hday(int);
+    callback c-hper-set(string);
+    callback c-hpart-set(string);
+    callback c-hwin-s-set(string);
+    callback c-hwin-e-set(string);
+    callback c-hicon(string);
+
+    // ---------- Поиск ----------
+    in property <bool> search-open;
+    in property <[Found]> found;
+    // текст поиска при открытии (поиск открыт из «[[» или для проверки окна)
+    in property <string> search-q;
+    callback search(string);
+    callback search-open-set(bool);
+    callback search-go(int);
+
+    // ---------- Настройки ----------
+    in-out property <int> set-tab;
+    in property <[Opt]> set-lists;
+    in property <[Opt]> set-cals;
+    in property <[Opt]> set-remind-task;
+    in property <[Opt]> set-accent;          // 6 цветов акцента, on — текущий
+    in property <[Opt]> set-anim;            // полные / минимум / выкл
+    in property <[int]> tab-order: [0, 2, 1, 3, 4]; // порядок разделов в шапке
+    callback accent-set(string);
+    callback anim-set(string);
+    in property <[Opt]> set-lang;            // русский / english / как в системе
+    callback lang-set(string);
+    callback tab-move(int, int);             // позиция, куда
+    in property <[Opt]> set-remind-event;
+    in property <[Opt]> set-remind-bday;
+    in property <[Opt]> set-remind-hour;
+    in property <[Opt]> set-start;
+    in property <[Opt]> set-flags;           // «Куда слать»: Telegram, Windows
+    in property <[Opt]> set-found;           // «Найти настройку»: id — номер раздела
+    callback set-find(string);
+    in-out property <int> set-find-focus;   // +1 — поставить курсор в «Найти настройку» (Ctrl+K на экране настроек)
+    in property <string> bot-name;
+    in property <string> bot-status;
+    in property <string> sync-info;
+    in property <string> notes-sync-info;
+    in property <bool> notes-sync-ok: true;
+    in property <string> backup-info;
+    in property <string> notes-root;
+    callback set-toggle(string, string);       // раздел, id
+    callback bot-link(string);
+    callback bot-test();
+    callback bot-unlink();
+    callback sign-out();
+    callback open-backups();
+    callback notes-root-set(string);
+
+    // ---------- Знания ----------
+    in property <[NoteRow]> notes;
+    in property <[TreeRow]> note-tree;
+    in property <[TreeRow]> note-recent;
+    in property <float> note-sidebar-width;
+    in-out property <int> note-mode-rev;
+    callback note-sidebar-set(float);
+    callback note-drop(string, string, string, bool); // источник, цель, тип цели, после цели
+    callback note-fold(string);
+    callback note-retitle(string);
+    callback note-table(int);
+    in property <string> note-path;
+    in property <string> note-title;
+    in property <string> note-body;
+    in property <[NoteRow]> note-links;
+    in property <[NoteRow]> note-back;
+    in property <bool> note-dirty;
+    in property <int> notes-count;
+    in property <string> note-file;
+    in property <string> note-crumb;
+    in property <int> note-words;
+    callback note-search(string);
+    callback note-open(string);
+    callback note-save(string);
+    callback note-new(string);
+    callback note-mention-link(string);      // «Связать»: упоминание в этой заметке сделать ссылкой
+    callback note-link(string);
+    callback note-edited(string);   // текст правки — чтобы сохранить его, если уйти с заметки
+    in property <bool> note-graph;
+    in property <[NoteRow]> note-tabs;
+    in property <[NoteRow]> note-props;      // плашки под заголовком: тип, #теги, свойства
+    in property <[bool]> note-line-links;    // в строке есть ссылка: клик по ней открывает, Ctrl+клик — правка
+    in property <[MdRow]> note-lines;        // строки заметки: вид, исходник, разметка
+    in property <[NoteRow]> note-mentions;   // упомянуто без ссылки
+    callback note-line-set(int, string);     // строка i заменена текстом (может быть с \n)
+    callback note-image-paste(int, string, int, int) -> bool; // Ctrl+V: изображение в строку заметки
+    callback note-line-split(int, string, int) -> int; // Enter: разрезать строку по курсору, вернуть курсор новой строки
+    callback note-line-join(int) -> int;     // Backspace в начале: склеить с предыдущей, вернуть курсор
+    callback note-undo(bool);                // Ctrl+Z (false) / Ctrl+Y (true): прежний текст заметки
+    callback note-commit();                  // сохранить файл, если есть правка
+    callback note-hit(int, int, bool) -> int; // клик по видимому тексту строки (с Ctrl?): курсор в строке файла, -1 — открыта ссылка
+    in-out property <bool> ctrl-held;         // Ctrl зажат: клик по ссылке ставит в неё курсор
+    in-out property <int> focus-keys;         // +1 — вернуть фокус окну (после Esc в строке), чтобы Ctrl и клавиши ловились
+    callback note-peek-at(string, int);       // курсор в строке: если он в ссылке — показать её предпросмотр
+    in property <string> peek-title;          // предпросмотр ссылки под курсором; пусто — нет
+    in property <string> peek-sub;            // папка / адрес
+    in property <[MdRow]> peek-rows;          // первые строки заметки
+    pure callback note-col(int, string, int, int) -> int; // стрелки: та же колонка на строке to (из, текст, байт, в)
+    pure callback byte-len(string) -> int;
+    callback note-todo(int);                 // галочка пункта «- [ ]»
+    // заметка задачи по строкам (окно задачи, Конвейер): всё — по её тексту, без состояния
+    in property <[MdRow]> t-note-lines;       // строки заметки открытой задачи
+    in property <[bool]> t-note-links-at;     // в каких строках ссылки
+    in property <[MdRow]> pipe-note-lines;    // строки заметки раскрытой строки Конвейера
+    in property <[bool]> pipe-note-links;
+    pure callback md-replace(string, int, string, int) -> string; // заменить drop строк с i на текст
+    pure callback md-split(string, int, string, int) -> EdOut;     // Enter в строке i (её текст, курсор): новый текст и курсор следующей строки
+    pure callback md-join(string, int, string) -> EdOut;           // Backspace в начале строки i: склеить с предыдущей
+    pure callback md-todo(string, int) -> string;                  // «- [ ]» ⇄ «- [x]» в строке i
+    pure callback md-col(string, string, int, int) -> int;         // стрелки: та же колонка на строке to
+    callback md-hit(string, int, int, bool) -> int;                // клик по тексту строки: курсор, -1 — ссылка (md-last-link)
+    callback md-last-link() -> string;
+    callback md-open(string) -> bool;                              // открыть ссылку; true — открыта заметка «Знаний»
+    callback md-mark(string, string);                              // запомнить текст до правки (ключ заметки)
+    callback md-undo(string, string, bool) -> string;              // Ctrl+Z / Ctrl+Y: прежний текст
+    // канвас (.canvas): координаты — в единицах холста
+    in property <bool> note-canvas;          // открыта вкладка-канвас
+    in property <bool> cv-has-gif;
+    in property <[CvGif]> cv-gif-results;
+    in property <string> cv-gif-status;
+    in property <[CvNode]> cv-nodes;
+    in property <[CvEdge]> cv-edges;
+    in property <[float]> cv-bounds;         // x0, y0, x1, y1 всех нод
+    in property <int> cv-ver;                // меняется при открытии канваса — вписать в экран
+    in property <string> cv-err;
+    in property <string> cv-edit;            // id ноды/провода, который правится на месте
+    in property <int> cv-sel;
+    in property <[float]> cv-sel-box;        // рамка выделенного: x0, y0, x1, y1 (меню над ним, «приблизить»)
+    in property <string> cv-sel-kind;
+    in property <int> cv-pick;               // растёт — открыть поиск «＋ Заметка» (из меню по правому клику)        // file / text / link / image / group / edge / many
+    in property <string> cv-title;
+    in property <string> cv-crumb;
+    callback cv-click(string, bool);         // выбрать ноду ("" — снять), bool — добавить к выделению
+    callback cv-box(float, float, float, float, bool);
+    callback cv-move(float, float, bool);    // сдвинуть выделенное; bool — копией (Alt)
+    callback cv-resize(string, float, float, float, float); // новые x, y, ширина, высота
+    callback cv-add(string, float, float);   // text / group в точке
+    callback cv-text(string, string);        // текст карточки, подпись группы или провода
+    callback cv-edit-start(string);
+    callback cv-open(string);
+    callback cv-wire(string, int, float, float); // провод от ноды со стороны (0 верх, 1 право, 2 низ, 3 лево) в точку
+    callback cv-edge-pick(float, float, float) -> bool;
+    pure callback cv-note-find(string) -> [NoteRow];
+    callback cv-add-file(string, float, float);
+    callback cv-add-image(float, float);
+    callback cv-gif-search(string);
+    callback cv-gif-insert(string, float, float);
+    callback cv-stroke(string, string, float); // точки x,y; в координатах холста, цвет, толщина
+    callback cv-new();
+    callback cv-key(string, float, float);   // undo redo all esc copy cut paste dup group delete layout color:N open edit arrow
+    in property <[GDot]> graph-dots;
+    in property <[GLine]> graph-lines;
+    // граф знаний (G_NotesGraph): фильтры и панель «Читаю»
+    in property <string> graph-info;
+    in property <[Opt]> graph-groups;
+    // «Теги точками», «Вложения», «Без связей», «Ещё не созданные»
+    in property <[bool]> graph-show;
+    // «Отталкивание», «Длина связей», «Притяжение к центру», 0…1
+    in property <[float]> graph-forces;
+    in property <bool> graph-local;
+    in property <string> graph-q;
+    in property <string> graph-sel;
+    in property <string> graph-sel-title;
+    in property <string> graph-sel-head;
+    in property <string> graph-sel-crumb;
+    in property <color> graph-sel-hue;
+    in property <[string]> graph-sel-tags;
+    in property <[MdRow]> graph-sel-lines;
+    in property <string> graph-sel-more;
+    in property <int> graph-sel-n;
+    in property <[Opt]> graph-sel-near;
+    // начальный масштаб графа (для проверки окна: SPUTNIK_GRAPH_K=3)
+    in property <float> graph-zoom: 1;
+    in property <bool> graph-live;                // живой граф ещё движется — нужен следующий кадр
+    callback graph-tick();
+    callback graph-rebuild();
+    callback graph-hover(string);
+    callback graph-hold(string, float, float);    // тянут точку: id и место на листе 0…1000; "" — отпустили
+    in property <int> graph-sel-rest;
+    in property <int> note-sort;
+    callback note-sort-set(int);
+    callback graph-pick(string);
+    callback graph-search(string);
+    callback graph-local-set(bool);
+    callback graph-group(string);
+    callback graph-show-set(int);
+    callback graph-force(int, float);
+    callback note-mode(int);
+    callback note-graph-set(bool);
+    callback note-tab-open(string);
+    callback note-tab-close(string);
+    callback notes-pick();                   // выбрать папку заметок системным окном
+    in property <string> upd-version;
+    in property <string> upd-notes;
+    in property <[Opt]> upd-rows;            // «Что нового» по версиям: id "h" — заголовок «версия · дата», "i" — пункт
+    in property <string> upd-info;
+    in property <string> upd-channel;
+    in property <bool> upd-busy;             // идёт проверка
+    in property <int> upd-phase;             // 0 — ничего, 1 — проверка, 2 — скачивание, 3 — установка, 4 — ошибка
+    in property <bool> upd-open;             // окно обновления открыто (открывается само при новой версии)
+    in property <float> upd-frac;            // доля скачанного 0…1, -1 — размер неизвестен
+    in property <string> upd-progress;       // «12,3 из 17,0 МБ · 850 КБ/с · ещё ~6 с»
+    in property <string> upd-err;            // что случилось
+    in property <string> upd-hint;           // что сделать
+    callback upd-toggle();
+    callback upd-channel-set(string);
+    callback upd-cancel();
+    callback upd-check();
+    callback upd-install();
+    callback upd-later();
+    callback graph-open(string, string);
+}
