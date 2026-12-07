@@ -57,6 +57,7 @@ pub struct Ui {
     pub cal_sel: String,
     pub cal_mode: String,
     pub cal_off: Vec<String>,
+    pub cal_sphere: String,
     /// Неделя раскрыта кликом по чипу «↑ раньше / ↓ позже» до этого часа.
     pub cal_up: Option<i64>,
     pub cal_down: Option<i64>,

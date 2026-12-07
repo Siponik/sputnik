@@ -5,6 +5,8 @@ use crate::{Chip, Day, Opt};
 use sputnik_core::{calendar as cal, t};
 use sputnik_core::habits as hb;
 
+const NO_SPHERE: &str = ":none";
+
 pub const FILTERS: [(&str, &str, &str); 4] = [("events", "События", "#A3A5AE"), ("tasks", "Задачи", "accent"), ("habits", "Привычки", "gold"), ("bdays", "Дни рождения", "#F08CC0")];
 
 /// Всё, что есть у дня: (минуты начала/конца или None для «весь день», элемент-чип).
@@ -49,6 +51,10 @@ pub fn day_items(app: &App, u: &Ui, day: &str) -> Vec<Item> {
             if l.starts_with("sh:") && !app.mine(&t) {
                 continue;
             }
+            let sphere = app.sphere_of(&l);
+            if !u.cal_sphere.is_empty() && sphere.as_deref().unwrap_or(NO_SPHERE) != u.cal_sphere {
+                continue;
+            }
             let lt = app.lt(s(&t["id"]));
             let slot = &lt["slot"];
             let span = slot["s"].as_str().map(|a0| {
@@ -57,7 +63,7 @@ pub fn day_items(app: &App, u: &Ui, day: &str) -> Vec<Item> {
                 (sm, em.max(sm + 15.0))
             });
             let time = slot["s"].as_str().unwrap_or("").to_string();
-            let sph = app.sphere_of(&l).map(|x| text(&app.layer["spheres"][x.as_str()]["name"])).unwrap_or_default();
+            let sph = sphere.map(|x| text(&app.layer["spheres"][x.as_str()]["name"])).unwrap_or_default();
             let ln = app.list_name(&l);
             let src = if sph.is_empty() || sph == ln { ln } else { format!("{sph} · {ln}") }.to_uppercase();
             out.push(Item {
@@ -119,7 +125,28 @@ pub(super) fn short_up(d: &str) -> String {
     format!("{} {:02}", text(&dl["short"]).to_uppercase(), dl["n"].as_u64().unwrap_or(0))
 }
 
+fn render_sphere_filter(app: &App, u: &mut Ui, g: &S) {
+    let spheres = app.spheres();
+    if !u.cal_sphere.is_empty() && u.cal_sphere != NO_SPHERE
+        && !spheres.iter().any(|sp| sp["id"] == u.cal_sphere.as_str())
+    {
+        u.cal_sphere.clear();
+    }
+    let option = |id: &str, label: &str, hue| Opt {
+        id: ss(id), label: ss(label), hint: ss(""), hue, on: id == u.cal_sphere,
+    };
+    let mut options = vec![option("", t!("Все сферы"), color(""))];
+    options.extend(spheres.iter().map(|sp| {
+        option(s(&sp["id"]), s(&sp["name"]), color(&sputnik_core::spheres::sphere_color(sp)))
+    }));
+    options.push(option(NO_SPHERE, t!("Без сферы"), color("")));
+    let active = options.iter().find(|o| o.on && !o.id.is_empty());
+    g.set_cal_sphere_label(active.map(|o| o.label.clone()).unwrap_or_default());
+    g.set_cal_spheres(model(options));
+}
+
 pub fn render(app: &App, u: &mut Ui, g: &S) {
+    render_sphere_filter(app, u, g);
     if u.cal_sel.is_empty() {
         u.cal_sel = today_s();
     }

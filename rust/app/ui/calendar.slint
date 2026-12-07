@@ -2,7 +2,7 @@
 // справа — нода выбранного дня, связанная проводом; под ними — обзор и штамп листа.
 // Неделя — calweek.slint.
 import { G } from "theme.slint";
-import { Sat, Mono, Brackets, Button, Field, Link, DashBox, Chev, Tip, Hatch, CSeg, Icon, ScrollView, Catch, Pop, LabelHint } from "kit.slint";
+import { Sat, Mono, Brackets, Button, Field, Link, DashBox, Chev, Tip, Hatch, CSeg, Icon, ScrollView, Catch, Pop, LabelHint, PropertyChoices } from "kit.slint";
 import { S, Day, Chip, Opt } from "store.slint";
 import { Week } from "calweek.slint";
 
@@ -287,12 +287,12 @@ export component CalendarPage inherits Rectangle {
                 y: 10px; width: shl.preferred-width + 24px; height: 28px;
                 border-radius: 7px;
                 border-width: 1px;
-                border-color: root.sh-open ? G.accent : (sba.has-hover ? G.line-strong : G.line);
+                border-color: root.sh-open || S.cal-sphere-label != "" ? G.accent : (sba.has-hover ? G.line-strong : G.line);
                 background: sba.has-hover ? G.node-hover : transparent;
                 animate background { duration: G.motion == 2 ? 0ms : G.fast; }
                 shl := HorizontalLayout {
                     padding-left: 10px; spacing: 3px; alignment: start;
-                    st := Text { text: @tr("ПОКАЗЫВАТЬ"); font-family: G.mono; font-size: 10px; font-weight: 500; letter-spacing: 1px; color: G.ink; vertical-alignment: center; }
+                    st := Text { text: S.cal-sphere-label == "" ? @tr("ПОКАЗЫВАТЬ") : S.cal-sphere-label; max-width: 120px; overflow: elide; font-family: G.mono; font-size: 10px; font-weight: 500; letter-spacing: 1px; color: G.ink; vertical-alignment: center; }
                     Rectangle { width: 5px; }
                     for f in S.cal-filters: Rectangle {
                         width: f.on ? 6px : 0px; visible: f.on;
@@ -642,6 +642,17 @@ export component CalendarPage inherits Rectangle {
                 Rectangle { x: 36px; y: 12.5px; width: 7px; height: 7px; border-radius: 3.5px; background: f.hue; }
                 Text { x: 52px; height: parent.height; vertical-alignment: center; text: f.label; font-size: 13px; color: G.ink; }
                 fa := TouchArea { mouse-cursor: pointer; clicked => { S.cal-filter(f.id); } }
+            }
+            Rectangle { height: 1px; background: G.line-soft; }
+            HorizontalLayout {
+                padding-left: 12px;
+                Text { text: @tr("СФЕРА"); height: 26px; vertical-alignment: center; font-family: G.mono; font-size: 10px; color: G.muted; }
+            }
+            PropertyChoices {
+                height: min(6, S.cal-spheres.length) * 30px;
+                choices: S.cal-spheres;
+                color-choices: true;
+                picked(id) => { S.cal-sphere-pick(id); root.sh-open = false; }
             }
         }
     }
