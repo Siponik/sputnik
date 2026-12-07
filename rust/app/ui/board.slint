@@ -892,14 +892,14 @@ export component BoardPage inherits Rectangle {
         }
         if root.filter-open: Catch { clicked => { root.filter-open = false; } }
         if root.filter-open: Pop {
-            x: max(8px, (parent.width - self.width) / 2); y: 52px; width: min(parent.width - 16px, 660px); height: min(parent.height - 64px, 590px);
+            x: max(8px, min(parent.width - self.width - 8px, filter-button.x + filter-button.width - self.width)); y: 52px; width: min(parent.width - 16px, 660px); height: min(parent.height - 64px, 590px);
             z: 30; border-radius: 9px; background: G.node; border-width: 1px; border-color: G.line;
             drop-shadow-blur: 20px; drop-shadow-color: #000B; clip: true;
             VerticalLayout {
                 spacing: 0px;
                 Rectangle {
-                    height: 36px; background: G.accent; border-radius: 8px;
-                    Text { x: 14px; text: @tr("ФИЛЬТР ЗАДАЧ"); color: G.accent-ink; font-family: G.mono; font-size: 10px; font-weight: 600; letter-spacing: 1.4px; vertical-alignment: center; height: parent.height; }
+                    height: 36px; background: G.head-main; border-radius: 8px;
+                    Text { x: 14px; text: @tr("ФИЛЬТР ЗАДАЧ"); color: #FFFFFF; font-family: G.mono; font-size: 10px; font-weight: 600; letter-spacing: 1.4px; vertical-alignment: center; height: parent.height; }
                     Text { x: parent.width - 47px; text: "ESC"; color: #FFFFFFC8; font-family: G.mono; font-size: 9px; letter-spacing: 1.2px; vertical-alignment: center; height: parent.height; }
                     close-filter := TouchArea { clicked => { root.filter-open = false; } mouse-cursor: pointer; }
                 }
