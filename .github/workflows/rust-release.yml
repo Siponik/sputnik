@@ -1,0 +1,160 @@
+# Сборка Rust-версии для приложения: main повышает MINOR и сбрасывает PATCH, beta повышает PATCH.
+# У main и beta свои версии, теги и ленты; main дополнительно обновляет legacy-ленту rust-latest.
+# major_version — ручной major bump на main, с обнулением двух младших чисел.
+# Релизы помечаются «не последними», чтобы не мешать обновлению трекера (он смотрит releases/latest).
+# Подпись — тем же ключом, что трекер (секрет TAURI_SIGNING_PRIVATE_KEY).
+name: Сборка Rust-версии
+
+on:
+  push:
+    branches: [beta, main]
+    paths:
+      - 'rust/**'
+      - '.github/workflows/rust-release.yml'
+  workflow_dispatch:
+    inputs:
+      major_version:
+        description: 'Явно установить новую major-версию (создаст MAJOR.0.0; запускай на main)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rust-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          # rust-cache excludes the workspace-only manifest from its default key.
+          # Its release profile must match the cached build artifacts.
+          key: ${{ hashFiles('rust/Cargo.toml') }}
+      - name: Версия и канал
+        shell: bash
+        env:
+          MAJOR_VERSION: ${{ github.event.inputs.major_version }}
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const os = require('os');
+          const path = require('path');
+          const { execFileSync } = require('child_process');
+          const branch = process.env.GITHUB_REF_NAME;
+          if (branch !== 'main' && branch !== 'beta') throw new Error(`Unsupported release branch: ${branch}`);
+          const channel = branch;
+          const manifest = fs.readFileSync('rust/app/Cargo.toml', 'utf8');
+          const cargoVersion = manifest.match(/^version = "(\d+\.\d+\.\d+)"$/m)?.[1];
+          if (!cargoVersion) throw new Error('Cannot read version from rust/app/Cargo.toml');
+          const parse = s => s.split('.').map(Number);
+          const compare = (a, b) => { for (let i=0;i<3;i++) if (a[i] !== b[i]) return a[i]-b[i]; return 0; };
+          function feed(tag) {
+            const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sputnik-feed-'));
+            try {
+              execFileSync('gh', ['release', 'download', tag, '--pattern', 'latest.json', '--dir', dir], {stdio:'ignore'});
+              return JSON.parse(fs.readFileSync(path.join(dir, 'latest.json'), 'utf8')).version;
+            } catch (_) { return null; }
+            finally { fs.rmSync(dir, {recursive:true, force:true}); }
+          }
+          const stable = [feed('rust-main-latest'), cargoVersion].filter(Boolean).map(parse).sort(compare).at(-1);
+          const majorInput = (process.env.MAJOR_VERSION || '').trim();
+          let version;
+          if (majorInput) {
+            if (channel !== 'main') throw new Error('Major version changes must be run on main.');
+            if (!/^\d+$/.test(majorInput) || Number(majorInput) <= stable[0]) throw new Error(`major_version must be an integer greater than ${stable[0]}.`);
+            version = `${Number(majorInput)}.0.0`;
+          } else if (channel === 'main') {
+            version = `${stable[0]}.${stable[1]+1}.0`;
+          } else {
+            const beta = feed('rust-beta-latest');
+            const previousBeta = beta ? parse(beta) : null;
+            const patch = previousBeta && previousBeta[0] === stable[0] && previousBeta[1] === stable[1]
+              ? previousBeta[2]+1 : stable[2]+1;
+            version = `${stable[0]}.${stable[1]}.${patch}`;
+          }
+          const tag = channel === 'main' ? `rust-${version}` : `rust-beta-${version}`;
+          const feedTag = channel === 'main' ? 'rust-main-latest' : 'rust-beta-latest';
+          fs.appendFileSync(process.env.GITHUB_ENV, `SPUTNIK_VERSION=${version}\nSPUTNIK_CHANNEL=${channel}\nSPUTNIK_RELEASE_TAG=${tag}\nSPUTNIK_FEED_TAG=${feedTag}\n`);
+          console.log(`${channel}: ${version} (${tag}; feed ${feedTag})`);
+          NODE
+      - name: Сборка
+        working-directory: rust
+        env:
+          # OAuth client for installed desktop apps, bundled for first sign-in.
+          SPUTNIK_GOOGLE_CLIENT: ${{ secrets.GOOGLE_CLIENT_JSON }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:SPUTNIK_GOOGLE_CLIENT)) {
+            throw 'Add the Google Desktop OAuth JSON to the GOOGLE_CLIENT_JSON repository secret.'
+          }
+          try {
+            $client = $env:SPUTNIK_GOOGLE_CLIENT.TrimStart([char]0xfeff) | ConvertFrom-Json -ErrorAction Stop
+          } catch {
+            throw 'GOOGLE_CLIENT_JSON is not valid JSON.'
+          }
+          if ($client.installed.client_id -notmatch '^[^\s]+\.apps\.googleusercontent\.com$' -or
+              [string]::IsNullOrWhiteSpace($client.installed.client_secret)) {
+            throw 'GOOGLE_CLIENT_JSON must contain the installed OAuth client ID and secret for a Google Desktop app.'
+          }
+          cargo build --release --locked -p sputnik
+      - name: Подпись
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+        run: |
+          mkdir out
+          cp rust/target/release/sputnik.exe out/sputnik.exe
+          npx --yes @tauri-apps/cli@2 signer sign out/sputnik.exe
+          # сжатая копия втрое меньше — её качает обновление из приложения (из России GitHub медленный)
+          gzip -9 -k out/sputnik.exe
+          npx --yes @tauri-apps/cli@2 signer sign out/sputnik.exe.gz
+          ls out
+      - name: Что нового
+        shell: bash
+        run: |
+          if [ "$SPUTNIK_CHANNEL" = "beta" ]; then pattern='rust-beta-[0-9]*'; else pattern='rust-[0-9]*'; fi
+          prev=$(git tag --list "$pattern" --sort=-v:refname | head -1)
+          range=${prev:+$prev..}HEAD
+          git log $range --no-merges --format='- %s' -- rust | grep -v '^- Merge' | head -8 > notes.txt || true
+          cat notes.txt
+      - name: Релиз
+        shell: bash
+        run: |
+          v=$SPUTNIK_VERSION
+          release_tag=$SPUTNIK_RELEASE_TAG
+          feed_tag=$SPUTNIK_FEED_TAG
+          cd out && 7z a ../sputnik-rust-$v.zip sputnik.exe >/dev/null && cd ..
+          gh release create "$release_tag" out/sputnik.exe out/sputnik.exe.sig out/sputnik.exe.gz out/sputnik.exe.gz.sig "sputnik-rust-$v.zip" \
+            --prerelease --latest=false --target "$GITHUB_SHA" --title "Спутник (Rust) $v · $SPUTNIK_CHANNEL" --notes-file notes.txt
+          node -e '
+            const fs = require("fs");
+            const v = process.env.SPUTNIK_VERSION;
+            const tag = process.env.SPUTNIK_RELEASE_TAG;
+            fs.writeFileSync("latest.json", JSON.stringify({
+              version: v,
+              channel: process.env.SPUTNIK_CHANNEL,
+              notes: fs.readFileSync("notes.txt", "utf8").trim(),
+              date: new Date().toISOString().slice(0, 10),
+              url: `https://github.com/${process.env.GITHUB_REPOSITORY}/releases/download/${tag}/sputnik.exe`,
+              signature: fs.readFileSync("out/sputnik.exe.sig", "utf8").trim(),
+              gz: `https://github.com/${process.env.GITHUB_REPOSITORY}/releases/download/${tag}/sputnik.exe.gz`,
+              gzSignature: fs.readFileSync("out/sputnik.exe.gz.sig", "utf8").trim(),
+              branch: process.env.GITHUB_REF_NAME,
+            }, null, 1));'
+          gh release view "$feed_tag" >/dev/null 2>&1 || gh release create "$feed_tag" --prerelease --latest=false --title "Спутник (Rust): $SPUTNIK_CHANNEL feed" --notes "Файл latest.json для обновления из приложения."
+          gh release upload "$feed_tag" latest.json --clobber
+          if [ "$SPUTNIK_CHANNEL" = "main" ]; then
+            gh release view rust-latest >/dev/null 2>&1 || gh release create rust-latest --prerelease --latest=false --title "Спутник (Rust): legacy stable feed" --notes "Совместимость со старыми версиями приложения."
+            gh release upload rust-latest latest.json --clobber
+          fi

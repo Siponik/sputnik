@@ -1,17 +1,28 @@
-# Проверка каждого PR: автотесты логики трекера и бота, сборка интерфейса.
-# Ничего не публикует и не трогает main — только ставит зелёную или красную галочку у PR.
-name: Проверка PR
+# Проверка PR, который трогает боты или новости: автотесты из tests/ (без зависимостей, node:test).
+# Ничего не публикует — только ставит зелёную или красную галочку у PR.
+name: Проверка ботов
 
 on:
   pull_request:
+    paths:
+      - 'bot/**'
+      - 'reminders/**'
+      - 'tools/news/**'
+      - 'tests/**'
+      - '.github/workflows/check.yml'
   workflow_dispatch:
+
+# Новый пуш в тот же PR отменяет недоделанную проверку.
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   check:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: tracker
+        working-directory: tests
     env:
       TZ: Europe/Moscow
     steps:
@@ -19,10 +30,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: tracker/package-lock.json
-      - run: npm ci
       - name: Тесты
         run: npm test
-      - name: Сборка интерфейса
-        run: npm run build

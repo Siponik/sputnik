@@ -1,0 +1,457 @@
+// «Сегодня» по макету G_Today (design/system-g/screens): холст 1220 px по центру.
+// Слева «01 · Источники» — ноды списков, «От Claude» и привычек; провода к строкам «Сборки дня» в середине;
+// справа «03 · Вывод» — «Дальше» и «Итог дня». Координаты проводов считает Rust (view/today.rs).
+import { G } from "theme.slint";
+import { Mono, Brackets, Button, Field, Empty, Icon, ScrollView, Wire, Chev } from "kit.slint";
+import { S, TaskRow, SrcNode, Wire } from "store.slint";
+
+component SecLabel inherits HorizontalLayout {
+    in property <string> text;
+    spacing: 8px;
+    Text { text: root.text; font-family: G.mono; font-size: 10px; font-weight: 500; letter-spacing: 1.6px; color: #62646E; vertical-alignment: center; }
+    Rectangle { height: 1px; y: (parent.height - 1px) / 2; background: G.line; }
+}
+
+component Sock inherits Rectangle {
+    in property <color> fill;
+    in property <bool> hollow;
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    background: hollow ? G.bg : fill;
+    border-width: 1.5px;
+    border-color: hollow ? fill : G.bg;
+}
+
+// Нода-источник: шапка цвета сферы (тёмный тон), строки по 28 px, сокет справа у каждой строки.
+component Source inherits Rectangle {
+    in property <SrcNode> n;
+    in property <int> num;
+    width: 230px;
+    height: n.h * 1px;
+    border-radius: 8px;
+    background: G.node;
+    border-width: 1px;
+    border-color: n.dashed ? #55575F : G.line;
+    Rectangle {
+        x: 0; y: 0;
+        height: 30px;
+        border-radius: 7px;
+        background: n.dashed || n.title == @tr("СПИСКИ") ? #3D3E45 : n.hue.mix(#1a1a1a, 0.5);
+        Rectangle { y: parent.height - 7px; height: 7px; background: parent.background; }
+        HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 10px;
+            spacing: 8px;
+            Text { text: (S.today-many ? "" : (num < 10 ? "0" + num : num) + "  ") + n.title; font-family: G.mono; font-size: 10.5px; font-weight: 500; letter-spacing: 1.5px; color: #ffffff; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+            Text { text: n.label; font-family: G.mono; font-size: 10.5px; letter-spacing: 1.5px; color: #ffffffb8; vertical-alignment: center; overflow: elide; }
+        }
+    }
+    for r[j] in n.rows: Rectangle {
+        x: 0;
+        y: 30px + j * 28px;
+        height: 28px;
+        HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 16px;
+            spacing: 8px;
+            if r.fold: Icon { name: "next"; width: 9px; y: 9.5px; c: G.dim; }
+            Text { text: r.title; font-size: 13px; color: r.done || r.fold ? G.dim : (r.accent ? G.accent-ink : G.ink); vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+            Text { text: r.right; font-family: G.mono; font-size: 11px; color: r.accent ? G.accent : #8A8C96; vertical-alignment: center; }
+        }
+        if r.done: Rectangle { x: 12px; y: 14px; height: 1px; width: min(parent.width - 80px, 140px); background: G.dim; }
+        if !r.fold && (!S.today-many || n.title == @tr("СПИСКИ")): Sock { x: parent.width - 6px; y: 9px; fill: n.dashed ? #A3A5AE : (r.done ? #7C7E88 : r.hue.alpha > 0 ? r.hue : n.hue); hollow: n.dashed; }
+        if j > 0: Rectangle { y: 0; height: 1px; background: G.line-soft; visible: S.today-many; }
+    }
+}
+
+component Check2 inherits Rectangle {
+    in property <bool> done;
+    in property <bool> hot;
+    callback toggled;
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+    background: done ? #45464D : transparent;
+    animate background { duration: G.motion == 2 ? 0ms : G.fast; }
+    border-width: done ? 0 : 1px;
+    border-color: hot ? G.accent : #8A8C96;
+    if done: Icon { name: "check"; width: 9px; x: 2.5px; y: 2.5px; c: G.ink; stroke-width: 2.2px; }
+    TouchArea { clicked => { root.toggled(); } mouse-cursor: pointer; }
+}
+
+component DayRow inherits Rectangle {
+    in property <TaskRow> item;
+    in property <int> n;
+    in property <bool> next;
+    height: next ? 86px : 40px;
+    border-radius: next ? 8px : 0;
+    background: next ? G.accent-wash : (ta.has-hover ? G.node-hover : transparent);
+    animate background { duration: G.motion == 2 ? 0ms : G.fast; }
+    border-width: next ? 1px : 0;
+    border-color: G.accent;
+    ta := TouchArea { clicked => { S.open-task(item.list-id, item.id); } mouse-cursor: pointer; }
+    HorizontalLayout {
+        y: 0;
+        height: 40px;
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 12px;
+        Text { text: n < 10 ? "0" + n : n; font-family: G.mono; font-size: 10.5px; color: next ? G.accent : #62646E; width: 16px; vertical-alignment: center; }
+        Check2 { done: item.done; hot: next; y: 13px; toggled => { S.toggle(item.list-id, item.id); } }
+        Text { text: item.when == "" ? @tr("ДЕНЬ") : item.when; font-family: G.mono; font-size: 11.5px; width: 42px; color: item.overdue ? G.red : (next ? G.accent-ink : #8A8C96); vertical-alignment: center; overflow: elide; }
+        Text {
+            text: (item.prio == 1 ? "!!! " : "") + item.title;
+            font-size: 14px;
+            font-weight: next ? 600 : 400;
+            color: item.done ? #62646E : G.ink;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        if next: Text { text: @tr("ДАЛЬШЕ"); font-family: G.mono; font-size: 10px; letter-spacing: 1.4px; color: G.accent; vertical-alignment: center; }
+        if !next: Rectangle { width: 6px; height: 6px; y: 17px; border-radius: 2px; background: item.done ? transparent : item.hue; }
+    }
+    if item.done: Rectangle { x: 136px; y: 20px; height: 1px; width: min(parent.width - 180px, 120px); background: #62646E; }
+    if next: HorizontalLayout {
+        x: 96px;
+        y: 44px;
+        height: 30px;
+        width: 220px;
+        spacing: 8px;
+        Button { text: @tr("Открыть"); primary: true; height: 30px; clicked => { S.open-task(item.list-id, item.id); } }
+        Button { text: @tr("На завтра"); height: 30px; clicked => { S.card-menu(item.list-id, item.id, "tomorrow"); } }
+    }
+    if !next: Rectangle { y: parent.height - 1px; height: 1px; background: G.line-soft; }
+}
+
+export component TodayPage inherits Rectangle {
+    public function focus-quick() { quick.grab(); }
+    // схема не ужимается меньше 1080 px и растёт вниз со списком дел — в маленьком окне
+    // (масштаб Windows 125–150 %) её прокручивают, а не теряют низ и правый край
+    sv := ScrollView {
+    content-width: max(self.visible-width, 1080px);
+    content-height: max(self.visible-height, 24px + cv.content-h);
+    cv := Rectangle {
+        x: max(0px, (sv.content-width - self.width) / 2);
+        y: 24px;
+        width: max(1080px, sv.content-width - 16px);
+        property <length> content-h: max(max(S.today-h * 1px, 260px), S.today-events.length > 0 ? 342px + 42px + S.today-events.length * 26px + 20px : 0px);
+        // источники 20…250, провода по 56 px, вывод 280 — середина забирает остальное
+        property <length> m0: 306px;
+        property <length> m1: self.width - 356px;
+        property <length> r0: self.width - 300px;
+        property <float> M0: m0 / 1px;
+        property <float> M1: m1 / 1px;
+        property <float> R0: r0 / 1px;
+        property <float> VW: self.width / 1px;
+        height: sv.content-height - 24px;
+
+        SecLabel { x: 20px; y: 0; width: 230px; height: 12px; text: @tr("01 · ИСТОЧНИКИ"); }
+        SecLabel { x: cv.m0; y: 0; width: cv.m1 - cv.m0; height: 12px; text: @tr("02 · СБОРКА ДНЯ"); }
+        SecLabel { x: cv.r0; y: 0; width: 280px; height: 12px; text: @tr("03 · ВЫВОД"); }
+
+        // провода: источник → строка дня
+        for w in S.today-wires: Wire {
+            x: 0; y: 0; width: cv.width; height: cv.height; viewbox-width: cv.VW; viewbox-height: cv.height / 1px;
+            hue: w.hue; opacity: w.dashed ? 0.9 : 0.85;
+            x1: 250; y1: w.y1; x2: cv.M0; y2: w.y2; k: 30;
+        }
+        // провода справа: «Дальше» и привычки → вывод
+        if S.next-at >= 0: Wire {
+            x: 0; y: 0; width: cv.width; height: cv.height; viewbox-width: cv.VW; viewbox-height: cv.height / 1px;
+            hue: G.accent;
+            x1: cv.M1; y1: 20 + S.row-ys[S.next-at] + 20; x2: cv.R0; y2: 70; k: 30;
+        }
+        if S.today-habits.length > 0: Wire {
+            x: 0; y: 0; width: cv.width; height: cv.height; viewbox-width: cv.VW; viewbox-height: cv.height / 1px;
+            hue: G.ink;
+            x1: cv.M1; y1: 20 + S.habits-y; x2: cv.R0; y2: 196; k: 30;
+        }
+
+        for n[i] in S.today-src: Source { x: 20px; y: n.y * 1px; n: n; num: i + 1; }
+
+        // 02 · сборка дня
+        main := Rectangle {
+            x: cv.m0;
+            y: 20px;
+            width: cv.m1 - cv.m0;
+            height: max(200px, S.center-h * 1px);
+            border-radius: 12px;
+            background: G.node;
+            border-width: 1px;
+            border-color: G.accent-line;
+            drop-shadow-blur: 40px;
+            drop-shadow-offset-y: 18px;
+            drop-shadow-color: #00000059;
+            Rectangle {
+                x: 0; y: 0; height: 34px;
+                border-radius: 11px;
+                background: G.head-main;
+                Rectangle { y: parent.height - 11px; height: 11px; background: parent.background; }
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    spacing: 10px;
+                    Text { text: @tr("СЕГОДНЯ"); font-family: G.mono; font-size: 11px; font-weight: 600; letter-spacing: 1.6px; color: #ffffff; vertical-alignment: center; }
+                    Text { text: S.today-label; font-family: G.mono; font-size: 11px; letter-spacing: 1.6px; color: #ffffffb8; vertical-alignment: center; overflow: elide; }
+                    Rectangle { }
+                    Text { text: @tr("{} ЗАДАЧИ · {} ПРИВЫЧКИ", S.today-count, S.today-habits.length); font-family: G.mono; font-size: 10.5px; letter-spacing: 1.4px; color: #ffffffb8; vertical-alignment: center; }
+                }
+            }
+            Rectangle {
+                x: 12px; y: 46px; width: parent.width - 24px; height: 36px;
+                border-radius: 8px;
+                background: G.bg;
+                border-width: 1px;
+                border-color: G.line;
+                Text { x: 10px; text: "+"; color: G.accent; font-size: 15px; vertical-alignment: center; }
+                quick := Field {
+                    x: 26px;
+                    width: parent.width - 100px;
+                    height: 34px;
+                    y: 1px;
+                    bare: true;
+                    placeholder: @tr("Добавить: «завтра 17:00 рендер щита»");
+                    font-size: 13.5px;
+                    edited(t) => { S.quick-changed(t); }
+                    accepted(t) => { if (t != "") { S.quick-add(t); self.clear(); S.quick-changed(""); } }
+                    shift-enter(t) => { S.quick-full(t); self.clear(); }
+                    escape => { self.clear(); S.quick-changed(""); }
+                }
+                Text { x: parent.width - self.preferred-width - 10px; text: "SHIFT A"; font-family: G.mono; font-size: 10px; letter-spacing: 1.4px; color: #62646E; vertical-alignment: center; }
+            }
+            if S.understood.length > 0: HorizontalLayout {
+                x: 14px; y: 86px; height: 20px;
+                spacing: 6px;
+                alignment: start;
+                Mono { text: @tr("ПОНЯЛ:"); vertical-alignment: center; font-size: 10px; }
+                for u in S.understood: Rectangle {
+                    width: ut.preferred-width + 12px;
+                    border-radius: 4px;
+                    background: G.node-hover;
+                    ut := Text { text: u; font-size: 11.5px; color: G.ink; horizontal-alignment: center; vertical-alignment: center; }
+                }
+                Rectangle {
+                    width: min(dt.preferred-width + 12px, 220px);
+                    border-radius: 4px;
+                    background: G.accent-wash;
+                    dt := Text { width: parent.width; text: "→ " + S.dest; font-size: 11.5px; color: G.accent-ink; horizontal-alignment: center; vertical-alignment: center; overflow: elide; }
+                }
+            }
+            if S.day-rows.length == 0: Empty {
+                x: 0; y: S.rows-top * 1px; width: parent.width; height: 160px;
+                pose: S.done-count > 0 ? "cheer" : "hi";
+                text: S.busy ? @tr("Загружаю задачи…") : S.done-count > 0 ? @tr("Всё на сегодня сделано") : @tr("На сегодня ничего — добавь первое дело сверху");
+            }
+            for t[i] in S.day-rows: DayRow {
+                x: 12px;
+                width: parent.width - 24px;
+                y: S.row-ys[i] * 1px;
+                item: t;
+                n: i + 1;
+                next: i == S.next-at;
+            }
+            for t[i] in S.today-many ? [] : S.day-rows: Sock {
+                x: -6px;
+                y: (S.row-ys[i] + 15) * 1px;
+                fill: t.done ? #7C7E88 : t.hue;
+            }
+            if S.today-many: Sock { x: -6px; y: (S.hub-y - 5) * 1px; fill: G.ink; }
+            if S.next-at >= 0: Sock { x: parent.width - 4px; y: (S.row-ys[S.next-at] + 15) * 1px; fill: G.accent; }
+            // свёртки (G_TodayMany): «Ещё N задач на день» и «Сделано · N»
+            if S.more-y >= 0: Rectangle {
+                x: 12px; y: S.more-y * 1px; width: parent.width - 24px; height: 41px;
+                background: ma.has-hover ? G.node-hover : transparent;
+                animate background { duration: G.motion == 2 ? 0ms : G.fast; }
+                Text { x: 10px; text: S.more-n > 0 ? "+" + S.more-n : "−"; font-family: G.mono; font-size: 10.5px; color: #62646E; vertical-alignment: center; height: parent.height; }
+                if S.more-n > 0: Icon { x: 36px; y: 15px; width: 10px; name: "next"; c: #62646E; }
+                if S.more-n == 0: Chev { x: 34px; y: 15px; up: true; }
+                Text { x: 64px; text: S.more-n > 0 ? (Math.mod(S.more-n, 10) == 1 && Math.mod(S.more-n, 100) != 11 ? @tr("Ещё {} задача на день", S.more-n) : Math.mod(S.more-n, 10) >= 2 && Math.mod(S.more-n, 10) <= 4 && (Math.mod(S.more-n, 100) < 12 || Math.mod(S.more-n, 100) > 14) ? @tr("Ещё {} задачи на день", S.more-n) : @tr("Ещё {} задач на день", S.more-n)) : @tr("Свернуть"); font-size: 13px; color: G.muted; vertical-alignment: center; height: parent.height; }
+                Rectangle { y: parent.height - 1px; height: 1px; background: G.line-soft; }
+                ma := TouchArea { clicked => { S.today-fold(0); } mouse-cursor: pointer; }
+            }
+            if S.fold-y >= 0: Rectangle {
+                x: 12px; y: S.fold-y * 1px; width: parent.width - 24px; height: 41px;
+                background: fa.has-hover ? G.node-hover : transparent;
+                animate background { duration: G.motion == 2 ? 0ms : G.fast; }
+                Icon { name: "check"; x: 10px; width: 10px; y: 15.5px; c: #62646E; }
+                if !S.fold-open: Icon { x: 36px; y: 15px; width: 10px; name: "next"; c: #62646E; }
+                if S.fold-open: Chev { x: 34px; y: 15px; up: true; }
+                Text { x: 64px; text: @tr("Сделано · {}", S.fold-n); font-size: 13px; color: G.muted; vertical-alignment: center; height: parent.height; }
+                Rectangle { y: parent.height - 1px; height: 1px; background: G.line-soft; }
+                fa := TouchArea { clicked => { S.today-fold(1); } mouse-cursor: pointer; }
+            }
+            if S.inbox.length > 0: Rectangle {
+                x: 12px; y: (S.claude-y - 19) * 1px; width: parent.width - 24px; height: 38px;
+                border-radius: 8px;
+                border-width: 1px;
+                border-color: #55575F;
+                HorizontalLayout {
+                    padding-left: 10px;
+                    padding-right: 6px;
+                    spacing: 10px;
+                    Text { text: "+" + S.inbox.length; font-family: G.mono; font-size: 10.5px; color: #62646E; vertical-alignment: center; }
+                    Text { text: S.inbox.length == 1 ? @tr("От Claude ждут {} задача: взять в день?", S.inbox.length) : S.inbox.length < 5 ? @tr("От Claude ждут {} задачи: взять в день?", S.inbox.length) : @tr("От Claude ждут {} задач: взять в день?", S.inbox.length); font-size: 13px; color: #A3A5AE; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                    Button { text: @tr("Принять"); height: 26px; y: 6px; clicked => { S.accept-all(); } }
+                }
+                Sock { x: -18px; y: 14px; fill: #A3A5AE; hollow: true; }
+            }
+            if S.today-habits.length > 0: Rectangle {
+                x: 12px; y: S.habits-top * 1px; width: parent.width - 24px; height: 92px;
+                Rectangle { x: 0; y: 0; height: 1px; background: #8A7424; }
+                Text { x: 10px; y: 14px; text: @tr("ПРИВЫЧКИ"); font-family: G.mono; font-size: 10px; letter-spacing: 1.6px; color: G.gold; }
+                Text { x: parent.width - self.preferred-width - 10px; y: 14px; text: S.habits-done + " / " + S.today-habits.length; font-family: G.mono; font-size: 10.5px; color: #8A8C96; }
+                ScrollView {
+                    x: 10px; y: 40px; width: parent.width - 20px; height: 32px;
+                    viewport-width: hc.preferred-width;
+                    hc := HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    for h in S.today-habits: Rectangle {
+                        width: ht.preferred-width + 24px;
+                        border-radius: 16px;
+                        background: h.done ? G.gold : (hp.has-hover ? G.node-hover : transparent);
+                        animate background { duration: G.motion == 2 ? 0ms : G.fast; }
+                        border-width: h.done ? 0 : 1px;
+                        border-color: #8A7424;
+                        ht := Text {
+                            text: (h.done ? "✓ " : "") + h.name + (h.goal > 1 ? " " + h.count + "/" + h.goal : "");
+                            font-size: 12.5px;
+                            font-weight: 500;
+                            color: h.done ? #1C1D21 : G.ink;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        hp := TouchArea { clicked => { S.habit-tap(h.id); } mouse-cursor: pointer; }
+                    }
+                    }
+                }
+                Sock { x: -18px; y: 33px; fill: G.gold; }
+                Sock { x: parent.width + 6px; y: 33px; fill: G.ink; }
+            }
+        }
+        Brackets { x: main.x; y: main.y; width: main.width; height: main.height; }
+        Text {
+            x: main.x; y: main.y + main.height + 14px; width: main.width;
+            text: @tr("|  —  {} · ЗАДАЧ {} · СДЕЛАНО {}  —  |", S.today-label, S.total-count, S.done-count);
+            font-family: G.mono; font-size: 9.5px; letter-spacing: 1.2px; color: #62646E; horizontal-alignment: center; overflow: elide;
+        }
+
+        // 03 · вывод
+        Rectangle {
+            x: cv.r0; y: 20px; width: 280px; height: 110px;
+            border-radius: 8px;
+            background: G.node;
+            border-width: 1px;
+            border-color: G.line;
+            Rectangle {
+                x: 0; y: 0; height: 30px; border-radius: 7px; background: G.head-main;
+                Rectangle { y: 23px; height: 7px; background: parent.background; }
+                HorizontalLayout {
+                    padding-left: 12px; padding-right: 10px;
+                    Text { text: @tr("B1  ДАЛЬШЕ"); font-family: G.mono; font-size: 10.5px; font-weight: 500; letter-spacing: 1.5px; color: #ffffff; vertical-alignment: center; }
+                    Rectangle { }
+                    Text { text: S.next-time; font-family: G.mono; font-size: 10.5px; letter-spacing: 1.5px; color: #ffffffb8; vertical-alignment: center; }
+                }
+            }
+            Text { x: 12px; y: 44px; width: parent.width - 24px; text: S.next-title == "" ? @tr("Пусто — можно отдохнуть") : S.next-title; font-size: 15px; font-weight: 600; color: S.next-title == "" ? G.muted : G.ink; overflow: elide; }
+            Text { x: 12px; y: 72px; width: parent.width - 24px; text: S.next-meta != "" && S.next-title != "" ? S.next-meta : S.next-why; font-family: G.mono; font-size: 10.5px; letter-spacing: 1px; color: #8A8C96; overflow: elide; }
+            Sock { x: -6px; y: 45px; fill: G.accent; }
+        }
+        Rectangle {
+            x: cv.r0; y: 150px; width: 280px; height: 172px;
+            border-radius: 8px;
+            background: G.node;
+            border-width: 1px;
+            border-color: G.line;
+            Rectangle {
+                x: 0; y: 0; height: 30px; border-radius: 7px; background: #3D3E45;
+                Rectangle { y: 23px; height: 7px; background: parent.background; }
+                Text { x: 12px; text: @tr("B2  ИТОГ ДНЯ"); font-family: G.mono; font-size: 10.5px; font-weight: 500; letter-spacing: 1.5px; color: #ffffff; vertical-alignment: center; }
+            }
+            VerticalLayout {
+                y: 30px;
+                height: parent.height - 30px;
+                padding: 12px;
+                spacing: 8px;
+                HorizontalLayout {
+                    Text { text: @tr("Задачи"); font-size: 13px; color: G.ink; }
+                    Rectangle { }
+                    Text { text: S.done-count + " / " + S.total-count; font-family: G.mono; font-size: 12px; color: G.ink; }
+                }
+                Rectangle { height: 1px; background: G.line-soft; }
+                HorizontalLayout {
+                    Text { text: @tr("Привычки"); font-size: 13px; color: G.ink; }
+                    Rectangle { }
+                    Text { text: S.habits-done + " / " + S.today-habits.length; font-family: G.mono; font-size: 12px; color: G.ink; }
+                }
+                Rectangle { height: 1px; background: G.line-soft; }
+                HorizontalLayout {
+                    spacing: 6px;
+                    Rectangle { width: 1px; height: 8px; background: #55575F; }
+                    Rectangle { height: 1px; y: 4px; background: #55575F; }
+                    Text { text: @tr("12 Ч"); font-family: G.mono; font-size: 9px; color: #62646E; }
+                    Rectangle { height: 1px; y: 4px; background: #55575F; }
+                    Rectangle { width: 1px; height: 8px; background: #55575F; }
+                }
+                HorizontalLayout {
+                    height: 14px;
+                    spacing: 4px;
+                    for c in S.hour-cells: Rectangle { border-radius: 2px; background: c.alpha > 0 ? c.mix(#1C1D21, 0.7) : #36373D; }
+                }
+                HorizontalLayout {
+                    Text { text: "09"; font-family: G.mono; font-size: 9px; color: #62646E; }
+                    Rectangle { }
+                    Text { text: "15"; font-family: G.mono; font-size: 9px; color: #62646E; }
+                    Rectangle { }
+                    Text { text: "21"; font-family: G.mono; font-size: 9px; color: #62646E; }
+                }
+            }
+            Sock { x: -6px; y: 41px; fill: G.ink; }
+        }
+        if S.today-events.length > 0: Rectangle {
+            x: cv.r0; y: 342px; width: 280px; height: min(30px + 12px + S.today-events.length * 26px, 172px);
+            border-radius: 8px;
+            background: G.node;
+            border-width: 1px;
+            border-color: G.line;
+            Rectangle {
+                x: 0; y: 0; height: 30px; border-radius: 7px; background: #2F4F86;
+                Rectangle { y: 23px; height: 7px; background: parent.background; }
+                Text { x: 12px; width: parent.width - 24px; text: @tr("B3  ВСТРЕЧИ · {}", S.today-events.length); font-family: G.mono; font-size: 10.5px; font-weight: 500; letter-spacing: 1.5px; color: #ffffff; vertical-alignment: center; overflow: elide; }
+            }
+            ScrollView {
+                y: 36px; height: parent.height - 36px; width: parent.width;
+                viewport-height: evl.preferred-height;
+                evl := VerticalLayout {
+                    padding-left: 12px; padding-right: 12px;
+                    for e in S.today-events: HorizontalLayout {
+                        height: 26px;
+                        spacing: 10px;
+                        Text { text: e.time; font-family: G.mono; font-size: 11px; width: 44px; vertical-alignment: center; color: #8A8C96; }
+                        Text { text: e.title; color: G.ink; font-size: 13px; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                    }
+                }
+            }
+        }
+        // штамп листа
+        Rectangle {
+            x: cv.r0; y: main.y + main.height - 52px; width: 280px; height: 52px;
+            border-radius: 6px;
+            border-width: 1px;
+            border-color: G.line;
+            Text { x: 8px; y: 6px; text: @tr("ЛИСТ · СЕГОДНЯ"); font-family: G.mono; font-size: 9.5px; letter-spacing: 1.2px; color: G.ink; }
+            Rectangle { x: 0; y: 24px; height: 1px; background: G.line; }
+            HorizontalLayout {
+                y: 24px; height: 28px;
+                Text { text: S.now-label; font-family: G.mono; font-size: 9.5px; color: #8A8C96; horizontal-alignment: center; vertical-alignment: center; overflow: elide; }
+                Rectangle { width: 1px; background: G.line; }
+                Text { text: @tr("ЗАДАЧ {}", S.total-count); font-family: G.mono; font-size: 9.5px; color: #8A8C96; horizontal-alignment: center; vertical-alignment: center; overflow: elide; }
+                Rectangle { width: 1px; background: G.line; }
+                Text { text: @tr("ВЕРСИЯ {}", S.version); font-family: G.mono; font-size: 9.5px; color: #8A8C96; horizontal-alignment: center; vertical-alignment: center; }
+            }
+        }
+    }
+    }
+}

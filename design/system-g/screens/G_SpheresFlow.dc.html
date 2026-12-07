@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Спутник · Сферы и списки</title>
+<style>
+@font-face{font-family:Onest;src:url(../../../rust/assets/fonts/Onest-400.ttf);font-weight:400;font-display:swap}
+@font-face{font-family:Onest;src:url(../../../rust/assets/fonts/Onest-600.ttf);font-weight:600;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url(../../../rust/assets/fonts/JetBrainsMono-500.ttf);font-display:swap}
+:root{color-scheme:dark;--ground:#191a1e;--bg:#1c1d21;--node:#25262b;--hover:#2c2d33;--line:#3a3b42;--strong:#6e7079;--ink:#e2e3e8;--muted:#9a9ca6;--dim:#8a8c96;--accent:#f0a04b;--wash:#2e2722;--accent-line:#6a5238;--red:#f0785f;--mono:"JetBrains Mono",Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground) radial-gradient(circle,var(--line) 0.8px,transparent 1.25px) 2px 3px/24px 24px;color:var(--ink);font:13px Onest,"Segoe UI",sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button,input,select{border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+button:hover{background:var(--hover)}
+button:disabled{opacity:.55;cursor:default}
+input,select{height:36px;width:100%;padding:0 10px}
+input::placeholder{color:var(--dim)}
+h1,h2,p{margin:0}
+[hidden]{display:none!important}
+.app-header{height:49px;display:flex;align-items:center;gap:12px;padding:0 20px;background:var(--bg);border-bottom:1px solid var(--line)}
+.logo{position:relative;width:19px;height:19px;border:2px solid var(--accent);border-right-color:transparent;border-radius:50%;display:grid;place-items:center}
+.logo::before{content:"";width:6px;height:6px;border-radius:50%;background:#83ccc5}
+.logo::after{content:"";position:absolute;right:-1px;top:2px;width:4px;height:4px;border-radius:50%;background:var(--ink)}
+.product{font-weight:600}
+.active-tab{display:flex;align-items:center;align-self:stretch;border-bottom:1px solid var(--accent);padding:0 9px;margin-left:10px;font:11px var(--mono);letter-spacing:.08em;color:var(--accent)}
+.shell{display:grid;grid-template-columns:220px minmax(0,1fr);gap:16px;padding:8px;min-height:calc(100dvh - 49px)}
+.panel{border:1px solid var(--line);border-radius:8px;background:var(--node)}
+.sidebar{display:flex;flex-direction:column;min-width:0;align-self:stretch}
+.sidehead{height:31px;display:flex;align-items:center;gap:6px;padding:0 5px 0 11px;border-bottom:1px solid var(--line)}
+.headlink{padding:0;border:0;background:transparent;font:10.5px var(--mono);letter-spacing:.14em}
+.headlink:hover{color:var(--accent);background:transparent}
+.sidecount{margin-left:auto;font:10.5px var(--mono);color:var(--dim)}
+.icon{flex:none;width:28px;height:28px;padding:0;border:0;background:transparent;color:var(--muted);font-size:17px}
+.icon:hover{color:var(--ink)}
+.plus{position:relative}
+.plus button{font-size:20px;line-height:1}
+.menu{position:absolute;z-index:5;right:0;top:calc(100% + 4px);width:max-content;min-width:164px;padding:5px;border:1px solid var(--strong);border-radius:8px;background:var(--node);box-shadow:0 8px 26px #0006}
+.menu button{display:block;width:100%;height:31px;padding:0 9px;border:0;background:transparent;text-align:left;white-space:nowrap}
+.menu button:hover{background:var(--hover)}
+.find{position:relative;margin:10px 9px 5px}
+.find input{height:32px;padding-right:70px}
+.find kbd{position:absolute;right:8px;top:10px;color:var(--dim);font:9.5px var(--mono);pointer-events:none}
+#sidebar-groups{padding:0 7px 8px}
+.group{margin:4px 0 6px}
+.group-title,.sidebar-list{width:100%;display:flex;align-items:center;gap:8px;border-color:transparent;background:transparent;padding:0 7px;text-align:left}
+.group-title{height:27px;color:var(--muted);font:10px var(--mono);letter-spacing:.10em;text-transform:uppercase}
+.group-title[aria-current="page"],.sidebar-list[aria-current="page"]{border-color:var(--accent-line);background:var(--wash);color:var(--ink)}
+.sidebar-list{height:30px}
+.list-icon{width:17px;height:17px;flex:none;display:grid;place-items:center;border:1px solid var(--strong);border-radius:4px;font:9px var(--mono);color:var(--muted)}
+.dot{width:7px;height:7px;flex:none;border-radius:2px;background:var(--tint,var(--accent))}
+.ellipsis{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mini-count{margin-left:auto;color:var(--dim);font:10.5px var(--mono)}
+.main{min-width:0;max-width:1450px}
+.bar{min-height:48px;display:flex;align-items:center;gap:12px;padding:8px 11px;margin-bottom:12px}
+h1{font-size:15px;font-weight:600}
+h2{font-size:13px;font-weight:600}
+.meta{color:var(--muted);font-size:12px}
+.bar .meta{font:10px var(--mono);letter-spacing:.07em}
+.spacer{flex:1}
+.btn{height:30px;padding:0 12px;white-space:nowrap;border-color:var(--line);background:transparent}
+.primary{border-color:transparent;background:var(--accent);color:#2a1a0a;font-weight:600}
+.primary:hover{background:#ffbc77}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.sphere-card{position:relative;display:flex;align-items:center;gap:9px;height:66px;padding:0 8px 0 10px}
+.sphere-card::before{content:"";width:4px;height:42px;border-radius:2px;background:var(--tint)}
+.sphere-card:hover{background:var(--hover)}
+.card-open{flex:1;align-self:stretch;min-width:0;display:grid;align-content:center;gap:4px;border:0;padding:0 1px;background:transparent;text-align:left}
+.sphere-name{font-size:15px;font-weight:600}
+.brief{font-size:12px;color:var(--muted)}
+.more{position:relative;flex:none}
+.more summary{list-style:none;display:grid;place-items:center;cursor:pointer}
+.more summary::-webkit-details-marker{display:none}
+.detail{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:12px;align-items:start}
+.list-region{min-width:0}
+.list-heading{display:flex;align-items:center;justify-content:space-between;height:30px;margin:0 0 4px 1px;color:var(--muted)}
+.detail-list{display:flex;align-items:center;min-height:38px;gap:9px;margin-bottom:6px;padding:0 8px 0 10px}
+.row-open{flex:1;min-width:0;display:flex;align-items:center;gap:9px;align-self:stretch;border:0;background:transparent;text-align:left}
+.detail-list:hover,.row-open:hover{background:var(--hover)}
+.editor-head{height:32px;display:flex;align-items:center;padding:0 12px;border-radius:7px 7px 0 0;background:var(--head,#3d3e45);font:10.5px var(--mono);letter-spacing:.11em;color:#fff}
+.editor-body{display:grid;gap:16px;padding:15px 17px}
+.field{display:grid;gap:7px;color:var(--muted)}
+.field input,.field select{color:var(--ink)}
+.color-row{display:flex;align-items:center;gap:6px}
+.swatch{width:33px;height:33px;padding:3px;border:1px solid transparent;border-radius:8px;background:transparent;display:grid;place-items:center}
+.swatch span{width:25px;height:25px;border-radius:6px;background:var(--tint)}
+.swatch[aria-pressed="true"]{border-color:var(--accent)}
+.editor-actions{border-top:1px solid var(--line);padding-top:12px;display:flex;gap:6px;align-items:center}
+.danger{color:var(--red)}
+.empty{padding:13px 10px;color:var(--muted)}
+.invites,.archive{margin-top:12px;padding:10px 12px}
+.section-label{font:10px var(--mono);letter-spacing:.10em;color:var(--muted)}
+.archive-row{display:flex;align-items:center;gap:10px;margin-top:8px}
+.board{display:grid;grid-template-columns:repeat(var(--columns),minmax(146px,1fr));gap:12px;overflow-x:auto;padding-bottom:8px}
+.lane{min-height:170px;padding:0 8px 8px}
+.lane h2{padding:9px 3px;border-bottom:1px solid var(--line)}
+.task{margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+.tags{margin-bottom:10px;display:flex;gap:6px;flex-wrap:wrap}
+.tag{display:inline-flex;align-items:center;gap:4px;color:var(--muted);background:var(--node);border:1px solid var(--line);border-radius:5px;padding:3px 6px;font-size:12px}
+dialog{padding:0;width:min(420px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;border:1px solid var(--strong);border-radius:10px;background:var(--node);color:var(--ink);box-shadow:0 18px 48px #0007}
+dialog::backdrop{background:#0009}
+dialog form{display:grid;gap:10px;padding:18px}
+dialog h2{font-size:17px;margin-bottom:1px}
+dialog footer{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+#toast{position:fixed;z-index:8;bottom:15px;right:15px;padding:11px 14px;max-width:calc(100% - 30px);box-shadow:0 6px 24px #0006}
+@media(max-width:900px){.shell{grid-template-columns:197px minmax(0,1fr);gap:10px}.detail{grid-template-columns:minmax(0,1fr) 305px}.editor-body{padding:13px}.bar .meta{display:none}}
+@media(max-width:720px){.detail{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.bar{flex-wrap:wrap}.bar .spacer{display:none}}
+@media(max-width:490px){.shell{grid-template-columns:1fr}.sidebar{max-height:245px;overflow-y:auto}.app-header{padding:0 10px}}
+</style>
+</head>
+<body>
+<header class="app-header"><span class="logo" aria-hidden="true"></span><span class="product">Спутник</span><span class="active-tab">Доска</span></header>
+<div class="shell">
+  <aside class="sidebar panel" aria-label="Сферы и списки">
+    <div class="sidehead">
+      <button class="headlink" data-action="overview">СФЕРЫ</button>
+      <span class="sidecount" id="sidecount"></span>
+      <div class="plus">
+        <button id="add-toggle" class="icon" data-action="toggle-add" aria-label="Добавить" aria-haspopup="true" aria-expanded="false">+</button>
+        <div class="menu" id="add-menu" hidden>
+          <button data-action="new-sphere-menu">Новая сфера</button>
+          <button data-action="new-list">Новый список</button>
+        </div>
+      </div>
+    </div>
+    <div class="find"><input id="find" type="search" aria-label="Найти список" placeholder="Список…"><kbd>CTRL ⇧ L</kbd></div>
+    <div id="sidebar-groups"></div>
+  </aside>
+  <main class="main" id="screen"></main>
+</div>
+
+<dialog id="list-dialog" aria-labelledby="create-title">
+  <form id="create-list">
+    <h2 id="create-title">Новый список</h2>
+    <label class="field">Название<input name="title" placeholder="Название списка" required maxlength="100" autofocus></label>
+    <label class="field">Сфера<select name="sphere"></select></label>
+    <label class="field">Шаблон<select name="template"></select></label>
+    <footer><button class="btn" type="button" data-action="close-dialog">Отмена</button><button class="btn primary" type="submit">Создать</button></footer>
+  </form>
+</dialog>
+<dialog id="sphere-dialog" aria-labelledby="sphere-dialog-title">
+  <form id="create-sphere">
+    <h2 id="sphere-dialog-title"></h2>
+    <label class="field"><span id="sphere-field-label"></span><input name="name" required maxlength="100" autofocus></label>
+    <footer><button class="btn" type="button" data-action="close-dialog">Отмена</button><button class="btn primary" id="sphere-submit" type="submit"></button></footer>
+  </form>
+</dialog>
+<dialog id="settings-dialog" aria-labelledby="list-settings-title">
+  <form id="list-settings">
+    <h2 id="list-settings-title">Настройки списка</h2>
+    <label class="field">Название<input name="title" required maxlength="100" autofocus></label>
+    <label class="field">Сфера<select name="sphere"></select></label>
+    <label><input style="width:auto;height:auto;vertical-align:middle" type="checkbox" name="today"> Показывать в «Сегодня»</label>
+    <footer><button class="btn" type="button" data-action="close-dialog">Отмена</button><button class="btn primary" type="submit">Сохранить</button></footer>
+  </form>
+</dialog>
+<div id="toast" class="panel" role="status" hidden></div>
+
+<script>
+"use strict";
+const palettes = {
+  clay: ["#f0a04b", "#8a5320"], work: ["#6fa2f2", "#2f4f86"], personal: ["#7fd18c", "#2e6b3e"],
+  study: ["#b48cf0", "#5e3f92"], gold: ["#e8c65a", "#7a6620"], red: ["#f0785f", "#8a3a2e"], grey: ["#a3a5ae", "#3d3e45"],
+};
+const colorNames = ["Глина", "Синий", "Зелёный", "Фиолетовый", "Золото", "Красный", "Серый"];
+const workColumns = ["Входящие", "В работе", "На ревью", "Готово"];
+const templates = {
+  work: { name: "Работа", view: "Канбан", icon: "К", columns: workColumns, labels: ["Срочно", "Идея", "Ожидание"] },
+  development: { name: "Разработка", view: "Канбан", icon: "К", columns: workColumns, labels: ["Art", "GD", "Code", "Sound", "UI/UX", "3D", "Animation", "Tech Art", "Narrative", "QA", "Production"] },
+  client: { name: "Заказы клиентов", view: "Канбан", icon: "К", columns: ["Заявка", "Смета", "В работе", "Правки", "Сдано", "Оплачено"], labels: ["Срочно", "Ждём клиента"] },
+  asset3d: { name: "3D-ассеты", view: "Конвейер", icon: "К", columns: ["Референсы", "Блокаут", "Скульпт", "Ретопология", "UV", "Текстуры", "Рендер", "Готово"], labels: ["Проверить", "Правки"] },
+  personal: { name: "Личное", view: "Стикеры", icon: "С", columns: ["Метки"], labels: ["Дом", "Покупки"] },
+  study: { name: "Учёба", view: "Список", icon: "Л", columns: ["В планах", "Прохожу", "Пройдено"], labels: ["Важно", "Практика"] },
+};
+const spheres = [
+  { id: "assets", title: "3D и заказы", color: "clay" },
+  { id: "team", title: "Команда разработки", color: "work", shared: true, people: ["Лена", "Миша"] },
+  { id: "home", title: "Дом", color: "personal" },
+  { id: "learn", title: "Учёба", color: "study" },
+  { id: "freelance", title: "Фриланс 2025", color: "gold", archived: true },
+];
+const lists = [
+  { id: "models", title: "3D-ассеты", sphere: "assets", template: "asset3d", tasks: ["Собрать референсы панелей", "Модель фонаря"], count: 7 },
+  { id: "icons", title: "Иконки для клиента", sphere: "assets", template: "client", tasks: ["Уточнить состав набора"], count: 4 },
+  { id: "client", title: "Заказы клиентов", sphere: "assets", template: "client", tasks: ["Согласовать сроки"], count: 3 },
+  { id: "sputnik", title: "Спутник", sphere: "team", template: "development", shared: true, tasks: ["Правки интерфейса сфер", "Обновить шаблоны"], count: 9 },
+  { id: "playtest", title: "Плейтест", sphere: "team", template: "work", shared: true, tasks: ["Собрать вопросы команды"], count: 2 },
+  { id: "chores", title: "Домашние дела", sphere: "home", template: "personal", tasks: ["Починить кран"], count: 1 },
+  { id: "course", title: "Курсы", sphere: "learn", template: "study", tasks: ["Урок по свету"], count: 1 },
+  { id: "inbox", title: "Личные задачи", sphere: "", template: "work", tasks: ["Записаться к врачу"], count: 1 },
+];
+const byId = id => document.getElementById(id);
+const sphereById = id => spheres.find(sphere => sphere.id === id);
+const listById = id => lists.find(list => list.id === id);
+const activeSpheres = () => spheres.filter(sphere => !sphere.archived);
+const listsIn = id => lists.filter(list => list.sphere === id);
+const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char]));
+const plural = n => new Intl.PluralRules("ru").select(n);
+const listCount = n => n + " " + ({ one:"список", few:"списка", many:"списков", other:"списка" }[plural(n)]);
+const sphereCount = n => n + " " + ({ one:"сфера", few:"сферы", many:"сфер", other:"сферы" }[plural(n)]);
+const button = (label, action, id = "", primary = false) => `<button class="btn${primary ? " primary" : ""}" type="button" data-action="${action}" data-id="${id}">${label}</button>`;
+const dot = color => `<span class="dot" style="--tint:${palettes[color || "grey"][0]}" aria-hidden="true"></span>`;
+const letter = list => `<span class="list-icon" aria-hidden="true">${templates[list.template].icon}</span>`;
+let route = { page:"overview", id:"" };
+let draftColor = "";
+let sphereMode = "local";
+let nextId = 0;
+let toastTimer;
+let editingList;
+
+function notify(message) {
+  const toast = byId("toast");
+  toast.textContent = message;
+  toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toast.hidden = true; }, 2800);
+}
+function setAddMenu(open) {
+  byId("add-menu").hidden = !open;
+  byId("add-toggle").setAttribute("aria-expanded", String(open));
+}
+function navigate(page, id = "") {
+  route = { page, id };
+  draftColor = sphereById(id)?.color || "";
+  setAddMenu(false);
+  render();
+}
+function renderSidebar() {
+  const visibleSpheres = activeSpheres();
+  byId("sidecount").textContent = visibleSpheres.length;
+  const query = byId("find").value.trim().toLocaleLowerCase("ru");
+  const groups = [...visibleSpheres];
+  if (listsIn("").length) groups.push({ id:"", title:"Без сферы", color:"grey" });
+  byId("sidebar-groups").innerHTML = groups.map(sphere => `
+    <div class="group">
+      <button class="group-title" data-action="${sphere.id ? "sphere" : "overview"}" data-id="${sphere.id}" ${route.page === "sphere" && route.id === sphere.id ? 'aria-current="page"' : ""}>
+        ${dot(sphere.color)}<span class="ellipsis">${escapeHtml(sphere.title)}</span>
+      </button>
+      ${listsIn(sphere.id).filter(list => list.title.toLocaleLowerCase("ru").startsWith(query)).map(list => `
+        <button class="sidebar-list" data-action="list" data-id="${list.id}" ${route.page === "list" && route.id === list.id ? 'aria-current="page"' : ""}>
+          ${letter(list)}<span class="ellipsis">${escapeHtml(list.title)}</span><span class="mini-count">${list.count}</span>
+        </button>`).join("")}
+    </div>`).join("");
+}
+function overview() {
+  const active = activeSpheres();
+  const archived = spheres.filter(sphere => sphere.archived);
+  return `<div class="bar panel"><h1>Сферы</h1><span class="meta">${sphereCount(active.length).toUpperCase()} · ${listCount(active.reduce((sum,sphere) => sum + listsIn(sphere.id).length,0)).toUpperCase()}</span>
+    <span class="spacer"></span>${button("Войти", "join")}${button("+ Общая", "new-shared")}${button("+ Сфера", "new-local", "", true)}</div>
+  <div class="cards">${active.map(sphere => `
+    <article class="sphere-card panel" style="--tint:${palettes[sphere.color][0]}">
+      <button class="card-open" data-action="sphere" data-id="${sphere.id}"><span class="sphere-name ellipsis">${escapeHtml(sphere.title)}</span>
+        <span class="brief">${listCount(listsIn(sphere.id).length)}${sphere.shared ? " · ВМЕСТЕ · " + (1 + sphere.people.length) : ""}</span></button>
+      <details class="more"><summary class="icon" aria-label="Действия со сферой ${escapeHtml(sphere.title)}">···</summary>
+        <div class="menu">${button("Править сферу", "sphere", sphere.id)}${button("Новый список в сфере", "new-list", sphere.id)}${sphere.shared ? "" : button("В архив", "archive", sphere.id)}</div>
+      </details>
+    </article>`).join("")}</div>
+  ${archived.length ? `<section class="archive panel"><p class="section-label">В АРХИВЕ</p>${archived.map(sphere => `
+    <div class="archive-row">${dot(sphere.color)}<span>${escapeHtml(sphere.title)}</span><span class="spacer"></span>${button("Вернуть", "restore", sphere.id)}</div>`).join("")}</section>` : ""}`;
+}
+function spherePage(sphere) {
+  return `<div class="bar panel">${button("Все сферы", "overview")}<h1 class="ellipsis">${escapeHtml(sphere.title)}</h1>
+    <span class="spacer"></span>${button("+ Список", "new-list", sphere.id, true)}</div>
+  <div class="detail">
+    <section class="list-region">
+      <h2 class="list-heading">Списки в сфере</h2>
+      ${listsIn(sphere.id).map(list => `<div class="detail-list panel">
+        <button class="row-open" data-action="list" data-id="${list.id}">${letter(list)}<span class="ellipsis">${escapeHtml(list.title)}</span><span class="mini-count">${list.count}</span></button>
+        <button class="icon" data-action="list-settings" data-id="${list.id}" aria-label="Настройки списка ${escapeHtml(list.title)}">···</button>
+      </div>`).join("") || '<p class="empty">В этой сфере пока нет списков</p>'}
+    </section>
+    <section class="panel" style="--head:${palettes[sphere.color][1]}">
+      <h2 class="editor-head">СФЕРА · ПРАВКА</h2>
+      <form class="editor-body" id="edit-sphere">
+        <label class="field">Название<input name="title" value="${escapeHtml(sphere.title)}" required maxlength="100"></label>
+        <div class="field">Цвет шапки<div class="color-row">
+          ${Object.entries(palettes).map(([id,[tint]],index) => `<button class="swatch" type="button" data-action="color" data-id="${id}" title="${colorNames[index]}" aria-label="${colorNames[index]}" aria-pressed="${draftColor === id}" style="--tint:${tint}"><span></span></button>`).join("")}
+        </div></div>
+        <div class="field">Вместе с другими<p>${sphere.shared ? `С тобой работают ${escapeHtml(sphere.people.join(", ") || "пока никто")}.` : "Пока только ты."}</p>
+          ${sphere.shared ? '<input id="invite-email" type="email" placeholder="Email участника · Enter" aria-label="Email участника">' : ""}
+        </div>
+        <div class="editor-actions"><button type="submit" class="btn primary">Сохранить</button>
+          ${sphere.shared ? "" : button("В архив", "archive", sphere.id)}<span class="spacer"></span>
+          <button class="btn danger" type="button" data-action="delete-sphere" data-id="${sphere.id}">Удалить</button>
+        </div>
+      </form>
+    </section>
+  </div>`;
+}
+function listPage(list) {
+  const template = templates[list.template];
+  const sphere = sphereById(list.sphere);
+  return `<div class="bar panel">${sphere ? button("← " + escapeHtml(sphere.title), "sphere", sphere.id) : button("Все сферы", "overview")}
+    <h1 class="ellipsis">${escapeHtml(list.title)}</h1><span class="meta">${template.view} · ${template.name}</span>
+    <span class="spacer"></span>${button("Настройки списка", "list-settings", list.id)}</div>
+  <div class="tags" aria-label="Метки шаблона">${template.labels.map((label,index) => `<span class="tag">${dot(Object.keys(palettes)[index % 7])}${label}</span>`).join("")}</div>
+  <div class="board" style="--columns:${template.columns.length}">
+    ${template.columns.map((column,index) => `<section class="lane panel"><h2>${column}</h2>
+      ${index === 0 ? list.tasks.map(task => `<div class="task">${escapeHtml(task)}</div>`).join("") || '<p class="empty">Пока нет задач</p>' : ""}</section>`).join("")}
+  </div>`;
+}
+function render() {
+  renderSidebar();
+  byId("screen").innerHTML = route.page === "sphere" ? spherePage(sphereById(route.id)) : route.page === "list" ? listPage(listById(route.id)) : overview();
+}
+function sphereOptions(input, selected) {
+  input.replaceChildren(new Option("Без сферы", ""), ...activeSpheres().map(sphere => new Option(sphere.title, sphere.id)));
+  input.value = selected;
+}
+function openListDialog(preferredSphere) {
+  const form = byId("create-list");
+  form.reset();
+  const selected = preferredSphere || (route.page === "sphere" ? route.id : route.page === "list" ? listById(route.id).sphere : "");
+  sphereOptions(form.elements.sphere, selected);
+  form.elements.template.replaceChildren(...Object.entries(templates).map(([id,template]) => new Option(template.name,id)));
+  byId("list-dialog").showModal();
+}
+function openSphereDialog(mode) {
+  sphereMode = mode;
+  const form = byId("create-sphere");
+  form.reset();
+  byId("sphere-dialog-title").textContent = mode === "shared" ? "Новая общая сфера" : "Войти в общую сферу";
+  byId("sphere-field-label").textContent = mode === "join" ? "Код общей сферы" : "Название общей сферы";
+  byId("sphere-submit").textContent = mode === "join" ? "Войти" : "Создать";
+  byId("sphere-dialog").showModal();
+}
+function newSphere(title, shared = false) {
+  const sphere = { id:"sphere-" + ++nextId, title, color:"clay", shared, people:[] };
+  spheres.push(sphere);
+  navigate("sphere", sphere.id);
+}
+function openListSettings(id) {
+  editingList = listById(id);
+  const form = byId("list-settings");
+  form.elements.title.value = editingList.title;
+  sphereOptions(form.elements.sphere, editingList.sphere);
+  form.elements.sphere.disabled = Boolean(editingList.shared);
+  form.elements.today.checked = editingList.today !== false;
+  byId("settings-dialog").showModal();
+}
+document.addEventListener("click", event => {
+  const control = event.target.closest("[data-action]");
+  if (!event.target.closest(".plus")) setAddMenu(false);
+  for (const menu of document.querySelectorAll(".more[open]")) if (!menu.contains(event.target) || control) menu.open = false;
+  if (!control) return;
+  const { action, id } = control.dataset;
+  switch (action) {
+    case "overview": case "new-sphere-menu": navigate("overview"); break;
+    case "sphere": navigate("sphere",id); break;
+    case "list": navigate("list",id); break;
+    case "toggle-add": setAddMenu(byId("add-menu").hidden); break;
+    case "new-list": setAddMenu(false); openListDialog(id); break;
+    case "new-local": newSphere("Новая сфера"); break;
+    case "new-shared": openSphereDialog("shared"); break;
+    case "join": openSphereDialog("join"); break;
+    case "close-dialog": control.closest("dialog").close(); break;
+    case "list-settings": openListSettings(id); break;
+    case "color":
+      draftColor = id;
+      for (const swatch of document.querySelectorAll(".swatch")) swatch.setAttribute("aria-pressed", String(swatch.dataset.id === id));
+      break;
+    case "archive": case "restore":
+      sphereById(id).archived = action === "archive"; navigate("overview"); break;
+    case "delete-sphere":
+      if (window.confirm("Удалить сферу? Её списки останутся без сферы.")) {
+        for (const list of listsIn(id)) { list.sphere = ""; list.shared = false; }
+        spheres.splice(spheres.findIndex(sphere => sphere.id === id),1);
+        navigate("overview");
+      }
+      break;
+  }
+});
+document.addEventListener("submit", event => {
+  event.preventDefault();
+  const form = event.target;
+  const fields = new FormData(form);
+  if (form.id === "create-list") {
+    const title = String(fields.get("title")).trim();
+    if (!title) return;
+    const list = { id:"list-" + ++nextId, title, sphere:fields.get("sphere"), template:fields.get("template"), count:0, tasks:[] };
+    list.shared = Boolean(sphereById(list.sphere)?.shared);
+    lists.push(list);
+    form.closest("dialog").close();
+    navigate("list",list.id);
+    notify("Список создан");
+  }
+  if (form.id === "create-sphere") {
+    const name = String(fields.get("name")).trim();
+    if (!name) return;
+    form.closest("dialog").close();
+    if (sphereMode === "join") notify("В макете код не отправляется");
+    else newSphere(name,true);
+  }
+  if (form.id === "edit-sphere") {
+    const title = String(fields.get("title")).trim();
+    if (!title) return;
+    const sphere = sphereById(route.id);
+    sphere.title = title;
+    sphere.color = draftColor;
+    render();
+    notify("Сфера сохранена");
+  }
+  if (form.id === "list-settings") {
+    const title = String(fields.get("title")).trim();
+    if (!title) return;
+    editingList.title = title;
+    if (!editingList.shared) editingList.sphere = fields.get("sphere");
+    editingList.today = fields.has("today");
+    form.closest("dialog").close();
+    render();
+    notify("Настройки списка сохранены");
+  }
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Enter" && event.target.id === "invite-email") {
+    event.preventDefault();
+    if (event.target.value && event.target.reportValidity()) {
+      event.target.value = "";
+      notify("В макете приглашение не отправляется");
+    }
+  }
+  if (event.ctrlKey && event.shiftKey && event.code === "KeyL") { event.preventDefault(); byId("find").focus(); }
+  if (event.key === "Escape" && !document.querySelector("dialog[open]")) {
+    if (!byId("add-menu").hidden) { setAddMenu(false); byId("add-toggle").focus(); }
+    else if (document.querySelector(".more[open]")) { document.querySelector(".more[open]").open = false; }
+    else if (route.page !== "overview" && !event.target.matches("input,select")) navigate("overview");
+  }
+});
+for (const dialog of document.querySelectorAll("dialog")) dialog.addEventListener("click", event => {
+  if (event.target === dialog) {
+    const bounds = dialog.getBoundingClientRect();
+    if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) dialog.close();
+  }
+});
+byId("find").addEventListener("input", renderSidebar);
+render();
+</script>
+</body>
+</html>

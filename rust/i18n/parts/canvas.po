@@ -1,0 +1,56 @@
+msgid "Прямоугольник"
+msgstr "Rectangle"
+
+msgid "Круг"
+msgstr "Circle"
+
+msgid "Ромб"
+msgstr "Diamond"
+
+msgid "Треугольник"
+msgstr "Triangle"
+
+msgid "ЦВЕТ"
+msgstr "COLOR"
+
+msgid "ТОЛЩИНА"
+msgstr "THICKNESS"
+
+msgid "GIF из каталога"
+msgstr "GIF from catalog"
+
+msgid "Поиск GIF · Enter"
+msgstr "Search GIFs · Enter"
+
+msgid "Добавить карточку"
+msgstr "Add card"
+
+msgid "Добавить заметку"
+msgstr "Add note"
+
+msgid "Добавить фигуру"
+msgstr "Add shape"
+
+msgid "Рисовать на холсте"
+msgstr "Draw on canvas"
+
+msgid "Добавить картинку"
+msgstr "Add image"
+
+msgid "Поиск GIF в каталоге"
+msgstr "Search GIF catalog"
+
+msgid "Добавить группу"
+msgstr "Add group"
+
+msgid "Показать весь холст"
+msgstr "Show entire canvas"
+
+msgid "Картинка не вставилась: {}"
+msgstr "Could not paste image: {}"
+
+msgid "GIF на канвас"
+msgstr "GIF to canvas"
+
+msgid "GIF"
+msgstr "GIF"

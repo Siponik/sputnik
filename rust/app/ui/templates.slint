@@ -1,0 +1,154 @@
+// Шаблоны досок (G_Templates): слева список шаблонов, справа правка выбранного.
+import { G } from "theme.slint";
+import { Mono, Button, Node, Field, Brackets, Overlay, Icon, ScrollView } from "kit.slint";
+import { S, Opt } from "store.slint";
+
+component Chip inherits Rectangle {
+    in property <string> text;
+    in property <bool> on;
+    in property <bool> gone;
+    callback clicked;
+    height: 32px;
+    visible: !gone;
+    width: gone ? 0 : ct.preferred-width + 24px;
+    border-radius: 6px; border-width: 1px;
+    border-color: on ? G.accent : G.line;
+    background: on ? G.accent.transparentize(0.88) : (ta.has-hover ? G.node-hover : transparent);
+    animate background { duration: G.motion == 2 ? 0ms : G.fast; }
+    ct := Text { text: root.text; color: on ? G.ink : #A3A5AE; font-size: 13px; horizontal-alignment: center; vertical-alignment: center; }
+    ta := TouchArea { clicked => { root.clicked(); } mouse-cursor: pointer; }
+}
+
+component Small inherits Text {
+    in property <string> icon: "";
+    callback clicked;
+    font-family: G.mono; font-size: 11px; color: sa.has-hover ? G.ink : #8A8C96;
+    horizontal-alignment: center; vertical-alignment: center;
+    Icon { visible: root.icon != ""; name: root.icon; width: 12px; x: (parent.width - 12px) / 2; y: (parent.height - 12px) / 2; c: sa.has-hover ? G.ink : #8A8C96; }
+    sa := TouchArea { clicked => { root.clicked(); } mouse-cursor: pointer; }
+}
+
+export component Templates inherits Overlay {
+    close => { S.tp-close(); }
+    // клик мимо окна: изменённый шаблон сохраняется, нетронутый — просто закрывается
+    dismiss => { S.tp-dismiss(); }
+    property <length> w: min(1060px, root.width - 40px);
+    property <length> h: min(660px, root.height - 16px);
+    TouchArea { x: (root.width - w) / 2; y: max(8px, (root.height - h) / 2); width: w; height: h; }
+    // список шаблонов
+    Node {
+        x: (root.width - w) / 2; y: max(8px, (root.height - h) / 2); width: 220px; height: h;
+        num: @tr("ШАБЛОНЫ"); title: @tr("ДОСОК"); aside: S.tp-list.length;
+        ScrollView {
+            viewport-height: tpl.preferred-height;
+            tpl := VerticalLayout {
+            padding: 8px; spacing: 4px; alignment: start;
+            for t in S.tp-list: Rectangle {
+                height: 52px; border-radius: 8px;
+                border-width: t.on ? 1px : 0; border-color: G.accent;
+                background: t.on ? G.accent-wash : (la.has-hover ? G.node-hover : transparent);
+                animate background { duration: G.motion == 2 ? 0ms : G.fast; }
+                Rectangle { x: 12px; y: 15px; width: 6px; height: 6px; border-radius: 3px; background: t.hue; }
+                Text { x: 24px; y: 8px; width: parent.width - 32px; text: t.label; color: G.ink; font-size: 13px; font-weight: 600; overflow: elide; }
+                Text { x: 12px; y: 30px; width: parent.width - 20px; text: t.hint.to-uppercase(); font-family: G.mono; font-size: 9px; letter-spacing: 1.2px; color: #7A7C86; overflow: elide; }
+                la := TouchArea { clicked => { S.tp-pick(t.id); } mouse-cursor: pointer; }
+            }
+            Rectangle {
+                height: 34px;
+                Text { x: 12px; text: @tr("+ Новый шаблон"); color: na.has-hover ? G.ink : #A3A5AE; font-size: 13px; vertical-alignment: center; }
+                na := TouchArea { clicked => { S.tp-new(); } mouse-cursor: pointer; }
+            }
+            }
+        }
+    }
+    // правка
+    ed := Node {
+        x: (root.width - w) / 2 + 232px; y: max(8px, (root.height - h) / 2); width: w - 232px; height: h;
+        main: true; num: @tr("ШАБЛОН"); title: S.tp-name.to-uppercase(); aside: S.tp-builtin ? @tr("ВСТРОЕННЫЙ") : @tr("СВОЙ");
+        head: G.accent.darker(0.3);
+        ScrollView {
+            viewport-height: tped.preferred-height;
+            tped := VerticalLayout {
+            padding: 20px; spacing: 10px; alignment: start;
+            HorizontalLayout {
+                spacing: 20px;
+                VerticalLayout { spacing: 8px;
+                    Text { text: @tr("Название шаблона"); color: #A3A5AE; font-size: 13px; }
+                    Field { height: 38px; text: S.tp-name; edited(t) => { S.tp-set("name", t); } }
+                }
+                VerticalLayout { spacing: 8px; width: 300px;
+                    Text { text: @tr("Вид доски"); color: #A3A5AE; font-size: 13px; }
+                    HorizontalLayout { spacing: 4px; alignment: start;
+                        for v in [{ id: "kanban", label: @tr("Канбан") }, { id: "pipe", label: @tr("Конвейер") }, { id: "stickers", label: @tr("Стикеры") }, { id: "list", label: @tr("Список") }]: Chip {
+                            text: v.label; on: S.tp-view == v.id; clicked => { S.tp-set("view", v.id); }
+                        }
+                    }
+                }
+            }
+            Text { text: @tr("Колонки · стрелки меняют порядок, клик по квадрату — цвет"); color: #A3A5AE; font-size: 13px; }
+            Flickable {
+                height: 128px;
+                viewport-width: S.tp-cols.length * (cw + 14px) + 110px;
+                property <length> cw: 150px;
+                for c[i] in S.tp-cols: Rectangle {
+                    x: i * (cw + 14px); width: cw; height: 120px;
+                    if i > 0: Rectangle { x: -14px; y: 15px; width: 14px; height: 2px; background: c.hue; }
+                    Rectangle {
+                        border-radius: 8px; border-width: 1px; border-color: G.line; background: G.bg; clip: true;
+                        Rectangle { height: 30px; y: 0; background: c.hue.darker(0.35);
+                            TextInput { x: 10px; width: parent.width - 34px; height: 30px; text: c.label; color: #fff; font-family: G.mono; font-size: 11px; font-weight: 600; vertical-alignment: center;
+                                accepted => { S.tp-col(i, "name", self.text); } edited => { S.tp-col(i, "name", self.text); } }
+                            if !c.on: Small { x: parent.width - 22px; width: 18px; height: 30px; icon: "close"; text: ""; clicked => { S.tp-col(i, "del", ""); } }
+                        }
+                        Text { x: 10px; y: 40px; text: @tr("Лимит"); color: #A3A5AE; font-size: 12.5px; }
+                        Small { x: parent.width - 66px; y: 38px; width: 18px; height: 20px; text: "−"; clicked => { S.tp-col(i, "limit", "-1"); } }
+                        Text { x: parent.width - 46px; y: 38px; width: 24px; height: 20px; text: c.hint; color: G.ink; font-family: G.mono; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
+                        Small { x: parent.width - 22px; y: 38px; width: 18px; height: 20px; text: "+"; clicked => { S.tp-col(i, "limit", "1"); } }
+                        Text { x: 10px; y: 66px; text: @tr("Цвет"); color: #A3A5AE; font-size: 12.5px; }
+                        Rectangle { x: parent.width - 22px; y: 69px; width: 12px; height: 12px; border-radius: 3px; background: c.hue;
+                            TouchArea { clicked => { S.tp-col(i, "color", ""); } mouse-cursor: pointer; } }
+                        if c.on: Text { x: 10px; y: 92px; text: @tr("ПОСЛЕДНЯЯ, НЕ УДАЛЯЕТСЯ"); font-family: G.mono; font-size: 8.5px; color: #7A7C86; }
+                        if !c.on: Small { x: 6px; y: 92px; width: 24px; height: 20px; icon: "prev"; text: ""; clicked => { S.tp-col(i, "left", ""); } }
+                        if !c.on: Small { x: 32px; y: 92px; width: 24px; height: 20px; icon: "next"; text: ""; clicked => { S.tp-col(i, "right", ""); } }
+                    }
+                }
+                Rectangle {
+                    x: S.tp-cols.length * (cw + 14px); width: 100px; height: 120px;
+                    border-radius: 8px; border-width: 1px; border-color: aa.has-hover ? G.accent : G.line-strong;
+                    Text { text: @tr("+\nКолонка"); color: #A3A5AE; font-size: 13px; horizontal-alignment: center; vertical-alignment: center; }
+                    aa := TouchArea { clicked => { S.tp-set("col-add", ""); } mouse-cursor: pointer; }
+                }
+            }
+            Text { text: @tr("Поля карточки"); color: #A3A5AE; font-size: 13px; }
+            for row in ceil(S.tp-fields.length / 5): HorizontalLayout { spacing: 6px; alignment: start;
+                for k in 5: Chip {
+                    property <Opt> f: S.tp-fields[min(row * 5 + k, S.tp-fields.length - 1)];
+                    gone: row * 5 + k >= S.tp-fields.length;
+                    text: f.label; on: f.on; clicked => { S.tp-set("field", f.id); }
+                }
+            }
+            Text { text: @tr("Метки задач · базовый набор для списков · Enter сохраняет название"); color: #A3A5AE; font-size: 13px; }
+            for label[i] in S.tp-labels: HorizontalLayout {
+                height: 34px; spacing: 8px; alignment: start;
+                Rectangle { width: 20px; height: 20px; y: 7px; border-radius: 5px; background: label.hue;
+                    TouchArea { clicked => { S.tp-set("label-color", i); } mouse-cursor: pointer; }
+                }
+                Field { width: 210px; height: 30px; text: label.label; accepted(t) => { S.tp-set("label-name", i + "|" + t); } }
+                Small { width: 26px; height: 30px; text: "×"; clicked => { S.tp-set("label-del", i); } }
+            }
+            Button { text: @tr("+ Метка"); clicked => { S.tp-set("label-add", ""); } }
+            Text { text: @tr("Используется"); color: #A3A5AE; font-size: 13px; }
+            Text { text: S.tp-used; color: G.ink; font-size: 13px; overflow: elide; }
+            Rectangle { height: 6px; }
+            HorizontalLayout { spacing: 8px; alignment: start;
+                Button { text: @tr("Сохранить шаблон"); primary: true; clicked => { S.tp-save(); } }
+                Button { text: @tr("Дублировать"); clicked => { S.tp-dup(); } }
+                if S.tp-builtin: Button { text: @tr("Вернуть как было"); clicked => { S.tp-reset(); } }
+                Button { text: @tr("Закрыть"); clicked => { S.tp-close(); } }
+            }
+            Text { text: @tr("Правка шаблона меняет все списки, которые идут за ним. Если колонку убрать, её задачи окажутся в первой колонке."); color: #8A8C96; font-size: 12.5px; wrap: word-wrap; }
+            }
+        }
+    }
+    Brackets { x: ed.x; y: ed.y; width: ed.width; height: ed.height; }
+}

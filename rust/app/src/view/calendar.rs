@@ -1,0 +1,292 @@
+//! Модели «Календаря»: шапка, месяц и панель дня; сетка недели — calweek.rs.
+use super::*;
+use super::today::{event_chip, habit_color};
+use crate::{Chip, Day, Opt};
+use sputnik_core::{calendar as cal, t};
+use sputnik_core::habits as hb;
+
+const NO_SPHERE: &str = ":none";
+
+pub const FILTERS: [(&str, &str, &str); 4] = [("events", "События", "#A3A5AE"), ("tasks", "Задачи", "accent"), ("habits", "Привычки", "gold"), ("bdays", "Дни рождения", "#F08CC0")];
+
+/// Всё, что есть у дня: (минуты начала/конца или None для «весь день», элемент-чип).
+pub struct Item {
+    pub s: Option<(f64, f64)>,
+    pub chip: Chip,
+    pub sub: String,
+    /// Для всплывашки недели: заметка и откуда дело («РАБОТА · ЗАКАЗ»).
+    pub note: String,
+    pub src: String,
+}
+
+pub(super) fn on(u: &Ui, f: &str) -> bool {
+    !u.cal_off.iter().any(|x| x == f)
+}
+
+pub fn day_items(app: &App, u: &Ui, day: &str) -> Vec<Item> {
+    let tdy = today_s();
+    let mut out = vec![];
+    for e in app.events_on(day) {
+        let bd = App::is_birthday(&e);
+        if (bd && !on(u, "bdays")) || (!bd && !on(u, "events")) {
+            continue;
+        }
+        let chip = event_chip(&e);
+        let st = cal::local_dt(s(&e["start"]["dateTime"]));
+        let en = cal::local_dt(s(&e["end"]["dateTime"]));
+        let span = match (st, en) {
+            (Some(a0), Some(b0)) if !bd => {
+                let sm = (a0.time() - chrono::NaiveTime::MIN).num_minutes() as f64;
+                let em = if b0.date() > a0.date() { 1440.0 } else { (b0.time() - chrono::NaiveTime::MIN).num_minutes() as f64 };
+                Some((sm, em.max(sm + 15.0)))
+            }
+            _ => None,
+        };
+        let sub = match (st, en) { (Some(a0), Some(b0)) => format!("{}–{}", a0.format("%H:%M"), b0.format("%H:%M")), _ => String::new() };
+        let src = app.calendars.iter().find(|c| c["id"] == e["calId"]).map(|c| text(&c["summary"])).unwrap_or_default().to_uppercase();
+        out.push(Item { s: span, chip, sub, note: text(&e["description"]), src });
+    }
+    if on(u, "tasks") {
+        for (l, t) in app.tasks_on(day) {
+            if l.starts_with("sh:") && !app.mine(&t) {
+                continue;
+            }
+            let sphere = app.sphere_of(&l);
+            if !u.cal_sphere.is_empty() && sphere.as_deref().unwrap_or(NO_SPHERE) != u.cal_sphere {
+                continue;
+            }
+            let lt = app.lt(s(&t["id"]));
+            let slot = &lt["slot"];
+            let span = slot["s"].as_str().map(|a0| {
+                let sm = cal::to_min(a0) as f64;
+                let em = slot["e"].as_str().map(|b0| cal::to_min(b0) as f64).unwrap_or(sm + 60.0);
+                (sm, em.max(sm + 15.0))
+            });
+            let time = slot["s"].as_str().unwrap_or("").to_string();
+            let sph = sphere.map(|x| text(&app.layer["spheres"][x.as_str()]["name"])).unwrap_or_default();
+            let ln = app.list_name(&l);
+            let src = if sph.is_empty() || sph == ln { ln } else { format!("{sph} · {ln}") }.to_uppercase();
+            out.push(Item {
+                note: text(&t["notes"]),
+                src,
+                s: span,
+                sub: if time.is_empty() { String::new() } else { format!("{}–{}", time, slot["e"].as_str().unwrap_or("")) },
+                chip: Chip { title: ss(text(&t["title"])), hue: list_hue(app, &l), done: App::is_done(&t), kind: 1, list_id: ss(l.clone()), id: ss(text(&t["id"])), time: ss(time) },
+            });
+        }
+    }
+    if on(u, "habits") {
+        let hs = app.habits();
+        for b in cal::habit_blocks(&hs, app.habit_log(), day, &tdy) {
+            let h = &b["h"];
+            out.push(Item {
+                s: Some((n(&b["s"]).unwrap_or(0.0), n(&b["e"]).unwrap_or(30.0))),
+                sub: hb::span_label(h),
+                note: String::new(),
+                src: t!("ПРИВЫЧКА").into(),
+                chip: Chip { title: ss(text(&h["name"])), hue: habit_color(h), done: t(&b["done"]), kind: 2, list_id: ss(""), id: ss(text(&h["id"])), time: ss(s(&b["s"]).to_string()) },
+            });
+        }
+    }
+    out
+}
+
+/// Привычки дня: «2/3» и точки (1 — сделано, 2 — сегодня, ещё нет, 0 — не сделано, 3 — впереди/не по расписанию).
+pub(super) fn habits_line(app: &App, day: &str) -> (String, Vec<i32>) {
+    let hs = app.habits();
+    let log = app.habit_log();
+    let tdy = today_s();
+    let mut dots = vec![];
+    let mut done = 0;
+    for h in &hs {
+        let x = cal::habit_day(h, log, day, &tdy);
+        let d = x["done"] == true;
+        if d { done += 1; }
+        dots.push(if d { 1 } else if x["sched"] != true || day > tdy.as_str() { 3 } else if day == tdy { 2 } else { 0 });
+    }
+    if hs.is_empty() {
+        return (String::new(), dots);
+    }
+    (format!("{}/{}", done, hs.len()), dots)
+}
+
+const MONTHS_SHORT_UP: [&str; 12] = ["ЯНВ", "ФЕВ", "МАР", "АПР", "МАЙ", "ИЮН", "ИЮЛ", "АВГ", "СЕН", "ОКТ", "НОЯ", "ДЕК"];
+fn month_up(m0: usize) -> String { sputnik_core::i18n::month(m0).to_uppercase() }
+fn month_gen_up(m0: usize) -> String { sputnik_core::i18n::month_gen(m0).to_uppercase() }
+fn month3_up(m0: usize) -> String { sputnik_core::i18n::month_abbr(m0, &MONTHS_SHORT_UP).to_uppercase() }
+
+fn pd(d: &str) -> chrono::NaiveDate {
+    chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d").unwrap_or_default()
+}
+
+/// «ЧТ 05».
+pub(super) fn short_up(d: &str) -> String {
+    let dl = cal::day_label(d);
+    format!("{} {:02}", text(&dl["short"]).to_uppercase(), dl["n"].as_u64().unwrap_or(0))
+}
+
+fn render_sphere_filter(app: &App, u: &mut Ui, g: &S) {
+    let spheres = app.spheres();
+    if !u.cal_sphere.is_empty() && u.cal_sphere != NO_SPHERE
+        && !spheres.iter().any(|sp| sp["id"] == u.cal_sphere.as_str())
+    {
+        u.cal_sphere.clear();
+    }
+    let option = |id: &str, label: &str, hue| Opt {
+        id: ss(id), label: ss(label), hint: ss(""), hue, on: id == u.cal_sphere,
+    };
+    let mut options = vec![option("", t!("Все сферы"), color(""))];
+    options.extend(spheres.iter().map(|sp| {
+        option(s(&sp["id"]), s(&sp["name"]), color(&sputnik_core::spheres::sphere_color(sp)))
+    }));
+    options.push(option(NO_SPHERE, t!("Без сферы"), color("")));
+    let active = options.iter().find(|o| o.on && !o.id.is_empty());
+    g.set_cal_sphere_label(active.map(|o| o.label.clone()).unwrap_or_default());
+    g.set_cal_spheres(model(options));
+}
+
+pub fn render(app: &App, u: &mut Ui, g: &S) {
+    render_sphere_filter(app, u, g);
+    if u.cal_sel.is_empty() {
+        u.cal_sel = today_s();
+    }
+    let mode = if u.cal_mode == "month" { "month" } else { "week" };
+    let days = cal::period_days(&u.cal_sel, mode);
+    g.set_cal_mode(ss(mode));
+    let sd = pd(&u.cal_sel);
+    use chrono::Datelike;
+    // постоянной ширины кнопка: в неделе «16–22 НОЯ 2026», в месяце «МАРТ 2027»
+    g.set_cal_title(ss(if mode == "week" {
+        let a = cal::start_of_week(sd);
+        let b = a + chrono::Duration::days(6);
+        let m3 = |d: chrono::NaiveDate| month3_up(d.month0() as usize);
+        if a.month() == b.month() { format!("{}–{} {} {}", a.day(), b.day(), m3(b), b.year()) }
+        else { format!("{} {}–{} {} {}", a.day(), m3(a), b.day(), m3(b), b.year()) }
+    } else { format!("{} {}", month_up(sd.month0() as usize), sd.year()) }));
+    let mdays = { let (y, m) = (sd.year(), sd.month()); let nx = if m == 12 { chrono::NaiveDate::from_ymd_opt(y + 1, 1, 1) } else { chrono::NaiveDate::from_ymd_opt(y, m + 1, 1) }; nx.map(|x| x.pred_opt().unwrap().day()).unwrap_or(30) };
+    g.set_cal_sub(ss(if mode == "week" { t!("НЕДЕЛЯ {}", sd.iso_week().week()) } else { t!("{} ИЗ {}", sd.day(), mdays) }));
+    g.set_free_col(-1);
+    g.set_free_free(-1);
+    u.cal_free = None;
+    {
+        let tdy = pd(&today_s());
+        g.set_cal_y(sd.year());
+        g.set_cal_m(sd.month0() as i32);
+        g.set_cal_now_y(tdy.year());
+        g.set_cal_now_m(tdy.month0() as i32);
+        g.set_cal_pos(cal::period_pos(&u.cal_sel, mode) as i32);
+        let same = if mode == "week" { cal::start_of_week(sd) == cal::start_of_week(tdy) } else { (sd.year(), sd.month()) == (tdy.year(), tdy.month()) };
+        g.set_cal_away(!same);
+    }
+    g.set_cal_filters(model(FILTERS.iter().map(|(id, l, c)| Opt { id: ss(*id), label: ss(sputnik_core::i18n::tr(l)), hint: ss(""), hue: color(c), on: on(u, id) }).collect()));
+    let tdy = today_s();
+    let sel_month = &u.cal_sel[..7];
+    let per_day_m = || -> Vec<(String, Vec<Item>)> { days.iter().map(|d| (d.clone(), day_items(app, u, d))).collect() };
+
+    if mode == "week" {
+        let per_day = super::calweek::render(app, u, g);
+        super::calweek::render_draft(app, u, g);
+        // свободное окно недели
+        let mut m = Json::new();
+        for (d, items) in &per_day {
+            m.insert(d.clone(), Value::Array(items.iter().filter_map(|x| x.s.map(|(a0, b0)| json!({"s": a0, "e": b0}))).collect()));
+        }
+        let fut: Vec<String> = days.iter().filter(|d| d.as_str() >= tdy.as_str()).cloned().collect();
+        let bw = cal::best_window(&Value::Object(m), &fut);
+        let (a0, b0) = (days.first().map(|x| pd(x)).unwrap_or_default(), days.last().map(|x| pd(x)).unwrap_or_default());
+        g.set_cal_head(ss(if a0.month() == b0.month() { t!("НЕДЕЛЯ · {}–{} {}", format!("{:02}", a0.day()), format!("{:02}", b0.day()), month_gen_up(b0.month0() as usize)) }
+            else { t!("НЕДЕЛЯ · {} {} – {} {}", format!("{:02}", a0.day()), month3_up(a0.month0() as usize), format!("{:02}", b0.day()), month3_up(b0.month0() as usize)) }));
+        let busy: f64 = per_day.iter().flat_map(|(_, it)| it.iter().filter(|x| x.chip.kind != 2).filter_map(|x| x.s.map(|(a0, b0)| b0 - a0))).sum();
+        let hrs = (busy / 60.0).round() as i64;
+        g.set_cal_head_r(ss(t!("ЗАНЯТО {} Ч", hrs)));
+        let dues = per_day.iter().flat_map(|(_, it)| it.iter().filter(|x| x.chip.kind == 1 && x.s.is_none())).count();
+        g.set_cal_foot(ss(t!("ЗАГРУЗКА {} Ч · СРОКИ {}", hrs, dues)));
+        let free_day = per_day.iter().position(|(d, it)| d.as_str() >= tdy.as_str() && it.iter().all(|x| x.chip.kind == 2));
+        g.set_free_free(free_day.map(|x| x as i32).unwrap_or(-1));
+        if bw.is_object() {
+            let (fs, fe) = (n(&bw["s"]).unwrap_or(0.0), n(&bw["e"]).unwrap_or(0.0));
+            let dd = s(&bw["day"]).to_string();
+            let (ts, te) = (cal::from_min(fs as i64), cal::from_min(fe as i64));
+            g.set_free_hint(ss(t!("Свободно {}–{}", ts, te)));
+            g.set_cal_foot_hl(ss(t!("СВОБОДНЕЕ ВСЕГО · {} {}–{}", text(&cal::day_label(&dd)["short"]).to_uppercase(), (fs / 60.0) as i64, (fe / 60.0).ceil() as i64)));
+            if let Some(i) = days.iter().position(|x| *x == dd) {
+                g.set_free_col(i as i32);
+                let (fy, fh) = super::calweek::free_y(app, u, fs, fe);
+                g.set_free_y(fy);
+                g.set_free_h(fh);
+            }
+            u.cal_free = Some((dd, ts));
+        } else {
+            g.set_free_hint("".into());
+            g.set_cal_foot_hl("".into());
+        }
+        g.set_cal_rule(ss(t!("ПН — ВС · 7 ДНЕЙ · ВИДНЫ ЧАСЫ С ДЕЛАМИ, ОСТАЛЬНОЕ — ЧИПАМИ")));
+        let evs = per_day.iter().flat_map(|(_, it)| it.iter().filter(|x| x.chip.kind == 0)).count();
+        let tks = per_day.iter().flat_map(|(_, it)| it.iter().filter(|x| x.chip.kind == 1)).count();
+        g.set_cal_stamp(model(vec![ss(t!("ЛИСТ · КАЛЕНДАРЬ · НЕДЕЛЯ")), ss(sd_stamp()), ss(t!("СОБЫТИЙ {}", format!("{:02}", evs))), ss(t!("ЗАДАЧ {}", format!("{:02}", tks)))]));
+    } else {
+        let per_day = per_day_m();
+        let out: Vec<Day> = per_day.iter().map(|(d, items)| {
+            // месяц без времени (п. 47): ДР, весь день, по времени, сделанное в конце; «+N ещё» считает окно по высоте клетки
+            let chips: Vec<&Item> = items.iter().filter(|x| x.chip.kind != 2).collect();
+            let keys: Vec<(i32, Option<f64>, bool)> = chips.iter().map(|x| (x.chip.kind, x.s.map(|v| v.0), x.chip.done)).collect();
+            let all: Vec<Chip> = sputnik_core::calweek::day_order(&keys).into_iter().map(|i| { let mut c = chips[i].chip.clone(); c.time = ss(""); c }).collect();
+            let busy: f64 = items.iter().filter(|x| x.chip.kind != 2).filter_map(|x| x.s.map(|(a0, b0)| b0 - a0)).sum();
+            let dl = cal::day_label(d);
+            let (hl, hd) = habits_line(app, d);
+            Day { ymd: ss(d.clone()), label: ss(""), num: ss(format!("{:02}", dl["n"].as_u64().unwrap_or(0))), today: *d == tdy, sel: *d == u.cal_sel,
+                more: 0, all: model(all), blocks: model(vec![]), habits: ss(hl),
+                load: (busy / 480.0) as f32, in_month: &d[..7] == sel_month, hdots: model(hd), ..Default::default() }
+        }).collect();
+        let cnt = per_day.iter().filter(|(d, _)| &d[..7] == sel_month).flat_map(|(_, it)| it.iter().filter(|x| x.chip.kind != 2)).count();
+        let bds = per_day.iter().filter(|(d, _)| &d[..7] == sel_month).flat_map(|(_, it)| it.iter().filter(|x| x.chip.kind == 3)).count();
+        g.set_cal_head(ss(format!("{} {}", month_up(sd.month0() as usize), sd.year())));
+        g.set_cal_head_r(ss(t!("{} ДНЕЙ · {} ДЕЛ", mdays, cnt)));
+        g.set_days(model(out));
+        g.set_free_hint("".into());
+        g.set_now_col(-1);
+        g.set_cal_foot(ss(t!("ПОЛОСКА ВНИЗУ КЛЕТКИ")));
+        g.set_cal_foot_hl(ss(t!("ЗОЛОТО — ПРИВЫЧКИ СДЕЛАНЫ")));
+        let (a0, b0) = (days.first().map(|x| pd(x)).unwrap_or_default(), days.last().map(|x| pd(x)).unwrap_or_default());
+        g.set_cal_rule(ss(t!("{} — {} · {} НЕДЕЛЬ", a0.format("%d.%m"), b0.format("%d.%m"), days.len() / 7)));
+        g.set_cal_stamp(model(vec![ss(t!("ЛИСТ · КАЛЕНДАРЬ · МЕСЯЦ")), ss(sd_stamp()), ss(t!("ДЕЛ {}", format!("{:02}", cnt))), ss(t!("ДР {}", format!("{:02}", bds)))]));
+    }
+    // панель дня
+    let dl = cal::day_label(&u.cal_sel);
+    g.set_day_title(ss(format!("{}, {}", text(&dl["weekday"]), text(&dl["title"]))));
+    let rel = if u.cal_sel == tdy { t!(" · СЕГОДНЯ").to_string() } else if u.cal_sel == (pd(&tdy) + chrono::Duration::days(1)).format("%Y-%m-%d").to_string() { t!(" · ЗАВТРА").into() } else { String::new() };
+    g.set_day_head(ss(format!("{}{}", short_up(&u.cal_sel), rel)));
+    let mut items = day_items(app, u, &u.cal_sel);
+    // привычки дня — отдельным разделом
+    let log = app.habit_log();
+    let hs = app.habits();
+    let hopts: Vec<Opt> = hs.iter().filter(|h| hb::scheduled_on(h, log, &u.cal_sel)).map(|h| {
+        let goal = hb::goal_n(h);
+        let hint = if goal > 1 { format!("{}/{}", hb::count_on(log, h, &u.cal_sel), goal) } else {
+            let k = hb::stats(h, log)["streak"].as_i64().unwrap_or(0);
+            let weekly = n(&h["perWeek"]).unwrap_or(0.0) > 0.0;
+            if k == 0 { String::new() } else { format!("{} {}", k, if weekly { t!("НЕД") } else { t!("ДН") }) }
+        };
+        Opt { id: ss(text(&h["id"])), label: ss(text(&h["name"])), hint: ss(hint), hue: habit_color(h), on: hb::is_done(log, &h["id"], &u.cal_sel) }
+    }).collect();
+    g.set_day_habits_sum(ss(t!("ПРИВЫЧКИ · {} / {}", hopts.iter().filter(|o| o.on).count(), hopts.len())));
+    g.set_day_habits(model(hopts));
+    items.retain(|x| x.chip.kind != 2);
+    items.sort_by(|a0, b0| a0.s.map(|x| x.0).unwrap_or(9999.0).partial_cmp(&b0.s.map(|x| x.0).unwrap_or(9999.0)).unwrap());
+    g.set_day_count(ss(format!("{} {}", items.len(), hb::plural(items.len() as i64, ["ДЕЛО", "ДЕЛА", "ДЕЛ"]))));
+    let nm = cal::now_min() as f64;
+    let next = if u.cal_sel == tdy { items.iter().position(|x| !x.chip.done && x.s.map(|(_, e)| e > nm).unwrap_or(false)) } else { None };
+    g.set_day_next(next.map(|x| x as i32).unwrap_or(-1));
+    g.set_day_items(model(items.into_iter().map(|x| {
+        let mut c = x.chip;
+        if c.time.is_empty() || x.s.is_none() {
+            c.time = ss(t!("ДЕНЬ"));
+        }
+        c
+    }).collect()));
+    g.set_add_time(ss(u.add_time.clone()));
+}
+
+fn sd_stamp() -> String {
+    pd(&today_s()).format("%d.%m.%y").to_string()
+}
