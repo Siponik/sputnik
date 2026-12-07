@@ -851,7 +851,8 @@ export component BoardPage inherits Rectangle {
             }
         }
         if root.filter-open && S.board-labels.length > 0: Pop {
-            x: max(0px, parent.width - 278px); y: 52px; width: 270px;
+            x: min(max(0px, fba.absolute-position.x - area.absolute-position.x), parent.width - self.width - 8px);
+            y: 52px; width: min(270px, parent.width - 8px);
             height: min(8, S.board-labels.length + 1) * 32px + 8px;
             z: 30; border-radius: 8px; background: G.node; border-width: 1px; border-color: G.line;
             drop-shadow-blur: 16px; drop-shadow-color: #0009;
