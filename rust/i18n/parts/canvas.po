@@ -57,6 +57,3 @@ msgstr "GIF"
 
 msgid "Картинка скопирована"
 msgstr "Image copied"
-
-msgid "Картинка не скопировалась: {}"
-msgstr "Could not copy image: {}"
