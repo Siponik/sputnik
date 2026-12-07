@@ -947,26 +947,6 @@ export component BoardPage inherits Rectangle {
                 Rectangle {
                     height: parent.height - 138px;
                     VerticalLayout { padding: 14px; spacing: 12px;
-                        HorizontalLayout { height: 226px; spacing: 14px;
-                            VerticalLayout { width: parent.width / 2 - 22px; spacing: 6px;
-                                Rectangle { height: 24px;
-                                    Text { text: @tr("МЕТКИ · {} ВЫБРАНО", S.board-label-selected-count); color: G.ink; font-family: G.mono; font-size: 10.5px; font-weight: 600; letter-spacing: 1px; vertical-alignment: center; height: parent.height; }
-                                }
-                                Field { height: 36px; font-size: 14px; placeholder: @tr("⌕  Найти метку..."); text: S.board-filter-label-query; edited(t) => { S.board-filter-label-query-set(t); } }
-                                ScrollView { vertical-stretch: 1; content-height: max(self.visible-height, S.board-labels.length * 34px);
-                                    VerticalLayout { spacing: 2px; for option in S.board-labels: FilterChoice { item: option; show-color: true; count-inset: 18px; picked => { S.board-label-filter-set(option.id); } } }
-                                }
-                            }
-                            VerticalLayout { width: parent.width / 2 - 22px; spacing: 6px;
-                                Rectangle { height: 24px;
-                                    Text { text: @tr("ИСПОЛНИТЕЛИ · {} ВЫБРАНО", S.board-who-selected-count); color: G.ink; font-family: G.mono; font-size: 10.5px; font-weight: 600; letter-spacing: 1px; vertical-alignment: center; height: parent.height; }
-                                }
-                                Field { height: 36px; font-size: 14px; placeholder: @tr("⌕  Найти исполнителя..."); text: S.board-filter-who-query; edited(t) => { S.board-filter-who-query-set(t); } }
-                                ScrollView { vertical-stretch: 1; content-height: max(self.visible-height, S.board-assignees.length * 34px);
-                                    VerticalLayout { spacing: 2px; for option in S.board-assignees: FilterChoice { item: option; count-inset: 18px; picked => { S.board-who-filter-set(option.id); } } }
-                                }
-                            }
-                        }
                         HorizontalLayout { height: 87px; spacing: 14px;
                             VerticalLayout { width: parent.width / 2 - 22px; spacing: 7px;
                                 Rectangle { height: 24px;
@@ -994,6 +974,26 @@ export component BoardPage inherits Rectangle {
                         }
                         HorizontalLayout { height: 34px; spacing: 6px;
                             for option in S.board-dues: DueQuick { width: (parent.width - 24px) / 5; item: option; picked => { S.board-due-filter-set(option.id); } }
+                        }
+                        HorizontalLayout { height: 226px; spacing: 14px;
+                            VerticalLayout { width: parent.width / 2 - 22px; spacing: 6px;
+                                Rectangle { height: 24px;
+                                    Text { text: @tr("МЕТКИ · {} ВЫБРАНО", S.board-label-selected-count); color: G.ink; font-family: G.mono; font-size: 10.5px; font-weight: 600; letter-spacing: 1px; vertical-alignment: center; height: parent.height; }
+                                }
+                                Field { height: 36px; font-size: 14px; placeholder: @tr("⌕  Найти метку..."); text: S.board-filter-label-query; edited(t) => { S.board-filter-label-query-set(t); } }
+                                ScrollView { vertical-stretch: 1; content-height: max(self.visible-height, S.board-labels.length * 34px);
+                                    VerticalLayout { spacing: 2px; for option in S.board-labels: FilterChoice { item: option; show-color: true; count-inset: 18px; picked => { S.board-label-filter-set(option.id); } } }
+                                }
+                            }
+                            VerticalLayout { width: parent.width / 2 - 22px; spacing: 6px;
+                                Rectangle { height: 24px;
+                                    Text { text: @tr("ИСПОЛНИТЕЛИ · {} ВЫБРАНО", S.board-who-selected-count); color: G.ink; font-family: G.mono; font-size: 10.5px; font-weight: 600; letter-spacing: 1px; vertical-alignment: center; height: parent.height; }
+                                }
+                                Field { height: 36px; font-size: 14px; placeholder: @tr("⌕  Найти исполнителя..."); text: S.board-filter-who-query; edited(t) => { S.board-filter-who-query-set(t); } }
+                                ScrollView { vertical-stretch: 1; content-height: max(self.visible-height, S.board-assignees.length * 34px);
+                                    VerticalLayout { spacing: 2px; for option in S.board-assignees: FilterChoice { item: option; count-inset: 18px; picked => { S.board-who-filter-set(option.id); } } }
+                                }
+                            }
                         }
                     }
                 }
