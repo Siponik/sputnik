@@ -11,26 +11,24 @@ pub fn view_of(app: &App, list: &str) -> String {
 
 fn board_filter_matches(app: &App, task: &Value, u: &Ui) -> bool {
     let meta = app.lt(s(&task["id"]));
-    if !u.board_label_filter.is_empty() && !a(&meta["labels"]).iter().any(|id| s(id) == u.board_label_filter) { return false; }
+    if !u.board_label_filters.is_empty() && !a(&meta["labels"]).iter().any(|id| u.board_label_filters.iter().any(|filter| s(id) == filter.as_str())) { return false; }
     let who = s(&meta["who"]);
-    if u.board_who_filter == "__none__" && !who.is_empty() { return false; }
-    if !u.board_who_filter.is_empty() && u.board_who_filter != "__none__" && who != u.board_who_filter { return false; }
+    if !u.board_who_filters.is_empty() && !u.board_who_filters.iter().any(|filter| if filter == "__none__" { who.is_empty() } else { who == filter.as_str() }) { return false; }
     let prio = n(&meta["priority"]).unwrap_or(0.0) as i32;
-    let prio_filter = match u.board_prio_filter.as_str() { "high" => 1, "medium" => 2, "low" => 3, "none" => 0, _ => -1 };
-    if prio_filter >= 0 && prio != prio_filter { return false; }
-    let due_filter = u.board_due_filter.as_str();
-    if !due_filter.is_empty() {
+    if !u.board_prio_filters.is_empty() && !u.board_prio_filters.iter().any(|filter| match filter.as_str() { "high" => prio == 1, "medium" => prio == 2, "low" => prio == 3, "none" => prio == 0, _ => false }) { return false; }
+    if !u.board_due_filters.is_empty() {
         let due = day10(&task["due"]);
         let today = today_s();
+        let tomorrow = sputnik_core::dates::ymd(sputnik_core::dates::add_days(sputnik_core::dates::parse_ymd(&today).unwrap(), 1));
         let week = sputnik_core::dates::ymd(sputnik_core::dates::add_days(sputnik_core::dates::parse_ymd(&today).unwrap(), 7));
-        let matches = match due_filter {
+        if !u.board_due_filters.iter().any(|filter| match filter.as_str() {
             "overdue" => !due.is_empty() && due < today && !App::is_done(task),
             "today" => due == today,
+            "tomorrow" => due == tomorrow,
             "week" => !due.is_empty() && due > today && due <= week,
             "none" => due.is_empty(),
-            _ => true,
-        };
-        if !matches { return false; }
+            _ => false,
+        }) { return false; }
     }
     true
 }
@@ -110,34 +108,89 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
     super::spheres::render(app, u, g);
     g.set_board_id(ss(id.clone()));
     if id.is_empty() {
+        u.board_label_filters.clear(); u.board_who_filters.clear(); u.board_prio_filters.clear(); u.board_due_filters.clear();
+        u.board_label_query.clear(); u.board_who_query.clear();
+        g.set_board_labels(model::<Opt>(vec![])); g.set_board_assignees(model::<Opt>(vec![]));
+        g.set_board_priorities(model::<Opt>(vec![])); g.set_board_dues(model::<Opt>(vec![]));
+        g.set_board_filter_label_query(ss("")); g.set_board_filter_who_query(ss(""));
+        g.set_board_filter_active_count(0); g.set_board_filter_result_count(0);
+        g.set_board_label_selected_count(0); g.set_board_who_selected_count(0);
+        g.set_board_priority_selected_count(0); g.set_board_due_selected_count(0); g.set_board_quick_mine(false);
         g.set_board_title("".into());
         return;
     }
     g.set_board_title(ss(app.list_name(&id)));
     g.set_board_hue(list_hue(app, &id));
     let b = app.board(&id);
-    if !u.board_label_filter.is_empty() && !a(&b["labels"]).iter().any(|label| s(&label["id"]) == u.board_label_filter) {
-        u.board_label_filter.clear();
-    }
-    g.set_board_label_filter(ss(u.board_label_filter.clone()));
-    g.set_board_labels(model(a(&b["labels"]).iter().map(|label| Opt {
-        id: ss(text(&label["id"])), label: ss(text(&label["name"])), hint: ss(""),
-        hue: color(&tpl::col_color(label)), on: s(&label["id"]) == u.board_label_filter,
-    }).collect()));
-    let mut assignees: Vec<(String, String)> = app.tasks_of(&id).iter().filter(|task| App::top(task)).map(|task| {
+    let task_rows: Vec<Value> = app.tasks_of(&id).iter().filter(|task| App::top(task)).cloned().collect();
+    let label_ids: Vec<String> = a(&b["labels"]).iter().map(|label| text(&label["id"])).collect();
+    u.board_label_filters.retain(|filter| label_ids.contains(filter));
+    let label_query = u.board_label_query.to_lowercase().replace('ё', "е");
+    let mut label_opts: Vec<Opt> = a(&b["labels"]).iter().filter_map(|label| {
+        let id = text(&label["id"]);
+        let selected = u.board_label_filters.contains(&id);
+        let name = text(&label["name"]);
+        if !selected && !name.to_lowercase().replace('ё', "е").contains(label_query.as_str()) { return None; }
+        let count = task_rows.iter().filter(|task| a(&app.lt(s(&task["id"]))["labels"]).iter().any(|tag| s(tag) == id.as_str())).count();
+        Some(Opt { id: ss(id), label: ss(name), hint: ss(count.to_string()), hue: color(&tpl::col_color(label)), on: selected })
+    }).collect();
+    label_opts.sort_by(|x, y| y.on.cmp(&x.on).then_with(|| x.label.to_lowercase().cmp(&y.label.to_lowercase())));
+    g.set_board_labels(model(label_opts));
+    let mut assignees: Vec<(String, String, i32)> = task_rows.iter().map(|task| {
         let who = s(&app.lt(s(&task["id"]))["who"]).to_string();
         let name = if who.is_empty() { t!("Без исполнителя").to_string() }
             else if who == app.shared.me { t!("я").to_string() }
             else { sputnik_core::sharedcore::name_of(&json!(who)) };
-        (who, name)
+        (who, name, 1)
     }).collect();
-    assignees.sort_by(|x, y| x.1.to_lowercase().cmp(&y.1.to_lowercase()));
-    assignees.dedup_by(|x, y| x.0 == y.0);
-    g.set_board_assignees(model(std::iter::once(Opt { id: ss("__none__"), label: ss(t!("Без исполнителя").to_string()), hint: ss(""), hue: color(""), on: u.board_who_filter == "__none__" })
-        .chain(assignees.into_iter().filter(|x| !x.0.is_empty()).map(|(who, name)| Opt { id: ss(who.clone()), label: ss(name), hint: ss(""), hue: color(""), on: u.board_who_filter == who })).collect()));
-    g.set_board_who_filter(ss(u.board_who_filter.clone()));
-    g.set_board_prio_filter(ss(u.board_prio_filter.clone()));
-    g.set_board_due_filter(ss(u.board_due_filter.clone()));
+    assignees.sort_by(|x, y| x.0.cmp(&y.0));
+    let mut people: Vec<(String, String, i32)> = vec![];
+    for (who, name, _) in assignees {
+        if let Some(person) = people.iter_mut().find(|person| person.0 == who) { person.2 += 1; }
+        else { people.push((who, name, 1)); }
+    }
+    let valid_people: Vec<String> = people.iter().map(|person| person.0.clone()).collect();
+    u.board_who_filters.retain(|filter| filter.as_str() == "__none__" || valid_people.contains(filter));
+    let who_query = u.board_who_query.to_lowercase().replace('ё', "е");
+    let none_count = task_rows.iter().filter(|task| s(&app.lt(s(&task["id"]))["who"]).is_empty()).count();
+    let mut who_opts: Vec<Opt> = vec![Opt { id: ss("__none__"), label: ss(t!("Без исполнителя").to_string()), hint: ss(none_count.to_string()), hue: color(""), on: u.board_who_filters.iter().any(|x| x == "__none__") }];
+    who_opts.extend(people.into_iter().filter(|person| !person.0.is_empty()).filter_map(|(who, name, count)| {
+        let selected = u.board_who_filters.contains(&who);
+        if !selected && !name.to_lowercase().replace('ё', "е").contains(who_query.as_str())
+            && !who.to_lowercase().replace('ё', "е").contains(who_query.as_str()) { return None; }
+        Some(Opt { id: ss(who.clone()), label: ss(name), hint: ss(count.to_string()), hue: if who == app.shared.me { color("accent") } else { color("green") }, on: selected })
+    }));
+    who_opts.sort_by(|x, y| y.on.cmp(&x.on).then_with(|| x.label.to_lowercase().cmp(&y.label.to_lowercase())));
+    // «Без исполнителя» остаётся первым, а выбранные участники закрепляются над поисковой выдачей.
+    who_opts.sort_by_key(|opt| if opt.id.as_str() == "__none__" { 0 } else if opt.on { 1 } else { 2 });
+    g.set_board_assignees(model(who_opts));
+    let priority_defs = [("high", "Высокий", 1), ("medium", "Средний", 2), ("low", "Низкий", 3), ("none", "Без приоритета", 0)];
+    g.set_board_priorities(model(priority_defs.iter().map(|(key, label, value)| {
+        let count = task_rows.iter().filter(|task| n(&app.lt(s(&task["id"]))["priority"]).unwrap_or(0.0) as i32 == *value).count();
+        Opt { id: ss(*key), label: ss(sputnik_core::i18n::tr(label)), hint: ss(count.to_string()), hue: color(""), on: u.board_prio_filters.iter().any(|x| x == key) }
+    }).collect()));
+    let today = today_s();
+    let tomorrow = sputnik_core::dates::ymd(sputnik_core::dates::add_days(sputnik_core::dates::parse_ymd(&today).unwrap(), 1));
+    let week = sputnik_core::dates::ymd(sputnik_core::dates::add_days(sputnik_core::dates::parse_ymd(&today).unwrap(), 7));
+    let due_defs = [("overdue", "Просрочено"), ("today", "Сегодня"), ("tomorrow", "Завтра"), ("week", "Эта неделя"), ("none", "Без срока")];
+    g.set_board_dues(model(due_defs.iter().map(|(key, label)| {
+        let count = task_rows.iter().filter(|task| {
+            let due = day10(&task["due"]);
+            match *key { "overdue" => !due.is_empty() && due < today && !App::is_done(task), "today" => due == today,
+                "tomorrow" => due == tomorrow, "week" => !due.is_empty() && due > today && due <= week, "none" => due.is_empty(), _ => false }
+        }).count();
+        Opt { id: ss(*key), label: ss(sputnik_core::i18n::tr(label)), hint: ss(count.to_string()), hue: color(""), on: u.board_due_filters.iter().any(|x| x == key) }
+    }).collect()));
+    g.set_board_filter_label_query(ss(u.board_label_query.clone()));
+    g.set_board_filter_who_query(ss(u.board_who_query.clone()));
+    let result_count = task_rows.iter().filter(|task| board_filter_matches(app, task, u)).count() as i32;
+    g.set_board_filter_result_count(result_count);
+    g.set_board_filter_active_count((u.board_label_filters.len() + u.board_who_filters.len() + u.board_prio_filters.len() + u.board_due_filters.len()) as i32);
+    g.set_board_label_selected_count(u.board_label_filters.len() as i32);
+    g.set_board_who_selected_count(u.board_who_filters.len() as i32);
+    g.set_board_priority_selected_count(u.board_prio_filters.len() as i32);
+    g.set_board_due_selected_count(u.board_due_filters.len() as i32);
+    g.set_board_quick_mine(id.starts_with("sh:") && !app.shared.me.is_empty());
     g.set_board_tpl(ss(if t_(&b["own"]) { t!("СВОЯ ДОСКА").to_string() } else { t!("ПО ШАБЛОНУ «{}»", text(&b["name"]).to_uppercase()) }));
     g.set_side_spheres(side(app, &id).iter().filter(|r| r.header).count() as i32);
     let view = view_of(app, &id);
@@ -289,9 +342,9 @@ fn stickers(app: &App, id: &str, sel: &str, u: &Ui) -> Vec<Column> {
     let mut misc = vec![];
     for t in ordered {
         let selected = a(&app.lt(s(&t["id"]))["labels"]);
-        let primary = if u.board_label_filter.is_empty() {
+        let primary = if u.board_label_filters.len() != 1 {
             selected.iter().find_map(|selected| labels.iter().find(|label| s(&label["id"]) == s(selected)).map(|label| text(&label["id"]))).unwrap_or_default()
-        } else { u.board_label_filter.clone() };
+        } else { u.board_label_filters[0].clone() };
         match lanes.iter_mut().find(|lane| s(&lane.0["id"]) == primary) {
             Some(x) => x.1.push(t),
             None => misc.push(t),

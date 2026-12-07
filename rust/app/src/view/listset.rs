@@ -263,7 +263,7 @@ pub fn save(app: &mut App, u: &mut Ui) {
     }
     if !changes.is_empty() { app.set_list_field(id, Value::Object(changes)); }
     for (task, patch) in task_updates { app.set_task(&task, patch); }
-    if labels_changed && u.board == *id { u.board_label_filter.clear(); }
+    if labels_changed && u.board == *id { u.board_label_filters.clear(); }
     let name = s(&data["name"]).trim();
     if name != s(&draft.original["name"]) { app.rename_list(id, name); }
 }
