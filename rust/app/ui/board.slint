@@ -840,12 +840,12 @@ export component BoardPage inherits Rectangle {
                 if S.board-view == "pipe": GSeg { y: 7px; items: [@tr("СТРОКИ"), @tr("ГАЛЕРЕЯ")]; current: S.pipe-gallery ? 1 : 0; picked(i) => { S.pipe-gallery-set(i == 1); } }
                 if S.board-view == "pipe" && !S.pipe-gallery: GSeg { y: 7px; items: [@tr("ПО ПРОЕКТАМ"), @tr("ПО ЭТАПАМ")]; current: S.pipe-by == "stage" ? 1 : 0; picked(i) => { S.pipe-by-set(i == 1 ? "stage" : "project"); } }
                 Rectangle { }
-                Rectangle {
+                filter-button := Rectangle {
                     width: 34px; height: 30px; y: 9px; border-radius: 6px;
                     property <bool> active: S.board-label-filter != "" || S.board-who-filter != "" || S.board-prio-filter != "" || S.board-due-filter != "";
                     background: self.active || root.filter-open ? G.accent-wash : (fba.has-hover ? G.node-hover : transparent);
-                    Icon { x: 9px; y: 7px; width: 17px; height: 17px; name: "filter"; c: parent.active ? G.accent : G.muted; }
-                    if parent.active: Rectangle { x: 23px; y: 5px; width: 6px; height: 6px; border-radius: 3px; background: G.accent; }
+                    Icon { x: 9px; y: 7px; width: 17px; height: 17px; name: "filter"; c: filter-button.active ? G.accent : G.muted; }
+                    if filter-button.active: Rectangle { x: 23px; y: 5px; width: 6px; height: 6px; border-radius: 3px; background: G.accent; }
                     fba := TouchArea { clicked => { root.filter-open = !root.filter-open; } mouse-cursor: pointer; }
                     Tip { text: @tr("Фильтры доски"); on: fba.has-hover; }
                 }
