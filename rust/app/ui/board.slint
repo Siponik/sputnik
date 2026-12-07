@@ -9,6 +9,7 @@ import { SpheresPage, ArchSpheres } from "spheres.slint";
 component FilterChoice inherits Rectangle {
     in property <Opt> item;
     in property <bool> show-color;
+    in property <length> count-inset: 0px;
     callback picked;
     height: 32px;
     border-radius: 5px;
@@ -18,7 +19,7 @@ component FilterChoice inherits Rectangle {
     }
     if show-color: Rectangle { x: 31px; y: 11px; width: 8px; height: 8px; border-radius: 4px; background: item.hue; }
     Text { x: show-color ? 46px : 31px; width: parent.width - (show-color ? 82px : 67px); text: item.label; color: item.on ? G.accent-ink : G.ink; font-size: 14px; vertical-alignment: center; height: parent.height; overflow: elide; }
-    Text { x: parent.width - self.preferred-width - 9px; text: item.hint; color: G.dim; font-family: G.mono; font-size: 11px; vertical-alignment: center; height: parent.height; }
+    Text { x: parent.width - self.preferred-width - 9px - root.count-inset; text: item.hint; color: G.dim; font-family: G.mono; font-size: 11px; vertical-alignment: center; height: parent.height; }
     hit := TouchArea { clicked => { root.picked(); } mouse-cursor: pointer; }
 }
 
@@ -935,11 +936,12 @@ export component BoardPage inherits Rectangle {
                 }
                 Rectangle {
                     height: 54px; border-width: 0px; border-color: G.line-soft;
-                    HorizontalLayout { padding-left: 14px; padding-right: 14px; spacing: 8px;
-                        Text { text: @tr("БЫСТРО"); width: 56px; color: G.muted; font-family: G.mono; font-size: 10px; letter-spacing: 1px; vertical-alignment: center; }
+                    VerticalLayout { alignment: center; HorizontalLayout { height: 30px; padding-left: 14px; padding-right: 14px; spacing: 8px;
+                        Text { text: @tr("БЫСТРО"); width: 56px; height: 30px; color: G.muted; font-family: G.mono; font-size: 10px; letter-spacing: 1px; vertical-alignment: center; }
                         FilterQuick { title: @tr("Мои задачи"); chip-width: 104px; enabled: S.board-quick-mine; picked => { S.board-filter-preset("mine"); } }
                         FilterQuick { title: @tr("Просроченные"); chip-width: 118px; picked => { S.board-filter-preset("overdue"); } }
                         FilterQuick { title: @tr("Без исполнителя"); chip-width: 132px; picked => { S.board-filter-preset("unassigned"); } }
+                    }
                     }
                 }
                 Rectangle {
@@ -949,28 +951,25 @@ export component BoardPage inherits Rectangle {
                             VerticalLayout { width: parent.width / 2 - 22px; spacing: 6px;
                                 Rectangle { height: 24px;
                                     Text { text: @tr("МЕТКИ · {} ВЫБРАНО", S.board-label-selected-count); color: G.ink; font-family: G.mono; font-size: 10.5px; font-weight: 600; letter-spacing: 1px; vertical-alignment: center; height: parent.height; }
-                                    Text { x: parent.width - self.preferred-width; text: @tr("ИЛИ"); color: G.dim; font-family: G.mono; font-size: 9px; letter-spacing: 1px; vertical-alignment: center; height: parent.height; }
                                 }
                                 Field { height: 36px; font-size: 14px; placeholder: @tr("⌕  Найти метку..."); text: S.board-filter-label-query; edited(t) => { S.board-filter-label-query-set(t); } }
                                 ScrollView { vertical-stretch: 1; content-height: max(self.visible-height, S.board-labels.length * 34px);
-                                    VerticalLayout { spacing: 2px; for option in S.board-labels: FilterChoice { item: option; show-color: true; picked => { S.board-label-filter-set(option.id); } } }
+                                    VerticalLayout { spacing: 2px; for option in S.board-labels: FilterChoice { item: option; show-color: true; count-inset: 18px; picked => { S.board-label-filter-set(option.id); } } }
                                 }
                             }
                             VerticalLayout { width: parent.width / 2 - 22px; spacing: 6px;
                                 Rectangle { height: 24px;
                                     Text { text: @tr("ИСПОЛНИТЕЛИ · {} ВЫБРАНО", S.board-who-selected-count); color: G.ink; font-family: G.mono; font-size: 10.5px; font-weight: 600; letter-spacing: 1px; vertical-alignment: center; height: parent.height; }
-                                    Text { x: parent.width - self.preferred-width; text: @tr("ИЛИ"); color: G.dim; font-family: G.mono; font-size: 9px; letter-spacing: 1px; vertical-alignment: center; height: parent.height; }
                                 }
                                 Field { height: 36px; font-size: 14px; placeholder: @tr("⌕  Найти исполнителя..."); text: S.board-filter-who-query; edited(t) => { S.board-filter-who-query-set(t); } }
                                 ScrollView { vertical-stretch: 1; content-height: max(self.visible-height, S.board-assignees.length * 34px);
-                                    VerticalLayout { spacing: 2px; for option in S.board-assignees: FilterChoice { item: option; picked => { S.board-who-filter-set(option.id); } } }
+                                    VerticalLayout { spacing: 2px; for option in S.board-assignees: FilterChoice { item: option; count-inset: 18px; picked => { S.board-who-filter-set(option.id); } } }
                                 }
                             }
                         }
                         VerticalLayout { spacing: 7px;
                             Rectangle { height: 24px;
                                 Text { text: @tr("ПРИОРИТЕТ · {} ВЫБРАНО", S.board-priority-selected-count); color: G.ink; font-family: G.mono; font-size: 10.5px; font-weight: 600; letter-spacing: 1px; vertical-alignment: center; height: parent.height; }
-                                Text { x: parent.width - self.preferred-width; text: @tr("ИЛИ"); color: G.dim; font-family: G.mono; font-size: 9px; letter-spacing: 1px; vertical-alignment: center; height: parent.height; }
                             }
                             HorizontalLayout { height: 38px; spacing: 8px;
                                 for option in S.board-priorities: PriorityChoice { horizontal-stretch: 1; item: option; picked => { S.board-prio-filter-set(option.id); } }
@@ -979,13 +978,16 @@ export component BoardPage inherits Rectangle {
                         VerticalLayout { spacing: 7px;
                             Rectangle { height: 24px;
                                 Text { text: @tr("СРОК · {} ВЫБРАНО", S.board-due-selected-count); color: G.ink; font-family: G.mono; font-size: 10.5px; font-weight: 600; letter-spacing: 1px; vertical-alignment: center; height: parent.height; }
-                                Text { x: parent.width - self.preferred-width; text: @tr("ИЛИ"); color: G.dim; font-family: G.mono; font-size: 9px; letter-spacing: 1px; vertical-alignment: center; height: parent.height; }
                             }
-                            HorizontalLayout { height: 36px; spacing: 8px;
-                                Text { text: @tr("С"); color: G.muted; font-size: 13px; vertical-alignment: center; }
-                                Field { horizontal-stretch: 1; height: 36px; font-size: 14px; mono: true; placeholder: @tr("дд.мм.гггг"); text: S.board-due-from; edited(t) => { S.board-due-from-set(t); } }
-                                Text { text: @tr("ПО"); color: G.muted; font-size: 13px; vertical-alignment: center; }
-                                Field { horizontal-stretch: 1; height: 36px; font-size: 14px; mono: true; placeholder: @tr("дд.мм.гггг"); text: S.board-due-to; edited(t) => { S.board-due-to-set(t); } }
+                            HorizontalLayout { height: 56px; spacing: 14px;
+                                VerticalLayout { horizontal-stretch: 1; spacing: 4px;
+                                    Text { text: @tr("С"); height: 16px; color: G.muted; font-size: 12px; vertical-alignment: center; }
+                                    Field { height: 36px; font-size: 14px; mono: true; placeholder: @tr("дд.мм.гггг"); text: S.board-due-from; edited(t) => { S.board-due-from-set(t); } }
+                                }
+                                VerticalLayout { horizontal-stretch: 1; spacing: 4px;
+                                    Text { text: @tr("ПО"); height: 16px; color: G.muted; font-size: 12px; vertical-alignment: center; }
+                                    Field { height: 36px; font-size: 14px; mono: true; placeholder: @tr("дд.мм.гггг"); text: S.board-due-to; edited(t) => { S.board-due-to-set(t); } }
+                                }
                             }
                             HorizontalLayout { height: 34px; spacing: 6px;
                                 for option in S.board-dues: DueQuick { width: (parent.width - 24px) / 5; item: option; picked => { S.board-due-filter-set(option.id); } }
@@ -998,9 +1000,8 @@ export component BoardPage inherits Rectangle {
                     HorizontalLayout { padding-left: 14px; padding-right: 14px; spacing: 10px;
                         Text { text: @tr("Сбросить всё"); color: G.accent-ink; font-size: 14px; vertical-alignment: center; clear := TouchArea { clicked => { S.board-filters-clear(); } mouse-cursor: pointer; } }
                         Rectangle { }
-                        Text { text: @tr("МЕЖДУ ГРУППАМИ · И"); color: G.dim; font-family: G.mono; font-size: 10px; letter-spacing: 1px; vertical-alignment: center; }
                         Rectangle { width: 160px; height: 32px; border-radius: 6px; background: G.accent;
-                            Text { text: @tr("Показать {} задач", S.board-filter-result-count); color: G.accent-ink; font-size: 13px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+                            Text { text: @tr("Показать {} задач", S.board-filter-result-count); color: G.on-accent; font-size: 13px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
                             show-filtered := TouchArea { clicked => { root.filter-open = false; } mouse-cursor: pointer; }
                         }
                     }
