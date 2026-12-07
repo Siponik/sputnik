@@ -33,7 +33,7 @@ component Kind inherits Rectangle {
 component ListRow inherits Rectangle {
     in property <SphList> entry;
     in property <bool> detail;
-    width: parent.width;
+    horizontal-stretch: 1;
     height: root.detail ? 66px : 33px;
     border-radius: 6px; border-width: root.detail ? 1px : 0px; border-color: G.line;
     background: open-list.has-hover ? G.node-hover : (root.detail ? G.node : transparent);
