@@ -34,7 +34,7 @@ component FilterQuick inherits Rectangle {
     background: hit.has-hover && enabled ? G.accent-wash : G.bg;
     opacity: enabled ? 1 : 0.45;
     Text { x: 10px; text: root.title; color: G.ink; font-size: 12px; vertical-alignment: center; height: parent.height; }
-    hit := TouchArea { clicked => { if root.enabled: root.picked(); } mouse-cursor: pointer; }
+    hit := TouchArea { clicked => { if (root.enabled) { root.picked(); } } mouse-cursor: pointer; }
 }
 
 component SideCol inherits Rectangle {
