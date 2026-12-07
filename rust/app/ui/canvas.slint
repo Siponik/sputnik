@@ -148,7 +148,7 @@ export component CanvasView inherits Rectangle {
                 if (e.text == "z" || e.text == "Z" || e.text == "я" || e.text == "Я") { S.cv-key(e.modifiers.shift ? "redo" : "undo", 0, 0); return accept; }
                 if (e.text == "y" || e.text == "Y" || e.text == "н" || e.text == "Н") { S.cv-key("redo", 0, 0); return accept; }
                 if (e.text == "a" || e.text == "A" || e.text == "ф" || e.text == "Ф") { S.cv-key("all", 0, 0); return accept; }
-                if (e.text == "c" || e.text == "C" || e.text == "с" || e.text == "С") { S.cv-key("copy", 0, 0); return accept; }
+                if (e.text == "c" || e.text == "C" || e.text == "с" || e.text == "С" || e.text == "\u{3}") { S.cv-key("copy", 0, 0); return accept; }
                 if (e.text == "x" || e.text == "X" || e.text == "ч" || e.text == "Ч") { S.cv-key("cut", 0, 0); return accept; }
                 if (e.text == "v" || e.text == "V" || e.text == "м" || e.text == "М" || e.text == "\u{16}") {
                     S.cv-key("paste", root.wx(root.mx > 0px ? root.mx : root.width / 2), root.wy(root.my > 0px ? root.my : root.height / 2));

@@ -4588,3 +4588,9 @@ msgstr "Beta receives builds from the beta branch. You can switch back to stable
 
 msgid "Основной канал получает только стабильные сборки из main."
 msgstr "The main channel receives stable builds from main only."
+
+msgid "Картинка скопирована"
+msgstr "Image copied"
+
+msgid "Картинка не скопировалась: {}"
+msgstr "Could not copy image: {}"

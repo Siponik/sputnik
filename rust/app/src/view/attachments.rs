@@ -1,14 +1,50 @@
 //! Изображения из системного буфера — файлы в папке знаний, как обычные вложения Obsidian.
 use crate::state::App;
+use arboard::{Clipboard, ImageData};
+use sha2::{Digest, Sha256};
+use std::cell::RefCell;
 use std::fs::{self, OpenOptions};
+use std::path::Path;
+
+thread_local! {
+    // X11 хранит данные, пока жив владелец буфера.
+    static IMAGE_CLIPBOARD: RefCell<Option<(Clipboard, [u8; 32])>> = const { RefCell::new(None) };
+}
+
+fn image_digest(data: &ImageData<'_>) -> [u8; 32] {
+    let mut digest = Sha256::new();
+    digest.update(data.width.to_le_bytes());
+    digest.update(data.height.to_le_bytes());
+    digest.update(&data.bytes);
+    digest.finalize().into()
+}
+
+pub fn copy_image(path: &Path) -> Result<(), String> {
+    let rgba = image::open(path).map_err(|e| e.to_string())?.into_rgba8();
+    let data = ImageData {
+        width: rgba.width() as usize,
+        height: rgba.height() as usize,
+        bytes: rgba.into_raw().into(),
+    };
+    let digest = image_digest(&data);
+    let mut clipboard = Clipboard::new().map_err(|e| e.to_string())?;
+    clipboard.set_image(data).map_err(|e| e.to_string())?;
+    IMAGE_CLIPBOARD.with(|owner| *owner.borrow_mut() = Some((clipboard, digest)));
+    Ok(())
+}
 
 pub const DIR: &str = "Вложения";
 
-/// `None` означает, что в буфере нет изображения: обычная вставка текста продолжится.
-pub fn paste_image(app: &App) -> Result<Option<String>, String> {
+/// На холсте своя картинка вставляется как исходная нода, с её размерами и ссылкой на файл.
+pub fn paste_image(app: &App, prefer_canvas_node: bool) -> Result<Option<String>, String> {
     let Some(root) = app.notes.root.as_ref() else { return Err("Папка знаний не выбрана".into()) };
     let mut clipboard = arboard::Clipboard::new().map_err(|e| e.to_string())?;
     let Ok(data) = clipboard.get_image() else { return Ok(None) };
+    if prefer_canvas_node && IMAGE_CLIPBOARD.with(|owner| {
+        owner.borrow().as_ref().is_some_and(|(_, digest)| *digest == image_digest(&data))
+    }) {
+        return Ok(None);
+    }
     let width = u32::try_from(data.width).map_err(|e| e.to_string())?;
     let height = u32::try_from(data.height).map_err(|e| e.to_string())?;
     let rgba = image::RgbaImage::from_raw(width, height, data.bytes.into_owned())
