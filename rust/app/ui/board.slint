@@ -25,8 +25,9 @@ component FilterChoice inherits Rectangle {
 component FilterQuick inherits Rectangle {
     in property <string> title;
     in property <bool> enabled: true;
+    in property <length> chip-width;
     callback picked;
-    width: self.preferred-width + 22px;
+    width: root.chip-width;
     height: 30px;
     border-radius: 6px;
     border-width: 1px;
@@ -906,9 +907,9 @@ export component BoardPage inherits Rectangle {
                     height: 50px; border-width: 0px; border-color: G.line-soft;
                     HorizontalLayout { padding-left: 14px; padding-right: 14px; spacing: 8px;
                         Text { text: @tr("БЫСТРО"); width: 56px; color: G.muted; font-family: G.mono; font-size: 9px; letter-spacing: 1px; vertical-alignment: center; }
-                        FilterQuick { title: @tr("Мои задачи"); enabled: S.board-quick-mine; picked => { S.board-filter-preset("mine"); } }
-                        FilterQuick { title: @tr("Просроченные"); picked => { S.board-filter-preset("overdue"); } }
-                        FilterQuick { title: @tr("Без исполнителя"); picked => { S.board-filter-preset("unassigned"); } }
+                        FilterQuick { title: @tr("Мои задачи"); chip-width: 104px; enabled: S.board-quick-mine; picked => { S.board-filter-preset("mine"); } }
+                        FilterQuick { title: @tr("Просроченные"); chip-width: 118px; picked => { S.board-filter-preset("overdue"); } }
+                        FilterQuick { title: @tr("Без исполнителя"); chip-width: 132px; picked => { S.board-filter-preset("unassigned"); } }
                     }
                 }
                 Rectangle {
