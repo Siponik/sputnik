@@ -1549,7 +1549,7 @@ pub fn wire(w: &AppWindow) {
     g.on_note_image_paste(|i, t, a, b| {
         let mut handled = false;
         act(|app, u| {
-            match super::attachments::paste_image(app) {
+            match super::attachments::paste_image(app, false) {
                 Ok(Some(path)) => {
                     let source = t.as_str();
                     let start = (a.min(b).max(0) as usize).min(source.len());

@@ -690,11 +690,22 @@ pub fn key(app: &mut App, u: &mut Ui, k: &str, x: f64, y: f64) {
         "copy" | "cut" => {
             if !c.sel.is_empty() {
                 u.cv_clip = c.doc.copy_of(&c.sel);
-                if k == "cut" { change(app, u, |c| { let s = std::mem::take(&mut c.sel); c.doc.remove(&s); }); }
+                if k == "cut" {
+                    change(app, u, |c| { let s = std::mem::take(&mut c.sel); c.doc.remove(&s); });
+                } else if let [id] = c.sel.as_slice() {
+                    if let Some(node) = c.doc.node(id).filter(|n| n.kind() == "file" && is_image(n.file())) {
+                        if let Some(path) = file_of(app, node.file()) {
+                            match super::attachments::copy_image(&path) {
+                                Ok(()) => app.say(t!("Картинка скопирована")),
+                                Err(e) => app.say(t!("Картинка не скопировалась: {}", e)),
+                            }
+                        }
+                    }
+                }
             }
         }
         "paste" => {
-            match super::attachments::paste_image(app) {
+            match super::attachments::paste_image(app, !u.cv_clip.is_empty()) {
                 Ok(Some(path)) => {
                     let (w, h) = image_node_size(app, &path);
                     change(app, u, |c| {
