@@ -58,22 +58,29 @@ pub fn run<T: Send + 'static>(job: impl FnOnce() -> T + Send + 'static, then: im
 
 /// Запись файлов одним фоновым потоком: из очереди берётся последняя версия каждого файла.
 pub struct Writer {
-    tx: mpsc::Sender<(String, serde_json::Value)>,
+    tx: mpsc::Sender<WriteJob>,
+}
+
+enum WriteJob {
+    Save(String, serde_json::Value),
+    Flush(mpsc::Sender<()>),
 }
 
 impl Writer {
     pub fn new() -> Self {
-        let (tx, rx) = mpsc::channel::<(String, serde_json::Value)>();
+        let (tx, rx) = mpsc::channel::<WriteJob>();
         std::thread::spawn(move || {
             while let Ok(first) = rx.recv() {
-                let mut batch = vec![first];
-                while let Ok(x) = rx.try_recv() {
-                    batch.push(x);
-                }
-                let mut last: Vec<(String, serde_json::Value)> = vec![];
-                for (n, v) in batch {
-                    last.retain(|x| x.0 != n);
-                    last.push((n, v));
+                let mut last = Vec::new();
+                let mut flushes = Vec::new();
+                for job in std::iter::once(first).chain(rx.try_iter()) {
+                    match job {
+                        WriteJob::Save(name, data) => {
+                            last.retain(|(n, _)| *n != name);
+                            last.push((name, data));
+                        }
+                        WriteJob::Flush(done) => flushes.push(done),
+                    }
                 }
                 for (n, v) in last {
                     if n == "layer.json" {
@@ -82,11 +89,22 @@ impl Writer {
                         crate::data::store::log("запись", &format!("{n}: {e}"));
                     }
                 }
+                for done in flushes {
+                    let _ = done.send(());
+                }
             }
         });
         Writer { tx }
     }
+
     pub fn write(&self, name: &str, v: serde_json::Value) {
-        let _ = self.tx.send((name.to_string(), v));
+        let _ = self.tx.send(WriteJob::Save(name.to_string(), v));
+    }
+
+    pub fn flush(&self) {
+        let (done, wait) = mpsc::channel();
+        if self.tx.send(WriteJob::Flush(done)).is_ok() {
+            let _ = wait.recv();
+        }
     }
 }

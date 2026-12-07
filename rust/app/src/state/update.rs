@@ -215,8 +215,8 @@ fn gunzip(bytes: &[u8]) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-/// Положить новый exe на место работающего и запустить его.
-fn swap_and_start(exe: &[u8]) -> Result<(), String> {
+/// Положить новый exe на место работающего.
+fn swap_executable(exe: &[u8]) -> Result<PathBuf, String> {
     let me = std::env::current_exe().map_err(|e| e.to_string())?;
     let new = me.with_file_name("sputnik.new.exe");
     std::fs::write(&new, exe).map_err(|e| e.to_string())?;
@@ -227,8 +227,7 @@ fn swap_and_start(exe: &[u8]) -> Result<(), String> {
         let _ = std::fs::rename(&old, &me);
         return Err(e.to_string());
     }
-    std::process::Command::new(&me).spawn().map_err(|e| e.to_string())?;
-    Ok(())
+    Ok(me)
 }
 
 impl App {
@@ -306,7 +305,7 @@ impl App {
         u.cancel = Arc::new(AtomicBool::new(false));
         let (url, sig, gz, ver, cancel) = (u.url.clone(), u.sig.clone(), u.gz, u.version.clone(), u.cancel.clone());
         run(
-            move || -> Result<(), String> {
+            move || -> Result<PathBuf, String> {
                 let me = std::env::current_exe().map_err(|e| e.to_string())?;
                 let part = part_path(&me, &ver);
                 let tick: Tick = Box::new(|done, total, bps, attempt| {
@@ -327,16 +326,16 @@ impl App {
                     return Err(e);
                 }
                 let exe = if gz { gunzip(&bytes)? } else { bytes };
-                swap_and_start(&exe)?;
+                let path = swap_executable(&exe)?;
                 let _ = std::fs::remove_file(&part);
-                Ok(())
+                Ok(path)
             },
-            |app, r| match r {
-                Ok(()) => {
-                    // новая копия уже запущена; даём записи файлов 2 с и выходим
-                    app.update.phase = Phase::Installing;
-                    slint::Timer::single_shot(Duration::from_secs(2), || std::process::exit(0));
-                }
+            |app, r| match r.and_then(|path| {
+                // На время запуска окно не применяет фоновые обновления состояния.
+                app.writer.flush();
+                std::process::Command::new(path).spawn().map_err(|e| e.to_string())
+            }) {
+                Ok(_) => std::process::exit(0),
                 Err(e) if e == "cancel" => {
                     app.update.phase = Phase::Idle;
                     app.say(t!("Скачивание остановлено — в следующий раз продолжу с того же места"));

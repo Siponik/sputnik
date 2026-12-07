@@ -31,9 +31,9 @@ pub struct Shared {
 }
 
 impl Shared {
-    pub fn load() -> Shared {
-        let j = crate::data::store::read("shared.json").unwrap_or(Value::Null);
-        Shared { stores: o(&j["stores"]).clone(), me: s(&j["me"]).to_string() }
+    pub fn load() -> Option<Shared> {
+        let j = crate::data::store::read("shared.json")?;
+        Some(Shared { stores: j["stores"].as_object()?.clone(), me: text(&j["me"]) })
     }
     pub fn to_json(&self) -> Value {
         json!({"stores": self.stores, "me": self.me})
@@ -127,6 +127,19 @@ impl Shared {
         match self.cal_of_list(lk) {
             Some(cal) => core::tasks_of(&self.stores[&cal]["recs"], lk.unwrap()),
             None => vec![],
+        }
+    }
+
+    /// Восстановить общие списки из снимка сферы, который пишется независимо от cache.json.
+    pub fn restore_cached_lists(&self, lists: &mut Vec<Value>, tasks: &mut Value) {
+        lists.retain(|l| !s(&l["id"]).starts_with(core::PREFIX));
+        if let Some(by_list) = tasks.as_object_mut() {
+            by_list.retain(|id, _| !id.starts_with(core::PREFIX));
+        }
+        for list in self.lists() {
+            let id = s(&list["id"]);
+            tasks[id] = json!(self.tasks(id));
+            lists.push(list);
         }
     }
 
@@ -854,4 +867,35 @@ pub fn body_of(t0: &Value) -> Value {
         b["completed"] = t0["completed"].clone();
     }
     b
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn restores_shared_tasks_when_the_general_cache_is_stale() {
+        let sh = Shared {
+            me: String::new(),
+            stores: o(&json!({
+                "cal": {"cal": "cal", "role": "owner", "recs": {
+                    "l0000000000000000": core::make("l0000000000000000", &json!({"title": "Shared"}), Some(1.0)),
+                    "t0000000000000000": core::make("t0000000000000000", &json!({
+                        "list": "l0000000000000000", "title": "Saved in the sphere"
+                    }), Some(1.0)),
+                }}
+            })).clone(),
+        };
+        let mut lists = vec![json!({"id": "personal"}), json!({"id": "sh:outdated"})];
+        let mut tasks = json!({"personal": [{"id": "local"}], "sh:l0000000000000000": [], "sh:outdated": []});
+
+        sh.restore_cached_lists(&mut lists, &mut tasks);
+
+        assert_eq!(lists.len(), 2);
+        assert_eq!(lists[0]["id"], "personal");
+        assert_eq!(lists[1]["id"], "sh:l0000000000000000");
+        assert_eq!(tasks["personal"][0]["id"], "local");
+        assert_eq!(tasks["sh:l0000000000000000"][0]["id"], "t0000000000000000");
+        assert!(tasks.get("sh:outdated").is_none());
+    }
 }
