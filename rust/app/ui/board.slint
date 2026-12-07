@@ -188,7 +188,6 @@ component Kanban inherits Rectangle {
     property <length> gy;
     property <int> drop-col;      // колонка под курсором
     property <int> drop-i;        // место в ней (0 — перед первой)
-    property <string> adding: "";
     fl := Flickable {
         // тащить мышью можно только карточки; доска листается колесом
         interactive: false;
@@ -358,22 +357,17 @@ component Kanban inherits Rectangle {
                                 Sat { x: (parent.width - 40px) / 2; y: 16px; width: 40px; height: 40px; c: G.grey; opacity: 0.8; }
                                 Text { y: 68px; width: parent.width; text: @tr("ТУТ ПОКА ПУСТОВАТО"); font-family: G.mono; font-size: 9.5px; letter-spacing: 1.2px; color: #8A8C96; horizontal-alignment: center; }
                             }
-                            // добавить в колонку
-                            if root.adding == col.id: Field {
-                                placeholder: @tr("Название · Enter — добавить, Esc — отмена");
-                                font-size: 13px;
-                                init => { self.grab(); }
-                                accepted(t) => { if (t != "") { S.add-card(S.board-id, col.id, t); self.clear(); } }
-                                escape => { root.adding = ""; }
-                            }
-                            if root.adding != col.id && ci == 0: Rectangle {
+                            Rectangle {
                                 height: 36px;
                                 border-radius: 8px;
                                 border-width: 1px;
                                 border-color: aa.has-hover ? G.accent : G.line-strong;
-                                Text { x: 12px; text: @tr("＋ Добавить задачу"); color: #A3A5AE; font-size: 13px; vertical-alignment: center; }
-                                Text { x: parent.width - 20px; text: "N"; font-family: G.mono; font-size: 10px; color: #62646E; vertical-alignment: center; }
-                                aa := TouchArea { clicked => { root.adding = col.id; } mouse-cursor: pointer; }
+                                HorizontalLayout {
+                                    x: 12px; height: parent.height; spacing: 4px; alignment: start;
+                                    Text { text: "＋"; color: aa.has-hover ? G.ink : #A3A5AE; font-size: 13px; vertical-alignment: center; }
+                                    Text { text: @tr("Создать"); color: aa.has-hover ? G.ink : #A3A5AE; font-size: 13px; vertical-alignment: center; }
+                                }
+                                aa := TouchArea { clicked => { S.create-in-column(S.board-id, col.id); } mouse-cursor: pointer; }
                             }
                         }
                     }
@@ -568,7 +562,6 @@ component Stickers inherits Rectangle {
 
 // Список: разделы по колонкам, строки с отметкой.
 component ListView inherits Rectangle {
-    property <string> adding;
     lv := Rectangle {
         x: 0; y: 0;
         height: min(parent.height - 8px, lc.preferred-height + 36px);
@@ -629,21 +622,16 @@ component ListView inherits Rectangle {
                 if S.columns.length == 0: Empty { height: 160px; text: @tr("Открытых задач нет"); pose: "cheer"; }
                 Rectangle {
                     height: 44px;
-                    if root.adding == "": HorizontalLayout {
-                        x: 16px; spacing: 8px;
-                        Text { text: @tr("+ Добавить задачу"); font-size: 13px; color: aa.has-hover ? G.ink : #A3A5AE; vertical-alignment: center; }
-                        Rectangle { width: 18px; height: 18px; y: 13px; border-radius: 3px; border-width: 1px; border-color: #55575F;
-                            Text { text: "N"; font-family: G.mono; font-size: 9px; color: #8A8C96; horizontal-alignment: center; vertical-alignment: center; } }
-                        Rectangle { }
-                    }
-                    aa := TouchArea { enabled: root.adding == ""; clicked => { root.adding = "x"; } mouse-cursor: pointer; }
-                    if root.adding != "": Field {
-                        x: 12px; y: 5px; width: parent.width - 24px;
-                        placeholder: @tr("Название · Enter — добавить, Esc — отмена");
-                        font-size: 13px;
-                        init => { self.grab(); }
-                        accepted(t) => { if (t != "") { S.add-card(S.board-id, "", t); self.clear(); } }
-                        escape => { root.adding = ""; }
+                    Rectangle {
+                        x: 12px; y: 5px; width: parent.width - 24px; height: 34px;
+                        border-radius: 8px; border-width: 1px;
+                        border-color: aa.has-hover ? G.accent : G.line-strong;
+                        HorizontalLayout {
+                            x: 12px; height: parent.height; spacing: 4px; alignment: start;
+                            Text { text: "＋"; color: aa.has-hover ? G.ink : #A3A5AE; font-size: 13px; vertical-alignment: center; }
+                            Text { text: @tr("Создать"); color: aa.has-hover ? G.ink : #A3A5AE; font-size: 13px; vertical-alignment: center; }
+                        }
+                        aa := TouchArea { clicked => { S.create-in-column(S.board-id, ""); } mouse-cursor: pointer; }
                     }
                 }
             }
