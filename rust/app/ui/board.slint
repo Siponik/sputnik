@@ -5,6 +5,7 @@ import { Sat, Node, Mono, Button, Pill, Check, Field, Empty, IconBtn, Seg, Link,
 import { S, Opt, Card, Column, PipeRow, SideRow } from "store.slint";
 import { Pipe } from "pipe.slint";
 import { SpheresPage, ArchSpheres } from "spheres.slint";
+import { DueDrop } from "datetime.slint";
 
 component FilterChoice inherits Rectangle {
     in property <Opt> item;
@@ -960,13 +961,21 @@ export component BoardPage inherits Rectangle {
                             VerticalLayout { padding: 7px; spacing: 5px;
                                 Text { text: @tr("СРОК · {} ВЫБРАНО", S.board-due-selected-count); height: 16px; color: G.ink; font-family: G.mono; font-size: 10.5px; font-weight: 600; letter-spacing: 1px; vertical-alignment: center; }
                                 HorizontalLayout { height: 50px; spacing: 10px;
-                                    VerticalLayout { horizontal-stretch: 1; spacing: 2px;
-                                        Text { text: @tr("С"); height: 14px; color: G.muted; font-size: 12px; vertical-alignment: center; }
-                                        Field { height: 34px; font-size: 14px; mono: true; placeholder: @tr("дд.мм.гггг"); text: S.board-due-from; edited(t) => { S.board-due-from-set(t); } }
+                                    Rectangle { horizontal-stretch: 1; height: 50px; border-radius: 6px; border-width: 1px; border-color: dpfa.has-hover ? G.accent : G.line; background: G.node;
+                                        Text { x: 8px; y: 0px; text: @tr("С"); height: 12px; color: G.muted; font-size: 10px; vertical-alignment: center; }
+                                        Icon { x: 8px; y: 25px; width: 14px; height: 14px; name: "calendar"; c: G.muted; }
+                                        Text { x: 30px; y: 14px; width: parent.width - 56px; text: S.board-due-from == "" ? @tr("дд.мм.гггг") : S.board-due-from; color: S.board-due-from == "" ? G.dim : G.ink; font-size: 13px; vertical-alignment: center; height: 34px; overflow: elide; }
+                                        Chev { x: parent.width - 22px; y: 25px; c: G.muted; }
+                                        dpfa := TouchArea { clicked => { if (S.dp-drop == "board-from") { S.dp-cancel(); } else { S.board-due-date-open("from"); } } mouse-cursor: pointer; }
+                                        if S.dp-open && S.dp-drop == "board-from": DueDrop { x: 0; y: parent.height + 4px; z: 30; }
                                     }
-                                    VerticalLayout { horizontal-stretch: 1; spacing: 2px;
-                                        Text { text: @tr("ПО"); height: 14px; color: G.muted; font-size: 12px; vertical-alignment: center; }
-                                        Field { height: 34px; font-size: 14px; mono: true; placeholder: @tr("дд.мм.гггг"); text: S.board-due-to; edited(t) => { S.board-due-to-set(t); } }
+                                    Rectangle { horizontal-stretch: 1; height: 50px; border-radius: 6px; border-width: 1px; border-color: dpta.has-hover ? G.accent : G.line; background: G.node;
+                                        Text { x: 8px; y: 0px; text: @tr("ПО"); height: 12px; color: G.muted; font-size: 10px; vertical-alignment: center; }
+                                        Icon { x: 8px; y: 25px; width: 14px; height: 14px; name: "calendar"; c: G.muted; }
+                                        Text { x: 30px; y: 14px; width: parent.width - 56px; text: S.board-due-to == "" ? @tr("дд.мм.гггг") : S.board-due-to; color: S.board-due-to == "" ? G.dim : G.ink; font-size: 13px; vertical-alignment: center; height: 34px; overflow: elide; }
+                                        Chev { x: parent.width - 22px; y: 25px; c: G.muted; }
+                                        dpta := TouchArea { clicked => { if (S.dp-drop == "board-to") { S.dp-cancel(); } else { S.board-due-date-open("to"); } } mouse-cursor: pointer; }
+                                        if S.dp-open && S.dp-drop == "board-to": DueDrop { x: 0; y: parent.height + 4px; z: 30; }
                                     }
                                 }
                                 HorizontalLayout { height: 34px; spacing: 6px;

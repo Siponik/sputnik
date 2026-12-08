@@ -273,6 +273,12 @@ pub fn wire(w: &AppWindow) {
     g.on_board_due_filter_set(|value| act(|_, u| { toggle_filter(&mut u.board_due_filters, str_(&value)); }));
     g.on_board_due_from_set(|value| act(|_, u| { u.board_due_from = str_(&value); }));
     g.on_board_due_to_set(|value| act(|_, u| { u.board_due_to = str_(&value); }));
+    g.on_board_due_date_open(|which| act(|_, u| {
+        let from = str_(&which) == "from";
+        let value = if from { &u.board_due_from } else { &u.board_due_to };
+        let drop = if from { "board-from" } else { "board-to" };
+        u.dp = Some(super::datetime::for_filter(value, drop));
+    }));
     g.on_board_filter_label_query_set(|value| act(|_, u| { u.board_label_query = str_(&value); }));
     g.on_board_filter_who_query_set(|value| act(|_, u| { u.board_who_query = str_(&value); }));
     g.on_board_filter_preset(|preset| act(|app, u| {
@@ -967,6 +973,14 @@ pub fn wire(w: &AppWindow) {
     }));
     fn dp_done(app: &mut App, u: &mut Ui) {
         if let Some(d) = u.dp.take() {
+            if d.drop == "board-from" {
+                u.board_due_from = d.day.map(|day| day.format("%d.%m.%Y").to_string()).unwrap_or_default();
+                return;
+            }
+            if d.drop == "board-to" {
+                u.board_due_to = d.day.map(|day| day.format("%d.%m.%Y").to_string()).unwrap_or_default();
+                return;
+            }
             if d.for_create {
                 if let Some(c) = u.create.as_mut() { c.m.when = Some(super::datetime::picked(&d)); }
             } else {
