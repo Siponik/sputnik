@@ -123,6 +123,9 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
         archive(app, u, g);
     }
     super::spheres::render(app, u, g);
+    if g.get_board_id().as_str() != id || u.arch || g.get_sph_open() {
+        g.set_board_card_grabbed(false);
+    }
     g.set_board_id(ss(id.clone()));
     if id.is_empty() {
         u.board_label_filters.clear(); u.board_who_filters.clear(); u.board_prio_filters.clear(); u.board_due_filters.clear();
@@ -211,13 +214,16 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
     g.set_board_priority_selected_count(u.board_prio_filters.len() as i32);
     g.set_board_due_selected_count((u.board_due_filters.len() + if range_active { 1 } else { 0 }) as i32);
     g.set_board_quick_mine(id.starts_with("sh:") && !app.shared.me.is_empty());
-    g.set_board_tpl(ss(if t_(&b["own"]) { t!("СВОЯ ДОСКА").to_string() } else { t!("ПО ШАБЛОНУ «{}»", text(&b["name"]).to_uppercase()) }));
     g.set_side_spheres(side(app, &id).iter().filter(|r| r.header).count() as i32);
     let view = view_of(app, &id);
+    if view != "kanban" {
+        g.set_board_card_grabbed(false);
+    }
     g.set_board_view(ss(view.clone()));
     g.set_board_colw(n(&app.ll(&id)["colw"]).unwrap_or(232.0).clamp(200.0, 360.0) as f32);
     g.set_archived(app.archived(&id).len() as i32);
     let cols = app.columns(&id);
+    g.set_board_first_column(ss(cols.first().map(|(col, _)| s(&col["id"])).unwrap_or_default()));
     g.set_board_tip(ss(t!("Стрелка на строке переводит задачу на следующий этап.")));
     match view.as_str() {
         "list" => {
@@ -347,7 +353,10 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
                 Some(c) => t!("В «{}» {} из {}. Можно взять ещё {}.", c.name, c.count, c.limit, c.limit - c.count),
                 None => t!("Стрелка на карточке переводит её на следующий этап.").into(),
             }));
-            g.set_columns(model(out));
+            // Замена модели уничтожает TouchArea, удерживающую указатель.
+            if !g.get_board_card_grabbed() {
+                g.set_columns(model(out));
+            }
         }
     }
 }

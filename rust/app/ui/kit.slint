@@ -186,8 +186,9 @@ export component Tip inherits Rectangle {
     in property <bool> on;
     in property <bool> up;
     property <bool> shown;
-    Timer { interval: 450ms; running: root.on && root.text != "" && !root.shown; triggered => { pw.show(); root.shown = true; } }
-    changed on => { if (!root.on && root.shown) { pw.close(); root.shown = false; } }
+    property <bool> can-show: root.on && !S.board-card-grabbed;
+    Timer { interval: 450ms; running: root.can-show && root.text != "" && !root.shown; triggered => { pw.show(); root.shown = true; } }
+    changed can-show => { if (!root.can-show && root.shown) { pw.close(); root.shown = false; } }
     pw := PopupWindow {
         close-policy: no-auto-close;
         x: (root.width - self.width) / 2; y: root.up ? -self.height - 6px : root.height + 6px; width: tl.preferred-width + 16px; height: 24px;
