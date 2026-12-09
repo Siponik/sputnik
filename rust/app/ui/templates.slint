@@ -29,6 +29,7 @@ component Small inherits Text {
 }
 
 export component Templates inherits Overlay {
+    win-pop: false;
     close => { S.tp-close(); }
     // клик мимо окна: изменённый шаблон сохраняется, нетронутый — просто закрывается
     dismiss => { S.tp-dismiss(); }
