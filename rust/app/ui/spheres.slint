@@ -171,11 +171,11 @@ component SphEditor inherits Rectangle {
             if S.sph-shared: VerticalLayout {
                 spacing: 4px;
                 for member in S.sph-members: HorizontalLayout {
-                    height: 32px; spacing: 8px; alignment: center;
+                    height: 32px; spacing: 8px; alignment: stretch;
                     Rectangle { width: 24px; height: 24px; border-radius: 12px; background: member.hue;
                         Text { text: member.letter; font-family: G.mono; font-size: 10px; font-weight: 500; color: G.bg; horizontal-alignment: center; vertical-alignment: center; }
                     }
-                    Text { text: member.name; font-size: 13px; color: G.ink; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                    Text { text: member.name; font-size: 13px; color: G.ink; vertical-alignment: center; overflow: elide; min-width: 0px; horizontal-stretch: 1; }
                     if member.owner: Text { text: @tr("Владелец"); font-family: G.mono; font-size: 9px; color: G.blue; vertical-alignment: center; }
                     if S.sph-owner && !member.owner: IconBtn { icon: "close"; tip: @tr("Убрать участника"); clicked => { S.sph-remove-member(S.sph-edit, member.email); } }
                 }
