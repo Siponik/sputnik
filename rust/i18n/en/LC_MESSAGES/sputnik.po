@@ -4588,3 +4588,51 @@ msgstr "Beta receives builds from the beta branch. You can switch back to stable
 
 msgid "Основной канал получает только стабильные сборки из main."
 msgstr "The main channel receives stable builds from main only."
+
+msgid "Картинка скопирована"
+msgstr "Image copied"
+
+msgid "ФИЛЬТР ЗАДАЧ"
+msgstr "TASK FILTER"
+
+msgid "БЫСТРО"
+msgstr "QUICK FILTERS"
+
+msgid "Просроченные"
+msgstr "Overdue"
+
+msgid "МЕТКИ · {} ВЫБРАНО"
+msgstr "LABELS · {} SELECTED"
+
+msgid "ИЛИ"
+msgstr "OR"
+
+msgid "⌕  Найти метку..."
+msgstr "⌕  Find a label..."
+
+msgid "ИСПОЛНИТЕЛИ · {} ВЫБРАНО"
+msgstr "ASSIGNEES · {} SELECTED"
+
+msgid "⌕  Найти исполнителя..."
+msgstr "⌕  Find an assignee..."
+
+msgid "ПРИОРИТЕТ · {} ВЫБРАНО"
+msgstr "PRIORITY · {} SELECTED"
+
+msgid "СРОК · {} ВЫБРАНО"
+msgstr "DUE DATE · {} SELECTED"
+
+msgid "дд.мм.гггг"
+msgstr "dd.mm.yyyy"
+
+msgid "ПО"
+msgstr "TO"
+
+msgid "Сбросить всё"
+msgstr "Reset all"
+
+msgid "МЕЖДУ ГРУППАМИ · И"
+msgstr "BETWEEN GROUPS · AND"
+
+msgid "Показать {} задач"
+msgstr "Show {} tasks"

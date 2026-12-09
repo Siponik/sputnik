@@ -3,6 +3,11 @@ use super::dialogs::{cal_of, default_mins, dest_of, lead_mins, Create};
 use super::*;
 use sputnik_core::{create as cr, habits as hb, route, search, today as td, when};
 
+fn toggle_filter(filters: &mut Vec<String>, value: String) {
+    if let Some(i) = filters.iter().position(|filter| filter == &value) { filters.remove(i); }
+    else { filters.push(value); }
+}
+
 fn focus_navigation_keys() {
     WIN.with(|w| if let Some(win) = w.borrow().as_ref().and_then(|w| w.upgrade()) {
         let keys = win.global::<S>();
@@ -239,25 +244,54 @@ pub fn wire(w: &AppWindow) {
         if let Some(n0) = next {
             u.board = n0.clone();
             u.board_sel.clear();
-            u.board_label_filter.clear();
-            u.board_who_filter.clear();
-            u.board_prio_filter.clear();
-            u.board_due_filter.clear();
+            u.board_label_filters.clear();
+            u.board_who_filters.clear();
+            u.board_prio_filters.clear();
+            u.board_due_filters.clear();
+            u.board_due_from.clear();
+            u.board_due_to.clear();
+            u.board_label_query.clear();
+            u.board_who_query.clear();
             app.set_setting("lastBoard", json!(n0));
         }
     }));
     g.on_board_label_filter_set(|id| act(|app, u| {
         let id = str_(&id);
-        u.board_label_filter = if id.is_empty() || a(&app.board(&u.board)["labels"]).iter().any(|label| s(&label["id"]) == id) { id } else { String::new() };
+        if id.is_empty() { u.board_label_filters.clear(); }
+        else if a(&app.board(&u.board)["labels"]).iter().any(|label| s(&label["id"]) == id) {
+            toggle_filter(&mut u.board_label_filters, id);
+        }
     }));
     g.on_board_who_filter_set(|id| act(|app, u| {
         let id = str_(&id);
-        u.board_who_filter = if id.is_empty() || id == "__none__" || app.tasks_of(&u.board).iter().any(|task| s(&app.lt(s(&task["id"]))["who"]) == id) { id } else { String::new() };
+        if id.is_empty() { u.board_who_filters.clear(); }
+        else if id == "__none__" || app.tasks_of(&u.board).iter().any(|task| s(&app.lt(s(&task["id"]))["who"]) == id) {
+            toggle_filter(&mut u.board_who_filters, id);
+        }
     }));
-    g.on_board_prio_filter_set(|value| act(|_, u| { u.board_prio_filter = str_(&value); }));
-    g.on_board_due_filter_set(|value| act(|_, u| { u.board_due_filter = str_(&value); }));
+    g.on_board_prio_filter_set(|value| act(|_, u| { toggle_filter(&mut u.board_prio_filters, str_(&value)); }));
+    g.on_board_due_filter_set(|value| act(|_, u| { toggle_filter(&mut u.board_due_filters, str_(&value)); }));
+    g.on_board_due_from_set(|value| act(|_, u| { u.board_due_from = str_(&value); }));
+    g.on_board_due_to_set(|value| act(|_, u| { u.board_due_to = str_(&value); }));
+    g.on_board_due_date_open(|which| act(|_, u| {
+        let from = str_(&which) == "from";
+        let value = if from { &u.board_due_from } else { &u.board_due_to };
+        let drop = if from { "board-from" } else { "board-to" };
+        u.dp = Some(super::datetime::for_filter(value, drop));
+    }));
+    g.on_board_filter_label_query_set(|value| act(|_, u| { u.board_label_query = str_(&value); }));
+    g.on_board_filter_who_query_set(|value| act(|_, u| { u.board_who_query = str_(&value); }));
+    g.on_board_filter_preset(|preset| act(|app, u| {
+        u.board_label_filters.clear(); u.board_who_filters.clear(); u.board_prio_filters.clear(); u.board_due_filters.clear(); u.board_due_from.clear(); u.board_due_to.clear();
+        match str_(&preset).as_str() {
+            "mine" if !app.shared.me.is_empty() => u.board_who_filters.push(app.shared.me.clone()),
+            "overdue" => u.board_due_filters.push("overdue".into()),
+            "unassigned" => u.board_who_filters.push("__none__".into()),
+            _ => {}
+        }
+    }));
     g.on_board_filters_clear(|| act(|_, u| {
-        u.board_label_filter.clear(); u.board_who_filter.clear(); u.board_prio_filter.clear(); u.board_due_filter.clear();
+        u.board_label_filters.clear(); u.board_who_filters.clear(); u.board_prio_filters.clear(); u.board_due_filters.clear(); u.board_due_from.clear(); u.board_due_to.clear();
     }));
     g.on_board_colw_set(|w| act(|app, u| {
         let b = u.board.clone();
@@ -269,6 +303,7 @@ pub fn wire(w: &AppWindow) {
         let b = u.board.clone();
         app.set_list_field(&b, json!({"view": str_(&v)}));
     }));
+    g.on_board_card_release(|| act(|_, _| {}));
     g.on_move_card(|l, id, ci, pos| act(|app, _| {
         let cols = app.columns(&l);
         let Some(c) = cols.get(ci.max(0) as usize) else { return };
@@ -301,10 +336,10 @@ pub fn wire(w: &AppWindow) {
             let definitions = a(&app.board(&l)["labels"]).to_vec();
             if !lane.is_empty() && !definitions.iter().any(|label| s(&label["id"]) == lane) { return; }
             let mut selected = a(&app.lt(&id)["labels"]).to_vec();
-            let source = if u.board_label_filter.is_empty() {
+            let source = if u.board_label_filters.is_empty() {
                 selected.iter().position(|label| definitions.iter().any(|d| s(&d["id"]) == s(label)))
             } else {
-                selected.iter().position(|label| s(label) == u.board_label_filter)
+                selected.iter().position(|label| u.board_label_filters.contains(&s(label).to_string()))
             };
             if let Some(primary) = source { selected.remove(primary); }
             selected.retain(|label| s(label) != lane);
@@ -939,6 +974,14 @@ pub fn wire(w: &AppWindow) {
     }));
     fn dp_done(app: &mut App, u: &mut Ui) {
         if let Some(d) = u.dp.take() {
+            if d.drop == "board-from" {
+                u.board_due_from = d.day.map(|day| day.format("%d.%m.%Y").to_string()).unwrap_or_default();
+                return;
+            }
+            if d.drop == "board-to" {
+                u.board_due_to = d.day.map(|day| day.format("%d.%m.%Y").to_string()).unwrap_or_default();
+                return;
+            }
             if d.for_create {
                 if let Some(c) = u.create.as_mut() { c.m.when = Some(super::datetime::picked(&d)); }
             } else {
@@ -1521,7 +1564,7 @@ pub fn wire(w: &AppWindow) {
     g.on_note_image_paste(|i, t, a, b| {
         let mut handled = false;
         act(|app, u| {
-            match super::attachments::paste_image(app) {
+            match super::attachments::paste_image(app, false) {
                 Ok(Some(path)) => {
                     let source = t.as_str();
                     let start = (a.min(b).max(0) as usize).min(source.len());

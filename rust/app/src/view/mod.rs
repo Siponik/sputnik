@@ -53,10 +53,14 @@ pub struct Ui {
     pub board: String,
     /// Выбранная карточка канбана (id задачи), пусто — выбора нет.
     pub board_sel: String,
-    pub board_label_filter: String,
-    pub board_who_filter: String,
-    pub board_prio_filter: String,
-    pub board_due_filter: String,
+    pub board_label_filters: Vec<String>,
+    pub board_who_filters: Vec<String>,
+    pub board_prio_filters: Vec<String>,
+    pub board_due_filters: Vec<String>,
+    pub board_due_from: String,
+    pub board_due_to: String,
+    pub board_label_query: String,
+    pub board_who_query: String,
     pub cal_sel: String,
     pub cal_mode: String,
     pub cal_off: Vec<String>,
@@ -288,6 +292,9 @@ fn render(app: &App) {
         let Ok(mut u) = u.try_borrow_mut() else { return };
         let g = w.global::<S>();
         shell(app, &u, &g);
+        if u.tab != 2 {
+            g.set_board_card_grabbed(false);
+        }
         match u.tab {
             0 => today::render(app, &u, &g),
             1 => calendar::render(app, &mut u, &g),

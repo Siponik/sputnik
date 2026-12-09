@@ -49,6 +49,16 @@ pub fn open(app: &App, l: &str, id: &str) -> Option<Dp> {
     Some(d)
 }
 
+/// Открыть компактный календарь для границы диапазона фильтра доски.
+pub fn for_filter(value: &str, drop: &'static str) -> Dp {
+    let day = NaiveDate::parse_from_str(value, "%d.%m.%Y").ok()
+        .or_else(|| NaiveDate::parse_from_str(value, "%Y-%m-%d").ok());
+    let base = day.unwrap_or_else(|| hb::now().date());
+    let mut d = Dp { day, month: first(base), drop, ..Default::default() };
+    d.start = picked(&d);
+    d
+}
+
 /// Открыть для окна «Создать»: срок и время — из того, что уже понято (`compose::resolve`).
 pub fn for_create(x: &Value, kind: i32) -> Dp {
     let day = x["day"].as_str().and_then(|d| NaiveDate::parse_from_str(d, "%Y-%m-%d").ok());
