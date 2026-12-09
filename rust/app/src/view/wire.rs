@@ -303,6 +303,7 @@ pub fn wire(w: &AppWindow) {
         let b = u.board.clone();
         app.set_list_field(&b, json!({"view": str_(&v)}));
     }));
+    g.on_board_card_release(|| act(|_, _| {}));
     g.on_move_card(|l, id, ci, pos| act(|app, _| {
         let cols = app.columns(&l);
         let Some(c) = cols.get(ci.max(0) as usize) else { return };

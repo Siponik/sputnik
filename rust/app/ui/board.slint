@@ -250,7 +250,7 @@ component Kanban inherits Rectangle {
     property <string> drag-title;
     property <length> gx;
     property <length> gy;
-    property <int> drop-col;      // колонка под курсором
+    property <int> drop-col: -1;      // колонка под курсором
     property <int> drop-i;        // место в ней (0 — перед первой)
     fl := Flickable {
         // тащить мышью можно только карточки; доска листается колесом
@@ -373,15 +373,30 @@ component Kanban inherits Rectangle {
                                 ca := TouchArea {
                                     mouse-cursor: pointer;
                                     pointer-event(e) => {
-                                        if (e.kind == PointerEventKind.down) { root.dropped = false; }
-                                        if (e.kind == PointerEventKind.up && root.dragging) {
+                                        if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                                            root.dropped = false;
+                                            S.board-card-grabbed = true;
+                                        }
+                                        if (e.kind == PointerEventKind.cancel && S.board-card-grabbed) {
                                             root.dragging = false;
-                                            root.dropped = true;
-                                            S.move-card(S.board-id, root.drag-id, root.drop-col, root.drop-i);
+                                            S.board-card-grabbed = false;
+                                            S.board-card-release();
+                                        }
+                                        if (e.kind == PointerEventKind.up && e.button == PointerEventButton.left && S.board-card-grabbed) {
+                                            S.board-card-grabbed = false;
+                                            if (root.dragging) {
+                                                root.dragging = false;
+                                                root.dropped = true;
+                                                S.move-card(S.board-id, root.drag-id, root.drop-col, root.drop-i);
+                                            } else {
+                                                S.board-card-release();
+                                            }
                                         }
                                     }
                                     moved => {
+                                        if (!S.board-card-grabbed) { return; }
                                         if (!root.dragging && (abs(self.mouse-x - self.pressed-x) > 6px || abs(self.mouse-y - self.pressed-y) > 6px)) {
+                                            root.drop-col = -1;
                                             root.dragging = true;
                                             root.drag-id = c.id;
                                             root.drag-title = c.title;
@@ -389,12 +404,16 @@ component Kanban inherits Rectangle {
                                         if (root.dragging) {
                                             root.gx = self.absolute-position.x - cols.absolute-position.x + self.mouse-x - 12px;
                                             root.gy = self.absolute-position.y - root.absolute-position.y + self.mouse-y;
-                                            root.drop-col = max(0, min(S.columns.length - 1, floor(root.gx / root.pitch)));
+                                            let col-under = max(0, min(S.columns.length - 1, floor(root.gx / root.pitch)));
+                                            if (root.drop-col != col-under) {
+                                                root.drop-i = S.columns[col-under].cards.length;
+                                                root.drop-col = col-under;
+                                            }
                                         }
                                     }
                                     // клик по названию открывает задачу, по остальному месту — выбирает карточку
                                     clicked => {
-                                        if (!root.dropped) {
+                                        if (!root.dragging && !root.dropped) {
                                             if (self.mouse-y >= 6px && self.mouse-y <= 16px + ct.preferred-height && self.mouse-x <= parent.width - 40px) {
                                                 S.open-task(S.board-id, c.id);
                                             } else {
@@ -424,7 +443,7 @@ component Kanban inherits Rectangle {
                                 Sat { x: (parent.width - 40px) / 2; y: 16px; width: 40px; height: 40px; c: G.grey; opacity: 0.8; }
                                 Text { y: 68px; width: parent.width; text: @tr("ТУТ ПОКА ПУСТОВАТО"); font-family: G.mono; font-size: 9.5px; letter-spacing: 1.2px; color: #8A8C96; horizontal-alignment: center; }
                             }
-                            Rectangle {
+                            if ci == 0: Rectangle {
                                 height: 36px;
                                 border-radius: 8px;
                                 border-width: 1px;
@@ -897,13 +916,16 @@ export component BoardPage inherits Rectangle {
                     text: "···"; font-size: 16px; color: ma0.has-hover ? G.ink : #8A8C96; vertical-alignment: center;
                     ma0 := TouchArea { clicked => { root.menu = !root.menu; } mouse-cursor: pointer; }
                 }
-                if S.board-view != "pipe" && S.board-view != "stickers": Text { text: S.board-tpl; font-family: G.mono; font-size: 9.5px; letter-spacing: 1.3px; color: #8A8C96; vertical-alignment: center; }
                 if S.board-view == "pipe": Text { text: S.pipe-info; font-size: 12.5px; color: #A3A5AE; vertical-alignment: center; }
                 if S.board-view == "pipe": Rectangle { width: 1px; height: 20px; y: 14px; background: G.line; }
                 if S.board-view == "stickers": GSeg { y: 7px; items: [@tr("ПО МЕТКАМ"), @tr("ПО СРОКАМ")]; current: S.stk-by == "due" ? 1 : 0; picked(i) => { S.stk-by-set(i == 1 ? "due" : "label"); } }
                 if S.board-view == "pipe": GSeg { y: 7px; items: [@tr("СТРОКИ"), @tr("ГАЛЕРЕЯ")]; current: S.pipe-gallery ? 1 : 0; picked(i) => { S.pipe-gallery-set(i == 1); } }
                 if S.board-view == "pipe" && !S.pipe-gallery: GSeg { y: 7px; items: [@tr("ПО ПРОЕКТАМ"), @tr("ПО ЭТАПАМ")]; current: S.pipe-by == "stage" ? 1 : 0; picked(i) => { S.pipe-by-set(i == 1 ? "stage" : "project"); } }
                 Rectangle { }
+                if S.board-id != "": IconBtn {
+                    y: 10px; icon: "plus"; tip: @tr("Создать");
+                    clicked => { S.create-in-column(S.board-id, S.board-first-column); }
+                }
                 filter-button := Rectangle {
                     width: 34px; height: 30px; y: 9px; border-radius: 6px;
                     property <bool> active: S.board-filter-active-count > 0;

@@ -292,6 +292,9 @@ fn render(app: &App) {
         let Ok(mut u) = u.try_borrow_mut() else { return };
         let g = w.global::<S>();
         shell(app, &u, &g);
+        if u.tab != 2 {
+            g.set_board_card_grabbed(false);
+        }
         match u.tab {
             0 => today::render(app, &u, &g),
             1 => calendar::render(app, &mut u, &g),
