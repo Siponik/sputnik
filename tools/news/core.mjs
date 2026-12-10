@@ -13,7 +13,7 @@ export function decode(s) {
 
 /** Текст без тегов, с одиночными пробелами. */
 export function plain(s, max = 0) {
-  let t = decode(decode(s)).replace(/<[^>]*>/g, ' ').replace(/\[\/?[a-z0-9*]+[^\]]*\]/gi, ' ').replace(/\s+/g, ' ').trim();
+  let t = decode(decode(s)).replace(/\{STEAM_CLAN_(?:LOC_)?IMAGE\}\/[^\s"'<>]+/gi, ' ').replace(/<[^>]*>/g, ' ').replace(/\[\/?[a-z0-9*]+[^\]]*\]/gi, ' ').replace(/\s+/g, ' ').trim();
   if (max && t.length > max) t = t.slice(0, max - 1).replace(/\s+\S*$/, '') + '…';
   return t;
 }
@@ -50,11 +50,21 @@ export function parseFeed(xml, source, sec) {
 }
 
 /** Ответ Steam GetNewsForApp → пункты раздела «Обновления игр». */
+function steamImage(contents) {
+  const match = String(contents || '').match(/\{STEAM_CLAN_(?:LOC_)?IMAGE\}(\/\d+\/[^\s"'<>]+)/i);
+  if (!match) return '';
+  const path = match[1].replace(/[),;]+$/, '');
+  return `https://clan.steamstatic.com/images${path}`;
+}
+
 export function parseSteam(json, game) {
   const items = (json && json.appnews && json.appnews.newsitems) || [];
   return items
     .filter((n) => n.title && /^https:\/\//.test(n.url || ''))
-    .map((n) => ({ title: plain(n.title, 200), url: n.url, at: n.date * 1000, text: plain(n.contents, 300), src: game.name + ' · Steam', sec: 'updates', game: game.name, dota: !!game.dota }));
+    .map((n) => {
+      const image = steamImage(n.contents);
+      return { title: plain(n.title, 200), url: n.url, at: n.date * 1000, text: plain(n.contents, 300), src: game.name + ' · Steam', sec: 'updates', game: game.name, dota: !!game.dota, ...(image ? { image } : {}) };
+    });
 }
 
 // ── Dota 2: что считается большим обновлением ──
