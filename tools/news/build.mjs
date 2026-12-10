@@ -19,8 +19,19 @@ async function get(url, kind) {
 
 let prev = {};
 if (prevPath) try { prev = JSON.parse(await readFile(prevPath, 'utf8')); } catch { /* первой сборки ещё не было */ }
-if (process.env.NEWS_CHECK) { // news.yml: только проверить, пора ли собирать (запуск по расписанию каждый час)
-  console.log(buildDue(prev, now) ? 'build' : 'skip');
+if (process.env.NEWS_CHECK) { // news.yml: проверить расписание и новые официальные объявления Dota
+  let due = buildDue(prev, now);
+  if (!due && Number.isFinite(prev.builtAt)) {
+    const dota = STEAM_GAMES.find((g) => g.dota);
+    try {
+      const feed = await get(steamUrl(dota.app).replace('maxlength=400', 'maxlength=1500'), 'json');
+      const latest = parseSteam(feed, dota)[0];
+      due = !!latest && latest.at > prev.builtAt;
+    } catch (e) {
+      console.warn('Не удалось проверить новости Dota:', e.message);
+    }
+  }
+  console.log(due ? 'build' : 'skip');
   process.exit(0);
 }
 
@@ -35,6 +46,11 @@ const all = lists.flat();
 const dotaItem = all.filter((i) => i.dota && dotaSignificant(i)).sort((a, b) => b.at - a.at)[0];
 const stage = dotaStage(dotaItem, now);
 const dota = stage ? { stage, item: dotaItem, extra: {} } : null;
+// Все официальные объявления, появившиеся после прошлой сборки, должны попасть в утреннюю ленту.
+const previouslySeen = new Set((prev.seen || []).map((u) => String(u).replace(/[?#].*$/, '').replace(/\/$/, '').toLowerCase()));
+const newDotaEvents = Number.isFinite(prev.builtAt)
+  ? all.filter((i) => i.dota && i.at > prev.builtAt && !previouslySeen.has(i.url.replace(/[?#].*$/, '').replace(/\/$/, '').toLowerCase()))
+  : [];
 
 const seen = seenBase(prev, now);
 let pool = unseen(fresh(all.filter((i) => !(i.dota && i === dotaItem)), now), seen);
@@ -75,6 +91,11 @@ try {
   console.warn('ИИ не ответил, отбор без ИИ:', e.message);
 }
 if (!picked) picked = fallbackPick(pool, SECTIONS);
+for (const event of newDotaEvents.sort((a, b) => b.at - a.at)) {
+  if (dotaItem && event.url === dotaItem.url) continue; // уже показан отдельной карточкой
+  const alreadyIncluded = Object.values(picked).some((items) => items.some((item) => item.url === event.url));
+  if (!alreadyIncluded) picked.updates.unshift(event);
+}
 if (dota && !dota.extra.text) dota.extra = { text: plain(dota.item.text, 260) };
 
 const sections = SECTIONS.map((s) => ({ ...s, items: picked[s.id] || [] }));
