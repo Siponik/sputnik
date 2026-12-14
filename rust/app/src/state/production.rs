@@ -158,6 +158,43 @@ impl App {
         }
     }
 
+    /// One row per production process. A pipeline mirrored in another collection
+    /// keeps its original track, while ordinary cards can have several tracks.
+    pub fn task_tracks(&self, list: &str, id: &str) -> Vec<(String, String)> {
+        let mut rows = Vec::new();
+        let mut seen = std::collections::HashSet::new();
+        for key in std::iter::once(id).chain(a(&self.lt(id)["group"]).iter().map(s)) {
+            if !seen.insert(key) {
+                continue;
+            }
+            let Some(src) = self.list_of_task(key).filter(|l| self.compatible(list, l)) else {
+                continue;
+            };
+            let Some(task) = self.task(&src, key).filter(|t| Self::top(t)) else {
+                continue;
+            };
+            let shape = self.board(&src);
+            if shape["view"] == "pipe" {
+                if key != id {
+                    rows.push((src, key.into()));
+                }
+                continue;
+            }
+            for dest in self.browsable_lists().map(|l| s(&l["id"])) {
+                if dest == src
+                    || !self.compatible(dest, &src)
+                    || !self.projects_task(dest, &src, task, &shape)
+                {
+                    continue;
+                }
+                if self.board(dest)["view"] == "pipe" {
+                    rows.push((dest.into(), key.into()));
+                }
+            }
+        }
+        rows
+    }
+
     pub fn flow_move(&mut self, board: &str, id: &str, index: usize, pos: usize) {
         let Some(src) = self.list_of_task(id).filter(|l| self.compatible(board, l)) else {
             return;
@@ -302,4 +339,19 @@ fn mirrored_progress_and_exclusions() {
     assert!(app.linked("all").is_empty());
     assert_eq!(app.tasks_of("art").len(), 1);
     assert!(app.tasks_of("main").is_empty());
+    app.tasks["main"] = json!([{"id":"location","title":"Локация"}]);
+    app.layer["tasks"]["location"] = json!({"group":["mine","mine"],"placements":{"all":{"pin":true,"status":"uv"},"art":{"pin":true,"status":"model"},"private":{"pin":true}}});
+    app.layer["lists"]["private"]["view"] = json!("pipe");
+    let tracks = app.task_tracks("main", "location");
+    assert_eq!(
+        tracks,
+        vec![
+            ("art".into(), "location".into()),
+            ("all".into(), "location".into()),
+            ("art".into(), "mine".into())
+        ]
+    );
+    app.layer["tasks"]["location"]["placements"]["art"]["pin"] = json!(false);
+    assert_eq!(app.task_tracks("main", "location").len(), 2);
+    assert_eq!(app.lt("location")["placements"]["all"]["status"], "uv");
 }

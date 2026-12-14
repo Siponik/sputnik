@@ -54,7 +54,7 @@ export component FlowPanel inherits Overlay {
             padding: 18px; spacing: 12px;
             HorizontalLayout {
                 height: 34px; spacing: 8px;
-                Text { text: S.flow-tab == "boards" ? @tr("На доску · {}", S.flow-heading) : S.flow-tab == "attach" ? @tr("Прикрепить к списку «{}»", S.flow-heading) : S.flow-heading; color: G.ink; font-size: 19px; font-weight: 600; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                Text { text: S.flow-tab == "pipes" ? @tr("Конвейеры · {}", S.flow-heading) : S.flow-tab == "boards" ? @tr("На доску · {}", S.flow-heading) : S.flow-tab == "attach" ? @tr("Прикрепить к списку «{}»", S.flow-heading) : S.flow-heading; color: G.ink; font-size: 19px; font-weight: 600; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
                 if root.task && !S.task-open: Button { text: @tr("Оригинал ↗"); clicked => { S.flow("open",S.flow-item,""); } }
                 Button { text: @tr("Готово"); primary: true; clicked => { root.close(); } }
             }
@@ -66,7 +66,7 @@ export component FlowPanel inherits Overlay {
                 Nav { label: @tr("Выбрать"); page: "batch"; }
                 if S.board-view == "pipe": Nav { label: @tr("Аналитика"); page: "stats"; }
             }
-            if root.task: HorizontalLayout {
+            if root.task && S.flow-tab != "pipes": HorizontalLayout {
                 height: 32px; spacing: 4px;
                 Nav { label: @tr("На доску"); page: "boards"; }
                 Nav { label: @tr("Связать задачу"); page: "group"; }
@@ -83,7 +83,7 @@ export component FlowPanel inherits Overlay {
                     padding-right: 10px; spacing: 5px; alignment: start;
                     if S.flow-options.length == 0: Text {
                         height: 72px; wrap: word-wrap; color: G.dim; font-size: 14px;
-                        text: S.flow-tab == "boards" ? @tr("Создайте второй список в этой же сфере, чтобы прикрепить задачу.") : S.flow-tab == "attach" || S.flow-tab == "sources" ? @tr("Подходящих записей нет. Добавьте задачи во второй список этой же сферы.") : @tr("Нет записей");
+                        text: S.flow-tab == "pipes" ? @tr("В этой сфере пока нет другого конвейера. Создайте список типа «Конвейер».") : S.flow-tab == "boards" ? @tr("Создайте второй список в этой же сфере, чтобы прикрепить задачу.") : S.flow-tab == "attach" || S.flow-tab == "sources" ? @tr("Подходящих записей нет. Добавьте задачи во второй список этой же сферы.") : @tr("Нет записей");
                         horizontal-alignment: center; vertical-alignment: center;
                     }
                     for row in S.flow-options: Rectangle {
@@ -109,8 +109,8 @@ export component FlowPanel inherits Overlay {
                             if row.manual: Button { y: 11px; text: @tr("По правилам"); clicked => { S.flow("reset",row.id,""); } }
                             if S.flow-tab == "attach" || S.flow-tab == "group" || S.flow-tab == "needs": Button { y: 11px; text: @tr("Открыть"); clicked => { S.flow("open",row.id,""); } }
                             if !parent.editable && row.id != "history": Button {
-                                y: 11px; primary: S.flow-tab == "attach" || S.flow-tab == "boards" || S.flow-tab == "group" ? !row.on : row.on;
-                                text: S.flow-tab == "attach" || S.flow-tab == "boards" ? (row.on ? @tr("Открепить") : @tr("Прикрепить")) : S.flow-tab == "group" ? (row.on ? @tr("Отвязать") : @tr("Связать")) : (row.on ? "✓" : "＋");
+                                y: 11px; primary: S.flow-tab == "pipes" || S.flow-tab == "attach" || S.flow-tab == "boards" || S.flow-tab == "group" ? !row.on : row.on;
+                                text: S.flow-tab == "pipes" || S.flow-tab == "attach" || S.flow-tab == "boards" ? (row.on ? @tr("Открепить") : @tr("Прикрепить")) : S.flow-tab == "group" ? (row.on ? @tr("Отвязать") : @tr("Связать")) : (row.on ? "✓" : "＋");
                                 clicked => { S.flow("toggle",row.id,""); }
                             }
                             if S.flow-tab == "quality": Button { y: 11px; text: "×"; clicked => { S.flow("remove",row.id,""); } }

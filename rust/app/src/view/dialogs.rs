@@ -135,6 +135,20 @@ fn task(app: &App, u: &mut Ui, g: &S, list: &str, t0: &Value) {
     let id = s(&t0["id"]);
     let l = app.lt(id);
     g.set_task_open(true);
+    g.set_t_tracks(model(app.task_tracks(list,id).into_iter().filter_map(|(board,key)|{
+        let src=app.list_of_task(&key)?;
+        let task=app.task(&src,&key)?;
+        let shape=app.board(&board);
+        let cols=a(&shape["cols"]);
+        if cols.is_empty(){return None}
+        let mut title=app.list_name(&board);
+        if key!=id {title.push_str(" · ");title.push_str(s(&task["title"]));}
+        Some(crate::TaskTrack{
+            board:ss(&board),task:ss(&key),title:ss(title),
+            steps:strings(cols.iter().map(|c|text(&c["name"])).collect()),
+            current:app.stage_index(&board,&src,task,cols) as i32
+        })
+    }).collect()));
     g.set_t_connections(model(super::flow::connections(app,list,t0)));
     super::flow::render(app,u,g,list,&[]);
     g.set_t_list(ss(list));

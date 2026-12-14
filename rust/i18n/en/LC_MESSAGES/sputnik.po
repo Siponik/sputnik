@@ -5017,3 +5017,18 @@ msgstr "What needs to be done first"
 
 msgid "＋ Заметка"
 msgstr "＋ Note"
+
+msgid "КОНВЕЙЕРЫ"
+msgstr "PIPELINES"
+
+msgid "＋ Прикрепить конвейер"
+msgstr "＋ Attach pipeline"
+
+msgid "Выберите конвейер. Его этапы появятся в задаче, колонка на доске сохранится."
+msgstr "Choose a pipeline to show its stages here and keep the current board column."
+
+msgid "Конвейеры · {}"
+msgstr "Pipelines · {}"
+
+msgid "В этой сфере пока нет другого конвейера. Создайте список типа «Конвейер»."
+msgstr "There are no other pipelines in this sphere. Create a pipeline list first."

@@ -174,11 +174,14 @@ pub fn render(app: &App, u: &mut Ui, g: &S, board: &str, tasks: &[Value]) {
         let current = cols.get(i).map(|c| s(&c["id"])).unwrap_or("");
         caption = format!("{} · {}", app.list_name(&source), app.list_name(&track));
         match tab {
-            "boards" => {
+            "boards" | "pipes" => {
                 let task = app.task(&source, id).unwrap();
                 for list in app.browsable_lists() {
                     let dest = s(&list["id"]);
                     if dest == source || !app.compatible(dest, &source) {
+                        continue;
+                    }
+                    if tab == "pipes" && app.board(dest)["view"] != "pipe" {
                         continue;
                     }
                     let mut row = entry(
@@ -191,10 +194,14 @@ pub fn render(app: &App, u: &mut Ui, g: &S, board: &str, tasks: &[Value]) {
                         && meta["placements"][dest]["pin"].is_boolean();
                     rows.push(row);
                 }
-                caption = t!(
-                    "Выберите, где ещё показать задачу. Оригинал останется в списке «{}».",
-                    app.list_name(&source)
-                );
+                caption = if tab == "pipes" {
+                    t!("Выберите конвейер. Его этапы появятся в задаче, колонка на доске сохранится.").into()
+                } else {
+                    t!(
+                        "Выберите, где ещё показать задачу. Оригинал останется в списке «{}».",
+                        app.list_name(&source)
+                    )
+                };
             }
             "details" => {
                 rows.push(entry(
@@ -484,6 +491,19 @@ pub fn render(app: &App, u: &mut Ui, g: &S, board: &str, tasks: &[Value]) {
 }
 
 pub fn wire(g: &S) {
+    g.on_track_move(|board, key, index| {
+        act(|app, u| {
+            let Some((list, id)) = &u.task else { return };
+            if index >= 0
+                && app
+                    .task_tracks(list, id)
+                    .iter()
+                    .any(|(b, k)| b == board.as_str() && k == key.as_str())
+            {
+                app.flow_move(&board, &key, index as usize, 999);
+            }
+        })
+    });
     g.on_flow(|command, key, value| {
         act(|app, u| {
             let cmd = command.as_str();
@@ -505,14 +525,16 @@ pub fn wire(g: &S) {
                 |app: &mut App, data: Value| app.set_list_field(&board, json!({"flow":data}));
             match cmd {
                 "close" => *p = Panel::default(),
-                "details" | "boards" | "attach" | "sources" | "batch" | "rules" | "stats"
-                | "group" | "needs" | "quality" => {
-                    let item =
-                        if matches!(cmd, "boards" | "details" | "group" | "needs" | "quality") {
-                            k.to_string()
-                        } else {
-                            String::new()
-                        };
+                "details" | "boards" | "pipes" | "attach" | "sources" | "batch" | "rules"
+                | "stats" | "group" | "needs" | "quality" => {
+                    let item = if matches!(
+                        cmd,
+                        "boards" | "pipes" | "details" | "group" | "needs" | "quality"
+                    ) {
+                        k.to_string()
+                    } else {
+                        String::new()
+                    };
                     *p = Panel {
                         tab: cmd.into(),
                         board: board.clone(),
@@ -605,8 +627,8 @@ pub fn wire(g: &S) {
                         write_config(app, cfg);
                     }
                 }
-                "toggle" | "reset" if matches!(p.tab.as_str(), "boards" | "attach") => {
-                    let (board, k) = if p.tab == "boards" {
+                "toggle" | "reset" if matches!(p.tab.as_str(), "boards" | "pipes" | "attach") => {
+                    let (board, k) = if p.tab == "boards" || p.tab == "pipes" {
                         (k.to_string(), id.as_str())
                     } else {
                         (board, k)

@@ -35,6 +35,7 @@ export struct ArchSph { kind: string, id: string, name: string, meta: string, da
 export struct MItem { id: string, label: string, icon: string, key: string, red: bool, sep: bool, sub: bool, off: bool, on: bool, hue: color }
 export struct EdOut { text: string, a: int, b: int }
 export struct ListSettingRow { name: string, limit: int, count: int, hue: color, done: bool, error: string }
+export struct TaskTrack { board: string, task: string, title: string, steps: [string], current: int }
 export struct FlowOption { id: string, label: string, hint: string, on: bool, manual: bool }
 export struct Opt { id: string, label: string, hint: string, hue: color, on: bool }
 export struct Sub { id: string, title: string, done: bool }
@@ -771,6 +772,8 @@ export global S {
     in property <string> pending-info;
     callback recovery(int);
     callback cloud-open();
+    in property <[TaskTrack]> t-tracks;
+    callback track-move(string,string,int);
     in property <[Opt]> t-connections;
     in property <[Opt]> pipe-connections;
     in property <bool> t-pipeline;
