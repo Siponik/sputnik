@@ -71,6 +71,8 @@ impl Writer {
         Self::start(|name, data| {
             if name == "layer.json" {
                 crate::data::store::write_layer(data)
+            } else if name == "outbox.json" {
+                crate::data::store::write_queue(data)
             } else {
                 crate::data::store::write_json(name, data)
             }

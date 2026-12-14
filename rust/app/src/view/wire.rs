@@ -1402,6 +1402,7 @@ pub fn wire(w: &AppWindow) {
     g.on_bot_test(|| act(|app, _| app.bot_test()));
     g.on_bot_unlink(|| act(|app, u| ask(u, t!("Отключить Telegram? Напоминания перестанут приходить."), t!("Отключить"), |app, _| app.bot_unlink())));
     g.on_sign_out(|| act(|_, u| ask(u, t!("Выйти из Google на этом компьютере? Правки, которые ещё не ушли, останутся в очереди."), t!("Выйти"), |app, _| app.sign_out())));
+    super::recovery::wire_controls(&g);
     g.on_open_backups(|| act(|_, _| {
         let _ = open::that(crate::data::store::own("backups"));
     }));

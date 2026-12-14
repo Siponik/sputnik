@@ -92,3 +92,21 @@ pub fn log(where_: &str, e: &str) {
         let _ = writeln!(f, "{} [{where_}] {e}", chrono::Local::now().to_rfc3339());
     }
 }
+
+/// Only rotate a known-good queue. Keep one snapshot before each day's first change.
+pub fn write_queue(v: &Value) -> std::io::Result<()> {
+    let path = format!("backups/queue-{}.json", chrono::Local::now().format("%Y-%m-%d"));
+    if !own(&path).exists() {
+        if let Some(old) = read("outbox.json").filter(Value::is_array) {
+            if let Err(e) = write_json(&path, &serde_json::json!({"operations":old})) {
+                log("queue backup",&e.to_string());
+            } else {
+                let mut copies: Vec<_> = std::fs::read_dir(own("backups"))?
+                    .flatten().map(|e| e.path()).filter(|p| p.file_name().is_some_and(|s| s.to_string_lossy().starts_with("queue-"))).collect();
+                copies.sort();
+                for old in copies.iter().rev().skip(14) { let _ = std::fs::remove_file(old); }
+            }
+        }
+    }
+    write_json("outbox.json",v)
+}

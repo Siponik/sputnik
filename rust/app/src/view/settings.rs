@@ -135,6 +135,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     let f = &app.flags;
     g.set_notes_sync_info(ss(if app.notes.root.is_none() { t!("Папка заметок не выбрана").to_string() } else if app.notes_sync.text.is_empty() { t!("Ждёт первой сверки").to_string() } else { app.notes_sync.text.clone() }));
     g.set_notes_sync_ok(app.notes_sync.ok || app.notes_sync.text.is_empty() || app.notes_sync.busy);
+    g.set_pending_info(ss(format!("{}\n{}", t!("Подготовка доски · {} мс",u.board_ms),super::recovery::summary(app))));
     g.set_sync_info(ss(t!(
         "Google: {}. Слой Спутника на Drive: {}. Правок в очереди: {}. Запуск за {} мс.",
         if f.need_login { t!("не выполнен вход").to_string() } else if f.offline { t!("нет связи").into() } else { f.synced_at.map(|x| t!("синхронизировано в {}", super::hm(x))).unwrap_or(t!("ещё не синхронизировано").into()) },

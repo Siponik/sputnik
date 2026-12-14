@@ -111,6 +111,7 @@ pub fn side(app: &App, cur: &str) -> Vec<SideRow> {
 }
 
 pub fn render(app: &App, u: &mut Ui, g: &S) {
+    let started = std::time::Instant::now();
     let lists: Vec<_> = app.browsable_lists().collect();
     if u.board.is_empty() || !lists.iter().any(|l| l["id"] == u.board.as_str()) {
         u.board = lists.first().map(|l| text(&l["id"])).unwrap_or_default();
@@ -364,6 +365,7 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
             }
         }
     }
+    u.board_ms = started.elapsed().as_millis();
 }
 
 /// Стикеры по меткам списка; сделанные сегодня ещё видны, раньше — в «баночке» (архив).

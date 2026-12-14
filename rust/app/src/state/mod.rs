@@ -1025,7 +1025,7 @@ impl App {
         }
     }
 
-    fn send(&mut self, list: &str, id: &str, body: Value) {
+    pub(crate) fn send(&mut self, list: &str, id: &str, body: Value) {
         self.patch_local(list, id, &body);
         self.outbox.add(json!({"op": "patch", "list": list, "id": id, "body": body}));
         self.after_outbox();

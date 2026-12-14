@@ -4660,3 +4660,51 @@ msgstr "Could not save to disk. Exit and lose unsaved changes?"
 
 msgid "Всё равно выйти"
 msgstr "Exit anyway"
+
+msgid "Повреждённая копия"
+msgstr "Damaged backup"
+
+msgid "В копии {} записей задач, сейчас {}. Восстановить поля и настройки из копии? Новые записи сохранятся. Задачи Google и очередь останутся без изменений."
+msgstr "{} task records in backup, {} now. Restore fields and settings? New records will be kept. Google tasks and pending changes will stay intact."
+
+msgid "Восстановление отменено. Проверьте копию и повторите."
+msgstr "Restore cancelled. Check your backup and try again."
+
+msgid "Восстановлено из копии"
+msgstr "Restored from backup"
+
+msgid "Сверьте задачу с Google. Создание и удаление повторяются только вручную."
+msgstr "Check Google first. Only retry creation and deletion manually."
+
+msgid "Изменения уже применены"
+msgstr "Changes already applied"
+
+msgid "Отправить правку"
+msgstr "Submit change"
+
+msgid "Задача изменилась. Сравните ещё раз."
+msgstr "Task changed. Compare again."
+
+msgid "Копия сохранена"
+msgstr "Backup saved"
+
+msgid "Выберите файл восстановления Спутника"
+msgstr "Choose a Sputnik recovery file"
+
+msgid "Скопировано"
+msgstr "Copied"
+
+msgid "Сравнить правку"
+msgstr "Compare change"
+
+msgid "Копировать из файла"
+msgstr "Copy from file"
+
+msgid "Создать копию"
+msgstr "Back up now"
+
+msgid "Копировать очередь"
+msgstr "Copy saved queue"
+
+msgid "Подготовка доски · {} мс"
+msgstr "Board preparation · {} ms"

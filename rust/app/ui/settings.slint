@@ -395,6 +395,16 @@ export component SettingsPage inherits Rectangle {
             if S.set-tab == 3: Sec {
                 main: true; num: "01"; title: @tr("СИНХРОНИЗАЦИЯ");
                 Text { text: S.sync-info; color: G.ink; font-size: 13px; wrap: word-wrap; }
+                if S.pending-info != "": Text { text: S.pending-info; color: G.dim; font-size: 12px; wrap: word-wrap; }
+                HorizontalLayout { spacing: 8px; alignment: start;
+                    Button { text: @tr("Сравнить правку"); clicked => { S.recovery(2); } }
+                    Button { text: @tr("Копировать из файла"); clicked => { S.recovery(3); } }
+                }
+                HorizontalLayout { spacing: 8px; alignment: start;
+                    Button { text: @tr("Создать копию"); clicked => { S.recovery(0); } }
+                    Button { text: @tr("Восстановить"); clicked => { S.recovery(1); } }
+                    Button { text: @tr("Копировать очередь"); clicked => { S.recovery(4); } }
+                }
                 HorizontalLayout {
                     spacing: 8px;
                     alignment: start;

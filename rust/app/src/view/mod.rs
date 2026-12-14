@@ -23,6 +23,7 @@ pub mod listset;
 pub mod menu;
 pub mod tpl;
 mod settings;
+mod recovery;
 pub mod spheres;
 mod today;
 mod wire;
@@ -139,6 +140,7 @@ pub struct Ui {
     pub list_create_template: String,
     pub sphere_filter: i32,
     pub pipe_gallery: bool,
+    pub board_ms: u128,
     pub slow_list: String,
     pub pipe_stage: i32,
     pub arch_q: String,
