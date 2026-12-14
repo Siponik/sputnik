@@ -46,43 +46,15 @@ pub fn connections(app: &App, source: &str, task: &Value) -> Vec<Opt> {
     }
     let mut rows = vec![Opt {
         id: ss("boards"),
-        label: ss(t!("На доску")),
+        label: ss(t!("Показать на досках")),
         hint: ss(boards.join(" · ")),
         ..Default::default()
     }];
-    for (field, empty) in [
-        ("group", t!("Связать задачу")),
-        ("needs", t!("Добавить зависимость")),
-    ] {
-        let (done, total) = app.related_counts(source, id, field);
-        let label = if total == 0 {
-            empty.to_string()
-        } else if field == "group" {
-            t!("Готово {} из {}", done, total)
-        } else {
-            t!("Зависимости · {}/{}", done, total)
-        };
-        let names = a(&app.lt(id)[field])
-            .iter()
-            .filter_map(|v| {
-                let list = app
-                    .list_of_task(s(v))
-                    .filter(|l| app.compatible(source, l))?;
-                let other = app.task(&list, s(v)).filter(|v| App::top(v))?;
-                Some(format!(
-                    "{}{}",
-                    if App::is_done(other) { "✓ " } else { "" },
-                    s(&other["title"])
-                ))
-            })
-            .collect::<Vec<_>>();
-        let hint = if total > 0 {
-            names.join(" · ")
-        } else if field == "group" {
-            t!("Общий прогресс").into()
-        } else {
-            t!("Что нужно завершить раньше").into()
-        };
+    for (field,label) in [("group", t!("Связанные задачи")),("needs", t!("Зависит от"))] {
+        let (done,total)=app.related_counts(source,id,field);
+        let hint=if total==0 {t!("＋ Добавить").to_string()} else if field=="group" {
+            t!("Готово {} из {}",done,total)
+        } else if done==total {t!("Все выполнены").to_string()} else { t!("Осталось {}",total-done) };
         rows.push(Opt {
             id: ss(field),
             label: ss(label),

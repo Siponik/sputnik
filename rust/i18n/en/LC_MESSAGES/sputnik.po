@@ -5074,3 +5074,30 @@ msgstr "＋ Pipeline task"
 
 msgid "Название задачи"
 msgstr "Task title"
+
+msgid "Показать на досках"
+msgstr "Show on boards"
+
+msgid "Связанные задачи"
+msgstr "Linked tasks"
+
+msgid "Зависит от"
+msgstr "Depends on"
+
+msgid "Все выполнены"
+msgstr "All complete"
+
+msgid "Осталось {}"
+msgstr "{} left"
+
+msgid "ДОСКИ И ЗАДАЧИ"
+msgstr "BOARDS AND TASKS"
+
+msgid "СВЯЗАННЫЕ ЗАМЕТКИ"
+msgstr "LINKED NOTES"
+
+msgid "Открыть демо-задачу"
+msgstr "Open demo task"
+
+msgid "Не удалось открыть пример"
+msgstr "Could not open demo"

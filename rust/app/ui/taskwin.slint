@@ -386,11 +386,11 @@ export component TaskDialog inherits Overlay {
                             }
                         }
                     }
-                    // Заметки «Знаний» про эту задачу: по ссылкам [[…]] и по названию
-                    Card {
-                        height: 30px + root.note-picker-h + S.t-connections.length * 28px + max(1, S.t-note-links.length) * 32px + 4px;
+                    if S.t-connections.length > 0: Card {
+                        height: 30px + S.t-connections.length * 28px + 4px;
+                        CardHead { y: 0; text: @tr("ДОСКИ И ЗАДАЧИ"); }
                         for item[i] in S.t-connections: Rectangle {
-                            x: 6px; y: 30px + root.note-picker-h + i * 28px; width: parent.width - 12px; height: 28px;
+                            x: 6px; y: 30px + i * 28px; width: parent.width - 12px; height: 28px;
                             background: hit.has-hover ? G.node-hover : transparent; border-radius: 5px;
                             action := Text { x: 6px; width: min(self.preferred-width,parent.width * 0.55); height: parent.height;
                                 text: item.label; font-size: 12px; color: item.on ? G.red : G.accent-ink; vertical-alignment: center; overflow: elide; }
@@ -398,7 +398,10 @@ export component TaskDialog inherits Overlay {
                                 text: item.hint; font-size: 11.5px; color: G.muted; vertical-alignment: center; horizontal-alignment: right; overflow: elide; }
                             hit := TouchArea { mouse-cursor: pointer; clicked => { S.flow(item.id,S.t-id,""); } }
                         }
-                        CardHead { y: 0; text: @tr("СВЯЗИ"); }
+                    }
+                    Card {
+                        height: 30px + root.note-picker-h + max(1, S.t-note-links.length) * 32px + 4px;
+                        CardHead { y: 0; text: @tr("СВЯЗАННЫЕ ЗАМЕТКИ"); }
                         Rectangle {
                             x: parent.width - lt.preferred-width - 22px; y: 0; width: lt.preferred-width + 12px; height: 30px;
                             lt := Text { text: root.note-picker-open ? @tr("Закрыть") : @tr("＋ Заметка"); font-size: 12.5px; color: la.has-hover ? G.accent-ink : G.accent; horizontal-alignment: center; vertical-alignment: center; }
@@ -427,7 +430,7 @@ export component TaskDialog inherits Overlay {
                             if root.note-options.length == 0: Text { x: 8px; y: 43px; height: 30px; text: @tr("Пока пусто"); color: G.muted; font-size: 12px; vertical-alignment: center; }
                         }
                         VerticalLayout {
-                            y: 30px + root.note-picker-h + S.t-connections.length * 28px; padding-left: 6px; padding-right: 6px; alignment: start;
+                            y: 30px + root.note-picker-h; padding-left: 6px; padding-right: 6px; alignment: start;
                             if S.t-note-links.length == 0: Text { x: 4px; height: 26px; text: @tr("Нет связанных заметок"); font-size: 12px; color: G.muted; vertical-alignment: center; }
                             for n in S.t-note-links: Rectangle {
                                 height: 32px; border-radius: 6px; background: nla.has-hover ? G.node-hover : transparent;

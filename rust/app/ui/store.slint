@@ -4,7 +4,7 @@
 
 export struct TaskRow { list-id: string, id: string, title: string, list: string, hue: color, when: string, overdue: bool, done: bool, prio: int, sub: string }
 export struct Chip { title: string, hue: color, done: bool, kind: int, list-id: string, id: string, time: string }
-export struct Card { list-id: string, id: string, title: string, hue: color, due: string, overdue: bool, prio: int, subs: string, note: bool, done: bool, who: string, pin: bool, sub-done: int, sub-total: int, tag: string, labels: string, label-hue: color, sel: bool }
+export struct Card { tracks: [Opt], extra-tracks: int, list-id: string, id: string, title: string, hue: color, due: string, overdue: bool, prio: int, subs: string, note: bool, done: bool, who: string, pin: bool, sub-done: int, sub-total: int, tag: string, labels: string, label-hue: color, sel: bool }
 // стикер, разложенный по месту: x/y/h считает Rust, Slint только едет к ним (перелёт при смене раскладки)
 export struct StkItem { card: Card, lane: string, hue: color, x: length, y: length, h: length }
 export struct Column { id: string, name: string, count: int, limit: int, over: bool, done: bool, hue: color, cards: [Card] }

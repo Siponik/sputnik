@@ -301,7 +301,7 @@ component Kanban inherits Rectangle {
                             spacing: 8px;
                             for c[k] in col.cards: Rectangle {
                                 visible: !col.done || k < 2 || root.open-done == col.id;
-                                height: !self.visible ? 0 : max(72px, ct.preferred-height + 58px + (c.sub-total > 0 ? 12px : 0));
+                                height: !self.visible ? 0 : max(72px, ct.preferred-height + 58px + c.tracks.length * 20px + (c.sub-total > 0 ? 12px : 0));
                                 property <bool> lead: hot && k == 0 && !c.done;
                                 // выбранная карточка сообщает, где она — для перелёта по ←/→
                                 property <length> me-x: self.absolute-position.x - root.absolute-position.x;
@@ -366,6 +366,18 @@ component Kanban inherits Rectangle {
                                     Text { text: c.labels == "" ? @tr("Без меток") : c.labels; font-size: 10px; color: c.labels == "" ? #62646E : c.label-hue; overflow: elide; horizontal-stretch: 1; }
                                     Text { text: "● " + c.who; font-family: G.mono; font-size: 9.5px; color: c.who == @tr("Без исполнителя") ? #62646E : G.accent; overflow: elide; horizontal-alignment: right; }
                                 }
+                                for track[ti] in c.tracks: Rectangle {
+                                    x: 10px; y: ct.preferred-height + 55px + ti * 20px;
+                                    width: parent.width - 20px; height: 18px;
+                                    Rectangle { x: 0; y: 3px; width: 3px; height: 12px; border-radius: 1.5px; background: track.on ? G.green : track.hue; }
+                                    Text { x: 8px; width: stage.x - 12px; height: parent.height;
+                                        text: track.label; color: G.ink; font-size: 11px; vertical-alignment: center; overflow: elide; }
+                                    stage := Text { x: parent.width - self.width - (ti == 2 && c.extra-tracks > 0 ? 32px : 0px);
+                                        width: min(parent.width * 0.39,self.preferred-width); height: parent.height;
+                                        text: track.hint; color: track.on ? G.green : G.accent-ink; font-size: 10.5px; vertical-alignment: center; overflow: elide; }
+                                    if ti == 2 && c.extra-tracks > 0: Text { x: parent.width - 30px; width: 30px; height: parent.height; text: "+" + c.extra-tracks;
+                                        color: G.muted; font-size: 10.5px; vertical-alignment: center; horizontal-alignment: right; overflow: elide; }
+                                }
                                 if c.sub-total > 0: HorizontalLayout {
                                     x: 10px; y: parent.height - 14px; width: parent.width - 20px; height: 4px;
                                     spacing: 3px;
@@ -415,7 +427,7 @@ component Kanban inherits Rectangle {
                                     // клик по названию открывает задачу, по остальному месту — выбирает карточку
                                     clicked => {
                                         if (!root.dragging && !root.dropped) {
-                                            if (self.mouse-y >= 6px && self.mouse-y <= 16px + ct.preferred-height && self.mouse-x <= parent.width - 40px) {
+                                            if ((self.mouse-y >= 6px && self.mouse-y <= 16px + ct.preferred-height && self.mouse-x <= parent.width - 40px) || (c.tracks.length > 0 && self.mouse-y >= ct.preferred-height + 55px)) {
                                                 S.open-task(c.list-id, c.id);
                                             } else {
                                                 S.card-select(S.board-id, c.id);

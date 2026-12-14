@@ -59,11 +59,23 @@ fn card(app: &App, list: &str, t: &Value, sel: &str) -> Card {
     let selected: Vec<&Value> = a(&l["labels"]).iter().filter_map(|id| a(&definitions["labels"]).iter().find(|x| x["id"] == *id)).collect();
     let (due, late) = due_text(t, &l["slot"]);
     let subs = app.subtasks(list, id);
-    let who = if list.starts_with("sh:") && t_(&l["who"]) {
+    let who = if (app.flags.demo || list.starts_with("sh:")) && t_(&l["who"]) {
         let w = s(&l["who"]);
         if w == app.shared.me { t!("я").to_string() } else { sputnik_core::sharedcore::name_of(&l["who"]) }
     } else { t!("Без исполнителя").to_string() };
+    let linked = if a(&l["group"]).is_empty() { vec![] } else { app.task_tracks(list,id) };
+    let tracks = linked.iter().take(3).filter_map(|(board,key)| {
+        let task = app.task(board,key)?;
+        let shape = app.board(board);
+        let cols = a(&shape["cols"]);
+        let stage = cols.get(app.stage_index(board,board,task,cols))?;
+        Some(Opt {
+            id:ss(key), label:ss(text(&task["title"])), hint:ss(text(&stage["name"])),
+            on:App::is_done(task), hue:list_hue(app,board),
+        })
+    }).collect();
     Card {
+        tracks:model(tracks), extra_tracks:linked.len().saturating_sub(3) as i32,
         list_id: ss(list),
         id: ss(id),
         title: ss(text(&t["title"])),
