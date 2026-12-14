@@ -46,3 +46,4 @@ pub mod updater;
 pub mod updnotes;
 pub mod when;
 pub mod wikilink;
+pub mod production;

@@ -1068,7 +1068,7 @@ export component ListCreateDialog inherits Overlay {
                             Text { text: [@tr("Задачи по колонкам"),@tr("Этапы производства"),@tr("Идеи и заметки")][i]; font-size: 11px; color: G.muted; overflow: elide; }
                         }
                     }
-                    type-tap := TouchArea { mouse-cursor: pointer; clicked => { if (!parent.current) { S.choose-preset(["blank-list","asset3d","personal"][i]); } } }
+                    type-tap := TouchArea { mouse-cursor: pointer; clicked => { if (!parent.current) { S.choose-preset("type/" + typ); } } }
                 }
             }
             HorizontalLayout {

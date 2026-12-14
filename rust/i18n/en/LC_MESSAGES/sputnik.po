@@ -4792,3 +4792,177 @@ msgstr "Try"
 
 msgid "Отдых"
 msgstr "Rest"
+
+msgid "Нет задач с задержкой"
+msgstr "No delayed tasks"
+
+msgid "Сначала завершите зависимости"
+msgstr "Complete the prerequisites first"
+
+msgid "Категория"
+msgstr "Category"
+
+msgid "Папка или ссылка"
+msgstr "Folder or link"
+
+msgid "Блокировать до завершения зависимостей"
+msgstr "Block until prerequisites are complete"
+
+msgid "Последний автопереход"
+msgstr "Last automatic move"
+
+msgid "План"
+msgstr "Planned"
+
+msgid "Новые задачи этих списков попадут сюда автоматически. Ручной выбор важнее фильтров."
+msgstr "New tasks from these lists appear here automatically. Manual selections override filters."
+
+msgid "Задачи из других списков этой сферы. Открепление сохраняет оригинал."
+msgstr "Tasks from other lists in this sphere. Detaching keeps the original."
+
+msgid "Выберите связанные задачи. Циклические связи запрещены."
+msgstr "Select related tasks. Cycles are not allowed."
+
+msgid "Направление · метка или категория"
+msgstr "Discipline · label or category"
+
+msgid "Название процесса"
+msgstr "Process name"
+
+msgid "Порог задержки в днях"
+msgstr "Delay threshold in days"
+
+msgid "Моя работа"
+msgstr "My work"
+
+msgid "Личные задачи и задачи, назначенные мне"
+msgstr "Personal tasks and tasks assigned to me"
+
+msgid "Перемещать на канбане по этапам"
+msgstr "Move on the board by stage"
+
+msgid "Старт → первая, работа → вторая, финал → предпоследняя колонка"
+msgstr "Start → first, work → second, finish → penultimate column"
+
+msgid "Порог"
+msgstr "Threshold"
+
+msgid "Фильтры применяются к выбранным источникам. Пустое поле снимает ограничение."
+msgstr "Filters apply to selected sources. Clear a field to remove a restriction."
+
+msgid "Задач {} · возвратов {}"
+msgstr "Tasks {} · returns {}"
+
+msgid "Среднее {} дн · до финала ≈ {} дн"
+msgstr "Average {} days · remaining ≈ {} days"
+
+msgid "Прогноз от начала этапа по медиане минимум трёх завершённых переходов на каждом этапе."
+msgstr "Estimate from the start of the stage using at least three completed transitions per stage."
+
+msgid "Введите число от 1 до 365"
+msgstr "Enter a number from 1 to 365"
+
+msgid "Дата в формате ГГГГ-ММ-ДД"
+msgstr "Use YYYY-MM-DD"
+
+msgid "Не удалось открыть ссылку"
+msgstr "Could not open link"
+
+msgid "Укажите ссылку HTTPS или локальную папку"
+msgstr "Enter an HTTPS link or local folder"
+
+msgid "Сначала дождитесь синхронизации задачи"
+msgstr "Wait for the task to sync first"
+
+msgid "Эта связь создаёт цикл"
+msgstr "This would create a cycle"
+
+msgid "Обновлено задач: {}. Финальный этап подтверждается отдельно."
+msgstr "Tasks updated: {}. Confirm the final stage separately."
+
+msgid "↗ Прикрепить"
+msgstr "↗ Attach"
+
+msgid "Источники"
+msgstr "Sources"
+
+msgid "Правила"
+msgstr "Rules"
+
+msgid "Аналитика"
+msgstr "Analytics"
+
+msgid "По процессам"
+msgstr "By process"
+
+msgid "По спискам"
+msgstr "By list"
+
+msgid "Группировка"
+msgstr "Group by"
+
+msgid "Оригинал ↗"
+msgstr "Original ↗"
+
+msgid "Прикрепить"
+msgstr "Attach"
+
+msgid "План и файлы"
+msgstr "Plan and files"
+
+msgid "Проверка этапа"
+msgstr "Stage checklist"
+
+msgid "Зависимости"
+msgstr "Dependencies"
+
+msgid "Поиск по задаче или списку"
+msgstr "Search tasks or lists"
+
+msgid "Добавить критерий · Enter"
+msgstr "Add check · Enter"
+
+msgid "Подходящих записей нет. Добавьте задачи во второй список этой же сферы."
+msgstr "Nothing found. Add tasks to another list in this sphere."
+
+msgid "Нет записей"
+msgstr "No entries"
+
+msgid "Вкл"
+msgstr "On"
+
+msgid "Выбрано {}"
+msgstr "Selected {}"
+
+msgid "Применить"
+msgstr "Apply"
+
+msgid "На этап вперёд"
+msgstr "Advance a stage"
+
+msgid "{}+ дней · {}"
+msgstr "{}+ days · {}"
+
+msgid "На досках"
+msgstr "On boards"
+
+msgid "Где показывать эту задачу"
+msgstr "Where to show this task"
+
+msgid "По правилам"
+msgstr "Use rules"
+
+msgid "Предыдущая ссылка"
+msgstr "Previous link"
+
+msgid "Скрывать завершённые в подборке"
+msgstr "Hide completed in selection"
+
+msgid "Колонка старта"
+msgstr "Starting column"
+
+msgid "Колонка работы"
+msgstr "In-progress column"
+
+msgid "Колонка финала"
+msgstr "Final column"

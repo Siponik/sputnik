@@ -305,8 +305,12 @@ pub fn wire(w: &AppWindow) {
             app.set_list_field(&b, json!({"colw": (w.clamp(200.0, 360.0)).round()}));
         }
     }));
+    super::flow::wire(&g);
     g.on_board_card_release(|| act(|_, _| {}));
     g.on_move_card(|l, id, ci, pos| act(|app, _| {
+        if super::board::view_of(app,&l)=="pipe" || app.task(&l,&id).is_none(){
+            app.flow_move(&l,&id,ci.max(0) as usize,pos.max(0) as usize);return;
+        }
         let cols = app.columns(&l);
         let Some(c) = cols.get(ci.max(0) as usize) else { return };
         let col = text(&c.0["id"]);
@@ -364,12 +368,12 @@ pub fn wire(w: &AppWindow) {
         }
         if k == "open" {
             if !u.board_sel.is_empty() {
-                u.task = Some((l, u.board_sel.clone()));
+                u.task = Some((app.list_of_task(&u.board_sel).unwrap_or(l), u.board_sel.clone()));
                 u.saved.clear();
             }
             return;
         }
-        let cols = app.columns(&l);
+        let cols = app.projected_columns(&l,&app.linked(&l));
         let sel = u.board_sel.clone();
         let mut pos: Option<(usize, usize)> = None;
         for (ci, (_, ts)) in cols.iter().enumerate() {
@@ -391,7 +395,9 @@ pub fn wire(w: &AppWindow) {
                         let ids: Vec<String> = cols.iter().map(|c| text(&c.0["id"])).collect();
                         let cur = text(&cols[ci].0["id"]);
                         if let Some(nx) = sputnik_core::kanban::neighbor(&ids, &cur, dir) {
-                            if let Some(t) = task_of(app, &l, &sel) {
+                            if app.task(&l,&sel).is_none(){
+                                if let Some(i)=ids.iter().position(|k|k==&nx){app.flow_move(&l,&sel,i,999);}
+                            }else if let Some(t) = task_of(app, &l, &sel) {
                                 app.set_stage(&l, &t, &nx);
                                 if let Some(nc) = cols.iter().find(|c| s(&c.0["id"]) == nx.as_str()) {
                                     app.say(format!("→ {}", text(&nc.0["name"])));
@@ -418,6 +424,12 @@ pub fn wire(w: &AppWindow) {
         }
     }));
     g.on_next_stage(|l, id| act(|app, _| {
+        if app.task(&l,&id).is_none() {
+            if let Some(i)=app.projected_columns(&l,&app.linked(&l)).iter().position(|c|c.1.iter().any(|t|t["id"]==id.as_str())){
+                app.flow_move(&l,&id,i+1,999);
+            }
+            return;
+        }
         let cols: Vec<Value> = app.columns(&l).into_iter().map(|x| x.0).collect();
         if let Some(t) = task_of(app, &l, &id) {
             let cur = app.col_of(&t, &cols);
@@ -469,7 +481,13 @@ pub fn wire(w: &AppWindow) {
     }));
     g.on_list_create_open(|sphere| act(|_, u| super::spheres::open_list_create(u, &sphere, sputnik_core::templates::BLANK_LIST)));
     g.on_list_create_seed(|sphere, template| act(|_, u| super::spheres::open_list_create(u, &sphere, &template)));
-    g.on_choose_preset(|v| act(|_,u|u.list_create_template=str_(&v)));
+    g.on_choose_preset(|v| act(|app,u|{
+        if let Some(kind)=v.as_str().strip_prefix("type/"){
+            if let Some(option)=sputnik_core::templates::creation_templates(&app.layer).iter().find(|t|t["view"]==kind){
+                u.list_create_template=text(&option["id"]);
+            }
+        }else{u.list_create_template=str_(&v);}
+    }));
     g.on_list_create_close(|| act(|_, u| { u.list_create_sphere = None; }));
     g.on_new_list(|title, sphere, template| act(|app, u| {
         if u.list_create_sphere.is_none() { return; }

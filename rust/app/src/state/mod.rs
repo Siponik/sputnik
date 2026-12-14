@@ -7,6 +7,7 @@ pub mod update;
 pub mod shared;
 mod alerts;
 pub mod sync;
+mod production;
 
 use serde_json::{json, Value};
 use sputnik_core::dates::{add_days, parse_ymd, ymd, ymd_to_due};
@@ -1038,11 +1039,20 @@ impl App {
     }
 
     pub fn toggle_done(&mut self, list: &str, t: &Value) {
+        if !Self::is_done(t) && self.blocked(list,s(&t["id"])) {self.say(t!("Сначала завершите зависимости"));return;}
         let done = !Self::is_done(t);
         if !done {
             self.unroll(list, t);
         }
         let body = if done { json!({"status": "completed", "completed": iso_now()}) } else { json!({"status": "needsAction", "completed": null}) };
+        if self.board(list)["view"]=="pipe"{
+            let id=s(&t["id"]);
+            let mut active=t.clone();
+            active["status"]=json!("needsAction");
+            let stage=if done{"done".into()}else{self.col_of(&active,a(&self.board(list)["cols"]))};
+            let log=sputnik_core::stagelog::push(&self.lt(id)["stageLog"],&stage,now_ms());
+            self.set_task(id,json!({"stageLog":log}));
+        }
         self.send(list, s(&t["id"]), body);
         if done {
             if let Some(tm) = self.lt(s(&t["id"]))["timer"].as_object() {
@@ -1058,6 +1068,7 @@ impl App {
 
     /// Выполнить с «Отменить» на плашке.
     pub fn done_undo(&mut self, list: &str, t: &Value) {
+        if !Self::is_done(t) && self.blocked(list,s(&t["id"])) {self.say(t!("Сначала завершите зависимости"));return;}
         let was = Self::is_done(t);
         self.toggle_done(list, t);
         if !was {
@@ -1073,6 +1084,12 @@ impl App {
     /// Перенос по колонкам: «готово» — выполнить, из «готово» — вернуть.
     pub fn set_stage(&mut self, list: &str, t: &Value, col: &str) {
         let id = text(&t["id"]);
+        if self.blocked(list,&id) {
+            let shape=self.board(list);
+            let cols=a(&shape["cols"]);
+            let order=|stage:&str|cols.iter().position(|c|c["id"]==stage);
+            if order(col)>order(&self.col_of(t,cols)){self.say(t!("Сначала завершите зависимости"));return}
+        }
         if col == "done" {
             if !Self::is_done(t) {
                 self.toggle_done(list, t);
@@ -1207,6 +1224,11 @@ impl App {
         }
         if let Some(c) = col.filter(|c| *c != "done") {
             patch["status"] = json!(c);
+        }
+        let shape=self.board(list);
+        if shape["view"]=="pipe"{
+            let first=patch["status"].as_str().unwrap_or_else(||s(&shape["cols"][0]["id"]));
+            patch["stageLog"]=sputnik_core::stagelog::push(&Value::Null,first,now_ms());
         }
         if list.starts_with("sh:") && patch["who"].is_null() && !self.shared.me.is_empty() {
             patch["who"] = json!(self.shared.me);

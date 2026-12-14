@@ -8,7 +8,7 @@ export struct Card { list-id: string, id: string, title: string, hue: color, due
 // стикер, разложенный по месту: x/y/h считает Rust, Slint только едет к ним (перелёт при смене раскладки)
 export struct StkItem { card: Card, lane: string, hue: color, x: length, y: length, h: length }
 export struct Column { id: string, name: string, count: int, limit: int, over: bool, done: bool, hue: color, cards: [Card] }
-export struct PipeRow { slow: bool, list-id: string, id: string, title: string, stage: int, stage-name: string, project: string, due: string, overdue: bool, prio: int, done: bool, meta: string, next-name: string, group: string, group-info: string, first: bool, thumb: image, has-thumb: bool, size: string }
+export struct PipeRow { steps: [string], slow: bool, list-id: string, id: string, title: string, stage: int, stage-name: string, project: string, due: string, overdue: bool, prio: int, done: bool, meta: string, next-name: string, group: string, group-info: string, first: bool, thumb: image, has-thumb: bool, size: string }
 export struct SideRow { id: string, name: string, count: int, header: bool, hue: color, active: bool, view: string }
 export struct SrcRow { title: string, right: string, done: bool, accent: bool, fold: bool, hue: color }
 export struct SrcNode { title: string, label: string, hue: color, y: float, h: float, rows: [SrcRow], dashed: bool }
@@ -227,8 +227,16 @@ export global S {
     in property <int> slow-count;
     in property <bool> only-slow;
     callback slow-toggle(string);
+    in property <int> flow-count;
+    in property <string> flow-tab;
+    in property <string> flow-heading;
+    in property <string> flow-caption;
+    in property <string> flow-item;
+    in property <[Opt]> flow-options;
+    in property <int> flow-limit;
+    in property <int> flow-selected;
+    callback flow(string,string,string);
     in property <string> pipe-info;
-    in property <[Sub]> pipe-subs;
     in property <string> pipe-note;
     in property <string> pipe-client;
     in property <string> pipe-due;

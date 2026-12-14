@@ -4,6 +4,7 @@ import { G } from "theme.slint";
 import { Mono, Button, Node, Brackets, Empty, IconBtn, Icon, ScrollView, Tip, Pop, UpdBar, UpdFail } from "kit.slint";
 import { S } from "store.slint";
 import { TodayPage } from "today.slint";
+import { FlowPanel } from "flow.slint";
 import { BoardPage } from "board.slint";
 import { CalendarPage } from "calendar.slint";
 import { HabitsPage } from "habits.slint";
@@ -124,6 +125,10 @@ export component AppWindow inherits Window {
         }
         capture-key-released(e) => { if (e.text == Key.Control) { S.ctrl-held = false; } reject }
         key-pressed(e) => {
+            if (S.flow-tab != "") {
+                if (e.text == Key.Escape) { S.flow("close","",""); return accept; }
+                return reject;
+            }
             if (S.list-create-visible) {
                 if (e.text == Key.Escape) { S.list-create-close(); return accept; }
                 return reject;
@@ -506,6 +511,7 @@ export component AppWindow inherits Window {
             }
         }
 
+        if S.flow-tab != "": FlowPanel { }
         if S.task-open: TaskDialog { }
         // черта под активной вкладкой — едет при переключении
         if S.ul-w > 0: Rectangle {

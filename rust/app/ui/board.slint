@@ -3,6 +3,7 @@
 import { G } from "theme.slint";
 import { Sat, Node, Mono, Button, Pill, Check, Field, Empty, IconBtn, Seg, Link, Brackets, Icon, Chev, ScrollView, Socket, Wire, Pop, Catch, GSeg, Tip } from "kit.slint";
 import { S, Opt, Card, Column, PipeRow, SideRow } from "store.slint";
+import { FlowBar } from "flow.slint";
 import { Pipe } from "pipe.slint";
 import { SpheresPage, ArchSpheres } from "spheres.slint";
 import { DueDrop } from "datetime.slint";
@@ -329,7 +330,7 @@ component Kanban inherits Rectangle {
                                 ct := Text {
                                     x: 10px;
                                     y: 11px;
-                                    width: parent.width - 44px;
+                                    width: parent.width - 62px;
                                     text: c.title;
                                     wrap: word-wrap;
                                     font-size: 13.5px;
@@ -340,7 +341,7 @@ component Kanban inherits Rectangle {
                                 if title-hot: Rectangle { x: 10px; y: 11px + ct.preferred-height + 1px; height: 1px; width: min(ct.preferred-width, parent.width - 44px); background: G.accent; }
                                 if c.done: Rectangle { x: 10px; y: 20px; height: 1px; width: min(ct.preferred-width, parent.width - 44px); background: #62646E; }
                                 Text {
-                                    x: parent.width - self.preferred-width - 10px; y: 11px;
+                                    x: parent.width - self.preferred-width - 34px; y: 11px;
                                     text: c.prio == 1 ? "!!!" : c.prio == 2 ? "!!" : c.prio == 3 ? "!" : "";
                                     font-family: G.mono; font-size: 12px; font-weight: 600;
                                     color: c.prio == 1 ? G.accent : #8A8C96;
@@ -415,12 +416,15 @@ component Kanban inherits Rectangle {
                                     clicked => {
                                         if (!root.dragging && !root.dropped) {
                                             if (self.mouse-y >= 6px && self.mouse-y <= 16px + ct.preferred-height && self.mouse-x <= parent.width - 40px) {
-                                                S.open-task(S.board-id, c.id);
+                                                S.open-task(c.list-id, c.id);
                                             } else {
                                                 S.card-select(S.board-id, c.id);
                                             }
                                         }
                                     }
+                                }
+                                Text { x: parent.width - 34px; y: 3px; width: 32px; height: 22px; text: "•••"; color: more.has-hover ? G.accent : G.muted; font-size: 11px; vertical-alignment: center; horizontal-alignment: center;
+                                    more := TouchArea { mouse-cursor: pointer; clicked => { S.flow("details",c.id,""); } }
                                 }
                             }
                             if col.done && col.count > 2 && root.open-done != col.id: Text {
@@ -585,7 +589,7 @@ component Stickers inherits Rectangle {
                             // клик по названию открывает, по остальному месту — выбирает
                             clicked => {
                                 if (!root.dropped) {
-                                    if (self.mouse-y >= 14px && self.mouse-y <= 24px + st.preferred-height) { S.open-task(S.board-id, it.card.id); }
+                                    if (self.mouse-y >= 14px && self.mouse-y <= 24px + st.preferred-height) { S.open-task(it.card.list-id, it.card.id); }
                                     else { S.card-select(S.board-id, it.card.id); }
                                 }
                             }
@@ -596,7 +600,7 @@ component Stickers inherits Rectangle {
                             background: it.card.done ? ink : transparent;
                             animate background { duration: G.motion == 2 ? 0ms : G.fast; }
                             Icon { name: "check"; width: 10px; x: 4px; y: 4px; visible: it.card.done; c: tone; stroke-width: 2.2px; }
-                            TouchArea { clicked => { S.toggle(S.board-id, it.card.id); } mouse-cursor: pointer; }
+                            TouchArea { clicked => { S.toggle(it.card.list-id, it.card.id); } mouse-cursor: pointer; }
                         }
                         Text { x: 42px; y: parent.height - 32px; height: 18px; text: it.card.due.to-lowercase(); font-size: 12px; color: it.card.overdue ? #FFB3A3 : ink.transparentize(0.25); vertical-alignment: center; }
                         Rectangle {
@@ -682,11 +686,11 @@ component ListView inherits Rectangle {
                         height: 45px;
                         background: ra.has-hover ? G.node-hover : transparent;
                         animate background { duration: G.motion == 2 ? 0ms : G.fast; }
-                        ra := TouchArea { clicked => { S.open-task(S.board-id, c.id); } mouse-cursor: pointer; }
+                        ra := TouchArea { clicked => { S.open-task(c.list-id, c.id); } mouse-cursor: pointer; }
                         Rectangle {
                             x: 12px; y: 15px; width: 14px; height: 14px; border-radius: 3px;
                             border-width: 1px; border-color: #8A8C96;
-                            TouchArea { clicked => { S.toggle(S.board-id, c.id); } mouse-cursor: pointer; }
+                            TouchArea { clicked => { S.toggle(c.list-id, c.id); } mouse-cursor: pointer; }
                         }
                         HorizontalLayout {
                             x: 38px; width: parent.width - 52px;
@@ -762,7 +766,7 @@ component Gallery inherits Rectangle {
                 property <int> per: max(1, floor((self.width + 14px) / 250px));
                 property <[PipeRow]> rows: S.pipe;
                 height: S.pipe.length == 0 ? 120px : ceil(S.pipe.length / per) * 264px;
-                if S.pipe.length == 0: Text { text: S.only-slow ? @tr("Нет задач на этапе 5 дней и дольше") : @tr("Нет задач"); color: G.ink; horizontal-alignment: center; vertical-alignment: center; }
+                if S.pipe.length == 0: Text { text: S.only-slow ? @tr("Нет задач с задержкой") : @tr("Нет задач"); color: G.ink; horizontal-alignment: center; vertical-alignment: center; }
                 for r[i] in S.pipe: Rectangle {
                     x: mod(i, per) * 250px;
                     y: floor(i / per) * 264px;
@@ -786,7 +790,7 @@ component Gallery inherits Rectangle {
                     HorizontalLayout {
                         x: 12px; y: 222px; width: parent.width - 24px; height: 4px;
                         spacing: 4px;
-                        for st[k] in S.stages: Rectangle { border-radius: 2px; background: r.done || k < r.stage ? G.green : k == r.stage ? G.accent : #45464D; }
+                        for st[k] in r.steps: Rectangle { border-radius: 2px; background: r.done || k < r.stage ? G.green : k == r.stage ? G.accent : #45464D; }
                     }
                 }
             }
@@ -922,7 +926,7 @@ export component BoardPage inherits Rectangle {
                     border-radius: 7px; border-width: 1px;
                     border-color: S.only-slow ? #E99A45 : G.line;
                     background: S.only-slow || delay-tap.has-hover ? G.node-hover : transparent;
-                    delayed := Text { text: @tr("5+ дней · {}", S.slow-count) + (S.only-slow ? " ×" : ""); font-size: 12px; color: S.only-slow ? #E99A45 : G.ink; horizontal-alignment: center; vertical-alignment: center; }
+                    delayed := Text { text: @tr("{}+ дней · {}", S.flow-limit, S.slow-count) + (S.only-slow ? " ×" : ""); font-size: 12px; color: S.only-slow ? #E99A45 : G.ink; horizontal-alignment: center; vertical-alignment: center; }
                     delay-tap := TouchArea { clicked => { S.slow-toggle(S.board-id); } mouse-cursor: pointer; }
                 }
                 if S.board-view == "pipe" && root.width > 1350px: Text { text: S.pipe-info; font-size: 12.5px; color: #A3A5AE; vertical-alignment: center; }
@@ -1048,8 +1052,9 @@ export component BoardPage inherits Rectangle {
                 }
             }
         }
+        if S.board-id != "": FlowBar { x: 0; y: 57px; height: 34px; width: parent.width; }
         Rectangle {
-            x: 0; y: 64px; height: parent.height - 64px - (S.board-view == "kanban" ? 24px : 0);
+            x: 0; y: 101px; height: parent.height - 101px - (S.board-view == "kanban" ? 24px : 0);
             if S.board-id == "": Empty { text: @tr("Выбери список слева или создай новый"); pose: "think"; }
             if S.board-id != "" && S.board-view == "kanban": Kanban { }
             if S.board-id != "" && S.board-view == "pipe" && !S.pipe-gallery: Pipe { }

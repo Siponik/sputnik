@@ -2,6 +2,7 @@
 //! Слои: data (сеть, файлы) → state (App, действия) → view (модели Slint) → ui/*.slint (разметка).
 //! Окно ничего не считает: после любого действия render() заново кладёт модели только активного раздела.
 pub(crate) mod board;
+mod flow;
 mod calendar;
 mod calweek;
 mod dialogs;
@@ -54,6 +55,7 @@ pub struct Ui {
     pub board: String,
     /// Выбранная карточка канбана (id задачи), пусто — выбора нет.
     pub board_sel: String,
+    pub flow: flow::Panel,
     pub board_label_filters: Vec<String>,
     pub board_who_filters: Vec<String>,
     pub board_prio_filters: Vec<String>,
@@ -297,6 +299,8 @@ fn render(app: &App) {
         shell(app, &u, &g);
         if u.tab != 2 {
             g.set_board_card_grabbed(false);
+            u.flow=Default::default();
+            g.set_flow_tab(ss(""));
         }
         match u.tab {
             0 => today::render(app, &u, &g),
