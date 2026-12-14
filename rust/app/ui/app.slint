@@ -511,8 +511,8 @@ export component AppWindow inherits Window {
             }
         }
 
-        if S.flow-tab != "": FlowPanel { }
         if S.task-open: TaskDialog { }
+        if S.flow-tab != "": FlowPanel { }
         // черта под активной вкладкой — едет при переключении
         if S.ul-w > 0: Rectangle {
             x: S.ul-x - parent.absolute-position.x; y: S.ul-y - parent.absolute-position.y; width: S.ul-w; height: 1px;

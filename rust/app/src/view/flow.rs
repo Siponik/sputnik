@@ -28,6 +28,72 @@ fn entry(
     }
 }
 
+pub fn connections(app: &App, source: &str, task: &Value) -> Vec<Opt> {
+    if !App::top(task) {
+        return vec![];
+    }
+    let id = s(&task["id"]);
+    let shape = app.board(source);
+    let mut boards = vec![app.list_name(source)];
+    for list in app.browsable_lists() {
+        let dest = s(&list["id"]);
+        if dest != source
+            && app.compatible(dest, source)
+            && app.projects_task(dest, source, task, &shape)
+        {
+            boards.push(text(&list["title"]));
+        }
+    }
+    let mut rows = vec![Opt {
+        id: ss("boards"),
+        label: ss(t!("На доску")),
+        hint: ss(boards.join(" · ")),
+        ..Default::default()
+    }];
+    for (field, empty) in [
+        ("group", t!("Связать задачу")),
+        ("needs", t!("Добавить зависимость")),
+    ] {
+        let (done, total) = app.related_counts(source, id, field);
+        let label = if total == 0 {
+            empty.to_string()
+        } else if field == "group" {
+            t!("Готово {} из {}", done, total)
+        } else {
+            t!("Зависимости · {}/{}", done, total)
+        };
+        let names = a(&app.lt(id)[field])
+            .iter()
+            .filter_map(|v| {
+                let list = app
+                    .list_of_task(s(v))
+                    .filter(|l| app.compatible(source, l))?;
+                let other = app.task(&list, s(v)).filter(|v| App::top(v))?;
+                Some(format!(
+                    "{}{}",
+                    if App::is_done(other) { "✓ " } else { "" },
+                    s(&other["title"])
+                ))
+            })
+            .collect::<Vec<_>>();
+        let hint = if total > 0 {
+            names.join(" · ")
+        } else if field == "group" {
+            t!("Общий прогресс").into()
+        } else {
+            t!("Что нужно завершить раньше").into()
+        };
+        rows.push(Opt {
+            id: ss(field),
+            label: ss(label),
+            hint: ss(hint),
+            on: field == "needs" && done < total,
+            ..Default::default()
+        });
+    }
+    rows
+}
+
 pub fn badge(app: &App, source: &str, task: &Value) -> Option<String> {
     let id = s(&task["id"]);
     let meta = app.lt(id);
@@ -246,7 +312,7 @@ pub fn render(app: &App, u: &mut Ui, g: &S, board: &str, tasks: &[Value]) {
                     rows.push(row);
                 }
             }
-            if tab != "attach" && tab != "group" {
+            if tab != "attach" {
                 rows.sort_by_key(|r| !r.on);
             }
             caption = if tab == "sources" {
@@ -423,7 +489,11 @@ pub fn wire(g: &S) {
             let cmd = command.as_str();
             let k = key.as_str();
             let v = value.trim();
-            let board = u.board.clone();
+            let board = u
+                .task
+                .as_ref()
+                .map(|(list, _)| list.clone())
+                .unwrap_or_else(|| u.board.clone());
             let p = &mut u.flow;
             p.message.clear();
             let id = p.item.clone();

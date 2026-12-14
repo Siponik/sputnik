@@ -131,7 +131,7 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
     }
     g.set_board_id(ss(id.clone()));
     if id.is_empty() {
-        u.flow=Default::default();g.set_flow_tab(ss(""));
+        if u.task.is_none(){u.flow=Default::default();g.set_flow_tab(ss(""));}
         u.board_label_filters.clear(); u.board_who_filters.clear(); u.board_prio_filters.clear(); u.board_due_filters.clear();
         u.board_label_query.clear(); u.board_who_query.clear();
         g.set_board_labels(model::<Opt>(vec![])); g.set_board_assignees(model::<Opt>(vec![]));
@@ -149,7 +149,7 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
     let linked=app.linked(&id);
     let task_rows: Vec<Value> = app.tasks_of(&id).iter().filter(|task| App::top(task)).chain(linked.iter()).cloned().collect();
     g.set_flow_count(linked.len() as i32);
-    super::flow::render(app,u,g,&id,&task_rows);
+    if u.task.is_none(){super::flow::render(app,u,g,&id,&task_rows);}
     let label_ids: Vec<String> = a(&b["labels"]).iter().map(|label| text(&label["id"])).collect();
     u.board_label_filters.retain(|filter| label_ids.contains(filter));
     let label_query = u.board_label_query.to_lowercase().replace('ё', "е");
@@ -340,6 +340,7 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
                 let id=source.to_owned();
                 let tid = s(&t["id"]).to_string();
                 let l = app.lt(&tid);
+                g.set_pipe_connections(model(super::flow::connections(app,source,t)));
                 g.set_pipe_note(ss(text(&t["notes"])));
                 super::notes::sync_task_note(g, true, &format!("{id}|{tid}"), &text(&t["notes"]));
                 g.set_pipe_client(ss(text(&l["client"])));

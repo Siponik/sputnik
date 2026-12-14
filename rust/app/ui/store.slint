@@ -771,6 +771,8 @@ export global S {
     in property <string> pending-info;
     callback recovery(int);
     callback cloud-open();
+    in property <[Opt]> t-connections;
+    in property <[Opt]> pipe-connections;
     in property <bool> t-pipeline;
     in property <string> notes-sync-info;
     in property <bool> notes-sync-ok: true;

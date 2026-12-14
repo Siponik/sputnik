@@ -231,3 +231,17 @@ pub fn archive(app: &mut App, u: &mut Ui, kind: &str, id: &str, on: bool) {
         app.say(t!("Возвращено из архива"));
     }
 }
+
+#[test]
+fn creation_uses_open_sphere_then_clicked_card() {
+    let mut ui = Ui::default();
+    ui.sph = Some("game".into());
+    open_list_create(&mut ui, "other", "asset3d");
+    assert_eq!(ui.list_create_sphere.as_deref(), Some("game"));
+    ui.sph = Some(String::new());
+    open_list_create(&mut ui, "art", "personal");
+    assert_eq!(ui.list_create_sphere.as_deref(), Some("art"));
+    ui.sph = None;
+    open_list_create(&mut ui, "", "blank-list");
+    assert_eq!(ui.list_create_sphere.as_deref(), Some(""));
+}

@@ -916,7 +916,11 @@ pub fn wire(w: &AppWindow) {
     g.on_t_col(|c| act(|app, u| {
         let Some((l, id)) = cur(u) else { return };
         if let Some(tk) = task_of(app, &l, &id) {
-            app.set_stage(&l, &tk, &c);
+            if super::board::view_of(app,&l)=="pipe" {
+                if let Some(i)=a(&app.board(&l)["cols"]).iter().position(|col|col["id"]==c.as_str()){
+                    app.flow_move(&l,&id,i,999);
+                }
+            }else{app.set_stage(&l, &tk, &c);}
         }
     }));
     g.on_t_prio_set(|p| act(|app, u| {

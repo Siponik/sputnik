@@ -1,4 +1,5 @@
 // Конвейер: строка — ассет, дорожка этапов; клик по этапу переносит, «→» — следующий.
+import { Connections } from "flow.slint";
 import { G } from "theme.slint";
 import { Node, Field, Empty, IconBtn, Brackets, Icon, Chev, ScrollView, Pop } from "kit.slint";
 import { MdNote } from "mdnote.slint";
@@ -47,7 +48,7 @@ component PipeLine inherits Rectangle {
     property <bool> rpop;   // выпадающий список напоминаний
     property <bool> open: S.pipe-open == r.id;
     property <int> past-open: -1;     // раскрытый пройденный этап
-    height: open ? 62px + 340px : 62px;
+    height: open ? 62px + 394px : 62px;
     border-radius: 8px;
     background: G.node;
     border-width: 1px;
@@ -93,7 +94,7 @@ component PipeLine inherits Rectangle {
         na := TouchArea { clicked => { S.move-card(S.board-id, r.id, r.stage + 1, 999); } mouse-cursor: pointer; }
     }
     if open: Rectangle {
-        x: 0; y: 62px; width: parent.width; height: 340px;
+        x: 0; y: 62px; width: parent.width; height: 394px;
         TouchArea { }
         // слева — подзадачи по этапам
         ScrollView {
@@ -190,10 +191,11 @@ component PipeLine inherits Rectangle {
                 edited(t) => { S.pipe-notes-set(r.list-id, r.id, t); }
             }
         }
+        Connections { x: 32px; y: 284px; width: parent.width - 52px; height: 44px; items: S.pipe-connections; task: r.id; }
         // низ: назад, время по этапам, «Открыть полностью»
-        Rectangle { x: 0; y: 286px; height: 1px; background: G.line; }
+        Rectangle { x: 0; y: 340px; height: 1px; background: G.line; }
         HorizontalLayout {
-            x: 36px; y: 287px; width: parent.width - 56px; height: 52px;
+            x: 36px; y: 341px; width: parent.width - 56px; height: 52px;
             spacing: 14px;
             if S.pipe-prev != "": Text {
                 text: "← " + S.pipe-prev; font-size: 12.5px; color: ba.has-hover ? G.ink : #A3A5AE; vertical-alignment: center;

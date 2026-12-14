@@ -1,6 +1,19 @@
 import { G } from "theme.slint";
 import { Button, Field, Overlay, ScrollView, Tip } from "kit.slint";
-import { S } from "store.slint";
+import { S, Opt } from "store.slint";
+
+export component Connections inherits HorizontalLayout {
+    in property <[Opt]> items;
+    in property <string> task;
+    spacing: 6px;
+    for item in items: Rectangle {
+        horizontal-stretch: 1;
+        background: hit.has-hover ? G.accent-wash : G.bg; border-radius: 6px;
+        Text { x: 9px; y: 5px; width: parent.width - 18px; height: 16px; text: item.label; font-size: 12px; font-weight: 600; color: item.on ? G.red : G.accent-ink; overflow: elide; }
+        Text { x: 9px; y: 23px; width: parent.width - 18px; height: 15px; text: item.hint; font-size: 11px; color: G.muted; overflow: elide; }
+        hit := TouchArea { mouse-cursor: pointer; clicked => { S.flow(item.id,root.task,""); } }
+    }
+}
 
 component Nav inherits Rectangle {
     in property <string> label;
@@ -42,7 +55,7 @@ export component FlowPanel inherits Overlay {
             HorizontalLayout {
                 height: 34px; spacing: 8px;
                 Text { text: S.flow-tab == "boards" ? @tr("На доску · {}", S.flow-heading) : S.flow-tab == "attach" ? @tr("Прикрепить к списку «{}»", S.flow-heading) : S.flow-heading; color: G.ink; font-size: 19px; font-weight: 600; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
-                if root.task: Button { text: @tr("Оригинал ↗"); clicked => { S.flow("open",S.flow-item,""); } }
+                if root.task && !S.task-open: Button { text: @tr("Оригинал ↗"); clicked => { S.flow("open",S.flow-item,""); } }
                 Button { text: @tr("Готово"); primary: true; clicked => { root.close(); } }
             }
             if !root.task: HorizontalLayout {
@@ -94,7 +107,7 @@ export component FlowPanel inherits Overlay {
                             }
                             if parent.editable && parent.flag: Button { y: 11px; text: row.on ? @tr("Вкл") : @tr("Выкл"); primary: row.on; clicked => { S.flow("save",row.id,""); } }
                             if row.manual: Button { y: 11px; text: @tr("По правилам"); clicked => { S.flow("reset",row.id,""); } }
-                            if S.flow-tab == "attach": Button { y: 11px; text: @tr("Открыть"); clicked => { S.flow("open",row.id,""); } }
+                            if S.flow-tab == "attach" || S.flow-tab == "group" || S.flow-tab == "needs": Button { y: 11px; text: @tr("Открыть"); clicked => { S.flow("open",row.id,""); } }
                             if !parent.editable && row.id != "history": Button {
                                 y: 11px; primary: S.flow-tab == "attach" || S.flow-tab == "boards" || S.flow-tab == "group" ? !row.on : row.on;
                                 text: S.flow-tab == "attach" || S.flow-tab == "boards" ? (row.on ? @tr("Открепить") : @tr("Прикрепить")) : S.flow-tab == "group" ? (row.on ? @tr("Отвязать") : @tr("Связать")) : (row.on ? "✓" : "＋");

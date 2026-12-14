@@ -131,10 +131,12 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
     g.set_found(model(u.found.iter().map(|x| x.0.clone()).collect()));
 }
 
-fn task(app: &App, u: &Ui, g: &S, list: &str, t0: &Value) {
+fn task(app: &App, u: &mut Ui, g: &S, list: &str, t0: &Value) {
     let id = s(&t0["id"]);
     let l = app.lt(id);
     g.set_task_open(true);
+    g.set_t_connections(model(super::flow::connections(app,list,t0)));
+    super::flow::render(app,u,g,list,&[]);
     g.set_t_list(ss(list));
     g.set_t_pipeline(super::board::view_of(app,list) == "pipe");
     g.set_t_id(ss(id));

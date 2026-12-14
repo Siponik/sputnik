@@ -4999,3 +4999,21 @@ msgstr "Detached from “{}”. The original is unchanged."
 
 msgid "Задача прикреплена к списку «{}»."
 msgstr "Task attached to “{}”."
+
+msgid "Добавить зависимость"
+msgstr "Add dependency"
+
+msgid "Готово {} из {}"
+msgstr "{} of {} complete"
+
+msgid "Зависимости · {}/{}"
+msgstr "Dependencies · {}/{}"
+
+msgid "Общий прогресс"
+msgstr "Combined progress"
+
+msgid "Что нужно завершить раньше"
+msgstr "What needs to be done first"
+
+msgid "＋ Заметка"
+msgstr "＋ Note"

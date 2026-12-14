@@ -299,8 +299,7 @@ fn render(app: &App) {
         shell(app, &u, &g);
         if u.tab != 2 {
             g.set_board_card_grabbed(false);
-            u.flow=Default::default();
-            g.set_flow_tab(ss(""));
+            if u.task.is_none(){u.flow=Default::default();g.set_flow_tab(ss(""));}
         }
         match u.tab {
             0 => today::render(app, &u, &g),
