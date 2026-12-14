@@ -5032,3 +5032,45 @@ msgstr "Pipelines · {}"
 
 msgid "В этой сфере пока нет другого конвейера. Создайте список типа «Конвейер»."
 msgstr "There are no other pipelines in this sphere. Create a pipeline list first."
+
+msgid "Введите название в строке нужного конвейера. Новая задача сразу появится в нём и здесь."
+msgstr "Enter a title next to the pipeline. The task will appear there and here."
+
+msgid "Выберите задачи из конвейеров этой сферы. Открепление сохраняет задачу и её этап."
+msgstr "Choose tasks from pipelines in this sphere. Detaching preserves the task and its stage."
+
+msgid "Введите название задачи"
+msgstr "Enter a task title"
+
+msgid "Создана и прикреплена задача «{}»"
+msgstr "Created and attached “{}”"
+
+msgid "Конвейер недоступен"
+msgstr "Pipeline unavailable"
+
+msgid "Задача прикреплена. Её этапами можно управлять из карточки."
+msgstr "Task attached. You can change its stages from this card."
+
+msgid "Связь снята. Задача осталась в конвейере."
+msgstr "Detached. The task is still in the pipeline."
+
+msgid "Задачи конвейеров · {}"
+msgstr "Pipeline tasks · {}"
+
+msgid "Прикрепить существующую"
+msgstr "Attach existing"
+
+msgid "Создать в конвейере"
+msgstr "Create in pipeline"
+
+msgid "Задач не найдено. Проверьте поиск или создайте задачу в конвейере."
+msgstr "No tasks found. Check the search or create a pipeline task."
+
+msgid "Создать и прикрепить"
+msgstr "Create and attach"
+
+msgid "＋ Задача из конвейера"
+msgstr "＋ Pipeline task"
+
+msgid "Название задачи"
+msgstr "Task title"

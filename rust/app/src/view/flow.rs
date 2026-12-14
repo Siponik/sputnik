@@ -174,14 +174,27 @@ pub fn render(app: &App, u: &mut Ui, g: &S, board: &str, tasks: &[Value]) {
         let current = cols.get(i).map(|c| s(&c["id"])).unwrap_or("");
         caption = format!("{} · {}", app.list_name(&source), app.list_name(&track));
         match tab {
-            "boards" | "pipes" => {
+            "boards" | "pipe-new" => {
                 let task = app.task(&source, id).unwrap();
                 for list in app.browsable_lists() {
                     let dest = s(&list["id"]);
                     if dest == source || !app.compatible(dest, &source) {
                         continue;
                     }
-                    if tab == "pipes" && app.board(dest)["view"] != "pipe" {
+                    let pipe = app.board(dest)["view"] == "pipe";
+                    if tab == "pipe-new" {
+                        if pipe {
+                            rows.push(entry(
+                                dest,
+                                s(&list["title"]),
+                                s(&app.board(dest)["name"]),
+                                false,
+                            ));
+                        }
+                        continue;
+                    }
+                    // Old projections remain detachable. New processes use task links.
+                    if pipe && !app.projects_task(dest, &source, task, &app.board(&source)) {
                         continue;
                     }
                     let mut row = entry(
@@ -194,8 +207,8 @@ pub fn render(app: &App, u: &mut Ui, g: &S, board: &str, tasks: &[Value]) {
                         && meta["placements"][dest]["pin"].is_boolean();
                     rows.push(row);
                 }
-                caption = if tab == "pipes" {
-                    t!("Выберите конвейер. Его этапы появятся в задаче, колонка на доске сохранится.").into()
+                caption = if tab == "pipe-new" {
+                    t!("Введите название в строке нужного конвейера. Новая задача сразу появится в нём и здесь.").into()
                 } else {
                     t!(
                         "Выберите, где ещё показать задачу. Оригинал останется в списке «{}».",
@@ -272,7 +285,7 @@ pub fn render(app: &App, u: &mut Ui, g: &S, board: &str, tasks: &[Value]) {
         }
     }
     match tab {
-        "attach" | "sources" | "group" | "needs" => {
+        "attach" | "sources" | "group" | "needs" | "pipes" => {
             let query = panel.query.trim().to_lowercase();
             for list in app.browsable_lists() {
                 let src = s(&list["id"]);
@@ -281,6 +294,9 @@ pub fn render(app: &App, u: &mut Ui, g: &S, board: &str, tasks: &[Value]) {
                 }
                 let name = s(&list["title"]);
                 let shape = app.board(src);
+                if tab == "pipes" && (src == board || shape["view"] != "pipe") {
+                    continue;
+                }
                 if tab == "sources" {
                     rows.push(entry(
                         src,
@@ -302,10 +318,25 @@ pub fn render(app: &App, u: &mut Ui, g: &S, board: &str, tasks: &[Value]) {
                     let selected = if tab == "attach" {
                         app.projects_task(board, src, task, &shape)
                     } else {
-                        a(&meta[tab]).iter().any(|v| v == key)
+                        a(&meta[if tab == "pipes" { "group" } else { tab }])
+                            .iter()
+                            .any(|v| v == key)
                     };
+                    if tab == "attach"
+                        && board::view_of(app, board) == "pipe"
+                        && shape["view"] != "pipe"
+                        && !selected
+                    {
+                        continue;
+                    }
                     let prefix = if App::is_done(task) { "✓ " } else { "" };
                     let mut hint = format!("{name} · {}", s(&shape["name"]));
+                    if tab == "pipes" {
+                        let stages = a(&shape["cols"]);
+                        if let Some(stage) = stages.get(app.stage_index(src, src, task, stages)) {
+                            hint = format!("{name} · {}", s(&stage["name"]));
+                        }
+                    }
                     if tab == "attach"
                         && cfg["sources"][src] == true
                         && !app.lt(key)["placements"][board]["pin"].is_boolean()
@@ -322,7 +353,9 @@ pub fn render(app: &App, u: &mut Ui, g: &S, board: &str, tasks: &[Value]) {
             if tab != "attach" {
                 rows.sort_by_key(|r| !r.on);
             }
-            caption = if tab == "sources" {
+            caption = if tab == "pipes" {
+                t!("Выберите задачи из конвейеров этой сферы. Открепление сохраняет задачу и её этап.").into()
+            } else if tab == "sources" {
                 t!("Новые задачи этих списков попадут сюда автоматически. Ручной выбор важнее фильтров.").into()
             } else if tab == "attach" {
                 t!("Задачи из других списков этой сферы. Открепление сохраняет оригинал.").into()
@@ -525,11 +558,11 @@ pub fn wire(g: &S) {
                 |app: &mut App, data: Value| app.set_list_field(&board, json!({"flow":data}));
             match cmd {
                 "close" => *p = Panel::default(),
-                "details" | "boards" | "pipes" | "attach" | "sources" | "batch" | "rules"
-                | "stats" | "group" | "needs" | "quality" => {
+                "details" | "boards" | "pipes" | "pipe-new" | "attach" | "sources" | "batch"
+                | "rules" | "stats" | "group" | "needs" | "quality" => {
                     let item = if matches!(
                         cmd,
-                        "boards" | "pipes" | "details" | "group" | "needs" | "quality"
+                        "boards" | "pipes" | "pipe-new" | "details" | "group" | "needs" | "quality"
                     ) {
                         k.to_string()
                     } else {
@@ -541,6 +574,18 @@ pub fn wire(g: &S) {
                         item,
                         ..Default::default()
                     };
+                }
+                "create-linked" if p.tab == "pipe-new" => {
+                    if v.is_empty() {
+                        p.message = t!("Введите название задачи").into();
+                        return;
+                    }
+                    if app.create_pipeline_task(&board, &id, k, v) {
+                        *p = Panel::default();
+                        app.say(t!("Создана и прикреплена задача «{}»", v));
+                    } else {
+                        p.message = t!("Конвейер недоступен").into();
+                    }
                 }
                 "search" => p.query = v.into(),
                 "open" => {
@@ -627,8 +672,8 @@ pub fn wire(g: &S) {
                         write_config(app, cfg);
                     }
                 }
-                "toggle" | "reset" if matches!(p.tab.as_str(), "boards" | "pipes" | "attach") => {
-                    let (board, k) = if p.tab == "boards" || p.tab == "pipes" {
+                "toggle" | "reset" if matches!(p.tab.as_str(), "boards" | "attach") => {
+                    let (board, k) = if p.tab == "boards" {
                         (k.to_string(), id.as_str())
                     } else {
                         (board, k)
@@ -670,8 +715,8 @@ pub fn wire(g: &S) {
                         t!("Задача прикреплена к списку «{}».", app.list_name(&board))
                     };
                 }
-                "toggle" if matches!(p.tab.as_str(), "group" | "needs") => {
-                    if k.starts_with("tmp-") || id.starts_with("tmp-") {
+                "toggle" if matches!(p.tab.as_str(), "pipes" | "group" | "needs") => {
+                    if p.tab == "needs" && (k.starts_with("tmp-") || id.starts_with("tmp-")) {
                         p.message = t!("Сначала дождитесь синхронизации задачи").into();
                         return;
                     }
@@ -681,7 +726,20 @@ pub fn wire(g: &S) {
                     {
                         return;
                     }
-                    let field = p.tab.as_str();
+                    if p.tab == "pipes"
+                        && !app.list_of_task(k).is_some_and(|src| {
+                            src != board
+                                && app.board(&src)["view"] == "pipe"
+                                && app.task(&src, k).is_some_and(App::top)
+                        })
+                    {
+                        return;
+                    }
+                    let field = if p.tab == "pipes" {
+                        "group"
+                    } else {
+                        p.tab.as_str()
+                    };
                     let mut rel = a(&app.lt(&id)[field]).to_vec();
                     if rel.iter().any(|v| v == k) {
                         rel.retain(|v| v != k);
@@ -690,6 +748,13 @@ pub fn wire(g: &S) {
                         return;
                     } else {
                         rel.push(json!(k));
+                    }
+                    if p.tab == "pipes" {
+                        p.message = if rel.iter().any(|v| v == k) {
+                            t!("Задача прикреплена. Её этапами можно управлять из карточки.").into()
+                        } else {
+                            t!("Связь снята. Задача осталась в конвейере.").into()
+                        };
                     }
                     app.set_task(&id, json!({(field):rel}));
                 }

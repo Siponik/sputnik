@@ -44,7 +44,8 @@ export component FlowBar inherits HorizontalLayout {
 export component FlowPanel inherits Overlay {
     close => { S.flow("close","",""); }
     property <bool> task: S.flow-item != "";
-    property <bool> search: S.flow-tab == "attach" || S.flow-tab == "needs" || S.flow-tab == "group";
+    property <bool> picking: S.flow-tab == "pipes" || S.flow-tab == "pipe-new";
+    property <bool> search: S.flow-tab == "pipes" || S.flow-tab == "attach" || S.flow-tab == "needs" || S.flow-tab == "group";
     TouchArea { x: pane.x; y: pane.y; width: pane.width; height: pane.height; }
     pane := Rectangle {
         width: min(748px,parent.width - 30px); height: min(628px,parent.height - 32px);
@@ -54,7 +55,7 @@ export component FlowPanel inherits Overlay {
             padding: 18px; spacing: 12px;
             HorizontalLayout {
                 height: 34px; spacing: 8px;
-                Text { text: S.flow-tab == "pipes" ? @tr("Конвейеры · {}", S.flow-heading) : S.flow-tab == "boards" ? @tr("На доску · {}", S.flow-heading) : S.flow-tab == "attach" ? @tr("Прикрепить к списку «{}»", S.flow-heading) : S.flow-heading; color: G.ink; font-size: 19px; font-weight: 600; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                Text { text: root.picking ? @tr("Задачи конвейеров · {}", S.flow-heading) : S.flow-tab == "boards" ? @tr("На доску · {}", S.flow-heading) : S.flow-tab == "attach" ? @tr("Прикрепить к списку «{}»", S.flow-heading) : S.flow-heading; color: G.ink; font-size: 19px; font-weight: 600; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
                 if root.task && !S.task-open: Button { text: @tr("Оригинал ↗"); clicked => { S.flow("open",S.flow-item,""); } }
                 Button { text: @tr("Готово"); primary: true; clicked => { root.close(); } }
             }
@@ -66,7 +67,12 @@ export component FlowPanel inherits Overlay {
                 Nav { label: @tr("Выбрать"); page: "batch"; }
                 if S.board-view == "pipe": Nav { label: @tr("Аналитика"); page: "stats"; }
             }
-            if root.task && S.flow-tab != "pipes": HorizontalLayout {
+            if root.picking: HorizontalLayout {
+                height: 32px; spacing: 6px;
+                Nav { label: @tr("Прикрепить существующую"); page: "pipes"; }
+                Nav { label: @tr("Создать в конвейере"); page: "pipe-new"; }
+            }
+            if root.task && !root.picking: HorizontalLayout {
                 height: 32px; spacing: 4px;
                 Nav { label: @tr("На доску"); page: "boards"; }
                 Nav { label: @tr("Связать задачу"); page: "group"; }
@@ -83,7 +89,7 @@ export component FlowPanel inherits Overlay {
                     padding-right: 10px; spacing: 5px; alignment: start;
                     if S.flow-options.length == 0: Text {
                         height: 72px; wrap: word-wrap; color: G.dim; font-size: 14px;
-                        text: S.flow-tab == "pipes" ? @tr("В этой сфере пока нет другого конвейера. Создайте список типа «Конвейер».") : S.flow-tab == "boards" ? @tr("Создайте второй список в этой же сфере, чтобы прикрепить задачу.") : S.flow-tab == "attach" || S.flow-tab == "sources" ? @tr("Подходящих записей нет. Добавьте задачи во второй список этой же сферы.") : @tr("Нет записей");
+                        text: S.flow-tab == "pipes" ? @tr("Задач не найдено. Проверьте поиск или создайте задачу в конвейере.") : S.flow-tab == "pipe-new" ? @tr("В этой сфере пока нет другого конвейера. Создайте список типа «Конвейер».") : S.flow-tab == "boards" ? @tr("Создайте второй список в этой же сфере, чтобы прикрепить задачу.") : S.flow-tab == "attach" || S.flow-tab == "sources" ? @tr("Подходящих записей нет. Добавьте задачи во второй список этой же сферы.") : @tr("Нет записей");
                         horizontal-alignment: center; vertical-alignment: center;
                     }
                     for row in S.flow-options: Rectangle {
@@ -106,9 +112,14 @@ export component FlowPanel inherits Overlay {
                                 if row.id == "folder": Button { text: "↗"; clicked => { S.flow("folder","",""); } }
                             }
                             if parent.editable && parent.flag: Button { y: 11px; text: row.on ? @tr("Вкл") : @tr("Выкл"); primary: row.on; clicked => { S.flow("save",row.id,""); } }
+                            if S.flow-tab == "pipe-new": HorizontalLayout {
+                                width: 65%; height: 34px; y: 11px; spacing: 6px;
+                                title := Field { horizontal-stretch: 1; placeholder: @tr("Название задачи"); accepted(v) => { S.flow("create-linked",row.id,v); } }
+                                Button { text: @tr("Создать и прикрепить"); primary: true; clicked => { S.flow("create-linked",row.id,title.text); } }
+                            }
                             if row.manual: Button { y: 11px; text: @tr("По правилам"); clicked => { S.flow("reset",row.id,""); } }
                             if S.flow-tab == "attach" || S.flow-tab == "group" || S.flow-tab == "needs": Button { y: 11px; text: @tr("Открыть"); clicked => { S.flow("open",row.id,""); } }
-                            if !parent.editable && row.id != "history": Button {
+                            if S.flow-tab != "pipe-new" && !parent.editable && row.id != "history": Button {
                                 y: 11px; primary: S.flow-tab == "pipes" || S.flow-tab == "attach" || S.flow-tab == "boards" || S.flow-tab == "group" ? !row.on : row.on;
                                 text: S.flow-tab == "pipes" || S.flow-tab == "attach" || S.flow-tab == "boards" ? (row.on ? @tr("Открепить") : @tr("Прикрепить")) : S.flow-tab == "group" ? (row.on ? @tr("Отвязать") : @tr("Связать")) : (row.on ? "✓" : "＋");
                                 clicked => { S.flow("toggle",row.id,""); }

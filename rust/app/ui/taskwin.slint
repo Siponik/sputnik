@@ -178,7 +178,7 @@ export component TaskDialog inherits Overlay {
                     if S.t-tracks.length > 0: Chev { x: track-head.preferred-width + 19px; y: 12px; up: !root.tracks-folded; }
                     if S.t-tracks.length > 0: TouchArea { y: 0px; height: 34px; mouse-cursor: pointer; clicked => { root.tracks-folded = !root.tracks-folded; } }
                     if !S.t-pipeline: Text {
-                        x: parent.width - self.preferred-width - 16px; y: 0px; height: 34px; text: @tr("＋ Прикрепить конвейер");
+                        x: parent.width - self.preferred-width - 16px; y: 0px; height: 34px; text: @tr("＋ Задача из конвейера");
                         font-size: 12px; color: attach.has-hover ? G.accent-ink : G.accent; vertical-alignment: center;
                         attach := TouchArea { mouse-cursor: pointer; clicked => { S.flow("pipes",S.t-id,""); } }
                     }
@@ -191,7 +191,9 @@ export component TaskDialog inherits Overlay {
                                 property <int> lines: max(1,ceil(row.steps.length / max(1,floor(self.width/92px))));
                                 property <int> count: max(1,ceil(row.steps.length / self.lines));
                                 height: 32px + self.lines * 32px;
-                                Text { x: 0; y: 0; height: 22px; width: parent.width * 0.55; text: row.title; font-size: 13px; font-weight: 600; color: G.ink; overflow: elide; vertical-alignment: center; }
+                                Text { x: 0; y: 0; height: 22px; width: parent.width * 0.55; text: row.title; font-size: 13px; font-weight: 600; color: linked-title.has-hover ? G.accent-ink : G.ink; overflow: elide; vertical-alignment: center;
+                                    linked-title := TouchArea { mouse-cursor: pointer; clicked => { S.flow("open",row.task,""); } }
+                                }
                                 Text { y: 0px; x: parent.width * 0.56; width: parent.width * 0.44; height: 22px;
                                     text: row.steps[row.current] + "  ·  " + (row.current+1) + "/" + row.steps.length;
                                     color: G.accent-ink; horizontal-alignment: right; vertical-alignment: center; font-size: 12px; overflow: elide; }
