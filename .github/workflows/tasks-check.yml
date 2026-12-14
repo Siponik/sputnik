@@ -1,0 +1,15 @@
+name: Проверка схемы задач
+on:
+  push:
+    branches: [beta]
+    paths: ['api/**', '.github/workflows/tasks-check.yml']
+  pull_request:
+    paths: ['api/**', '.github/workflows/tasks-check.yml']
+permissions:
+  contents: read
+jobs:
+  sqlite:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 api/test_tasks.py
