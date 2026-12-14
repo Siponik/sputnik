@@ -1830,3 +1830,15 @@ msgstr "Change due date"
 
 msgid "Отменить перенос"
 msgstr "Undo reschedule"
+
+msgid "Убрать из главных"
+msgstr "Remove from daily priorities"
+
+msgid "В три главные задачи дня"
+msgstr "Add to today’s top three"
+
+msgid "Главная задача дня"
+msgstr "Top priority today"
+
+msgid "Уже выбраны три задачи. Снимите одну звезду."
+msgstr "Three tasks already selected. Unstar one first."

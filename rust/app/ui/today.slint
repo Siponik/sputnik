@@ -2,7 +2,7 @@
 // Слева «01 · Источники» — ноды списков, «От Claude» и привычек; провода к строкам «Сборки дня» в середине;
 // справа «03 · Вывод» — «Дальше» и «Итог дня». Координаты проводов считает Rust (view/today.rs).
 import { G } from "theme.slint";
-import { Mono, Brackets, Button, Field, Empty, Icon, ScrollView, Wire, Chev } from "kit.slint";
+import { Tip, Mono, Brackets, Button, Field, Empty, Icon, ScrollView, Wire, Chev } from "kit.slint";
 import { S, TaskRow, SrcNode, Wire } from "store.slint";
 
 component SecLabel inherits HorizontalLayout {
@@ -108,6 +108,12 @@ component DayRow inherits Rectangle {
             vertical-alignment: center;
             overflow: elide;
             horizontal-stretch: 1;
+        }
+        if !item.done: Rectangle {
+            width: 22px; height: 24px; y: 8px;
+            Icon { name: "star"; width: 17px; height: 17px; c: item.featured || star.has-hover ? G.accent : G.dim; }
+            star := TouchArea { mouse-cursor: pointer; clicked => { S.today-star(item.id); } }
+            Tip { text: item.featured ? @tr("Убрать из главных") : @tr("В три главные задачи дня"); on: star.has-hover; }
         }
         if next: Text { text: @tr("ДАЛЬШЕ"); font-family: G.mono; font-size: 10px; letter-spacing: 1.4px; color: G.accent; vertical-alignment: center; }
         if !next: Rectangle { width: 6px; height: 6px; y: 17px; border-radius: 2px; background: item.done ? transparent : item.hue; }

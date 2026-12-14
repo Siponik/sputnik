@@ -17,6 +17,7 @@ pub fn row(app: &App, list: &str, t: &Value) -> TaskRow {
     };
     let when = if late || when.len() != 5 { when.to_uppercase() } else { when };
     TaskRow {
+        featured: false,
         list_id: ss(list),
         id: ss(s(&t["id"])),
         title: ss(text(&t["title"])),
@@ -30,12 +31,33 @@ pub fn row(app: &App, list: &str, t: &Value) -> TaskRow {
     }
 }
 
+fn day_picks(app:&App,day:&str)->Vec<String>{
+    let saved=app.setting("dayPicks");
+    if saved["date"]!=day{return Vec::new()}
+    a(&saved["tasks"]).iter().map(text).take(3).collect()
+}
+
+pub fn toggle_pick(app:&mut App,key:&str){
+    let day=today_s();
+    let open=app.today_items().into_iter().filter(|(_,t)|!App::is_done(t)).map(|(_,t)|text(&t["id"])).collect::<Vec<_>>();
+    if !open.iter().any(|k|k==key){return}
+    if key.starts_with("tmp-"){app.say(t!("Сначала дождитесь синхронизации задачи"));return}
+    let mut ids=day_picks(app,&day);
+    ids.retain(|id|open.contains(id));
+    if ids.iter().any(|id|id==key){ids.retain(|id|id!=key);}
+    else if ids.len()>=3 {app.say(t!("Уже выбраны три задачи. Снимите одну звезду."));return}
+    else {ids.push(key.to_string());}
+    app.set_setting("dayPicks",json!({"date":day,"tasks":ids}));
+}
+
 pub fn render(app: &App, u: &Ui, g: &S) {
     let tdy = today_s();
     let items = app.today_items();
+    let featured = day_picks(app,&tdy);
     let (mut over, mut now) = (vec![], vec![]);
     for (l, t) in &items {
-        let r = row(app, l, t);
+        let mut r = row(app, l, t);
+        r.featured = !r.done && featured.iter().any(|key|key==r.id.as_str());
         if !App::is_done(t) && day10(&t["due"]) < tdy { over.push(r) } else { now.push(r) }
     }
     let done = items.iter().filter(|x| App::is_done(&x.1)).count();
@@ -45,7 +67,8 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     let all_rows: Vec<TaskRow> = over.iter().chain(now.iter()).cloned().collect();
     // п.39: много задач или списков — видно не больше 6 открытых, остальные под «Ещё N», сделанные — в «Сделано · N»
     let _lists_n = { let mut v: Vec<&String> = items.iter().map(|x| &x.0).collect(); v.sort(); v.dedup(); v.len() };
-    let open_rows: Vec<TaskRow> = all_rows.iter().filter(|r| !r.done).cloned().collect();
+    let mut open_rows: Vec<TaskRow> = all_rows.iter().filter(|r| !r.done).cloned().collect();
+    open_rows.sort_by_key(|r|featured.iter().position(|k|k==r.id.as_str()).unwrap_or(usize::MAX));
     let done_rows: Vec<TaskRow> = all_rows.iter().filter(|r| r.done).cloned().collect();
     // новый вид «Сегодня» (G_TodayMany) — всегда; свёртки появляются, только когда есть что прятать
     let many = true;
@@ -67,7 +90,8 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     const TOP: f32 = 20.0;
     let rows_top = 90.0 + if u.quick.trim().is_empty() { 0.0 } else { 24.0 };
     let open0: Vec<Value> = items.iter().filter(|x| !App::is_done(&x.1)).map(|x| json!({"task": x.1, "list": x.0})).collect();
-    let nx0 = sputnik_core::small::pick_next(&open0, &app.layer["tasks"], &tdy);
+    let nx0 = rows.first().filter(|r|r.featured).and_then(|r|open0.iter().find(|v|v["task"]["id"]==r.id.as_str())).cloned()
+        .unwrap_or_else(||sputnik_core::small::pick_next(&open0, &app.layer["tasks"], &tdy));
     let next_at = rows.iter().position(|r| nx0.is_object() && r.id.as_str() == text(&nx0["task"]["id"]));
     // место каждой строки: строка 40 + 6, «Дальше» выше на 46, свёртки по 41 (G_TodayMany)
     let mut ys: Vec<f32> = vec![];
@@ -182,8 +206,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     g.set_habits_done(hs0.iter().filter(|h| hb::is_done(log0, &h["id"], &tdy)).count() as i32);
 
     // «Дальше»
-    let open: Vec<Value> = items.iter().filter(|x| !App::is_done(&x.1)).map(|x| json!({"task": x.1, "list": x.0})).collect();
-    let nx = sputnik_core::small::pick_next(&open, &app.layer["tasks"], &tdy);
+    let nx = nx0;
     let at = next_at;
     g.set_next_at(at.map(|x| x as i32).unwrap_or(-1));
     if let Some(i) = at {
@@ -196,7 +219,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
         let why = sputnik_core::small::next_reason(&nx["task"], &app.layer["tasks"], &tdy, |due| {
             sputnik_core::when::when_text(&due[..10.min(due.len())], None, d).0.to_lowercase()
         });
-        g.set_next_why(ss(why));
+        g.set_next_why(ss(if rows.first().is_some_and(|r|r.featured) {t!("Главная задача дня").into()} else {why}));
     } else {
         g.set_next_title("".into());
         g.set_next_why("".into());
