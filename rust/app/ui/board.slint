@@ -299,7 +299,13 @@ component Kanban inherits Rectangle {
                             spacing: 8px;
                             for c[k] in col.cards: Rectangle {
                                 visible: !col.done || k < 2 || root.open-done == col.id;
-                                height: !self.visible ? 0 : max(72px, ct.preferred-height + 58px + c.tracks.length * 20px + (c.sub-total > 0 ? 12px : 0));
+                                property <bool> assigned: c.who != "" && c.who != @tr("Без исполнителя");
+                                property <length> meta-y: ct.preferred-height + 22px;
+                                property <length> tracks-y: meta-y + 26px + (c.labels != "" || c.tag != "" ? 24px : 0px);
+                                property <length> row-h: self.width < 230px ? 44px : 28px;
+                                height: !self.visible ? 0 : tracks-y + 8px
+                                    + (c.tracks.length > 0 ? 10px + c.tracks.length * row-h : 0px)
+                                    + (c.sub-total > 0 ? 28px : 0px);
                                 property <bool> lead: hot && k == 0 && !c.done;
                                 // выбранная карточка сообщает, где она — для перелёта по ←/→
                                 property <length> me-x: self.absolute-position.x - root.absolute-position.x;
@@ -326,60 +332,64 @@ component Kanban inherits Rectangle {
                                 Rectangle { visible: ins-before; x: 0; y: -5.5px; width: parent.width; height: 3px; border-radius: 1.5px; background: G.accent; }
                                 if k == col.cards.length - 1: Rectangle { visible: ins-after; x: 0; y: parent.height + 2.5px; width: parent.width; height: 3px; border-radius: 1.5px; background: G.accent; }
                                 ct := Text {
-                                    x: 10px;
-                                    y: 11px;
-                                    width: parent.width - 62px;
+                                    x: 14px;
+                                    y: 13px;
+                                    width: parent.width - (c.prio > 0 ? 58px : 28px);
                                     text: c.title;
                                     wrap: word-wrap;
-                                    font-size: 13.5px;
-                                    color: c.done ? #62646E : title-hot ? G.accent-ink : G.ink;
+                                    font-size: 16px; font-weight: 600;
+                                    color: c.done ? #A3A5AE : title-hot ? G.accent-ink : G.ink;
                                 }
                                 // наведение на название: подчёркивание, клик откроет задачу
-                                property <bool> title-hot: ca.has-hover && !root.dragging && ca.mouse-y >= 6px && ca.mouse-y <= 16px + ct.preferred-height && ca.mouse-x <= self.width - 40px;
-                                if title-hot: Rectangle { x: 10px; y: 11px + ct.preferred-height + 1px; height: 1px; width: min(ct.preferred-width, parent.width - 44px); background: G.accent; }
-                                if c.done: Rectangle { x: 10px; y: 20px; height: 1px; width: min(ct.preferred-width, parent.width - 44px); background: #62646E; }
+                                property <bool> title-hot: ca.has-hover && !root.dragging && ca.mouse-y >= 6px && ca.mouse-y <= 16px + ct.preferred-height && ca.mouse-x <= ct.x + ct.width;
+                                if title-hot: Rectangle { x: 14px; y: 13px + ct.preferred-height + 1px; height: 1px; width: min(ct.preferred-width, parent.width - 44px); background: G.accent; }
+                                if c.done: Rectangle { x: 14px; y: 24px; height: 1px; width: min(ct.preferred-width, parent.width - 44px); background: #A3A5AE; }
                                 Text {
-                                    x: parent.width - self.preferred-width - 34px; y: 11px;
+                                    x: parent.width - self.preferred-width - 14px; y: 13px;
                                     text: c.prio == 1 ? "!!!" : c.prio == 2 ? "!!" : c.prio == 3 ? "!" : "";
                                     font-family: G.mono; font-size: 12px; font-weight: 600;
                                     color: c.prio == 1 ? G.accent : #8A8C96;
                                 }
                                 HorizontalLayout {
-                                    x: 10px;
-                                    y: ct.preferred-height + 20px;
-                                    width: parent.width - 20px;
-                                    height: 14px;
-                                    spacing: 8px;
-                                    Text { text: c.due; font-family: G.mono; font-size: 9.5px; letter-spacing: 1.1px; color: c.overdue ? G.red : lead ? G.accent-ink : #8A8C96; }
-                                    if c.tag != "": Text { text: c.tag; font-family: G.mono; font-size: 9.5px; letter-spacing: 1.1px; color: G.blue; overflow: elide; }
-                                    Rectangle { }
+                                    x: 14px; y: meta-y; width: parent.width - 28px; height: 20px; spacing: 8px;
+                                    Text { text: c.due; font-size: 13px; color: c.overdue ? G.red : #CED0D8; overflow: elide; vertical-alignment: center; }
+                                    Rectangle { horizontal-stretch: 1; }
+                                    if assigned: Text { text: "●  " + c.who; font-size: 13px; color: G.accent-ink; overflow: elide; vertical-alignment: center; }
                                     if !c.done && ci < S.columns.length - 1: Rectangle {
-                                        width: 14px;
-                                        Icon { name: "next"; width: 12px; y: (parent.height - 12px) / 2; c: na.has-hover ? G.accent : #8A8C96; }
+                                        width: 20px;
+                                        Icon { name: "next"; width: 16px; y: 2px; c: na.has-hover ? G.accent : #CED0D8; }
                                         na := TouchArea { clicked => { S.next-stage(S.board-id, c.id); } mouse-cursor: pointer; }
                                     }
                                 }
                                 HorizontalLayout {
-                                    x: 10px; y: ct.preferred-height + 37px; width: parent.width - 20px; height: 14px; spacing: 6px;
-                                    Text { text: c.labels == "" ? @tr("Без меток") : c.labels; font-size: 10px; color: c.labels == "" ? #62646E : c.label-hue; overflow: elide; horizontal-stretch: 1; }
-                                    Text { text: "● " + c.who; font-family: G.mono; font-size: 9.5px; color: c.who == @tr("Без исполнителя") ? #62646E : G.accent; overflow: elide; horizontal-alignment: right; }
+                                    x: 14px; y: meta-y + 24px; width: parent.width - 28px; height: 18px; spacing: 6px;
+                                    if c.labels != "": Text { text: c.labels; font-size: 13px; color: c.label-hue; overflow: elide; horizontal-stretch: 1; }
+                                    if c.tag != "": Text { text: c.tag; font-size: 13px; color: G.blue; overflow: elide; }
+                                }
+                                if c.tracks.length > 0: Rectangle {
+                                    x: 14px; y: tracks-y + 2px; width: parent.width - 28px; height: 1px; background: #46474F;
                                 }
                                 for track[ti] in c.tracks: Rectangle {
-                                    x: 10px; y: ct.preferred-height + 55px + ti * 20px;
-                                    width: parent.width - 20px; height: 18px;
-                                    Rectangle { x: 0; y: 3px; width: 3px; height: 12px; border-radius: 1.5px; background: track.on ? G.green : track.hue; }
-                                    Text { x: 8px; width: stage.x - 12px; height: parent.height;
-                                        text: track.label; color: G.ink; font-size: 11px; vertical-alignment: center; overflow: elide; }
-                                    stage := Text { x: parent.width - self.width - (ti == 2 && c.extra-tracks > 0 ? 32px : 0px);
-                                        width: min(parent.width * 0.39,self.preferred-width); height: parent.height;
-                                        text: track.hint; color: track.on ? G.green : G.accent-ink; font-size: 10.5px; vertical-alignment: center; overflow: elide; }
-                                    if ti == 2 && c.extra-tracks > 0: Text { x: parent.width - 30px; width: 30px; height: parent.height; text: "+" + c.extra-tracks;
-                                        color: G.muted; font-size: 10.5px; vertical-alignment: center; horizontal-alignment: right; overflow: elide; }
+                                    x: 14px; y: tracks-y + 9px + ti * row-h;
+                                    width: parent.width - 28px; height: row-h;
+                                    property <bool> stacked: row-h > 30px;
+                                    property <length> more: ti == 2 && c.extra-tracks > 0 ? 34px : 0px;
+                                    Rectangle { x: 0; y: 6px; width: 3px; height: parent.height - 12px; border-radius: 1.5px; background: track.on ? G.green : track.hue; }
+                                    Text { x: 11px; y: 0px; width: stacked ? parent.width - 11px : stage.x - 19px; height: stacked ? 22px : parent.height;
+                                        text: track.label; color: G.ink; font-size: 14px; vertical-alignment: center; overflow: elide; }
+                                    stage := Text { x: stacked ? 11px : parent.width - self.width - more; y: stacked ? 20px : 0px;
+                                        width: stacked ? parent.width - 11px - more : min(parent.width * 0.42, self.preferred-width); height: stacked ? 20px : parent.height;
+                                        text: track.hint; color: track.on ? G.green : G.accent-ink; font-size: 13px; font-weight: 600; vertical-alignment: center; overflow: elide; }
+                                    if more > 0px: Text { x: parent.width - 32px; width: 32px; height: parent.height; text: "+" + c.extra-tracks;
+                                        color: #CED0D8; font-size: 13px; vertical-alignment: center; horizontal-alignment: right; overflow: elide; }
                                 }
                                 if c.sub-total > 0: HorizontalLayout {
-                                    x: 10px; y: parent.height - 14px; width: parent.width - 20px; height: 4px;
-                                    spacing: 3px;
-                                    for i in c.sub-total: Rectangle { border-radius: 2px; background: i < c.sub-done ? G.green : #45464D; }
+                                    x: 14px; y: parent.height - 31px; width: parent.width - 28px; height: 20px; spacing: 10px;
+                                    Text { text: @tr("Подзадачи") + "  " + c.sub-done + "/" + c.sub-total; color: #CED0D8; font-size: 12px; vertical-alignment: center; overflow: elide; }
+                                    Rectangle {
+                                        min-width: 24px; horizontal-stretch: 1; height: 5px; y: 8px; border-radius: 2.5px; background: #50515A;
+                                        Rectangle { x: 0; width: parent.width * c.sub-done / max(1, c.sub-total); border-radius: 2.5px; background: G.green; }
+                                    }
                                 }
                                 ca := TouchArea {
                                     mouse-cursor: pointer;
@@ -425,7 +435,7 @@ component Kanban inherits Rectangle {
                                     // клик по названию открывает задачу, по остальному месту — выбирает карточку
                                     clicked => {
                                         if (!root.dragging && !root.dropped) {
-                                            if ((self.mouse-y >= 6px && self.mouse-y <= 16px + ct.preferred-height && self.mouse-x <= parent.width - 40px) || (c.tracks.length > 0 && self.mouse-y >= ct.preferred-height + 55px)) {
+                                            if ((self.mouse-y >= 6px && self.mouse-y <= 16px + ct.preferred-height && self.mouse-x <= ct.x + ct.width) || (c.tracks.length > 0 && self.mouse-y >= tracks-y && self.mouse-y < tracks-y + 9px + c.tracks.length * row-h)) {
                                                 S.open-task(c.list-id, c.id);
                                             } else {
                                                 S.card-select(S.board-id, c.id);

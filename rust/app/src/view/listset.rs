@@ -20,7 +20,7 @@ impl Draft {
         data["template"] = board["id"].clone();
         data["name"] = list["title"].clone();
         data["sphere"] = json!(app.sphere_of(id).unwrap_or_default());
-        data["colw"] = json!(n(&ll["colw"]).unwrap_or(232.0).clamp(200.0, 360.0));
+        data["colw"] = json!(n(&ll["colw"]).unwrap_or(300.0).clamp(200.0, 360.0));
         data["sort"] = json!(tp::sort_of(ll));
         data["hidden"] = json!(ll["hidden"] == true);
         data["quiet"] = json!(ll["quiet"] == true);
@@ -79,7 +79,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     g.set_ls_name(ss(s(&data["name"])));
     g.set_ls_sort(ss(s(&data["sort"])));
     g.set_ls_view(ss(s(&data["view"])));
-    g.set_ls_colw(n(&data["colw"]).unwrap_or(232.0) as f32);
+    g.set_ls_colw(n(&data["colw"]).unwrap_or(300.0) as f32);
     g.set_ls_archive(int(&data["archive"]).unwrap_or(3) as i32);
     g.set_ls_today(data["hidden"] != true);
     g.set_ls_quiet(data["quiet"] == true);

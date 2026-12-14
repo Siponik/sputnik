@@ -239,7 +239,7 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
         g.set_board_card_grabbed(false);
     }
     g.set_board_view(ss(view.clone()));
-    g.set_board_colw(n(&app.ll(&id)["colw"]).unwrap_or(232.0).clamp(200.0, 360.0) as f32);
+    g.set_board_colw(n(&app.ll(&id)["colw"]).unwrap_or(300.0).clamp(200.0, 360.0) as f32);
     g.set_archived(app.archived(&id).len() as i32);
     let cols = app.projected_columns(&id,&linked);
     g.set_board_first_column(ss(cols.first().map(|(col, _)| s(&col["id"])).unwrap_or_default()));

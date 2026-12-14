@@ -278,7 +278,7 @@ component ViewSettings inherits VerticalLayout {
         Text { text: @tr("Ширина колонок"); font-size: 13px; color: G.ink; vertical-alignment: center; horizontal-stretch: 1; }
         Choices { titles: [@tr("Узкие"), @tr("Обычные"), @tr("Широкие")];
             selected: S.ls-colw < 216 ? 0 : S.ls-colw < 260 ? 1 : 2;
-            picked(i) => { S.ls-set("colw", ["200", "232", "288"][i]); } }
+            picked(i) => { S.ls-set("colw", ["200", "232", "300"][i]); } }
     }
     HorizontalLayout { spacing: 8px;
         Text { text: @tr("Порядок задач"); font-size: 13px; color: G.ink; vertical-alignment: center; horizontal-stretch: 1; }
