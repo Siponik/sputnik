@@ -101,7 +101,7 @@ component PipeLine inherits Rectangle {
                 spacing: 8px; alignment: start;
                 for b[bi] in S.pipe-blocks: Rectangle {
                     property <bool> expanded: b.state == 1 || root.past-open == bi || (b.state == 2 && root.past-open == bi);
-                    height: hd.height + (expanded ? b.subs.length * 28px + 30px + 8px : 0);
+                    height: hd.height + (expanded ? b.subs.length * 28px + 8px : 0);
                     border-radius: 8px;
                     background: b.state == 1 ? G.accent-wash : transparent;
                     border-width: 1px;
@@ -153,7 +153,7 @@ component PipeLine inherits Rectangle {
                             if sb.done: Rectangle { x: 42px; y: 14px; height: 1px; width: min(st.preferred-width, parent.width - 48px); background: #62646E; }
                             TouchArea { x: 20px; width: parent.width - 20px; clicked => { S.toggle(r.list-id, sb.id); } mouse-cursor: pointer; }
                         }
-                        Field { height: 30px; bare: true; font-size: 12.5px; placeholder: @tr("+ подзадача · Enter"); accepted(t) => { if (t != "") { S.pipe-sub-add(r.list-id, r.id, b.stage-id, t); self.clear(); } } }
+
                     }
                 }
             }

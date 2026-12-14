@@ -945,11 +945,10 @@ export component BoardPage inherits Rectangle {
                     Tip { text: @tr("Фильтры доски"); on: fba.has-hover; }
                 }
                 if S.archived > 0: Text { text: @tr("В АРХИВЕ · {}", S.archived); font-family: G.mono; font-size: 9.5px; letter-spacing: 1.3px; vertical-alignment: center; color: #62646E; }
-                GSeg {
-                    y: 7px;
-                    items: [@tr("КАНБАН"), @tr("КОНВЕЙЕР"), @tr("СТИКЕРЫ"), @tr("СПИСОК")];
-                    current: S.board-view == "pipe" ? 1 : S.board-view == "stickers" ? 2 : S.board-view == "list" ? 3 : 0;
-                    picked(i) => { S.set-view(i == 1 ? "pipe" : i == 2 ? "stickers" : i == 3 ? "list" : "kanban"); }
+                Text {
+                    text: S.board-view == "pipe" ? @tr("Конвейер") : S.board-view == "stickers" ? @tr("Стикеры") : S.board-view == "list" ? @tr("Список") : @tr("Канбан");
+                    color: type-area.has-hover ? G.accent : G.dim; font-size: 13px; vertical-alignment: center;
+                    type-area := TouchArea { clicked => { S.ls-show(); } mouse-cursor: pointer; }
                 }
             }
         }

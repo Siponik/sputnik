@@ -482,6 +482,9 @@ fn pipe_detail(app: &App, list: &str, t: &Value, cols: &[(Value, Vec<Value>)], c
         let sp: Vec<&Value> = spans.iter().filter(|x| s(&x["stage"]) == sid.as_str()).collect();
         let days: i64 = sp.iter().map(|x| x["days"].as_i64().unwrap_or(0)).sum();
         let info = match state {
+            0 if total == 0 => t!("{} дн", days),
+            1 if total == 0 => t!("Сейчас").to_string(),
+            2 if total == 0 => String::new(),
             0 => {
                 let mut v = vec![t!("{} из {}", done_n, total)];
                 if days > 0 { v.push(t!("{} дн", days)); }

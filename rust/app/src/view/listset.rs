@@ -197,6 +197,23 @@ pub fn close(u: &mut Ui) {
 }
 
 pub fn save(app: &mut App, u: &mut Ui) {
+    if let Some(draft) = u.ls.as_ref() {
+        if draft.data["view"] != draft.original["view"] {
+            let count = app.tasks_of(&draft.id).len();
+            super::wire::ask(u, t!("Преобразовать список? Задач — {}. Перед изменением типа сохраним копию полей. Для общих списков изменения видны всем.", count), t!("Преобразовать"), |app, u| {
+                if !app.flags.demo && super::recovery::snapshot(app).is_err() {
+                    app.say(t!("Не удалось сохранить данные на диске"));
+                    return;
+                }
+                apply_draft(app,u);
+            });
+            return;
+        }
+    }
+    apply_draft(app,u);
+}
+
+fn apply_draft(app: &mut App, u: &mut Ui) {
     let Some(draft) = u.ls.as_ref() else { return };
     if !draft.valid() { return; }
     if app.list(&draft.id).is_none() {

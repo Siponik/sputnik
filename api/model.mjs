@@ -33,6 +33,27 @@ export function apply(original,a,user,now) {
       requireThat(Object.keys(d.people).length<=10,'До 10 участников в пилотной сфере')
       break
     }
+    case 'list':
+      requireThat(!l && ['board','pipeline','list','stickers'].includes(a.kind))
+      d.lists.push({id:key(a.list),title:line(a.title),kind:a.kind})
+      break
+    case 'convert':
+      requireThat(manage && l && ['board','pipeline','list','stickers'].includes(a.kind))
+      l.previous=l.kind
+      l.kind=a.kind
+      break
+    case 'attach':
+      requireThat(t && l && !Object.hasOwn(t.places,l.id))
+      t.places[l.id]=0
+      break
+    case 'detach':
+      requireThat(t && l && t.source!==l.id && Object.hasOwn(t.places,l.id))
+      delete t.places[l.id]
+      break
+    case 'move':
+      requireThat(t && l && !t.done && Object.hasOwn(t.places,l.id) && [0,1,2].includes(a.column))
+      t.places[l.id]=a.column
+      break
     case 'task':
       requireThat(l && !t)
       d.tasks.push({id:key(a.task),source:l.id,title:line(a.title),places:{[l.id]:0},steps:[],history:[],done:false})

@@ -90,6 +90,21 @@ function download(data){
   a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}))
   a.download='sputnik-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }
+const kinds=[['board','Доска'],['pipeline','Конвейер'],['stickers','Стикеры'],['list','Список']]
+const typeName=l=>kinds.find(([k])=>k===l.kind)?.[1]||l.kind
+const columns=['Запланировано','В работе','Проверка','Готово']
+function listTools(d,l,row,manage){
+  button(row,'＋ Список',()=>ask('Новый список',[['title','Название'],['kind','Тип','board',kinds]],v=>change({type:'list',list:uuid(),...v})))
+  if(manage)button(row,'Преобразовать',()=>ask('Сменить тип · '+l.title,[['kind','Задачи, этапы и позиции сохранятся',l.kind,kinds]],async v=>{
+    if(v.kind===l.kind)return
+    download(d)
+    await change({type:'convert',list:l.id,...v})
+  }))
+  const other=d.tasks.filter(t=>!(l.id in t.places))
+  if(other.length)button(row,'↗ Прикрепить',()=>ask('Показать задачу здесь',[
+    ['task','Исходный список и задача','',other.map(t=>[t.id,d.lists.find(x=>x.id===t.source).title+' · '+t.title])]
+  ],v=>change({type:'attach',list:l.id,...v})))
+}
 function render(){
   main.replaceChildren();nav.replaceChildren()
   el(nav,'small',email)
@@ -125,18 +140,29 @@ function render(){
   if(!d.lists.some(l=>l.id===list))list=d.lists[0].id
   const current=d.lists.find(l=>l.id===list)
   const row=el(main,'div','','row')
-  for(const l of d.lists)button(row,l.title,()=>{list=l.id;render()},list===l.id?'active':'')
+  for(const l of d.lists)button(row,typeName(l)+' · '+l.title,()=>{list=l.id;render()},list===l.id?'active':'')
   if(edit)button(row,'＋ Задача',()=>ask('Новая задача',[['title','Название']],v=>change({type:'task',list,task:uuid(),...v})),'primary')
-  const board=el(main,'div','','board')
-  for(const [i,label] of ['Запланировано','В работе','Проверка','Готово'].entries()){
+  if(edit)listTools(d,current,row,manage)
+  const board=el(main,'div','','board '+current.kind)
+  for(const [i,label] of (current.kind==='board'?columns:[typeName(current)]).entries()){
     const col=el(board,'section','','column')
-    const tasks=d.tasks.filter(t=>list in t.places && (t.done?3:t.places[list])===i)
+    const tasks=d.tasks.filter(t=>list in t.places && (current.kind!=='board'||(t.done?3:t.places[list])===i))
     el(col,'h3',label+' · '+tasks.length)
     for(const t of tasks){
       const card=el(col,'article')
-      el(card,'h2',t.title)
+      el(card,'h2',(t.done?'✓ ':'')+t.title)
+      if(Object.keys(t.places).length>1){
+        const places=el(card,'div','','row')
+        for(const target of d.lists.filter(l=>l.id in t.places)){
+          button(places,(target.id===t.source?'◎ ':'↗ ')+target.title,()=>{list=target.id;render()},list===target.id?'active':'')
+        }
+      }
       const tools=el(card,'div','','row')
       if(edit){
+        if(current.kind==='board' && !t.done)button(tools,'Переместить',()=>ask('Колонка на этой доске',[
+          ['column','Положение в остальных списках сохранится',String(i),columns.slice(0,3).map((title,j)=>[j,title])]
+        ],v=>change({type:'move',task:t.id,list,column:Number(v.column)})))
+        if(t.source!==list)button(tools,'Открепить',()=>change({type:'detach',task:t.id,list}))
         button(tools,'Изменить',()=>ask('Задача',[['title','Название',t.title]],v=>change({type:'rename',task:t.id,...v})))
         if(!t.steps.length)button(tools,t.done?'Открыть':'Готово',()=>change({type:'done',task:t.id}))
       }

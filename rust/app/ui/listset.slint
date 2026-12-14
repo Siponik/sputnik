@@ -269,7 +269,7 @@ component ViewSettings inherits VerticalLayout {
     spacing: 12px;
     Heading { title: @tr("Вид"); hint: @tr("Как список выглядит на доске"); }
     HorizontalLayout { spacing: 8px;
-        Text { text: @tr("Режим доски"); font-size: 13px; color: G.ink; vertical-alignment: center; horizontal-stretch: 1; }
+        Text { text: @tr("Тип списка"); font-size: 13px; color: G.ink; vertical-alignment: center; horizontal-stretch: 1; }
         Choices { titles: [@tr("Канбан"), @tr("Конвейер"), @tr("Список"), @tr("Стикеры")];
             selected: S.ls-view == "pipe" ? 1 : S.ls-view == "list" ? 2 : S.ls-view == "stickers" ? 3 : 0;
             picked(i) => { S.ls-set("view", ["kanban", "pipe", "list", "stickers"][i]); } }

@@ -14,3 +14,6 @@ footer{justify-content:flex-end;margin-top:22px}h1{font-size:28px;letter-spacing
 article{background:var(--panel);padding:16px;margin-top:12px;border:1px solid var(--border);border-radius:11px;display:grid;gap:12px}
 article .row{margin:0;gap:7px}article button{font-size:13px;padding:6px 9px}progress{width:100%;accent-color:var(--accent)}
 @media(prefers-color-scheme:light){:root{color-scheme:light;--bg:#faf9f7;--text:#202126;--panel:white;--border:#dedde0;--muted:#666973;--accent:#bb5711}.primary{color:white}.column{background:#eeeef0}}
+.stickers .column{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}
+.stickers h3{grid-column:1/-1}.stickers article{background:#ffdf8a;color:#352b19;align-content:space-between;min-height:180px}.stickers button{background:#fff5da}
+.list article{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}.list article h2{font-size:15px}

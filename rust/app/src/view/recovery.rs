@@ -4,7 +4,7 @@ use crate::data::store;
 use crate::state::now_ms;
 use serde_json::json;
 
-fn snapshot(app: &App) -> std::io::Result<()> {
+pub(super) fn snapshot(app: &App) -> std::io::Result<()> {
     store::write_json(&format!("backups/snapshot-{}.json", chrono::Local::now().format("%Y-%m-%d-%H%M%S-%3f")),
         &json!({"layer":app.layer,"operations":app.outbox.ops,"created":now_ms()}))
 }

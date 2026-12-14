@@ -4711,3 +4711,15 @@ msgstr "Board preparation · {} ms"
 
 msgid "Облачные сферы · β ↗"
 msgstr "Cloud spaces · β ↗"
+
+msgid "Преобразовать список? Задач — {}. Перед изменением типа сохраним копию полей. Для общих списков изменения видны всем."
+msgstr "Convert this list with {} tasks? We will back up fields first. Shared lists change for everyone."
+
+msgid "Преобразовать"
+msgstr "Convert"
+
+msgid "Тип списка"
+msgstr "List type"
+
+msgid "Сейчас"
+msgstr "Current"
