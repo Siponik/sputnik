@@ -75,6 +75,8 @@ fn card(app: &App, list: &str, t: &Value, sel: &str) -> Card {
         })
     }).collect();
     Card {
+        has_date: !due.is_empty(), pipeline: definitions["view"] == "pipe",
+        chips: model(selected.iter().map(|x| Opt { label: ss(text(&x["name"])), hue: color(&tpl::col_color(x)), ..Default::default() }).collect()),
         tracks:model(tracks), extra_tracks:linked.len().saturating_sub(3) as i32,
         list_id: ss(list),
         id: ss(id),

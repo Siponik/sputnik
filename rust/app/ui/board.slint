@@ -301,9 +301,11 @@ component Kanban inherits Rectangle {
                                 visible: !col.done || k < 2 || root.open-done == col.id;
                                 property <bool> assigned: c.who != "" && c.who != @tr("Без исполнителя");
                                 property <length> meta-y: ct.preferred-height + 22px;
-                                property <length> tracks-y: meta-y + 26px + (c.labels != "" || c.tag != "" ? 24px : 0px);
+                                property <length> chips-y: meta-y + (c.has-date ? 26px : 0px) + (c.tag != "" ? 23px : 0px);
+                                property <int> chip-count: min(c.chips.length, self.width < 230px ? 2 : 3);
+                                property <length> tracks-y: chips-y + (chip-count > 0 ? 32px : 0px);
                                 property <length> row-h: self.width < 230px ? 44px : 28px;
-                                height: !self.visible ? 0 : tracks-y + 8px
+                                height: !self.visible ? 0 : tracks-y + 40px
                                     + (c.tracks.length > 0 ? 10px + c.tracks.length * row-h : 0px)
                                     + (c.sub-total > 0 ? 28px : 0px);
                                 property <bool> lead: hot && k == 0 && !c.done;
@@ -350,9 +352,36 @@ component Kanban inherits Rectangle {
                                     font-family: G.mono; font-size: 12px; font-weight: 600;
                                     color: c.prio == 1 ? G.accent : #8A8C96;
                                 }
+                                if c.has-date: HorizontalLayout {
+                                    x: 14px; y: meta-y; width: parent.width - 28px; height: 20px; spacing: 5px;
+                                    Text { text: c.due.to-lowercase(); font-size: 14px; color: c.overdue ? G.red : #CED0D8; overflow: elide; vertical-alignment: center; }
+                                    if c.overdue: Icon { name: "warn"; width: 17px; height: 17px; c: G.red; }
+                                    Rectangle { horizontal-stretch: 1; }
+                                }
+                                if c.tag != "": Text { x: 14px; y: chips-y - 23px; width: parent.width - 28px; text: c.tag; font-size: 13px; color: G.blue; overflow: elide; }
                                 HorizontalLayout {
-                                    x: 14px; y: meta-y; width: parent.width - 28px; height: 20px; spacing: 8px;
-                                    Text { text: c.due; font-size: 13px; color: c.overdue ? G.red : #CED0D8; overflow: elide; vertical-alignment: center; }
+                                    x: 14px; y: chips-y; width: parent.width - 28px; height: 24px; spacing: 5px;
+                                    for i in chip-count: Rectangle {
+                                        property <Opt> chip: c.chips[i];
+                                        width: min(chip-text.preferred-width + 14px, (parent.width - 5px * chip-count - (c.chips.length > chip-count ? 32px : 0px)) / max(1,chip-count));
+                                        border-radius: 5px; border-width: 1px; border-color: chip.hue;
+                                        background: chip.hue.transparentize(0.88);
+                                        chip-text := Text { x: 7px; width: parent.width - 14px; height: parent.height; vertical-alignment: center; color: G.ink; font-size: 13px; text: chip.label; overflow: elide; }
+                                    }
+                                    if c.chips.length > chip-count: Text { text: "+" + (c.chips.length - chip-count); width: 32px; font-size: 13px; color: G.ink; vertical-alignment: center; overflow: elide; }
+                                    Rectangle { horizontal-stretch: 1; }
+                                }
+                                HorizontalLayout {
+                                    x: 14px; y: parent.height - 33px; width: parent.width - 28px; height: 20px; spacing: 5px;
+                                    Rectangle {
+                                        width: 18px;
+                                        Rectangle {
+                                            width: 16px; height: 16px; border-radius: 3px;
+                                            border-width: c.pipeline ? 0px : 1.5px; border-color: G.blue;
+                                            Icon { name: c.pipeline ? "view-pipe" : "check"; width: c.pipeline ? 20px : 15px; c: c.pipeline ? G.accent : G.blue; }
+                                        }
+                                    }
+                                    Text { text: c.pipeline ? @tr("Конвейер") : @tr("Задача"); color: #CED0D8; font-size: 13px; vertical-alignment: center; }
                                     Rectangle { horizontal-stretch: 1; }
                                     if assigned: Text { text: "●  " + c.who; font-size: 13px; color: G.accent-ink; overflow: elide; vertical-alignment: center; }
                                     if !c.done && ci < S.columns.length - 1: Rectangle {
@@ -360,11 +389,6 @@ component Kanban inherits Rectangle {
                                         Icon { name: "next"; width: 16px; y: 2px; c: na.has-hover ? G.accent : #CED0D8; }
                                         na := TouchArea { clicked => { S.next-stage(S.board-id, c.id); } mouse-cursor: pointer; }
                                     }
-                                }
-                                HorizontalLayout {
-                                    x: 14px; y: meta-y + 24px; width: parent.width - 28px; height: 18px; spacing: 6px;
-                                    if c.labels != "": Text { text: c.labels; font-size: 13px; color: c.label-hue; overflow: elide; horizontal-stretch: 1; }
-                                    if c.tag != "": Text { text: c.tag; font-size: 13px; color: G.blue; overflow: elide; }
                                 }
                                 if c.tracks.length > 0: Rectangle {
                                     x: 14px; y: tracks-y + 2px; width: parent.width - 28px; height: 1px; background: #46474F;
@@ -384,7 +408,7 @@ component Kanban inherits Rectangle {
                                         color: #CED0D8; font-size: 13px; vertical-alignment: center; horizontal-alignment: right; overflow: elide; }
                                 }
                                 if c.sub-total > 0: HorizontalLayout {
-                                    x: 14px; y: parent.height - 31px; width: parent.width - 28px; height: 20px; spacing: 10px;
+                                    x: 14px; y: parent.height - 63px; width: parent.width - 28px; height: 20px; spacing: 10px;
                                     Text { text: @tr("Подзадачи") + "  " + c.sub-done + "/" + c.sub-total; color: #CED0D8; font-size: 12px; vertical-alignment: center; overflow: elide; }
                                     Rectangle {
                                         min-width: 24px; horizontal-stretch: 1; height: 5px; y: 8px; border-radius: 2.5px; background: #50515A;
