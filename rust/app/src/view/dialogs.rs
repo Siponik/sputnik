@@ -184,7 +184,7 @@ fn task(app: &App, u: &mut Ui, g: &S, list: &str, t0: &Value) {
     g.set_t_time_label(ss(lab));
     g.set_t_prio(n(&l["priority"]).unwrap_or(0.0) as i32);
     let shared = list.starts_with("sh:");
-    g.set_t_shared(shared);
+    g.set_t_shared(shared || (app.flags.demo && list=="game"));
     let people = sputnik_core::sharedcore::list_key(list)
         .and_then(|key| app.shared.cal_of_list(Some(key)))
         .map(|cal| app.shared.people(&cal)).unwrap_or_default();

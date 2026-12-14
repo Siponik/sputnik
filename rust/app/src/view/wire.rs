@@ -237,6 +237,20 @@ pub fn wire(w: &AppWindow) {
     }));
 
     // ---------- Доска ----------
+    g.on_demo_task(|| act(|app,u|{
+        if app.flags.demo {
+            u.board="game".into();
+            u.task=Some(("game".into(),"launch".into()));
+            return
+        }
+        let opened=std::env::current_exe().and_then(|exe| std::process::Command::new(exe)
+            .env("SPUTNIK_DEMO","1").env("SPUTNIK_TAB","2")
+            .env("SPUTNIK_BOARD","game").env("SPUTNIK_OPEN","task:game:launch")
+            .env_remove("SPUTNIK_NOTES")
+            .env("APPDATA",std::env::temp_dir().join(format!("sputnik-demo-{}",std::process::id())))
+            .spawn());
+        if opened.is_err(){app.say(t!("Не удалось открыть пример"));}
+    }));
     g.on_pick_list(|id| act(|app, u| {
         u.arch = false; u.sph = None;
         let ls: Vec<_> = app.browsable_lists().collect();

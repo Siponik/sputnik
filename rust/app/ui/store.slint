@@ -4,6 +4,7 @@
 
 export struct TaskRow { list-id: string, id: string, title: string, list: string, hue: color, when: string, overdue: bool, done: bool, prio: int, sub: string }
 export struct Chip { title: string, hue: color, done: bool, kind: int, list-id: string, id: string, time: string }
+export struct Opt { id: string, label: string, hint: string, hue: color, on: bool }
 export struct Card { tracks: [Opt], extra-tracks: int, list-id: string, id: string, title: string, hue: color, due: string, overdue: bool, prio: int, subs: string, note: bool, done: bool, who: string, pin: bool, sub-done: int, sub-total: int, tag: string, labels: string, label-hue: color, sel: bool }
 // стикер, разложенный по месту: x/y/h считает Rust, Slint только едет к ним (перелёт при смене раскладки)
 export struct StkItem { card: Card, lane: string, hue: color, x: length, y: length, h: length }
@@ -37,7 +38,6 @@ export struct EdOut { text: string, a: int, b: int }
 export struct ListSettingRow { name: string, limit: int, count: int, hue: color, done: bool, error: string }
 export struct TaskTrack { board: string, task: string, title: string, steps: [string], current: int }
 export struct FlowOption { id: string, label: string, hint: string, on: bool, manual: bool }
-export struct Opt { id: string, label: string, hint: string, hue: color, on: bool }
 export struct Sub { id: string, title: string, done: bool }
 // блок подзадач этапа в раскрытой строке конвейера (п.32): state 0 пройден, 1 сейчас, 2 следующий
 export struct PipeBlock { stage-id: string, name: string, state: int, info: string, done-n: int, total: int, subs: [Sub] }
@@ -269,6 +269,7 @@ export global S {
     callback choose-preset(string);
     in property <[Opt]> list-create-spheres;
     in property <[Opt]> list-create-templates;
+    callback demo-task();
     callback list-create-open(string);
     callback list-create-seed(string, string);
     callback list-create-close();

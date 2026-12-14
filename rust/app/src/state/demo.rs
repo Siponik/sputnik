@@ -129,6 +129,41 @@ pub fn fill(app: &mut App) {
             x.2.push_str(add);
         }
     }
+    // A standalone example, isolated from the signed-in profile.
+    app.lists.extend([
+        json!({"id":"game","title":"Демо · Разработка"}),
+        json!({"id":"art","title":"Арт"}),
+        json!({"id":"code","title":"Код"}),
+        json!({"id":"ui","title":"Интерфейс"}),
+    ]);
+    app.layer["lists"]["game"]=json!({"template":"development","sphere":"sp1","view":"kanban","t":t});
+    for (id,template) in [("art","asset3d"),("code","flow-code"),("ui","flow-ui")] {
+        app.layer["lists"][id]=json!({"template":template,"sphere":"sp1","view":"pipe","t":t});
+    }
+    let mut launch=task("launch","Проверить сборку локации «Шахта»",Some(2),false);
+    launch["notes"]=json!("## Цель\nОткрыть шахту после улучшения кирки.\n\n- [x] Согласовать стоимость входа\n- [ ] Проверить добычу после перезапуска\n\nОписание и критерии — [[Баланс шахты]].");
+    let mut check=task("verify","Проверить сохранение прогресса",None,false);
+    let mut ready=task("balance","Согласовать баланс",None,true);
+    for sub in [&mut check,&mut ready]{sub["parent"]=json!("launch");}
+    app.tasks["game"]=json!([launch,ready,check,task("access","Получить доступ к тестовой сборке",Some(1),false)]);
+    let now=super::now_ms();
+    app.layer["tasks"]["launch"]=json!({
+        "t":now,"status":"doing","priority":1,"pin":true,"project":"Шахта","who":"lena@example.invalid","watcher":"ilya@example.invalid",
+        "labels":["3d","code","qa"],"slot":{"s":"14:00","e":"15:30"},"repeat":{"every":"week"},
+        "remind":[{"kind":"lead","min":60},{"kind":"lead","min":15}],
+        "group":["entrance","ore","counter","cart"],"needs":["access"],"strict":false,
+        "stageLog":[{"stage":"inbox","at":now-4.0*864e5},{"stage":"doing","at":now-2.0*864e5}],
+        "folder":"https://example.org/mine","plan":{"doing":day(1),"review":day(2)},
+        "quality":{"doing":[{"title":"Сохранения совместимы","done":true},{"title":"Баланс проверен","done":false}]}
+    });
+    app.tasks["art"]=json!([task("entrance","Вход в шахту",Some(1),false),task("cart","Вагонетка",Some(2),false)]);
+    app.tasks["code"]=json!([task("ore","Добыча руды",Some(1),false)]);
+    app.tasks["ui"]=json!([task("counter","Счётчик руды",Some(0),true)]);
+    for (id,stage,who) in [("entrance","uv","lena"),("ore","flow-code-1","ilya"),("counter","done","anya"),("cart","textures","lena")] {
+        app.layer["tasks"][id]=json!({"status":stage,"who":format!("{who}@example.invalid"),"project":"Шахта","t":now,
+            "stageLog":[{"stage":stage,"at":now-864e5}]});
+    }
+    all.push(("Баланс шахты.md".into(),"Баланс шахты".into(),"# Баланс шахты\nВход стоит 100 монет. За один цикл добывается 5 единиц руды.".into()));
     app.notes.notes = all.iter().map(|(p, t, b)| {
         let pr = crate::notes::parse(b);
         crate::notes::Note { path: p.clone(), title: t.clone(), body: b.clone(), links: pr.links, tags: pr.tags, props: crate::notes::frontmatter(b), mtime: 0 }

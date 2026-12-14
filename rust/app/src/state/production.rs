@@ -307,6 +307,9 @@ fn mirrored_progress_and_exclusions() {
         return;
     }
     let mut app = App::load();
+    assert_eq!(app.task_tracks("game","launch").len(),4);
+    assert_eq!(app.related_counts("game","launch","group"),(1,4));
+    assert_eq!(app.subtasks("game","launch").len(),2);
     app.lists = ["main", "art", "all", "private"]
         .iter()
         .map(|id| json!({"id":id,"title":id}))
