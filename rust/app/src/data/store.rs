@@ -58,7 +58,7 @@ fn backups() -> Vec<PathBuf> {
 }
 
 /// Раз в день перед первой записью — копия backups\layer-ГГГГ-ММ-ДД.json, хранится 14.
-pub fn write_layer(layer: &Value) {
+pub fn write_layer(layer: &Value) -> std::io::Result<()> {
     let cur = own("layer.json");
     let day = chrono::Local::now().format("%Y-%m-%d").to_string();
     let b = own("backups").join(format!("layer-{day}.json"));
@@ -69,7 +69,7 @@ pub fn write_layer(layer: &Value) {
             let _ = std::fs::remove_file(old);
         }
     }
-    let _ = write_json("layer.json", layer);
+    write_json("layer.json", layer)
 }
 
 /// Когда последняя резервная копия (имя файла) — для настроек.

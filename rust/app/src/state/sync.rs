@@ -56,6 +56,27 @@ impl Outbox {
         self.ops.retain(|o0| busy.is_some_and(|u| o0["u"] == u) || (o0["tmp"] != tmp && o0["id"] != tmp && o0["parent"] != tmp));
     }
 
+    /// A failed create cannot supply an id for its children or later edits.
+    /// Keep all of them together so an unresolved parent cannot stall the queue.
+    fn reject(&mut self, uid: &Value) -> Vec<Value> {
+        let mut missing = std::collections::HashSet::<String>::new();
+        let mut rejected = Vec::new();
+        self.ops.retain(|op| {
+            if op["u"] == *uid || ["parent", "id"].iter().any(|key| {
+                op[*key].as_str().is_some_and(|id| missing.contains(id))
+            }) {
+                if let Some(tmp) = op["tmp"].as_str() {
+                    missing.insert(tmp.to_owned());
+                }
+                rejected.push(op.clone());
+                false
+            } else {
+                true
+            }
+        });
+        rejected
+    }
+
     fn backoff(&mut self) {
         self.fails += 1;
         let s0 = [5u64, 15, 30, 60, 120, 300][(self.fails - 1).min(5)];
@@ -168,9 +189,12 @@ impl App {
                 self.save_outbox();
             }
             Err(e) => {
-                self.outbox.ops.retain(|x| x["u"] != u);
+                let rejected = self.outbox.reject(&u);
+                let name = format!("rejected-{}-{}.json", now_ms() as i64, u);
+                self.put(&name, json!({"status": e.status(), "operations": rejected}));
                 self.save_outbox();
-                self.say(t!("Не сохранилось в Google: {}", e));
+                self.say(t!("Google отклонил правку. Файл восстановления — {}", name));
+                self.flush(true);
                 self.refresh();
             }
         }
@@ -707,4 +731,35 @@ fn inbox_json(desc: &str) -> Value {
         return Value::Null;
     }
     serde_json::from_str(&txt[a0..=b0]).unwrap_or(Value::Null)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejected_create_keeps_dependent_edits_and_unblocks_other_lists() {
+        let mut queue = Outbox::new(vec![
+            json!({"op":"create","tmp":"tmp-a","body":{"title":"Mine"}}),
+            json!({"op":"create","parent":"tmp-a","tmp":"tmp-b"}),
+            json!({"op":"patch","id":"real"}),
+            json!({"op":"patch","id":"tmp-b"}),
+        ]);
+        let archive = queue.reject(&json!(1));
+        assert_eq!(archive.len(), 3);
+        assert_eq!(archive[0]["body"]["title"], "Mine");
+        assert_eq!(archive[2]["id"], "tmp-b");
+        assert_eq!(queue.ops.len(), 1);
+        assert_eq!(queue.ops[0]["id"], "real");
+    }
+
+    #[test]
+    fn rejected_patch_does_not_discard_a_later_correction() {
+        let mut queue = Outbox::new(vec![
+            json!({"op":"patch","id":"a","body":{"title":"old"}}),
+            json!({"op":"patch","id":"a","body":{"title":"new"}}),
+        ]);
+        assert_eq!(queue.reject(&json!(1)).len(), 1);
+        assert_eq!(queue.ops[0]["body"]["title"], "new");
+    }
 }

@@ -17,5 +17,7 @@ fn main() {
     let w = view::start(app);
     // «Знания» ↔ Drive: первая сверка сразу, дальше раз в 2 минуты
     notesync::start();
-    w.run().expect("окно");
+    let result = w.run();
+    state::peek(state::App::flush_files);
+    result.expect("окно");
 }

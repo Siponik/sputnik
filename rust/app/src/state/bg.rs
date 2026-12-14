@@ -68,12 +68,42 @@ enum WriteJob {
 
 impl Writer {
     pub fn new() -> Self {
+        Self::start(|name, data| {
+            if name == "layer.json" {
+                crate::data::store::write_layer(data)
+            } else {
+                crate::data::store::write_json(name, data)
+            }
+        }, |name, e| {
+            crate::data::store::log("запись", &format!("{name}: {e}"));
+            let _ = slint::invoke_from_event_loop(move || {
+                with(|app| app.say(sputnik_core::t!("Ошибка записи {}. Не закрывайте приложение, повторим сохранение.", name)));
+            });
+        })
+    }
+
+    fn start(
+        mut save: impl FnMut(&str, &serde_json::Value) -> std::io::Result<()> + Send + 'static,
+        report: impl Fn(String, std::io::Error) + Send + 'static,
+    ) -> Self {
         let (tx, rx) = mpsc::channel::<WriteJob>();
         std::thread::spawn(move || {
-            while let Ok(first) = rx.recv() {
-                let mut last = Vec::new();
+            let mut last = Vec::new();
+            let mut failed = std::collections::HashSet::new();
+            loop {
+                // Keep the latest unsaved snapshot per file until the disk recovers.
+                let first = if last.is_empty() {
+                    let Ok(job) = rx.recv() else { break };
+                    Some(job)
+                } else {
+                    match rx.recv_timeout(std::time::Duration::from_secs(10)) {
+                        Ok(job) => Some(job),
+                        Err(mpsc::RecvTimeoutError::Timeout) => None,
+                        Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                    }
+                };
                 let mut flushes = Vec::new();
-                for job in std::iter::once(first).chain(rx.try_iter()) {
+                for job in first.into_iter().chain(rx.try_iter()) {
                     match job {
                         WriteJob::Save(name, data) => {
                             last.retain(|(n, _)| *n != name);
@@ -82,13 +112,17 @@ impl Writer {
                         WriteJob::Flush(done) => flushes.push(done),
                     }
                 }
-                for (n, v) in last {
-                    if n == "layer.json" {
-                        crate::data::store::write_layer(&v);
-                    } else if let Err(e) = crate::data::store::write_json(&n, &v) {
-                        crate::data::store::log("запись", &format!("{n}: {e}"));
+                last.retain(|(n, v)| {
+                    if let Err(e) = save(n, v) {
+                        if failed.insert(n.clone()) {
+                            report(n.clone(), e);
+                        }
+                        true
+                    } else {
+                        failed.remove(n);
+                        false
                     }
-                }
+                });
                 for done in flushes {
                     let _ = done.send(());
                 }
@@ -106,5 +140,30 @@ impl Writer {
         if self.tx.send(WriteJob::Flush(done)).is_ok() {
             let _ = wait.recv();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn failed_write_retries_latest_snapshot_and_reports_once() {
+        let (tx, attempts) = mpsc::channel();
+        let (notify, errors) = mpsc::channel();
+        let writer = Writer::start(move |_, v| {
+            tx.send(v.clone()).unwrap();
+            if v == &json!(1) { Err(std::io::Error::other("disk full")) } else { Ok(()) }
+        }, move |name, _| notify.send(name).unwrap());
+        writer.write("layer.json", json!(1));
+        writer.flush();
+        writer.flush();
+        writer.write("layer.json", json!(2));
+        writer.flush();
+        let values: Vec<_> = attempts.try_iter().collect();
+        assert!(values.len() >= 3);
+        assert_eq!(values.last(), Some(&json!(2)));
+        assert_eq!(errors.try_iter().collect::<Vec<_>>(), vec!["layer.json"]);
     }
 }

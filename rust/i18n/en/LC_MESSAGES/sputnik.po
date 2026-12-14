@@ -4636,3 +4636,9 @@ msgstr "BETWEEN GROUPS · AND"
 
 msgid "Показать {} задач"
 msgstr "Show {} tasks"
+
+msgid "Ошибка записи {}. Не закрывайте приложение, повторим сохранение."
+msgstr "Could not write {}. Keep the app open while we retry."
+
+msgid "Google отклонил правку. Файл восстановления — {}"
+msgstr "Google rejected a change. Recovery file — {}"

@@ -984,3 +984,9 @@ msgstr "Could not save note order: {}"
 
 msgid "Ширина панели не сохранилась: {}"
 msgstr "Could not save panel width: {}"
+
+msgid "Ошибка записи {}. Не закрывайте приложение, повторим сохранение."
+msgstr "Could not write {}. Keep the app open while we retry."
+
+msgid "Google отклонил правку. Файл восстановления — {}"
+msgstr "Google rejected a change. Recovery file — {}"

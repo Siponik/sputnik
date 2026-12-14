@@ -149,6 +149,10 @@ impl App {
         }
     }
 
+    pub fn flush_files(&self) {
+        self.writer.flush();
+    }
+
     pub fn save_cache(&self) {
         self.put("cache.json", json!({"lists": self.lists, "tasks": self.tasks, "calendars": self.calendars,
             "events": self.events, "inbox": self.inbox_st}));
