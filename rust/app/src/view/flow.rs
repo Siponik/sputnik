@@ -13,8 +13,13 @@ pub struct Panel {
     message: String,
 }
 
-fn entry(id: &str, title: impl Into<String>, hint: impl Into<String>, on: bool) -> Opt {
-    Opt {
+fn entry(
+    id: &str,
+    title: impl Into<String>,
+    hint: impl Into<String>,
+    on: bool,
+) -> crate::FlowOption {
+    crate::FlowOption {
         id: ss(id),
         label: ss(title),
         hint: ss(hint),
@@ -110,14 +115,20 @@ pub fn render(app: &App, u: &mut Ui, g: &S, board: &str, tasks: &[Value]) {
                     if dest == source || !app.compatible(dest, &source) {
                         continue;
                     }
-                    rows.push(entry(
+                    let mut row = entry(
                         dest,
                         s(&list["title"]),
                         s(&app.board(dest)["name"]),
                         app.projects_task(dest, &source, task, &app.board(&source)),
-                    ));
+                    );
+                    row.manual = app.ll(dest)["flow"]["sources"][&source] == true
+                        && meta["placements"][dest]["pin"].is_boolean();
+                    rows.push(row);
                 }
-                caption = t!("Где показывать эту задачу").into();
+                caption = t!(
+                    "Выберите, где ещё показать задачу. Оригинал останется в списке «{}».",
+                    app.list_name(&source)
+                );
             }
             "details" => {
                 rows.push(entry(
@@ -228,16 +239,26 @@ pub fn render(app: &App, u: &mut Ui, g: &S, board: &str, tasks: &[Value]) {
                     {
                         hint.push_str(" · AUTO");
                     }
-                    rows.push(entry(key, format!("{prefix}{label}"), hint, selected));
+                    let mut row = entry(key, format!("{prefix}{label}"), hint, selected);
+                    row.manual = tab == "attach"
+                        && cfg["sources"][src] == true
+                        && app.lt(key)["placements"][board]["pin"].is_boolean();
+                    rows.push(row);
                 }
             }
-            rows.sort_by_key(|r| !r.on);
+            if tab != "attach" && tab != "group" {
+                rows.sort_by_key(|r| !r.on);
+            }
             caption = if tab == "sources" {
                 t!("Новые задачи этих списков попадут сюда автоматически. Ручной выбор важнее фильтров.").into()
             } else if tab == "attach" {
                 t!("Задачи из других списков этой сферы. Открепление сохраняет оригинал.").into()
             } else {
-                t!("Выберите связанные задачи. Циклические связи запрещены.").into()
+                if tab == "group" {
+                    t!("Свяжите отдельные задачи, чтобы видеть общий прогресс. Для показа этой карточки в другом списке выберите «На доску».").into()
+                } else {
+                    t!("Выберите связанные задачи. Циклические связи запрещены.").into()
+                }
             };
         }
         "rules" => {
@@ -532,7 +553,11 @@ pub fn wire(g: &S) {
                         app.placement(&board, k, json!({"pin":null}));
                         return;
                     }
-                    let mut patch = json!({"pin":!active});
+                    let mut patch = if active && app.ll(&board)["flow"]["sources"][&src] != true {
+                        json!({"pin":null})
+                    } else {
+                        json!({"pin":!active})
+                    };
                     if !active
                         && board::view_of(app, &board) == "pipe"
                         && board::view_of(app, &src) != "pipe"
@@ -544,6 +569,14 @@ pub fn wire(g: &S) {
                         }
                     }
                     app.placement(&board, k, patch);
+                    p.message = if active {
+                        t!(
+                            "Откреплено от списка «{}». Оригинал сохранён.",
+                            app.list_name(&board)
+                        )
+                    } else {
+                        t!("Задача прикреплена к списку «{}».", app.list_name(&board))
+                    };
                 }
                 "toggle" if matches!(p.tab.as_str(), "group" | "needs") => {
                     if k.starts_with("tmp-") || id.starts_with("tmp-") {

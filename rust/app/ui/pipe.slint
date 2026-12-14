@@ -55,14 +55,17 @@ component PipeLine inherits Rectangle {
     animate height { duration: G.mid; easing: ease-out; }
     clip: true;
     ra := TouchArea { clicked => { S.pipe-toggle(r.id); } mouse-cursor: pointer; }
-    Text { x: 4px; y: 14px; width: 30px; height: 34px; text: "•••"; color: more.has-hover ? G.accent : G.muted; font-size: 13px; horizontal-alignment: center; vertical-alignment: center;
-        more := TouchArea { mouse-cursor: pointer; clicked => { S.flow("details",r.id,""); } }
+    Rectangle {
+        x: 183px; y: 9px; height: 24px; width: 80px; border-radius: 5px;
+        background: more.has-hover ? G.accent-wash : G.bg;
+        Text { text: @tr("На доску"); color: G.accent-ink; font-size: 11px; horizontal-alignment: center; vertical-alignment: center; }
+        more := TouchArea { mouse-cursor: pointer; clicked => { S.flow("boards",r.id,""); } }
     }
     // клик по названию открывает задачу целиком (как на канбане и в стикерах), по остальному месту — раскрывает строку
-    rt := Text { x: 36px; y: 14px; width: min(224px, self.preferred-width); text: r.title; font-size: 14.5px; font-weight: 600; color: r.done ? #62646E : (rta.has-hover ? #ffffff : G.ink); overflow: elide;
+    rt := Text { x: 12px; y: 12px; width: min(164px, self.preferred-width); text: r.title; font-size: 14.5px; font-weight: 600; color: r.done ? #62646E : (rta.has-hover ? #ffffff : G.ink); overflow: elide;
         rta := TouchArea { clicked => { S.open-task(r.list-id, r.id); } mouse-cursor: pointer; } }
-    if rta.has-hover: Rectangle { x: 36px; y: 14px + rt.preferred-height; width: rt.width; height: 1px; background: #ffffff; }
-    Text { x: 36px; y: 35px; width: 224px; text: r.meta; font-size: 12px; color: r.slow ? #E99A45 : #8A8C96; overflow: elide; }
+    if rta.has-hover: Rectangle { x: 12px; y: 12px + rt.preferred-height; width: rt.width; height: 1px; background: #ffffff; }
+    Text { x: 12px; y: 35px; width: 250px; text: r.meta; font-size: 12px; color: r.slow ? #E99A45 : #8A8C96; overflow: elide; }
     HorizontalLayout {
         x: 276px; y: 16px; height: 30px;
         width: parent.width - 276px - 200px;

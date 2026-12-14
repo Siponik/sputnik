@@ -1674,3 +1674,39 @@ msgstr "In-progress column"
 
 msgid "Колонка финала"
 msgstr "Final column"
+
+msgid "На доску"
+msgstr "Add to board"
+
+msgid "Связать задачу"
+msgstr "Link a task"
+
+msgid "＋ Прикрепить задачу"
+msgstr "＋ Attach a task"
+
+msgid "На доску · {}"
+msgstr "Add to board · {}"
+
+msgid "Прикрепить к списку «{}»"
+msgstr "Attach to “{}”"
+
+msgid "Создайте второй список в этой же сфере, чтобы прикрепить задачу."
+msgstr "Create a second list in this sphere to attach the task."
+
+msgid "Связать"
+msgstr "Link"
+
+msgid "Отвязать"
+msgstr "Unlink"
+
+msgid "Выберите, где ещё показать задачу. Оригинал останется в списке «{}»."
+msgstr "Choose where else to show this task. The original stays in “{}”."
+
+msgid "Свяжите отдельные задачи, чтобы видеть общий прогресс. Для показа этой карточки в другом списке выберите «На доску»."
+msgstr "Link separate tasks to track overall progress. To show this card in another list, choose “Add to board”."
+
+msgid "Откреплено от списка «{}». Оригинал сохранён."
+msgstr "Detached from “{}”. The original is unchanged."
+
+msgid "Задача прикреплена к списку «{}»."
+msgstr "Task attached to “{}”."
