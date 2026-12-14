@@ -131,6 +131,12 @@ export component FlowPanel inherits Overlay {
             }
             if S.flow-tab == "batch": HorizontalLayout {
                 spacing: 8px; height: 34px;
+                deadline := Field { horizontal-stretch: 1; placeholder: @tr("Срок · ГГГГ-ММ-ДД"); }
+                Button { text: @tr("Изменить срок"); clicked => { S.flow("batch-set","due",deadline.text); } }
+                if S.can-undo-due: Button { text: @tr("Отменить перенос"); clicked => { S.flow("undo-due","",""); } }
+            }
+            if S.flow-tab == "batch": HorizontalLayout {
+                spacing: 8px; height: 34px;
                 Text { text: @tr("Выбрано {}",S.flow-selected); font-size: 12px; color: G.muted; vertical-alignment: center; }
                 cat := Field { placeholder: @tr("Категория"); horizontal-stretch: 1; }
                 Button { text: @tr("Применить"); clicked => { S.flow("batch-set","category",cat.text); } }

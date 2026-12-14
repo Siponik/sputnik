@@ -1815,3 +1815,18 @@ msgstr "Open demo task"
 
 msgid "Не удалось открыть пример"
 msgstr "Could not open demo"
+
+msgid "Восстановлено сроков: {}. Пропущено: {}."
+msgstr "Deadlines restored: {}. Skipped: {}."
+
+msgid "Срок изменён у {} задач. Отмена доступна до закрытия окна."
+msgstr "Changed deadlines for {} tasks. Undo is available until the window closes."
+
+msgid "Срок · ГГГГ-ММ-ДД"
+msgstr "Due · YYYY-MM-DD"
+
+msgid "Изменить срок"
+msgstr "Change due date"
+
+msgid "Отменить перенос"
+msgstr "Undo reschedule"

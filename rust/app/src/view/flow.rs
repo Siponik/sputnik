@@ -11,6 +11,7 @@ pub struct Panel {
     query: String,
     selected: Vec<String>,
     message: String,
+    deadline_undo: Vec<(String, String, String, String)>,
 }
 
 fn entry(
@@ -50,11 +51,20 @@ pub fn connections(app: &App, source: &str, task: &Value) -> Vec<Opt> {
         hint: ss(boards.join(" · ")),
         ..Default::default()
     }];
-    for (field,label) in [("group", t!("Связанные задачи")),("needs", t!("Зависит от"))] {
-        let (done,total)=app.related_counts(source,id,field);
-        let hint=if total==0 {t!("＋ Добавить").to_string()} else if field=="group" {
-            t!("Готово {} из {}",done,total)
-        } else if done==total {t!("Все выполнены").to_string()} else { t!("Осталось {}",total-done) };
+    for (field, label) in [
+        ("group", t!("Связанные задачи")),
+        ("needs", t!("Зависит от")),
+    ] {
+        let (done, total) = app.related_counts(source, id, field);
+        let hint = if total == 0 {
+            t!("＋ Добавить").to_string()
+        } else if field == "group" {
+            t!("Готово {} из {}", done, total)
+        } else if done == total {
+            t!("Все выполнены").to_string()
+        } else {
+            t!("Осталось {}", total - done)
+        };
         rows.push(Opt {
             id: ss(field),
             label: ss(label),
@@ -136,6 +146,7 @@ pub fn render(app: &App, u: &mut Ui, g: &S, board: &str, tasks: &[Value]) {
     let id = panel.item.as_str();
     let meta = app.lt(id);
     g.set_flow_item(ss(id));
+    g.set_can_undo_due(!panel.deadline_undo.is_empty());
     g.set_flow_selected(panel.selected.len() as i32);
     let mut rows = vec![];
     let mut caption = String::new();
@@ -406,7 +417,11 @@ pub fn render(app: &App, u: &mut Ui, g: &S, board: &str, tasks: &[Value]) {
                 rows.push(entry(
                     &k,
                     s(&task["title"]),
-                    s(&app.lt(&k)["project"]),
+                    [text(&app.lt(&k)["project"]), day10(&task["due"])]
+                        .into_iter()
+                        .filter(|x| !x.is_empty())
+                        .collect::<Vec<_>>()
+                        .join(" · "),
                     panel.selected.contains(&k),
                 ));
             }
@@ -737,7 +752,34 @@ pub fn wire(g: &S) {
                         p.selected.push(k.into());
                     }
                 }
+                "undo-due" if p.tab == "batch" => {
+                    let mut skipped = 0;
+                    let mut restored = 0;
+                    for (src, id, old, expected) in std::mem::take(&mut p.deadline_undo) {
+                        let Some(task) = app.task(&src, &id).cloned().filter(|t| {
+                            App::top(t)
+                                && !App::is_done(t)
+                                && day10(&t["due"]) == expected
+                                && app.compatible(&board, &src)
+                        }) else {
+                            skipped += 1;
+                            continue;
+                        };
+                        app.set_due(&src, &task, Some(&old));
+                        restored += 1;
+                    }
+                    p.message = t!(
+                        "Восстановлено сроков: {}. Пропущено: {}.",
+                        restored,
+                        skipped
+                    );
+                }
                 "batch-set" => {
+                    if k == "due" && (v.len() != 10 || dates::parse_ymd(v).is_none()) {
+                        p.message = t!("Дата в формате ГГГГ-ММ-ДД").into();
+                        return;
+                    }
+                    let mut deadlines = Vec::new();
                     let visible = app.linked(&board);
                     let mut count = 0;
                     for task in std::mem::take(&mut p.selected) {
@@ -746,7 +788,24 @@ pub fn wire(g: &S) {
                         {
                             continue;
                         }
-                        if k == "category" {
+                        if k == "due" {
+                            let Some(src) = app.list_of_task(&task) else {
+                                continue;
+                            };
+                            let Some(t) = app
+                                .task(&src, &task)
+                                .cloned()
+                                .filter(|t| App::top(t) && !App::is_done(t))
+                            else {
+                                continue;
+                            };
+                            let old = day10(&t["due"]);
+                            if old == v || task.starts_with("tmp-") {
+                                continue;
+                            }
+                            app.set_due(&src, &t, Some(v));
+                            deadlines.push((src, task, old, v.to_string()));
+                        } else if k == "category" {
                             app.set_task(&task, json!({"project":v}));
                         } else if k == "priority" {
                             app.set_priority(&task, Some(1));
@@ -758,6 +817,16 @@ pub fn wire(g: &S) {
                             app.flow_move(&board, &task, i + 1, 999);
                         }
                         count += 1;
+                    }
+                    if k == "due" {
+                        if !deadlines.is_empty() {
+                            p.deadline_undo = deadlines;
+                        }
+                        p.message = t!(
+                            "Срок изменён у {} задач. Отмена доступна до закрытия окна.",
+                            count
+                        );
+                        return;
                     }
                     p.message = t!(
                         "Обновлено задач: {}. Финальный этап подтверждается отдельно.",
