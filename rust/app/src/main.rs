@@ -1,5 +1,6 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 //! Спутник на Rust + Slint. Устройство — docs/rust-architecture.md.
+mod cloud;
 mod data;
 mod notes;
 mod notesync;

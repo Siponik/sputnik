@@ -13,3 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 api/test_tasks.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test api/test*.mjs

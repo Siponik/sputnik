@@ -24,6 +24,8 @@ notify = { version = "8", default-features = false, features = ["macos_kqueue"] 
 rfd = "0.15"
 arboard = "3.7"
 sys-locale = "0.3"
+rusqlite = { version = "0.37", features = ["bundled"] }
+tiny_http = "0.12"
 
 [build-dependencies]
 slint-build = "1.18"

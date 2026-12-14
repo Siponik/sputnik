@@ -1398,3 +1398,6 @@ msgstr "Copy saved queue"
 
 msgid "Подготовка доски · {} мс"
 msgstr "Board preparation · {} ms"
+
+msgid "Облачные сферы · β ↗"
+msgstr "Cloud spaces · β ↗"

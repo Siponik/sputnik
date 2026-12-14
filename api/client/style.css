@@ -1,0 +1,16 @@
+:root{color-scheme:dark;--bg:#18191c;--panel:#222429;--border:#34373e;--text:#f4f3ef;--muted:#a6aab4;--accent:#ffb164;font:15px "Segoe UI",sans-serif;color:var(--text);background:var(--bg)}
+*{box-sizing:border-box}body,h1,h2,h3,p{margin:0}header,nav,footer,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{padding:18px 4vw;border-bottom:1px solid var(--border)}header b{font-size:20px}i{color:var(--accent);font-style:normal}small{font:11px Consolas,monospace;letter-spacing:1px;color:var(--muted)}
+#status,nav{margin-left:auto}#status,p{color:var(--muted);max-width:640px;line-height:1.55}
+main{padding:36px 4vw}.intro{max-width:540px;margin:12vh auto;display:grid;gap:20px}.intro h1{font-size:38px}
+button,input,textarea,select{font:inherit;color:inherit;padding:9px 13px;border-radius:8px;border:1px solid var(--border);background:var(--panel);max-width:100%}
+button{cursor:pointer;transition:border-color .15s}button:hover,button:focus-visible,button.active{border-color:var(--accent);color:var(--accent)}
+.primary{color:#211910;background:var(--accent);font-weight:600}.primary:hover{color:#111;background:#ffc58c}
+dialog{background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:16px;width:min(560px,92vw);padding:26px}
+dialog::backdrop{background:#0009}label{display:grid;gap:7px;margin:16px 0;color:var(--muted)}input,textarea,select{color:var(--text);width:100%;min-width:0}textarea{min-height:110px}
+footer{justify-content:flex-end;margin-top:22px}h1{font-size:28px;letter-spacing:-.7px}h2{font-size:20px}h3{font-size:15px}h1,h2,h3,p,button{overflow-wrap:anywhere;white-space:pre-line}
+.row{margin-bottom:20px}.row h1,.row h2,.row h3{margin-right:auto}.board{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:18px}
+.column{background:#10111455;padding:14px;border:1px solid var(--border);border-radius:14px;min-width:0}
+article{background:var(--panel);padding:16px;margin-top:12px;border:1px solid var(--border);border-radius:11px;display:grid;gap:12px}
+article .row{margin:0;gap:7px}article button{font-size:13px;padding:6px 9px}progress{width:100%;accent-color:var(--accent)}
+@media(prefers-color-scheme:light){:root{color-scheme:light;--bg:#faf9f7;--text:#202126;--panel:white;--border:#dedde0;--muted:#666973;--accent:#bb5711}.primary{color:white}.column{background:#eeeef0}}

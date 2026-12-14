@@ -425,6 +425,7 @@ impl App {
     }
 
     pub fn sign_out(&mut self) {
+        crate::cloud::stop();
         crate::data::google::sign_out();
         self.flags.need_login = true;
         self.layer_id = None;

@@ -388,3 +388,34 @@ pub fn api_bytes(method: &str, url: &str, body: Option<(Vec<u8>, &str)>) -> Resu
         }
     }
 }
+
+/// Dedicated identity-only authorization. Never forward the normal desktop token.
+pub fn cloud_identity() -> Result<Value, String> {
+    CANCEL.store(false, std::sync::atomic::Ordering::Relaxed);
+    let secret = read_secret()?;
+    let verifier = random_b64(32);
+    let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
+    let state = random_b64(16);
+    let proof = random_b64(32);
+    let nonce = format!("{:x}", Sha256::digest(proof.as_bytes()));
+    let listener = TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
+    let redirect = format!("http://{}", listener.local_addr().map_err(|e| e.to_string())?);
+    let mut u = url::Url::parse(AUTH_URL).unwrap();
+    u.query_pairs_mut()
+        .append_pair("client_id", &secret.client_id)
+        .append_pair("redirect_uri", &redirect)
+        .append_pair("response_type", "code")
+        .append_pair("scope", "openid email")
+        .append_pair("code_challenge", &challenge)
+        .append_pair("code_challenge_method", "S256")
+        .append_pair("nonce", &nonce)
+        .append_pair("prompt","select_account")
+        .append_pair("state", &state);
+    open::that(u.as_str()).map_err(|e| e.to_string())?;
+    let code = wait_for_code(&listener, &state)?;
+    let tokens: Value = agent().post(TOKEN_URL).send_form(&[
+        ("code", &code), ("client_id", &secret.client_id), ("client_secret", &secret.client_secret),
+        ("redirect_uri", &redirect), ("grant_type", "authorization_code"), ("code_verifier", &verifier)
+    ]).map_err(error_text)?.into_json().map_err(|e|e.to_string())?;
+    Ok(serde_json::json!({"client":secret.client_id,"proof":proof,"token":tokens["id_token"]}))
+}

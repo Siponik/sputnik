@@ -394,6 +394,7 @@ export component SettingsPage inherits Rectangle {
             }
             if S.set-tab == 3: Sec {
                 main: true; num: "01"; title: @tr("СИНХРОНИЗАЦИЯ");
+                HorizontalLayout { alignment: start; Button { text: @tr("Облачные сферы · β ↗"); primary: true; clicked => { S.cloud-open(); } } }
                 Text { text: S.sync-info; color: G.ink; font-size: 13px; wrap: word-wrap; }
                 if S.pending-info != "": Text { text: S.pending-info; color: G.dim; font-size: 12px; wrap: word-wrap; }
                 HorizontalLayout { spacing: 8px; alignment: start;
