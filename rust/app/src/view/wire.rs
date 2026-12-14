@@ -469,6 +469,7 @@ pub fn wire(w: &AppWindow) {
     }));
     g.on_list_create_open(|sphere| act(|_, u| super::spheres::open_list_create(u, &sphere, sputnik_core::templates::BLANK_LIST)));
     g.on_list_create_seed(|sphere, template| act(|_, u| super::spheres::open_list_create(u, &sphere, &template)));
+    g.on_choose_preset(|v| act(|_,u|u.list_create_template=str_(&v)));
     g.on_list_create_close(|| act(|_, u| { u.list_create_sphere = None; }));
     g.on_new_list(|title, sphere, template| act(|app, u| {
         if u.list_create_sphere.is_none() { return; }
@@ -480,10 +481,11 @@ pub fn wire(w: &AppWindow) {
             return;
         }
         if template != sputnik_core::templates::BLANK_LIST
-            && !sputnik_core::templates::templates_from(&app.layer).iter().any(|item| item["id"] == template.as_str()) { return; }
+            && !sputnik_core::templates::creation_templates(&app.layer).iter().any(|item| item["id"] == template.as_str()) { return; }
         let sphere = (!sphere.is_empty()).then_some(sphere);
         u.list_create_sphere = None;
-        app.create_list(title, &template, sphere, None, Some(Box::new(|app: &mut App, id: String| {
+        let shape=sputnik_core::templates::template_of(&json!(template.as_str()),&app.layer);
+        app.create_list(title, &template, sphere, Some(text(&shape["view"])), Some(Box::new(|app: &mut App, id: String| {
             app.say(t!("Список создан"));
             ui_now(|u| { u.board = id; u.sph = None; u.arch = false; });
         })));

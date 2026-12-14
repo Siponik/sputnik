@@ -1024,51 +1024,119 @@ component ListCreateChoice inherits Rectangle {
 }
 
 export component ListCreateDialog inherits Overlay {
-    property <string> selected-template: S.list-create-template;
     close => { S.list-create-close(); }
     function submit(title: string) {
-        if (title != "") { S.new-list(title, sphere.value, root.selected-template); }
+        if (title != "") { S.new-list(title, sphere.value, S.list-create-template); }
     }
     TouchArea { x: form.x; y: form.y; width: form.width; height: form.height; }
     form := Rectangle {
-        width: min(526px, parent.width - 24px);
-        height: body.preferred-height;
-        x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2;
-        border-radius: 10px; background: G.node; border-width: 1px; border-color: G.line-strong;
-        body := VerticalLayout {
-            padding: 18px; spacing: 8px;
-            Text { text: @tr("Создать список"); color: G.ink; font-size: 17px; font-weight: 600; }
-            Text { text: @tr("Название"); color: G.muted; font-size: 13px; }
-            name := Field { height: 36px; placeholder: @tr("Название списка");
-                init => { self.grab(); }
-                accepted(t) => { root.submit(t); }
-                escape => { root.close(); }
+        width: min(708px, parent.width - 24px); height: min(584px, parent.height - 16px);
+        x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+        border-radius: 14px; background: G.node; border-width: 1px; border-color: G.line-strong;
+        VerticalLayout {
+            padding: 20px; spacing: 12px;
+            Text { text: @tr("Создать список"); color: G.ink; font-size: 20px; font-weight: 600; height: 26px; }
+            HorizontalLayout {
+                height: 38px; spacing: 10px;
+                name := Field { horizontal-stretch: 3; placeholder: @tr("Название списка");
+                    init => { self.grab(); }
+                    accepted(t) => { root.submit(t); } escape => { root.close(); }
+                }
+                sphere := ListCreateChoice { width: 35%; options: S.list-create-spheres; value: S.list-create-sphere; }
             }
-            Text { text: @tr("Сфера"); color: G.muted; font-size: 13px; }
-            sphere := ListCreateChoice { options: S.list-create-spheres; value: S.list-create-sphere; }
-            Text { text: @tr("Шаблон · можно не выбирать"); color: G.muted; font-size: 13px; }
-            ScrollView {
-                height: min(216px, list-template-rows.preferred-height);
-                list-template-rows := VerticalLayout {
-                    padding-right: 8px; spacing: 5px;
-                    for row in ceil(S.list-create-templates.length / 2): HorizontalLayout {
-                        spacing: 5px;
-                        for side in 2: Rectangle {
-                            property <int> index: row * 2 + side;
-                            property <Opt> option: S.list-create-templates[min(index, S.list-create-templates.length - 1)];
-                            height: 60px; border-radius: 6px; border-width: index < S.list-create-templates.length ? 1px : 0px;
-                            border-color: option.id == root.selected-template ? G.accent : G.line;
-                            background: index >= S.list-create-templates.length ? transparent : option.id == root.selected-template ? G.accent-wash : (pick.has-hover ? G.node-hover : G.bg);
-                            Text { x: 8px; y: 7px; width: parent.width - 16px; text: parent.option.label; color: G.ink; font-size: 13px; overflow: elide; visible: parent.index < S.list-create-templates.length; }
-                            Text { x: 8px; y: 25px; width: parent.width - 16px; height: 28px; text: parent.option.hint; color: G.muted; font-size: 11px; wrap: word-wrap; visible: parent.index < S.list-create-templates.length; }
-                            pick := TouchArea { enabled: parent.index < S.list-create-templates.length; clicked => { root.selected-template = parent.option.id; } mouse-cursor: pointer; }
+            HorizontalLayout {
+                height: 68px; spacing: 10px;
+                for typ[i] in ["kanban","pipe","stickers"]: Rectangle {
+                    property <bool> current: S.create-view == typ;
+                    border-radius: 9px; border-width: 1px; border-color: current ? G.accent : G.line;
+                    background: current ? G.accent-wash : type-tap.has-hover ? G.node-hover : G.bg;
+                    HorizontalLayout {
+                        padding-left: 14px; padding-right: 10px; spacing: 10px;
+                        Rectangle {
+                            width: 30px; height: 28px; y: 20px;
+                            for k in 3: Rectangle {
+                                x: i == 1 ? 0px : i == 0 ? k * 10px : k * 6px;
+                                y: i == 1 ? k * 10px : i == 0 ? 1px : (2 - k) * 4px;
+                                width: i == 1 ? (29px - k * 5px) : i == 0 ? 8px : 17px;
+                                height: i == 1 ? 7px : i == 0 ? (25px - k * 4px) : 18px;
+                                border-radius: 2px; background: (S.create-view == typ ? G.accent : G.muted).transparentize((2 - k) * 0.21);
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center; spacing: 4px;
+                            Text { text: [@tr("Канбан"),@tr("Конвейер"),@tr("Стикеры")][i]; font-weight: 600; font-size: 15px; color: G.ink; }
+                            Text { text: [@tr("Задачи по колонкам"),@tr("Этапы производства"),@tr("Идеи и заметки")][i]; font-size: 11px; color: G.muted; overflow: elide; }
+                        }
+                    }
+                    type-tap := TouchArea { mouse-cursor: pointer; clicked => { if (!parent.current) { S.choose-preset(["blank-list","asset3d","personal"][i]); } } }
+                }
+            }
+            HorizontalLayout {
+                spacing: 14px;
+                VerticalLayout {
+                    width: 35%; spacing: 8px;
+                    Text { text: @tr("Шаблоны"); font-size: 13px; color: G.muted; height: 20px; }
+                    ScrollView {
+                        viewport-height: choices.preferred-height;
+                        choices := VerticalLayout {
+                            padding-right: 7px; spacing: 6px; alignment: start;
+                            for option in S.list-create-templates: Rectangle {
+                                height: 56px; border-radius: 7px;
+                                background: option.id == S.list-create-template ? G.accent-wash : pick.has-hover ? G.node-hover : G.bg;
+                                border-width: 1px; border-color: option.id == S.list-create-template ? G.accent : G.line;
+                                Text { x: 10px; y: 9px; width: parent.width - 20px; text: option.label; color: G.ink; font-size: 13px; font-weight: 600; overflow: elide; }
+                                Text { x: 10px; y: 31px; width: parent.width - 20px; text: option.hint; color: G.muted; font-size: 11px; overflow: elide; }
+                                pick := TouchArea { clicked => { S.choose-preset(option.id); } mouse-cursor: pointer; }
+                            }
+                        }
+                    }
+                }
+                VerticalLayout {
+                    spacing: 8px;
+                    Text { text: @tr("Предпросмотр"); color: G.muted; font-size: 13px; height: 20px; }
+                    Rectangle {
+                        border-radius: 9px; background: G.bg; border-width: 1px; border-color: G.line; clip: true;
+                        Text { x: 14px; y: 13px; width: parent.width - 28px; text: name.text == "" ? @tr("Название списка") : name.text; font-size: 15px; font-weight: 600; color: G.ink; overflow: elide; }
+                        ScrollView {
+                            x: 12px; y: 43px; width: parent.width - 24px; height: parent.height - 52px;
+                            viewport-width: max(self.width, S.create-preview.length * 106px);
+                            HorizontalLayout {
+                                spacing: 6px;
+                                for c[i] in S.create-preview: Rectangle {
+                                    width: 100px;
+                                    if S.create-view == "stickers": Rectangle {
+                                        y: mod(i,2) * 18px; height: 100px; border-radius: 5px; background: c.hue.mix(#fff,0.65);
+                                        Text { x: 10px; y: 10px; width: 80px; text: c.label; color: #242328; font-weight: 600; font-size: 12px; overflow: elide; }
+                                        for n in 3: Rectangle { x: 10px; y: 42px + n * 11px; width: n == 2 ? 42px : 77px; height: 4px; background: #2223; border-radius: 2px; }
+                                    }
+                                    if S.create-view != "stickers": Rectangle {
+                                        height: 26px; border-radius: 5px; background: c.hue.transparentize(0.78);
+                                        Text { x: 4px; width: parent.width - 8px; text: c.label; font-size: 11px; color: G.ink; horizontal-alignment: center; vertical-alignment: center; overflow: elide; }
+                                    }
+                                    if S.create-view == "pipe": VerticalLayout {
+                                        y: 34px; spacing: 7px; alignment: start;
+                                        for n in 3: Rectangle {
+                                            height: 30px; border-radius: 6px;
+                                            background: i == n ? G.accent : i < n ? G.green.transparentize(0.77) : G.node;
+                                            Text { text: i == n ? "●" : i < n ? "✓" : "○"; horizontal-alignment: center; vertical-alignment: center; color: i == n ? #242328 : i < n ? G.green : G.dim; }
+                                        }
+                                    }
+                                    if S.create-view == "kanban" || S.create-view == "list": VerticalLayout {
+                                        y: 34px; spacing: 7px; alignment: start;
+                                        for n in (i == 0 ? 3 : i == 1 ? 2 : 1): Rectangle {
+                                            height: 42px; border-radius: 6px; background: G.node;
+                                            Rectangle { x: 8px; y: 9px; width: 68px - n * 6px; height: 5px; border-radius: 2px; background: G.muted; }
+                                            Rectangle { x: 8px; y: 25px; width: 29px; height: 5px; border-radius: 2px; background: c.hue; }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
             HorizontalLayout {
-                alignment: end; spacing: 8px;
+                height: 34px; alignment: end; spacing: 8px;
                 Button { text: @tr("Отмена"); clicked => { root.close(); } }
                 Button { text: @tr("Создать"); primary: true; clicked => { root.submit(name.text); } }
             }

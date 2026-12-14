@@ -1413,3 +1413,72 @@ msgstr "List type"
 
 msgid "Сейчас"
 msgstr "Current"
+
+msgid "Задачи по колонкам"
+msgstr "Tasks by column"
+
+msgid "Этапы производства"
+msgstr "Production stages"
+
+msgid "Идеи и заметки"
+msgstr "Ideas and notes"
+
+msgid "Шаблоны"
+msgstr "Templates"
+
+msgid "Предпросмотр"
+msgstr "Preview"
+
+msgid "Программирование"
+msgstr "Programming"
+
+msgid "Интерфейс"
+msgstr "Interface"
+
+msgid "Игровая механика"
+msgstr "Game mechanic"
+
+msgid "На неделю"
+msgstr "This week"
+
+msgid "Анализ"
+msgstr "Analysis"
+
+msgid "Код"
+msgstr "Code"
+
+msgid "Ревью"
+msgstr "Review"
+
+msgid "Тестирование"
+msgstr "Testing"
+
+msgid "Эскиз"
+msgstr "Sketch"
+
+msgid "Дизайн"
+msgstr "Design"
+
+msgid "Согласование"
+msgstr "Approval"
+
+msgid "Экспорт"
+msgstr "Export"
+
+msgid "Геймдизайн"
+msgstr "Game design"
+
+msgid "Арт"
+msgstr "Art"
+
+msgid "Интеграция"
+msgstr "Integration"
+
+msgid "Обсудить"
+msgstr "Discuss"
+
+msgid "Попробовать"
+msgstr "Try"
+
+msgid "Отдых"
+msgstr "Rest"

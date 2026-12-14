@@ -894,6 +894,10 @@ impl App {
                 let id = text(&l["id"]);
                 app.lists.push(l);
                 let mut p = json!({"template": template});
+                if matches!(template.as_str(),"flow-code"|"flow-game"|"flow-ui"|"notes-ideas"|"notes-week") {
+                    let preset=tpl::template_of(&p["template"],&app.layer);
+                    extend(p.as_object_mut().unwrap(),o(&tpl::own_patch(&preset)));
+                }
                 if let Some(sp) = sphere {
                     p["sphere"] = json!(sp);
                 }

@@ -172,6 +172,9 @@ fn blank_list() -> Value {
 /// Шаблон по id; неизвестный — «Работа».
 pub fn template_of(id: &Value, lay: &Value) -> Value {
     if id == BLANK_LIST { return blank_list(); }
+    if matches!(s(id), "flow-code"|"flow-game"|"flow-ui"|"notes-ideas"|"notes-week") {
+        if let Some(preset)=production_presets().into_iter().find(|t|t["id"]==*id){return preset;}
+    }
     let all = templates_from(lay);
     all.iter().find(|x| x["id"] == *id).cloned().unwrap_or_else(|| all[0].clone())
 }
@@ -401,4 +404,51 @@ pub fn is_archived(task: &Value, days: i64, now: f64) -> bool {
         return false;
     }
     parse_ms(s(&task["completed"])).is_some_and(|c| now - c > days as f64 * 864e5)
+}
+
+/// Extra presets for new lists. Older clients receive their concrete columns too.
+fn production_presets() -> Vec<Value> {
+    [
+        ("flow-code", "Программирование", "pipe", vec!["Анализ","Код","Ревью","Тестирование","Готово"]),
+        ("flow-ui", "Интерфейс", "pipe", vec!["Эскиз","Дизайн","Согласование","Экспорт","Готово"]),
+        ("flow-game", "Игровая механика", "pipe", vec!["Геймдизайн","Арт","Интеграция","Код","Тестирование","Готово"]),
+        ("notes-ideas", "Идеи", "stickers", vec!["Идея","Обсудить","Попробовать"]),
+        ("notes-week", "На неделю", "stickers", vec!["Дом","Работа","Отдых"]),
+    ].into_iter().map(|(id,name,view,names)|{
+        let mut item=blank_list();
+        item["id"]=json!(id);
+        item["name"]=json!(name);
+        item["title"]=json!(name);
+        let rows: Vec<_>=names.iter().enumerate().map(|(i,name)|{
+            let key=if view=="pipe" && i+1==names.len() {"done".to_string()} else {format!("{id}-{i}")};
+            col(&key,name,[2,4,1,3,5,6][i],0)
+        }).collect();
+        item["view"]=json!(view);
+        if view=="pipe" {item["cols"]=json!(rows);item["fields"]=json!(["due","stage","time","labels"]);}
+        else {item["labels"]=json!(rows);item["fields"]=json!(["due","labels"]);}
+        shown(item)
+    }).collect()
+}
+
+pub fn creation_templates(lay: &Value) -> Vec<Value> {
+    let mut list=vec![blank_list()];
+    list.extend(templates_from(lay));
+    list.extend(production_presets());
+    list
+}
+
+#[test]
+fn creation_previews_match_saved_shape() {
+    let layer=json!({});
+    let templates=creation_templates(&layer);
+    for kind in ["kanban","pipe","stickers"] {
+        let options:Vec<_>=templates.iter().filter(|v|v["view"]==kind).collect();
+        assert!(options.len()>=2);
+        for t in options {
+            let saved=template_of(&t["id"],&layer);
+            assert_eq!(saved["view"],kind);
+            assert_eq!(saved["cols"],t["cols"]);
+            assert_eq!(saved["labels"],t["labels"]);
+        }
+    }
 }

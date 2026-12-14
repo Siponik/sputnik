@@ -164,18 +164,25 @@ pub fn open_list_create(u: &mut Ui, sphere: &str, template: &str) {
 pub fn render_list_create(app: &App, u: &Ui, g: &S) {
     let Some(sphere) = &u.list_create_sphere else { g.set_list_create_visible(false); return };
     g.set_list_create_template(ss(&u.list_create_template));
-    g.set_list_create_blank(u.list_create_template == sputnik_core::templates::BLANK_LIST);
+    let selected=sputnik_core::templates::template_of(&json!(&u.list_create_template),&app.layer);
+    let kind=s(&selected["view"]);
+    g.set_create_view(ss(kind));
+    let rows=|item:&Value| a(&item[if kind=="stickers" {"labels"} else {"cols"}]).to_vec();
+    g.set_create_preview(model(rows(&selected).iter().map(|c| Opt {
+        label:ss(text(&c["name"])),hue:color(&sputnik_core::templates::col_color(c)),..Default::default()
+    }).collect()));
     g.set_list_create_sphere(ss(sphere));
     let mut options = vec![Opt { label: ss(t!("Без сферы")), ..Default::default() }];
     options.extend(app.spheres().into_iter().filter(|item| item["lost"] != true).map(|item| Opt {
         id: ss(text(&item["id"])), label: ss(text(&item["name"])), ..Default::default()
     }));
     g.set_list_create_spheres(model(options));
-    let mut templates = vec![Opt { id: ss(sputnik_core::templates::BLANK_LIST), label: ss(t!("Без шаблона · пустой список")), hint: ss(t!("Три базовые колонки: Открытые, В работе, Готово")), ..Default::default() }];
-    templates.extend(sputnik_core::templates::templates_from(&app.layer).iter().map(|item| Opt {
-        id: ss(text(&item["id"])), label: ss(text(&item["name"]).max(text(&item["title"]))), hint: ss(s(&item["hint"])), ..Default::default()
-    }));
-    g.set_list_create_templates(model(templates));
+    let options = sputnik_core::templates::creation_templates(&app.layer);
+    g.set_list_create_templates(model(options.iter().filter(|item| item["view"]==kind).map(|item|Opt{
+        id:ss(text(&item["id"])),label:ss(text(&item["name"])),
+        hint:ss(rows(item).iter().map(|c|text(&c["name"])).collect::<Vec<_>>().join(" · ")),
+        ..Default::default()
+    }).collect()));
     g.set_list_create_visible(true);
 }
 
