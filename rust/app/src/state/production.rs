@@ -158,41 +158,42 @@ impl App {
         }
     }
 
-    /// One row per production process. A pipeline mirrored in another collection
-    /// keeps its original track, while ordinary cards can have several tracks.
+    /// A track is always a separate task owned by a pipeline.
     pub fn task_tracks(&self, list: &str, id: &str) -> Vec<(String, String)> {
-        let mut rows = Vec::new();
         let mut seen = std::collections::HashSet::new();
-        for key in std::iter::once(id).chain(a(&self.lt(id)["group"]).iter().map(s)) {
-            if !seen.insert(key) {
-                continue;
-            }
-            let Some(src) = self.list_of_task(key).filter(|l| self.compatible(list, l)) else {
-                continue;
-            };
-            let Some(task) = self.task(&src, key).filter(|t| Self::top(t)) else {
-                continue;
-            };
-            let shape = self.board(&src);
-            if shape["view"] == "pipe" {
-                if key != id {
-                    rows.push((src, key.into()));
+        a(&self.lt(id)["group"])
+            .iter()
+            .map(s)
+            .filter_map(|key| {
+                if key == id || !seen.insert(key) {
+                    return None;
                 }
-                continue;
-            }
-            for dest in self.browsable_lists().map(|l| s(&l["id"])) {
-                if dest == src
-                    || !self.compatible(dest, &src)
-                    || !self.projects_task(dest, &src, task, &shape)
-                {
-                    continue;
+                let src = self.list_of_task(key)?;
+                if !self.compatible(list, &src) || self.board(&src)["view"] != "pipe" {
+                    return None;
                 }
-                if self.board(dest)["view"] == "pipe" {
-                    rows.push((dest.into(), key.into()));
-                }
-            }
+                self.task(&src, key).filter(|t| Self::top(t))?;
+                Some((src, key.into()))
+            })
+            .collect()
+    }
+
+    pub fn create_pipeline_task(&mut self, list: &str, id: &str, dest: &str, title: &str) -> bool {
+        let title = title.trim();
+        if title.is_empty()
+            || list == dest
+            || !self.compatible(list, dest)
+            || !self.task(list, id).is_some_and(Self::top)
+            || self.board(dest)["view"] != "pipe"
+        {
+            return false;
         }
-        rows
+        let created = self.queue_task(dest, title, None, json!({}), None, "");
+        let mut group = a(&self.lt(id)["group"]).to_vec();
+        group.push(created["id"].clone());
+        self.set_task(id, json!({"group":group}));
+        self.after_outbox();
+        true
     }
 
     pub fn flow_move(&mut self, board: &str, id: &str, index: usize, pos: usize) {
@@ -342,16 +343,21 @@ fn mirrored_progress_and_exclusions() {
     app.tasks["main"] = json!([{"id":"location","title":"Локация"}]);
     app.layer["tasks"]["location"] = json!({"group":["mine","mine"],"placements":{"all":{"pin":true,"status":"uv"},"art":{"pin":true,"status":"model"},"private":{"pin":true}}});
     app.layer["lists"]["private"]["view"] = json!("pipe");
-    let tracks = app.task_tracks("main", "location");
     assert_eq!(
-        tracks,
-        vec![
-            ("art".into(), "location".into()),
-            ("all".into(), "location".into()),
-            ("art".into(), "mine".into())
-        ]
+        app.task_tracks("main", "location"),
+        vec![("art".into(), "mine".into())]
     );
-    app.layer["tasks"]["location"]["placements"]["art"]["pin"] = json!(false);
-    assert_eq!(app.task_tracks("main", "location").len(), 2);
+    assert!(!app.create_pipeline_task("main", "location", "private", "Секрет"));
+    assert!(!app.create_pipeline_task("main", "location", "art", "   "));
+    app.flags.demo = true;
+    app.outbox.ops.clear();
+    assert!(app.create_pipeline_task("main", "location", "art", "Вагонетка"));
+    let tracks = app.task_tracks("main", "location");
+    assert_eq!(tracks.len(), 2);
+    let key = &tracks[1].1;
+    assert!(!key.starts_with("tmp-"));
+    assert_eq!(app.task("art", key).unwrap()["title"], "Вагонетка");
+    assert_eq!(app.tasks_of("main").len(), 1);
+    assert_eq!(app.task("main", "location").unwrap()["title"], "Локация");
     assert_eq!(app.lt("location")["placements"]["all"]["status"], "uv");
 }

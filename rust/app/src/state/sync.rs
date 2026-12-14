@@ -233,8 +233,16 @@ impl App {
             }
         }
         let mut moved = false;
+        let mut linked = Vec::new();
         if let Some(lt) = self.layer["tasks"].as_object_mut() {
-            for (_, r) in lt.iter_mut() {
+            for (key, r) in lt.iter_mut() {
+                if r["group"].as_array().is_some_and(|items| items.iter().any(|item| item == tmp)) {
+                    let mut group = a(&r["group"]).to_vec();
+                    for item in &mut group {
+                        if *item == tmp { *item = json!(rid); }
+                    }
+                    linked.push((key.clone(), group));
+                }
                 if r["repeatNext"] == tmp {
                     r["repeatNext"] = json!(rid);
                 }
@@ -244,6 +252,9 @@ impl App {
                 lt.insert(tmp.to_string(), json!({"gone": true, "t": now_ms()}));
                 moved = true;
             }
+        }
+        for (key, group) in linked {
+            self.set_task(&key, json!({"group": group}));
         }
         if moved {
             self.save_layer();

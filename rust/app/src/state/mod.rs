@@ -1196,6 +1196,13 @@ impl App {
 
     /// Новая задача: сразу в памяти с временным id, в Google — из очереди.
     pub fn add_task(&mut self, list: &str, title: &str, due: Option<&str>, layer_patch: Value, col: Option<&str>, notes: &str) -> Value {
+        let task = self.queue_task(list,title,due,layer_patch,col,notes);
+        self.after_outbox();
+        task
+    }
+
+    /// Keep the temporary ID until any task links are written, even in synchronous demo mode.
+    fn queue_task(&mut self, list: &str, title: &str, due: Option<&str>, layer_patch: Value, col: Option<&str>, notes: &str) -> Value {
         let tmp = self.tmp_id();
         let mut body = json!({ "title": title });
         if let Some(d) = due.filter(|d| !d.is_empty()) {
@@ -1237,7 +1244,6 @@ impl App {
             self.touch("tasks", &tmp, patch);
         }
         self.outbox.add(json!({"op": "create", "list": list, "tmp": tmp, "body": body}));
-        self.after_outbox();
         t
     }
 
