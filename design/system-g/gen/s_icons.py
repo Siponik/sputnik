@@ -5,6 +5,11 @@ from kit import *
 I = {}
 def ic(name, body): I[name] = body
 
+ic('view-kanban', '<path d="M3 4h4v16H3z M10 4h4v10h-4z M17 4h4v13h-4z"/>')
+ic('view-pipe', '<path d="M2 9h5v6H2z M10 9h4v6h-4z M17 9h5v6h-5z M7 12h3 M14 12h3"/>')
+ic('view-stickers', '<path d="M3 3h18v12l-6 6H3z M15 21v-6h6 M7 8h9 M7 12h5"/>')
+ic('view-list', '<path d="M3 5h1 M8 5h13 M3 12h1 M8 12h13 M3 19h1 M8 19h13"/>')
+
 # Разделы шапки
 ic('today', '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>')
 ic('calendar', '<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="8.5" cy="14.5" r=".9" fill="currentColor"/>')

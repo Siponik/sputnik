@@ -172,12 +172,10 @@ component SideCol inherits Rectangle {
                         padding-left: 6px;
                         padding-right: 8px;
                         spacing: 10px;
-                        Rectangle {
+                        Icon {
                             width: 18px; height: 18px; y: 6px;
-                            border-radius: 4px;
-                            border-width: 1px;
-                            border-color: #55575F;
-                            Text { text: r.view == "pipe" ? @tr("К") : r.view == "stickers" ? @tr("С") : r.view == "list" ? @tr("Л") : @tr("К"); font-family: G.mono; font-size: 9px; color: #A3A5AE; horizontal-alignment: center; vertical-alignment: center; }
+                            name: "view-" + r.view; stroke-width: 1.4px;
+                            c: r.active && !S.sph-open && !S.arch-open ? G.accent : sa.has-hover ? G.ink : G.muted;
                         }
                         Text { text: r.name; font-size: 13px; color: G.ink; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
                         Text { text: r.count; font-family: G.mono; font-size: 10.5px; color: #8A8C96; vertical-alignment: center; }

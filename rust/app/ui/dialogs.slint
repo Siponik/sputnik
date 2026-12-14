@@ -1053,16 +1053,7 @@ export component ListCreateDialog inherits Overlay {
                     background: current ? G.accent-wash : type-tap.has-hover ? G.node-hover : G.bg;
                     HorizontalLayout {
                         padding-left: 14px; padding-right: 10px; spacing: 10px;
-                        Rectangle {
-                            width: 30px; height: 28px; y: 20px;
-                            for k in 3: Rectangle {
-                                x: i == 1 ? 0px : i == 0 ? k * 10px : k * 6px;
-                                y: i == 1 ? k * 10px : i == 0 ? 1px : (2 - k) * 4px;
-                                width: i == 1 ? (29px - k * 5px) : i == 0 ? 8px : 17px;
-                                height: i == 1 ? 7px : i == 0 ? (25px - k * 4px) : 18px;
-                                border-radius: 2px; background: (S.create-view == typ ? G.accent : G.muted).transparentize((2 - k) * 0.21);
-                            }
-                        }
+                        Icon { name: "view-" + typ; width: 28px; height: 28px; y: 20px; c: S.create-view == typ ? G.accent : G.muted; }
                         VerticalLayout {
                             alignment: center; spacing: 4px;
                             Text { text: [@tr("Канбан"),@tr("Конвейер"),@tr("Стикеры")][i]; font-weight: 600; font-size: 15px; color: G.ink; }

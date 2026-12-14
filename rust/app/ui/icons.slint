@@ -13,6 +13,10 @@ export component Icon inherits Rectangle {
         viewbox-width: 24; viewbox-height: 24;
         fill: transparent; stroke: root.c; stroke-width: root.stroke-width; stroke-line-join: round; stroke-line-cap: round;
         commands:
+        root.nm == "view-kanban" ? "M3 4h4v16H3z M10 4h4v10h-4z M17 4h4v13h-4z" :
+        root.nm == "view-pipe" ? "M2 9h5v6H2z M10 9h4v6h-4z M17 9h5v6h-5z M7 12h3 M14 12h3" :
+        root.nm == "view-stickers" ? "M3 3h18v12l-6 6H3z M15 21v-6h6 M7 8h9 M7 12h5" :
+        root.nm == "view-list" ? "M3 5h1 M8 5h13 M3 12h1 M8 12h13 M3 19h1 M8 19h13" :
         root.nm == "cv-card" ? "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M3 9h18 M7 13h10 M7 16h6" :
         root.nm == "cv-sticker" ? "M4 4h16v11l-5 5H4z M15 20v-5h5 M8 2h8 M8 8h8 M8 11h5" :
         root.nm == "cv-shapes" ? "M3 4h7v7H3z M13 7.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0z M4 20l4-7 4 7z M14 14h6v6h-6z" :
