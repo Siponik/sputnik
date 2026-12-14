@@ -136,6 +136,7 @@ fn task(app: &App, u: &Ui, g: &S, list: &str, t0: &Value) {
     let l = app.lt(id);
     g.set_task_open(true);
     g.set_t_list(ss(list));
+    g.set_t_pipeline(super::board::view_of(app,list) == "pipe");
     g.set_t_id(ss(id));
     g.set_t_title(ss(text(&t0["title"])));
     g.set_t_notes(ss(text(&t0["notes"])));

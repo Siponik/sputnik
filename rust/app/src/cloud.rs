@@ -44,7 +44,7 @@ pub fn launch() -> Result<(),String>{
 }
 
 fn remote(path:&str,body:Value,token:&str)->Result<Value,String>{
-    let agent=ureq::AgentBuilder::new().timeout(Duration::from_secs(15)).redirects(0).build();
+    let agent=ureq::AgentBuilder::new().user_agent("Sputnik-beta/2").timeout(Duration::from_secs(15)).redirects(0).build();
     let r=agent.post(&format!("{SERVICE}/{path}")).set("Authorization",&format!("Bearer {token}")).send_json(body);
     match r {
         Ok(r)=>r.into_json().map_err(|e|e.to_string()),
@@ -87,6 +87,22 @@ fn dispatch(req:&mut Request,session:&mut Option<(String,String)>)->Result<Value
         "/load"|"/save"=>{
             let db=Connection::open(store::own("workspaces.sqlite3")).map_err(|e|e.to_string())?;
             local(&db,email,(req.url()=="/save").then_some(&body)).map_err(|e|e.to_string())
+        }
+        "/assigned"=>{
+            let title:String=body["title"].as_str().unwrap_or("").chars().take(180).collect();
+            let key:String=body["id"].as_str().unwrap_or("").chars().take(64).collect();
+            let telegram=body["telegram"]==true;
+            let _=slint::invoke_from_event_loop(move || {
+                crate::state::with(|app|{
+                    app.say(title.clone());
+                    if telegram && !app.flags.demo && !app.bot_key().is_empty() {
+                        app.cloud_reminders.push(json!({"key":format!("cloud-{key}"),"kind":"assigned",
+                            "title":title,"created":crate::state::now_ms(),"fireAt":crate::state::iso_now()}));
+                        app.bot_sync();
+                    }
+                });
+            });
+            Ok(json!({}))
         }
         "/logout"=>{let _=remote("logout",json!({}),token);*session=None; Ok(json!({}))},
         "/sync"|"/apply"=>remote(&req.url()[1..],body,token),

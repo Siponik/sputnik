@@ -159,9 +159,9 @@ export component TaskDialog inherits Overlay {
                 content-height: root.narrow && !root.note-full ? 320px + 10px + 560px : root.mid-h;
                 // левая колонка: подзадачи (не больше 40 %) и заметка до подвала
                 property <length> lh: root.narrow && !root.note-full ? 320px : root.mid-h - 12px;
-                property <length> sub-input-h: 50px;
-                property <length> sub-h: root.note-full ? 0px : min(lh * 0.4, 30px + (S.t-subs.length > 0 ? 11px : 0px) + S.t-subs-open.length * 32px + sub-input-h + (S.t-subs-done > 0 ? 32px : 0px) + (root.done-open ? S.t-subs-donelist.length * 32px : 0px) + 2px);
-                if !root.note-full: Card {
+                property <length> sub-input-h: S.t-pipeline ? 0px : 50px;
+                property <length> sub-h: root.note-full || (S.t-pipeline && S.t-subs.length == 0) ? 0px : min(lh * 0.4, 30px + (S.t-subs.length > 0 ? 11px : 0px) + S.t-subs-open.length * 32px + sub-input-h + (S.t-subs-done > 0 ? 32px : 0px) + (root.done-open ? S.t-subs-donelist.length * 32px : 0px) + 2px);
+                if mid.sub-h > 0px: Card {
                     x: 24px; y: 0; width: root.lw; height: sub-h;
                     CardHead { y: 0; text: @tr("ПОДЗАДАЧИ"); right: S.t-subs.length > 0 ? S.t-subs-done + " / " + S.t-subs.length : ""; }
                     if S.t-subs.length > 0: Rectangle {
@@ -207,7 +207,7 @@ export component TaskDialog inherits Overlay {
                                 Icon { x: parent.width - 25px; y: 9px; width: 14px; height: 14px; name: "trash"; c: del.has-hover ? G.red : G.dim; }
                                 del := TouchArea { x: parent.width - 34px; width: 32px; clicked => { S.t-sub-delete(sb.id); } mouse-cursor: pointer; }
                             }
-                            SubtaskInput { height: mid.sub-input-h; add(t) => { S.t-sub-add(t); } }
+                            if !S.t-pipeline: SubtaskInput { height: mid.sub-input-h; add(t) => { S.t-sub-add(t); } }
                             if S.t-subs-done > 0: Rectangle {
                                 height: 32px;
                                 Rectangle { y: 0; height: 1px; background: G.line-soft; }

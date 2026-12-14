@@ -17,3 +17,5 @@ jobs:
         with:
           node-version: 24
       - run: node --test api/test*.mjs
+      - run: npm ci && npm test
+        working-directory: api/ui-tests

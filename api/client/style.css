@@ -17,3 +17,5 @@ article .row{margin:0;gap:7px}article button{font-size:13px;padding:6px 9px}prog
 .stickers .column{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}
 .stickers h3{grid-column:1/-1}.stickers article{background:#ffdf8a;color:#352b19;align-content:space-between;min-height:180px}.stickers button{background:#fff5da}
 .list article{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}.list article h2{font-size:15px}
+dialog label{margin:8px 0;font-size:13px}dialog article{gap:0}dialog footer{position:sticky;bottom:-26px;background:var(--bg);padding:12px 0}dialog input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
+details summary{cursor:pointer;color:var(--muted)}.step{padding:10px 0;border-bottom:1px solid var(--border)}.step p{font-size:13px}.late{color:#eb785c}a{color:var(--accent)}.pipeline article{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));align-items:center}

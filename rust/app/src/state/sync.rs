@@ -426,6 +426,7 @@ impl App {
 
     pub fn sign_out(&mut self) {
         crate::cloud::stop();
+        self.cloud_reminders.clear();
         crate::data::google::sign_out();
         self.flags.need_login = true;
         self.layer_id = None;
@@ -466,7 +467,12 @@ impl App {
         let live: Vec<Value> = self.board_lists().into_iter().filter(|l| !t(&self.ll(s(&l["id"]))["quiet"])).collect();
         let today = sputnik_core::habits::now().date();
         // «Куда слать» → Telegram выключен: бот не напоминает, задачи дня и «Входящие» работают
-        let items = if self.layer["settings"]["tgRemind"]["v"] == false { vec![] } else { self.remind_items() };
+        let items = if self.layer["settings"]["tgRemind"]["v"] == false { vec![] } else {
+            let mut items = self.remind_items();
+            self.cloud_reminders.retain(|i| now_ms() - i["created"].as_f64().unwrap_or_default() < 600_000.);
+            items.extend(self.cloud_reminders.iter().cloned());
+            items
+        };
         let mut body = json!({"items": items, "today": sbot::snapshot(&live, &self.tasks, &self.layer["tasks"], today), "tz": "Europe/Moscow"});
         extend(body.as_object_mut().unwrap(), o(&sbot::guess_ctx(&self.board_lists(), &self.layer)));
         let txt = body.to_string();

@@ -30,6 +30,10 @@ export function apply(original,a,user,now) {
         requireThat(['admin','editor','viewer'].includes(a.role))
         d.people[email]=a.role
       }
+      if(['remove','viewer'].includes(a.role)){
+        for(const item of [...d.tasks,...d.templates])for(const step of item.steps)
+          if(step.assignee===email&&!step.finished)step.assignee=''
+      }
       requireThat(Object.keys(d.people).length<=10,'До 10 участников в пилотной сфере')
       break
     }
@@ -62,6 +66,44 @@ export function apply(original,a,user,now) {
       requireThat(t)
       t.title=line(a.title)
       break
+    case 'template': {
+      const title=line(a.title,80), steps=validateSteps(a.steps,d)
+      const idx=d.templates.findIndex(x=>x.title===title)
+      if(idx>=0) d.templates[idx]={title,steps}
+      else d.templates.push({title,steps})
+      break
+    }
+    case 'process':
+      requireThat(t && !t.done && !t.steps.length)
+      t.steps=validateSteps(a.steps,d)
+      t.process=line(a.title,80)
+      record(t,a,user,now,0)
+      break
+    case 'assign':
+      requireThat(t && !t.done && Number.isInteger(a.index) && t.steps[a.index] && !t.steps[a.index].finished)
+      requireThat(manage||t.steps[a.index].assignee===user||(!t.steps[a.index].assignee&&a.assignee===user))
+      requireThat(['editor','owner','admin'].includes(d.people[a.assignee]))
+      t.steps[a.index].assignee=a.assignee
+      record(t,a,user,now,a.index)
+      break
+    case 'finish':
+    case 'skip':
+    case 'return': {
+      requireThat(t && t.steps.length)
+      const i=active(t)
+      requireThat(i>=0 && a.index===i && t.steps[i].assignee===user,'Действие доступно только исполнителю текущего этапа')
+      if(a.link)requireThat(/^https?:\/\//i.test(a.link),'Нужна ссылка http или https')
+      if(a.type==='return'){
+        requireThat(Number.isInteger(a.target)&&a.target>=0&&a.target<i && a.result?.trim(),'Укажите причину возврата')
+        for(let j=a.target;j<i;j++)delete t.steps[j].finished
+      }else{
+        requireThat(a.type==='finish'||t.steps[i].optional,'Обязательный этап нельзя пропустить')
+        t.steps[i].finished={at:now,by:user,skipped:a.type==='skip'}
+        t.done=active(t)<0
+      }
+      record(t,a,user,now,i)
+      break
+    }
     case 'done':
       requireThat(t && !t.steps.length)
       t.done=!t.done
@@ -70,4 +112,30 @@ export function apply(original,a,user,now) {
   }
   d.rev++
   return d
+}
+
+export const presets=[
+  ['3D-ассет','Арт','Блокинг','High Poly','Low Poly','UV','Bake','Текстуры','Экспорт'],
+  ['Программирование','Код','Анализ','Разработка','Ревью','Тестирование'],
+  ['Интерфейс','UI','Прототип','Дизайн','Согласование','Вёрстка','Проверка'],
+  ['Игровая механика','Дизайн','Геймдизайн','Модель','Интеграция','Программирование','QA'],
+  ['Исправление бага','Код','Воспроизведение','Исправление','Проверка']
+].map(([title,discipline,...names])=>({title,steps:names.map((name,i)=>({
+  title:name,discipline:title==='Игровая механика'?['Дизайн','Арт','Код','Код','QA'][i]:discipline,
+  assignee:'',due:'',optional:false
+}))}))
+export const active=t=>t.steps.findIndex(s=>!s.finished)
+function validateSteps(steps,d){
+  requireThat(Array.isArray(steps)&&steps.length>0&&steps.length<=32,'Укажите от 1 до 32 этапов')
+  return steps.map(s=>{
+    requireThat(!s.assignee||['editor','owner','admin'].includes(d.people[s.assignee]),'Проверьте исполнителя')
+    requireThat(!s.due||(/^\d{4}-\d{2}-\d{2}$/.test(s.due)&&Number.isFinite(Date.parse(s.due))),'Неверный срок')
+    return {title:line(s.title,80),discipline:line(s.discipline,48),assignee:s.assignee||'',due:s.due||'',optional:!!s.optional}
+  })
+}
+function record(t,a,user,now,i){
+  const next=active(t)
+  t.history.push({type:a.type,actor:user,at:now,stage:t.steps[i]?.title||'',
+    result:a.result?line(a.result,2000):'',link:a.link?line(a.link,1000):'',
+    to:t.steps[next]?.assignee||'',request:a.request})
 }
