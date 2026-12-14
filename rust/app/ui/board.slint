@@ -761,7 +761,8 @@ component Gallery inherits Rectangle {
             Rectangle {
                 property <int> per: max(1, floor((self.width + 14px) / 250px));
                 property <[PipeRow]> rows: S.pipe;
-                height: ceil(S.pipe.length / per) * 264px;
+                height: S.pipe.length == 0 ? 120px : ceil(S.pipe.length / per) * 264px;
+                if S.pipe.length == 0: Text { text: S.only-slow ? @tr("Нет задач на этапе 5 дней и дольше") : @tr("Нет задач"); color: G.ink; horizontal-alignment: center; vertical-alignment: center; }
                 for r[i] in S.pipe: Rectangle {
                     x: mod(i, per) * 250px;
                     y: floor(i / per) * 264px;
@@ -781,7 +782,7 @@ component Gallery inherits Rectangle {
                         if r.size != "": Text { x: parent.width - self.preferred-width - 10px; y: parent.height - 20px; text: r.size; font-family: G.mono; font-size: 9.5px; color: #ffffffc0; }
                     }
                     Text { x: 12px; y: 190px; width: parent.width - 100px; text: r.title; font-size: 13.5px; font-weight: 600; color: G.ink; overflow: elide; }
-                    Text { x: parent.width - self.preferred-width - 12px; y: 193px; text: r.stage-name.to-uppercase(); font-family: G.mono; font-size: 9.5px; letter-spacing: 1.2px; color: r.done ? #8A8C96 : G.accent; }
+                    Text { x: parent.width - self.preferred-width - 12px; y: 193px; text: r.stage-name.to-uppercase(); font-family: G.mono; font-size: 9.5px; letter-spacing: 1.2px; color: r.slow ? #E99A45 : r.done ? #8A8C96 : G.accent; }
                     HorizontalLayout {
                         x: 12px; y: 222px; width: parent.width - 24px; height: 4px;
                         spacing: 4px;
@@ -916,7 +917,15 @@ export component BoardPage inherits Rectangle {
                     text: "···"; font-size: 16px; color: ma0.has-hover ? G.ink : #8A8C96; vertical-alignment: center;
                     ma0 := TouchArea { clicked => { root.menu = !root.menu; } mouse-cursor: pointer; }
                 }
-                if S.board-view == "pipe": Text { text: S.pipe-info; font-size: 12.5px; color: #A3A5AE; vertical-alignment: center; }
+                if S.board-view == "pipe": Rectangle {
+                    width: delayed.preferred-width + 18px; height: 28px; y: 10px;
+                    border-radius: 7px; border-width: 1px;
+                    border-color: S.only-slow ? #E99A45 : G.line;
+                    background: S.only-slow || delay-tap.has-hover ? G.node-hover : transparent;
+                    delayed := Text { text: @tr("5+ дней · {}", S.slow-count) + (S.only-slow ? " ×" : ""); font-size: 12px; color: S.only-slow ? #E99A45 : G.ink; horizontal-alignment: center; vertical-alignment: center; }
+                    delay-tap := TouchArea { clicked => { S.slow-toggle(S.board-id); } mouse-cursor: pointer; }
+                }
+                if S.board-view == "pipe" && root.width > 1350px: Text { text: S.pipe-info; font-size: 12.5px; color: #A3A5AE; vertical-alignment: center; }
                 if S.board-view == "pipe": Rectangle { width: 1px; height: 20px; y: 14px; background: G.line; }
                 if S.board-view == "stickers": GSeg { y: 7px; items: [@tr("ПО МЕТКАМ"), @tr("ПО СРОКАМ")]; current: S.stk-by == "due" ? 1 : 0; picked(i) => { S.stk-by-set(i == 1 ? "due" : "label"); } }
                 if S.board-view == "pipe": GSeg { y: 7px; items: [@tr("СТРОКИ"), @tr("ГАЛЕРЕЯ")]; current: S.pipe-gallery ? 1 : 0; picked(i) => { S.pipe-gallery-set(i == 1); } }

@@ -255,14 +255,20 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
         "pipe" => {
             let names: Vec<String> = cols.iter().map(|c| text(&c.0["name"])).collect();
             g.set_stages(strings(names.clone()));
-            let tdy = today_s();
+            let today = sputnik_core::habits::now().date();
+            let only_slow = u.slow_list == id;
+            let mut slow_count = 0;
             let mut rows = vec![];
             for (ci, (c, ts)) in cols.iter().enumerate() {
                 for t in ts {
                     if !board_filter_matches(app, t, u) { continue; }
                     let l = app.lt(s(&t["id"]));
                     let (due, late) = due_text(t, &l["slot"]);
-                    let days = sputnik_core::dates::parse_ymd(&day10(&l["stageAt"])).zip(sputnik_core::dates::parse_ymd(&tdy)).map(|(a0, b0)| (b0 - a0).num_days()).unwrap_or(-1);
+                    if u.pipe_gallery && u.pipe_stage > 0 && ci as i32 != u.pipe_stage - 1 { continue; }
+                    let days = sputnik_core::stagelog::elapsed(&l, s(&c["id"]), today).unwrap_or(-1);
+                    let slow = days >= 5 && !App::is_done(t);
+                    if slow { slow_count += 1; }
+                    if only_slow && !slow { continue; }
                     let p = text(&l["project"]);
                     let prio = n(&l["priority"]).unwrap_or(2.0) as i32;
                     let mut meta = vec![];
@@ -274,7 +280,7 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
                     meta.push(if task_labels.is_empty() { t!("Без меток").to_string() } else { task_labels.join(" · ") });
                     let assigned = s(&l["who"]);
                     meta.push(if assigned.is_empty() { t!("Без исполнителя").to_string() } else if assigned == app.shared.me { t!("я").to_string() } else { sputnik_core::sharedcore::name_of(&json!(assigned)) });
-                    rows.push(PipeRow {
+                    rows.push(PipeRow { slow,
                         list_id: ss(id.clone()), id: ss(s(&t["id"])), title: ss(text(&t["title"])), stage: ci as i32,
                         stage_name: ss(text(&c["name"])), project: ss(p), due: ss(if late { due.replace(&t!("просрочено · {}", ""), "") } else { due }), overdue: late && !App::is_done(t),
                         prio, done: App::is_done(t), meta: ss(meta.join(" · ")),
@@ -284,6 +290,8 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
                     });
                 }
             }
+            g.set_slow_count(slow_count);
+            g.set_only_slow(only_slow);
             let by_stage = u.pipe_by == "stage";
             rows.sort_by(|a0, b0| a0.done.cmp(&b0.done).then(if by_stage { a0.stage.cmp(&b0.stage) } else { a0.project.cmp(&b0.project) }));
             let key = |r: &PipeRow| if r.done { t!("Готово").to_string() } else if by_stage { r.stage_name.to_string() } else if r.project.is_empty() { t!("Без проекта").to_string() } else { r.project.to_string() };
@@ -326,9 +334,6 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
                 let ci = rows.iter().find(|r| r.id.as_str() == tid).map(|r| r.stage as usize).unwrap_or(0);
                 pipe_detail(app, &id, &t, &cols, ci, g);
                 g.set_pipe_prev(ss(if ci > 0 { t!("{} назад к {}", names[ci], names[ci - 1]) } else { String::new() }));
-            }
-            if u.pipe_gallery && u.pipe_stage > 0 {
-                rows.retain(|r| r.stage == u.pipe_stage - 1);
             }
             g.set_pipe(model(rows));
         }

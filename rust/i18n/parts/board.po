@@ -1233,3 +1233,21 @@ msgstr "BETWEEN GROUPS · AND"
 
 msgid "Показать {} задач"
 msgstr "Show {} tasks"
+
+msgid "Нет задач на этапе 5 дней и дольше"
+msgstr "No tasks at this stage for 5 days or longer"
+
+msgid "Нет задач"
+msgstr "No tasks"
+
+msgid "5+ дней · {}"
+msgstr "5+ days · {}"
+
+msgid "Не удалось сохранить данные на диске"
+msgstr "Could not save changes to disk"
+
+msgid "Не удалось сохранить данные на диске. Выйти с потерей несохранённых правок?"
+msgstr "Could not save to disk. Exit and lose unsaved changes?"
+
+msgid "Всё равно выйти"
+msgstr "Exit anyway"

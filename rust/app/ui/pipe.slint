@@ -63,7 +63,7 @@ component PipeLine inherits Rectangle {
     rt := Text { x: 36px; y: 14px; width: min(224px, self.preferred-width); text: r.title; font-size: 14.5px; font-weight: 600; color: r.done ? #62646E : (rta.has-hover ? #ffffff : G.ink); overflow: elide;
         rta := TouchArea { clicked => { S.open-task(r.list-id, r.id); } mouse-cursor: pointer; } }
     if rta.has-hover: Rectangle { x: 36px; y: 14px + rt.preferred-height; width: rt.width; height: 1px; background: #ffffff; }
-    Text { x: 36px; y: 35px; width: 224px; text: r.meta; font-size: 12px; color: #8A8C96; overflow: elide; }
+    Text { x: 36px; y: 35px; width: 224px; text: r.meta; font-size: 12px; color: r.slow ? #E99A45 : #8A8C96; overflow: elide; }
     HorizontalLayout {
         x: 276px; y: 16px; height: 30px;
         width: parent.width - 276px - 200px;
@@ -289,7 +289,7 @@ export component Pipe inherits Rectangle {
                 }
                 PipeLine { r: r; }
             }
-            if S.pipe.length == 0: Empty { height: 220px; text: @tr("Ассетов пока нет — добавь первый строкой ниже"); }
+            if S.pipe.length == 0: Empty { height: 220px; text: S.only-slow ? @tr("Нет задач на этапе 5 дней и дольше") : @tr("Ассетов пока нет — добавь первый строкой ниже"); }
             Rectangle {
                 height: 40px;
                 border-radius: 8px;

@@ -63,7 +63,7 @@ pub struct Writer {
 
 enum WriteJob {
     Save(String, serde_json::Value),
-    Flush(mpsc::Sender<()>),
+    Flush(mpsc::Sender<bool>),
 }
 
 impl Writer {
@@ -112,8 +112,13 @@ impl Writer {
                         WriteJob::Flush(done) => flushes.push(done),
                     }
                 }
+                // Persist rejected operations before replacing the old outbox.
+                last.sort_by_key(|(name, _)| name == "outbox.json");
+                let mut archive_failed = false;
                 last.retain(|(n, v)| {
+                    if n == "outbox.json" && archive_failed { return true; }
                     if let Err(e) = save(n, v) {
+                        archive_failed |= n.starts_with("rejected-");
                         if failed.insert(n.clone()) {
                             report(n.clone(), e);
                         }
@@ -124,7 +129,7 @@ impl Writer {
                     }
                 });
                 for done in flushes {
-                    let _ = done.send(());
+                    let _ = done.send(last.is_empty());
                 }
             }
         });
@@ -135,11 +140,9 @@ impl Writer {
         let _ = self.tx.send(WriteJob::Save(name.to_string(), v));
     }
 
-    pub fn flush(&self) {
+    pub fn flush(&self) -> bool {
         let (done, wait) = mpsc::channel();
-        if self.tx.send(WriteJob::Flush(done)).is_ok() {
-            let _ = wait.recv();
-        }
+        self.tx.send(WriteJob::Flush(done)).is_ok() && wait.recv().unwrap_or(false)
     }
 }
 

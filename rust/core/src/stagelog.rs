@@ -46,3 +46,26 @@ pub fn total_days(log: &Value, now: f64) -> i64 {
 pub fn days_in(log: &Value, stage: &str, now: f64) -> i64 {
     spans(log, now).iter().filter(|x| s(&x["stage"]) == stage).map(|x| x["days"].as_i64().unwrap_or(0)).sum()
 }
+
+/// Calendar boundaries since the latest recorded entry, including returns.
+pub fn elapsed(layer: &Value, stage: &str, today: NaiveDate) -> Option<i64> {
+    let last = a(&layer["stageLog"]).iter().rev().find(|e| e["stage"] == stage)
+        .and_then(|e| e["at"].as_f64()).and_then(day);
+    let at = &layer["stageAt"][stage];
+    let start = at.as_f64().and_then(day)
+        .or_else(|| crate::dates::parse_ymd(s(at)))
+        .or_else(|| crate::dates::parse_ymd(s(&layer["stageAt"])));
+    let days = (today - last.max(start)?).num_days();
+    (days >= 0).then_some(days)
+}
+
+#[test]
+fn elapsed_since_return() {
+    let date = |d| NaiveDate::from_ymd_opt(2026, 12, d).unwrap();
+    let stamp = |d| Local.from_local_datetime(&date(d).and_hms_opt(12,0,0).unwrap()).unwrap().timestamp_millis();
+    let l = json!({"stageAt":{"uv":stamp(2)},"stageLog":[{"stage":"uv","at":stamp(2)},{"stage":"tex","at":stamp(5)},{"stage":"uv","at":stamp(9)}]});
+    assert_eq!(elapsed(&l,"uv",date(14)), Some(5));
+    assert_eq!(elapsed(&l,"uv",date(8)), None);
+    assert_eq!(elapsed(&l,"new",date(14)), None);
+    assert_eq!(elapsed(&json!({"stageAt":{"uv":stamp(9)}}),"uv",date(14)), Some(5));
+}

@@ -345,7 +345,7 @@ impl App {
             },
             |app, r| match r.and_then(|path| {
                 // На время запуска окно не применяет фоновые обновления состояния.
-                app.writer.flush();
+                if !app.writer.flush() { return Err(t!("Не удалось сохранить данные на диске").to_string()); }
                 std::process::Command::new(path).spawn().map_err(|e| e.to_string())
             }) {
                 Ok(_) => std::process::exit(0),

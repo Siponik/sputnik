@@ -149,8 +149,8 @@ impl App {
         }
     }
 
-    pub fn flush_files(&self) {
-        self.writer.flush();
+    pub fn flush_files(&self) -> bool {
+        self.writer.flush()
     }
 
     pub fn save_cache(&self) {

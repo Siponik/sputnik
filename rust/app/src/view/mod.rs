@@ -139,6 +139,7 @@ pub struct Ui {
     pub list_create_template: String,
     pub sphere_filter: i32,
     pub pipe_gallery: bool,
+    pub slow_list: String,
     pub pipe_stage: i32,
     pub arch_q: String,
     pub arch_sphere: String,

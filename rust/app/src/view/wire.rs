@@ -146,7 +146,13 @@ pub fn wire(w: &AppWindow) {
     let ww = w.as_weak();
     g.on_win_max(move || { if let Some(w) = ww.upgrade() { let m = w.window().is_maximized(); w.window().set_maximized(!m); w.global::<S>().set_win_maxed(!m); } });
     let ww = w.as_weak();
-    g.on_win_close(move || { if let Some(w) = ww.upgrade() { let _ = w.hide(); } let _ = slint::quit_event_loop(); });
+    fn saved_before_exit() -> bool {
+        if crate::state::peek(App::flush_files) == Some(true) { return true; }
+        act(|_, u| ask(u, t!("Не удалось сохранить данные на диске. Выйти с потерей несохранённых правок?"), t!("Всё равно выйти"), |_, _| { let _ = slint::quit_event_loop(); }));
+        false
+    }
+    w.window().on_close_requested(|| if saved_before_exit() { slint::CloseRequestResponse::HideWindow } else { slint::CloseRequestResponse::KeepWindowShown });
+    g.on_win_close(move || { if !saved_before_exit() { return; } if let Some(w) = ww.upgrade() { let _ = w.hide(); } let _ = slint::quit_event_loop(); });
     // 5 — настройки: не раздел, а окно поверх текущего раздела
     g.on_go(|i| {
         act(|app, u| {
@@ -585,6 +591,10 @@ pub fn wire(w: &AppWindow) {
     g.on_arch_q_set(|q| act(|_, u| u.arch_q = str_(&q)));
     g.on_arch_sphere_set(|v| act(|_, u| u.arch_sphere = str_(&v)));
     g.on_pipe_gallery_set(|v| act(|_, u| u.pipe_gallery = v));
+    g.on_slow_toggle(|list| act(|_, u| {
+        u.slow_list = if u.slow_list == list.as_str() { String::new() } else { str_(&list) };
+        u.pipe_open.clear();
+    }));
     g.on_pipe_stage_set(|v| act(|_, u| u.pipe_stage = v + 1));
     g.on_pipe_by_set(|v| act(|_, u| u.pipe_by = str_(&v)));
     g.on_sub_move(|l, p, id, before| act(|app, _| app.move_subtask(&l, &p, &id, &before)));

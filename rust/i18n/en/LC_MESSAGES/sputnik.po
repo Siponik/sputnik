@@ -4642,3 +4642,21 @@ msgstr "Could not write {}. Keep the app open while we retry."
 
 msgid "Google отклонил правку. Файл восстановления — {}"
 msgstr "Google rejected a change. Recovery file — {}"
+
+msgid "Нет задач на этапе 5 дней и дольше"
+msgstr "No tasks at this stage for 5 days or longer"
+
+msgid "Нет задач"
+msgstr "No tasks"
+
+msgid "5+ дней · {}"
+msgstr "5+ days · {}"
+
+msgid "Не удалось сохранить данные на диске"
+msgstr "Could not save changes to disk"
+
+msgid "Не удалось сохранить данные на диске. Выйти с потерей несохранённых правок?"
+msgstr "Could not save to disk. Exit and lose unsaved changes?"
+
+msgid "Всё равно выйти"
+msgstr "Exit anyway"
