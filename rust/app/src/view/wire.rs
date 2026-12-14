@@ -493,7 +493,9 @@ pub fn wire(w: &AppWindow) {
         if u.list_create_sphere.is_none() { return; }
         let title = title.trim();
         if title.is_empty() { return; }
-        let sphere = str_(&sphere);
+        let sphere = if u.sph.is_some() {
+            u.list_create_sphere.clone().filter(|id| !id.is_empty()).unwrap_or_else(||str_(&sphere))
+        } else { str_(&sphere) };
         if !sphere.is_empty() && !app.spheres().iter().any(|item| item["id"] == sphere.as_str() && item["lost"] != true) {
             app.say(t!("Выбранная сфера недоступна"));
             return;

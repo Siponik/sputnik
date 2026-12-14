@@ -157,7 +157,8 @@ pub fn render(app: &App, u: &Ui, g: &S) {
 }
 
 pub fn open_list_create(u: &mut Ui, sphere: &str, template: &str) {
-    u.list_create_sphere = Some(sphere.into());
+    let context = u.sph.as_deref().filter(|id| !id.is_empty()).unwrap_or(sphere);
+    u.list_create_sphere = Some(context.into());
     u.list_create_template = template.into();
 }
 
