@@ -350,7 +350,7 @@ component Kanban inherits Rectangle {
     // где карточка стояла до последнего переноса: перенос и нажатие клавиши приходят в разном порядке,
     // поэтому перелёт стартует через миг, когда новое место уже известно
     property <length> prev-x; property <length> prev-y;
-    changed fly => { t0.running = true; }
+    changed fly => { if (G.motion != 2) { t0.running = true; } }
     t0 := Timer { interval: 16ms; running: false; triggered => {
         self.running = false;
         if (root.sel-title == "" || (root.prev-x == root.sel-x && root.prev-y == root.sel-y)) { return; }
@@ -366,7 +366,6 @@ component Kanban inherits Rectangle {
     t2 := Timer { interval: 240ms; running: false; triggered => { self.running = false; root.fly-on = false; } }
     property <string> open-done;
     property <bool> dragging;
-    property <bool> dropped;
     property <string> drag-id;
     property <string> drag-title;
     property <length> gx;
@@ -435,7 +434,7 @@ component Kanban inherits Rectangle {
                                 property <length> me-x: self.absolute-position.x - root.absolute-position.x;
                                 property <length> me-y: self.absolute-position.y - root.absolute-position.y;
                                 property <bool> me: c.sel;
-                                function report() { if (c.sel) { if (c.title == root.sel-title && (me-x != root.sel-x || me-y != root.sel-y)) { root.prev-x = root.sel-x; root.prev-y = root.sel-y; } root.sel-x = me-x; root.sel-y = me-y; root.sel-h = self.height; root.sel-title = c.title; } }
+                                function report() { if (c.sel) { if (col.done && k >= 2) { root.open-done = col.id; } if (c.title == root.sel-title && (me-x != root.sel-x || me-y != root.sel-y)) { root.prev-x = root.sel-x; root.prev-y = root.sel-y; } root.sel-x = me-x; root.sel-y = me-y; root.sel-h = self.height; root.sel-title = c.title; } }
                                 init => { report(); }
                                 changed me => { report(); }
                                 changed me-x => { report(); }
@@ -545,7 +544,6 @@ component Kanban inherits Rectangle {
                                     mouse-cursor: pointer;
                                     pointer-event(e) => {
                                         if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
-                                            root.dropped = false;
                                             S.board-card-grabbed = true;
                                         }
                                         if (e.kind == PointerEventKind.cancel && S.board-card-grabbed) {
@@ -557,8 +555,14 @@ component Kanban inherits Rectangle {
                                             S.board-card-grabbed = false;
                                             if (root.dragging) {
                                                 root.dragging = false;
-                                                root.dropped = true;
                                                 S.move-card(S.board-id, root.drag-id, root.drop-col, root.drop-i);
+                                            } else if (self.mouse-x >= 0px && self.mouse-x <= self.width && self.mouse-y >= 0px && self.mouse-y <= self.height) {
+                                                // Обрабатываем клик до обновления модели колонок, пока карточка ещё существует.
+                                                if ((self.mouse-y >= 6px && self.mouse-y <= 16px + ct.preferred-height && self.mouse-x <= ct.x + ct.width) || (c.tracks.length > 0 && self.mouse-y >= tracks-y && self.mouse-y < tracks-y + 9px + c.tracks.length * row-h)) {
+                                                    S.open-task(c.list-id, c.id);
+                                                } else {
+                                                    S.card-select(S.board-id, c.id);
+                                                }
                                             } else {
                                                 S.board-card-release();
                                             }
@@ -582,16 +586,7 @@ component Kanban inherits Rectangle {
                                             }
                                         }
                                     }
-                                    // клик по названию открывает задачу, по остальному месту — выбирает карточку
-                                    clicked => {
-                                        if (!root.dragging && !root.dropped) {
-                                            if ((self.mouse-y >= 6px && self.mouse-y <= 16px + ct.preferred-height && self.mouse-x <= ct.x + ct.width) || (c.tracks.length > 0 && self.mouse-y >= tracks-y && self.mouse-y < tracks-y + 9px + c.tracks.length * row-h)) {
-                                                S.open-task(c.list-id, c.id);
-                                            } else {
-                                                S.card-select(S.board-id, c.id);
-                                            }
-                                        }
-                                    }
+
                                 }
                             }
                             if col.done && col.count > 2 && root.open-done != col.id: Text {

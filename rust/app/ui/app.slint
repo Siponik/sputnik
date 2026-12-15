@@ -112,6 +112,8 @@ export component AppWindow inherits Window {
         if (i < 0) { return d < 0 ? o[n - 1] : o[0]; }
         return o[Math.mod(i + d + n, n)];
     }
+    property <bool> board-overlay: S.board-filters-open || S.ls-open || S.flow-tab != "" || S.task-open || S.create-open || S.list-create-visible || S.sph-open || S.arch-open || S.search-open || S.set-open;
+    changed board-overlay => { if (S.tab == 2 && !root.board-overlay) { keys.focus(); } }
     keys := FocusScope {
         // Ctrl зажат или нет — для перехода по ссылкам Ctrl+кликом
         capture-key-pressed(e) => {
@@ -141,7 +143,7 @@ export component AppWindow inherits Window {
                 // меню сферы: Enter — править, Ctrl+E — в архив (п.40)
                 if (S.menu-open && S.menu-head.alpha > 0 && e.text == Key.Return) { S.menu-pick("sph-edit"); return accept; }
                 if (S.menu-open && S.menu-head.alpha > 0 && e.modifiers.control && (e.text == "e" || e.text == "у" || e.text == "\u{05}")) { S.menu-pick("sph-arch"); return accept; }
-                if (e.text == Key.Escape) { S.t-close(); S.c-close(); S.search-open-set(false); S.confirm-no(); S.dp-cancel(); S.menu-close(); S.tp-close(); S.card-key("esc"); return accept; }
+                if (e.text == Key.Escape) { S.t-close(); S.c-close(); S.search-open-set(false); S.confirm-no(); S.dp-cancel(); S.menu-close(); S.tp-close(); return accept; }
                 return reject;
             }
             // Окно настроек: цифры 1–6 и ↑↓ — его разделы (вкладки шапки в это время цифрами не переключаются),
@@ -191,6 +193,7 @@ export component AppWindow inherits Window {
             if (S.tab == 2) {
                 if (e.text == "[" || e.text == "х") { S.pick-list("<"); return accept; }
                 if (e.text == "]" || e.text == "ъ") { S.pick-list(">"); return accept; }
+                if (S.sph-open || S.arch-open || S.board-card-grabbed) { return reject; }
                 // канбан: ←/→ (A/D) — в соседнюю колонку, ↑/↓ — выбор соседней карточки, Enter — открыть
                 if (e.text == Key.LeftArrow || e.text == "a" || e.text == "ф") { S.fly-dir = -1; S.fly-n += 1; S.card-key("left"); return accept; }
                 if (e.text == Key.RightArrow || e.text == "d" || e.text == "в") { S.fly-dir = 1; S.fly-n += 1; S.card-key("right"); return accept; }

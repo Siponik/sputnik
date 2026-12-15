@@ -385,7 +385,8 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
                 let filtered: Vec<&Value> = ts.iter().filter(|t| board_filter_matches(app, t, u)).collect();
                 let mut cards: Vec<Card> = filtered.iter().map(|t| card(app, &id, t, &u.board_sel)).collect();
                 if done_col && view == "kanban" && cards.len() > 6 {
-                    cards.truncate(6);
+                    let keep = cards.iter().position(|c| c.sel).map_or(6, |i| (i + 1).max(6));
+                    cards.truncate(keep);
                 }
                 Column {
                     id: ss(text(&c["id"])), name: ss(text(&c["name"])), count: filtered.len() as i32, limit,

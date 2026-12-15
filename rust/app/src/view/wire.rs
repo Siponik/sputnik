@@ -387,9 +387,10 @@ pub fn wire(w: &AppWindow) {
             app.set_task(&id, json!({"labels": selected}));
         }
     }));
-    g.on_card_select(|_, id| act(|_, u| {
-        u.board_sel = str_(&id);
-    }));
+    g.on_card_select(|_, id| {
+        act(|_, u| u.board_sel = str_(&id));
+        focus_navigation_keys();
+    });
     g.on_card_key(|k| act(|app, u| {
         let l = u.board.clone();
         if l.is_empty() {
@@ -400,14 +401,10 @@ pub fn wire(w: &AppWindow) {
             u.board_sel.clear();
             return;
         }
-        if k == "open" {
-            if !u.board_sel.is_empty() {
-                u.task = Some((app.list_of_task(&u.board_sel).unwrap_or(l), u.board_sel.clone()));
-                u.saved.clear();
-            }
-            return;
+        let mut cols = app.projected_columns(&l, &app.linked(&l));
+        for (_, tasks) in &mut cols {
+            tasks.retain(|t| super::board::board_filter_matches(app, t, u));
         }
-        let cols = app.projected_columns(&l,&app.linked(&l));
         let sel = u.board_sel.clone();
         let mut pos: Option<(usize, usize)> = None;
         for (ci, (_, ts)) in cols.iter().enumerate() {
@@ -415,6 +412,13 @@ pub fn wire(w: &AppWindow) {
                 pos = Some((ci, i));
                 break;
             }
+        }
+        if k == "open" {
+            if pos.is_some() {
+                u.task = Some((app.list_of_task(&sel).unwrap_or(l), sel));
+                u.saved.clear();
+            }
+            return;
         }
         let first_card = |u: &mut Ui| {
             if let Some((_, ts)) = cols.iter().find(|c| !c.1.is_empty()) {
@@ -433,6 +437,7 @@ pub fn wire(w: &AppWindow) {
                                 if let Some(i)=ids.iter().position(|k|k==&nx){app.flow_move(&l,&sel,i,999);}
                             }else if let Some(t) = task_of(app, &l, &sel) {
                                 app.set_stage(&l, &t, &nx);
+                                if app.blocked(&l, &sel) && dir > 0 { return; }
                                 if let Some(nc) = cols.iter().find(|c| s(&c.0["id"]) == nx.as_str()) {
                                     app.say(format!("→ {}", text(&nc.0["name"])));
                                 }
@@ -445,7 +450,7 @@ pub fn wire(w: &AppWindow) {
             "up" | "down" => {
                 let dir = if k == "up" { -1 } else { 1 };
                 match pos {
-                    Some((ci, i)) => {
+                    Some((ci, _)) => {
                         let ids: Vec<String> = cols[ci].1.iter().map(|t| text(&t["id"])).collect();
                         if let Some(nx) = sputnik_core::kanban::neighbor_card(&ids, &sel, dir) {
                             u.board_sel = nx;
@@ -2234,4 +2239,63 @@ thread_local! {
     static MD_LINK: RefCell<String> = const { RefCell::new(String::new()) };
     /// Журнал правок заметок задач: ключ → (назад, вперёд).
     static MD_UNDO: RefCell<std::collections::HashMap<String, (Vec<String>, Vec<String>)>> = RefCell::new(Default::default());
+}
+
+#[test]
+fn kanban_keyboard_roundtrip() {
+    use slint::platform::{software_renderer::*, Key, Platform, WindowAdapter, WindowEvent};
+    use slint::Model;
+    use std::rc::Rc;
+    // Slint's platform and the demo profile must stay local to this test.
+    if std::env::var_os("SPUTNIK_TEST_KEYS").is_none() {
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .arg("kanban_keyboard_roundtrip")
+            .env("SPUTNIK_TEST_KEYS", "1")
+            .env("SPUTNIK_DEMO", "1")
+            .env("APPDATA", std::env::temp_dir().join(format!("sputnik-keys-{}", std::process::id())))
+            .status().unwrap();
+        assert!(status.success());
+        return;
+    }
+    struct TestPlatform(Rc<MinimalSoftwareWindow>);
+    impl Platform for TestPlatform {
+        fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, slint::PlatformError> {
+            Ok(self.0.clone())
+        }
+    }
+    let win = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(TestPlatform(win.clone()))).unwrap();
+    let w = AppWindow::new().unwrap();
+    WIN.with(|x| *x.borrow_mut() = Some(w.as_weak()));
+    wire(&w);
+    crate::state::bg::install(App::load(), super::render);
+    act(|_, u| {
+        u.tab = 2;
+        u.board = "game".into();
+    });
+    w.show().unwrap();
+    let g = w.global::<S>();
+    let tick = slint::platform::update_timers_and_animations;
+    tick();
+    g.invoke_card_select("game".into(), "launch".into());
+    tick();
+    let selected = || g.get_columns().iter().position(|col| {
+        col.cards.iter().any(|card| card.sel && card.id == "launch")
+    });
+    let press = |key: Key| {
+        win.dispatch_event(WindowEvent::KeyPressed { text: key.into() });
+        win.dispatch_event(WindowEvent::KeyReleased { text: key.into() });
+        tick();
+    };
+    assert_eq!(selected(), Some(1));
+    press(Key::RightArrow);
+    assert_eq!(selected(), Some(2));
+    g.set_board_filters_open(true);
+    tick();
+    press(Key::LeftArrow);
+    assert_eq!(selected(), Some(2));
+    g.set_board_filters_open(false);
+    tick();
+    press(Key::LeftArrow);
+    assert_eq!(selected(), Some(1));
 }
