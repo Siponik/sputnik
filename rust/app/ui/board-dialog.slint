@@ -1,0 +1,53 @@
+import { G } from "theme.slint";
+import { Overlay } from "kit.slint";
+import { S } from "store.slint";
+
+// Общая рамка настроек списка и фильтров в стиле SettingsPage.
+export component BoardDialog inherits Overlay {
+    in property <string> title;
+    in property <[string]> sections;
+    in property <[int]> counts;
+    in-out property <int> active-tab;
+    callback select(int);
+    select(i) => { root.active-tab = i; }
+    TouchArea { x: win.x; y: win.y; width: win.width; height: win.height; }
+    win := Rectangle {
+        width: min(1120px, parent.width - (parent.width < 1024px ? 24px : 96px));
+        height: min(760px, parent.height - (parent.height < 800px ? 24px : 96px));
+        x: (parent.width - self.width)/2; y: (parent.height - self.height)/2;
+        border-radius: 12px; background: G.ground; border-width: 1px; border-color: G.line-strong;
+        drop-shadow-blur: 40px; drop-shadow-color: #000c; clip: true;
+        Image { width: 100%; height: 100%; source: @image-url("dot.svg"); horizontal-alignment: left; vertical-alignment: top; horizontal-tiling: repeat; vertical-tiling: repeat; }
+        nav := Rectangle {
+            x: 8px; y: 20px; width: win.width < 890px ? 200px : 240px; height: parent.height - 40px;
+            border-radius: 8px; background: G.node; border-width: 1px; border-color: G.line;
+            Text { x: 12px; y: 0; height: 32px; text: root.title; font-family: G.mono; font-size: 10.5px; font-weight: 600; letter-spacing: 1.4px; color: G.ink; vertical-alignment: center; }
+            Rectangle {
+                x: parent.width - 61px; y: 4px; width: 55px; height: 24px; border-radius: 4px;
+                background: exit.has-hover ? G.node-hover : transparent;
+                Text { text: "ESC ×"; font-family: G.mono; font-size: 10px; color: exit.has-hover ? G.ink : G.muted; horizontal-alignment: center; vertical-alignment: center; }
+                exit := TouchArea { clicked => { root.close(); } mouse-cursor: pointer; }
+            }
+            Rectangle { y: 31px; height: 1px; background: G.line; }
+            Text { x: 12px; y: 38px; width: parent.width - 24px; height: 34px; text: S.board-title; overflow: elide; color: G.muted; font-size: 14px; vertical-alignment: center; }
+            Rectangle {
+                x: 9px; y: 82px + root.active-tab * 38px; width: parent.width - 18px; height: 36px;
+                border-radius: 6px; border-width: 1px; border-color: G.accent; background: G.accent-wash;
+                animate y { duration: G.motion == 2 ? 0ms : G.mid; easing: ease-out; }
+            }
+            for tab[i] in root.sections: Rectangle {
+                x: 9px; y: 82px + i * 38px; width: parent.width - 18px; height: 36px;
+                border-radius: 6px; background: root.active-tab != i && hit.has-hover ? G.node-hover : transparent;
+                Text { x: 10px; text: "0" + (i+1); font-family: G.mono; font-size: 10px; color: root.active-tab == i ? G.accent : G.muted; vertical-alignment: center; height: parent.height; }
+                Text { x: 32px; text: tab.to-uppercase(); font-family: G.mono; font-size: 10px; font-weight: 600; letter-spacing: 1.2px; color: root.active-tab == i ? G.ink : #A3A5AE; vertical-alignment: center; height: parent.height; }
+                if root.counts[i] > 0: Text { x: parent.width - 37px; width: 28px; text: root.counts[i]; color: G.accent; font-size: 12px; horizontal-alignment: right; vertical-alignment: center; height: parent.height; }
+                hit := TouchArea { mouse-cursor: pointer; clicked => { root.select(i); } }
+            }
+        }
+        Rectangle {
+            x: nav.width + 32px; y: 20px; width: parent.width - self.x - 20px; height: parent.height - 40px;
+            border-radius: 8px; background: G.node; border-width: 1px; border-color: G.line;
+            @children
+        }
+    }
+}
