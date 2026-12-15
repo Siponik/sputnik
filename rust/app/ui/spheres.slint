@@ -135,6 +135,9 @@ component SphEditor inherits Rectangle {
     in property <length> available-height;
     property <int> ci: S.sph-ecolor;
     property <string> eid: S.sph-edit;
+    property <int> focus-request: S.sph-focus;
+    changed focus-request => { if (root.focus-request != 0) { nf.grab(); S.sph-focus = 0; } }
+    init => { if (S.sph-focus != 0) { nf.grab(); S.sph-focus = 0; } }
     property <bool> archive-help-open;
     changed eid => { root.ci = S.sph-ecolor; nf.text = S.sph-ename; root.archive-help-open = false; }
     height: min(root.available-height, 32px + ev.preferred-height);
