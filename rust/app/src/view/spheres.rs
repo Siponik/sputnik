@@ -169,7 +169,9 @@ pub fn render_list_create(app: &App, u: &Ui, g: &S) {
     let kind=s(&selected["view"]);
     g.set_create_view(ss(kind));
     let rows=|item:&Value| a(&item[if kind=="stickers" {"labels"} else {"cols"}]).to_vec();
-    g.set_create_preview(model(rows(&selected).iter().map(|c| Opt {
+    let labels = a(&selected["labels"]);
+    g.set_create_preview(model(rows(&selected).iter().enumerate().map(|(i,c)| Opt {
+        hint: ss(if kind == "kanban" { labels.get(i).map(|l| text(&l["name"])).unwrap_or_default() } else { String::new() }),
         label:ss(text(&c["name"])),hue:color(&sputnik_core::templates::col_color(c)),..Default::default()
     }).collect()));
     g.set_list_create_sphere(ss(sphere));

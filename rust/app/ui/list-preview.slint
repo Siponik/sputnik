@@ -1,0 +1,91 @@
+import { G } from "theme.slint";
+import { Icon, ScrollView, Tip } from "kit.slint";
+import { S } from "store.slint";
+
+// Only the column and label definitions come from the template. Samples never enter the task model.
+export component ListPreview inherits Rectangle {
+    in property <string> title;
+    property <string> preset: S.list-create-template;
+    property <bool> pipeline: S.create-view == "pipe";
+    property <bool> notes: S.create-view == "stickers";
+    property <int> count: S.create-preview.length;
+    property <[string]> examples:
+        preset == "asset3d" ? [@tr("Вагонетка"), @tr("Кристалл"), @tr("Фонарь")] :
+        preset == "flow-code" ? [@tr("Инвентарь"), @tr("Сохранения"), @tr("Торговля")] :
+        preset == "flow-ui" ? [@tr("Главное меню"), @tr("Магазин"), @tr("Окно наград")] :
+        preset == "flow-game" ? [@tr("Добыча руды"), @tr("Улучшения"), @tr("Крафт")] :
+        preset == "development" ? [@tr("Описать механику"), @tr("Собрать уровень"), @tr("Проверить сборку"), @tr("Обновить меню")] :
+        preset == "client" ? [@tr("Логотип"), @tr("Баннеры"), @tr("Иллюстрация"), @tr("Обложка"), @tr("Анимация"), @tr("Иконки")] :
+        preset == "personal" ? [@tr("Полить цветы"), @tr("Купить кофе")] :
+        preset == "notes-week" ? [@tr("Разобрать книги"), @tr("Сдать отчёт"), @tr("Поездка за город")] :
+        notes ? [@tr("Ночной режим"), @tr("Новая палитра"), @tr("Скетч карты")] :
+        [@tr("Собрать идеи"), @tr("Подготовить макет"), @tr("Сверить детали"), @tr("Отправить файлы")];
+    border-radius: 9px; background: G.bg; border-width: 1px; border-color: G.line;
+    changed preset => { canvas.viewport-x = 0px; }
+    HorizontalLayout {
+        x: 14px; y: 10px; height: 22px; width: parent.width - 28px; spacing: 10px;
+        Text { text: @tr("Предпросмотр") + "  ·  " + root.title; color: G.ink; font-size: 14px; font-weight: 600; overflow: elide; horizontal-stretch: 1; vertical-alignment: center; }
+        if root.pipeline: Text { text: "✓  " + @tr("Готово"); color: G.green; font-size: 12px; vertical-alignment: center; }
+        if root.pipeline: Text { text: "●  " + @tr("Текущий этап"); color: G.accent-ink; font-size: 12px; vertical-alignment: center; }
+        if root.pipeline: Text { text: "○  " + @tr("Впереди"); color: G.muted; font-size: 12px; vertical-alignment: center; }
+        Text { text: (root.pipeline ? @tr("Этапы") : root.notes ? @tr("Метки") : @tr("Колонки")) + " · " + root.count; color: G.muted; font-size: 12px; vertical-alignment: center; }
+    }
+    if count == 0: Text { text: @tr("Метки не найдены"); color: G.muted; horizontal-alignment: center; vertical-alignment: center; }
+    canvas := ScrollView {
+        x: 12px; y: 42px; width: parent.width - 24px; height: parent.height - 54px;
+        property <length> lead: root.pipeline ? 120px : 0px;
+        property <length> pitch: max(root.pipeline ? 92px : 138px, (self.width - self.lead) / max(1,root.count));
+        content-width: max(self.width, self.lead + root.count * self.pitch);
+        content-height: self.height;
+        property <length> usable: self.height - (self.content-width > self.width + 1px ? 14px : 0px);
+        property <length> row-h: (self.usable - 34px) / 3;
+        if root.pipeline: Rectangle {
+            x: 0; y: 0; width: canvas.lead; height: canvas.usable;
+            Text { x: 4px; y: 0; height: 30px; text: @tr("Задачи"); color: G.muted; font-size: 12px; vertical-alignment: center; }
+            for sample[i] in root.examples: Text {
+                x: 4px; y: 34px + i * canvas.row-h; height: canvas.row-h - 5px;
+                width: parent.width - 8px; text: sample; color: G.ink; font-size: 13px; font-weight: 600; vertical-alignment: center; overflow: elide;
+            }
+        }
+        for item[i] in S.create-preview: Rectangle {
+            x: canvas.lead + i * canvas.pitch; y: 0; width: canvas.pitch - 5px; height: canvas.usable;
+            property <string> sample: root.examples[mod(i,root.examples.length)];
+            if root.pipeline: Rectangle {
+                Rectangle { y: 0; height: 30px; border-radius: 5px; background: item.hue.transparentize(0.78);
+                    Text { text: item.label; color: G.ink; font-size: 12px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; overflow: elide; }
+                }
+                for n in 3: Rectangle {
+                    y: 34px + n * canvas.row-h; height: canvas.row-h - 5px; border-radius: 5px;
+                    property <int> step: min(root.count - 1, floor((n + 1) * root.count / 4));
+                    background: i < step ? G.green.transparentize(0.80) : i == step ? G.accent : G.node;
+                    Icon { name: "check"; visible: i < parent.step; width: 16px; height: 16px; c: G.green; }
+                    if i >= self.step: Rectangle { width: 7px; height: 7px; border-radius: 4px; border-width: 1px; border-color: i == parent.step ? G.on-accent : G.line-strong; background: i == parent.step ? G.on-accent : transparent; }
+                }
+            }
+            if !root.pipeline: Rectangle {
+                background: G.node; border-radius: 7px;
+                Rectangle { y: 0; height: 30px; border-radius: 6px; background: item.hue.transparentize(0.72);
+                    Text { x: 10px; width: parent.width - 18px; height: 30px; text: item.label; color: G.ink; font-size: 13px; font-weight: 600; vertical-alignment: center; overflow: elide; }
+                }
+                Rectangle {
+                    x: 8px; y: 38px; width: parent.width - 16px;
+                    height: min(root.notes ? 108px : 82px, parent.height - 46px);
+                    border-radius: 6px; background: root.notes ? item.hue.mix(#fff,0.65) : #303137;
+                    Text { x: 10px; y: 8px; width: parent.width - 20px; height: parent.height - (item.hint != "" && !root.notes && parent.height >= 76px ? 56px : 34px); text: sample;
+                        wrap: word-wrap; overflow: elide; font-size: 13px; font-weight: 600; color: root.notes ? #242328 : G.ink; }
+                    if !root.notes && item.hint != "" && parent.height >= 76px: Rectangle {
+                        x: 10px; y: parent.height - 47px; height: 19px; width: min(parent.width - 20px,tag.preferred-width + 12px);
+                        border-radius: 4px; border-width: 1px; border-color: item.hue;
+                        tag := Text { x: 6px; width: parent.width - 12px; height: parent.height; vertical-alignment: center; text: item.hint; font-size: 11px; color: G.ink; overflow: elide; }
+                    }
+                    Rectangle { x: 10px; y: parent.height - 23px; width: 14px; height: 14px; border-radius: root.notes ? 7px : 3px; border-width: 1px; border-color: root.notes ? #353545 : G.blue;
+                        if !root.notes: Icon { name: "check"; width: 12px; height: 12px; c: G.blue; }
+                    }
+                    if !root.notes && i < root.count - 1: Icon { name: "next"; width: 12px; height: 12px; x: parent.width - 22px; y: parent.height - 22px; c: G.muted; }
+                }
+            }
+            hit := TouchArea { }
+            Tip { text: item.label; on: hit.has-hover; up: true; }
+        }
+    }
+}

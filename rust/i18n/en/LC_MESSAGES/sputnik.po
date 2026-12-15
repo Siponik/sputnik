@@ -5230,3 +5230,126 @@ msgstr "Automation"
 
 msgid "Пороги задержки"
 msgstr "Delay thresholds"
+
+msgid "Перетаскивайте карточки между колонками по мере работы."
+msgstr "Drag cards between columns as work progresses."
+
+msgid "Одна строка — одна задача. Отмечайте этапы слева направо."
+msgstr "Each row is a task. Complete stages from left to right."
+
+msgid "Группируйте короткие заметки по меткам или срокам."
+msgstr "Group short notes by label or due date."
+
+msgid "Примеры задач не добавятся в список."
+msgstr "Sample tasks will not be added to your list."
+
+msgid "Вагонетка"
+msgstr "Minecart"
+
+msgid "Кристалл"
+msgstr "Crystal"
+
+msgid "Фонарь"
+msgstr "Lantern"
+
+msgid "Инвентарь"
+msgstr "Inventory"
+
+msgid "Сохранения"
+msgstr "Save system"
+
+msgid "Торговля"
+msgstr "Trading"
+
+msgid "Главное меню"
+msgstr "Main menu"
+
+msgid "Магазин"
+msgstr "Store"
+
+msgid "Окно наград"
+msgstr "Rewards panel"
+
+msgid "Добыча руды"
+msgstr "Ore mining"
+
+msgid "Улучшения"
+msgstr "Upgrades"
+
+msgid "Крафт"
+msgstr "Crafting"
+
+msgid "Описать механику"
+msgstr "Describe the mechanic"
+
+msgid "Собрать уровень"
+msgstr "Build the level"
+
+msgid "Проверить сборку"
+msgstr "Test the build"
+
+msgid "Обновить меню"
+msgstr "Update the menu"
+
+msgid "Логотип"
+msgstr "Logo"
+
+msgid "Баннеры"
+msgstr "Banners"
+
+msgid "Иллюстрация"
+msgstr "Illustration"
+
+msgid "Обложка"
+msgstr "Cover"
+
+msgid "Анимация"
+msgstr "Animation"
+
+msgid "Иконки"
+msgstr "Icons"
+
+msgid "Полить цветы"
+msgstr "Water the plants"
+
+msgid "Купить кофе"
+msgstr "Buy coffee"
+
+msgid "Разобрать книги"
+msgstr "Sort books"
+
+msgid "Сдать отчёт"
+msgstr "Submit report"
+
+msgid "Поездка за город"
+msgstr "Weekend trip"
+
+msgid "Ночной режим"
+msgstr "Night mode"
+
+msgid "Новая палитра"
+msgstr "New palette"
+
+msgid "Скетч карты"
+msgstr "Map sketch"
+
+msgid "Собрать идеи"
+msgstr "Collect ideas"
+
+msgid "Подготовить макет"
+msgstr "Prepare a mockup"
+
+msgid "Сверить детали"
+msgstr "Check details"
+
+msgid "Отправить файлы"
+msgstr "Send files"
+
+msgid "Этапы"
+msgstr "Stages"
+
+msgid "Текущий этап"
+msgstr "Current stage"
+
+msgid "Впереди"
+msgstr "Upcoming"
