@@ -101,23 +101,28 @@ export component BoardFilters inherits BoardDialog {
                 alignment: start; vertical-stretch: 0;
                 spacing: 5px;
                 Text { text: @tr("Диапазон дат"); color: G.muted; font-size: 14px; }
-                HorizontalLayout { z: 5; height: 50px; spacing: 10px;
-                    Rectangle { horizontal-stretch: 1; height: 50px; border-radius: 6px; border-width: 1px; border-color: dpfa.has-hover ? G.accent : G.line; background: G.node;
-                        Text { x: 8px; y: 0px; text: @tr("С"); height: 12px; color: G.muted; font-size: 10px; vertical-alignment: center; }
-                        Icon { x: 8px; y: 25px; width: 14px; height: 14px; name: "calendar"; c: G.muted; }
-                        Text { x: 30px; y: 14px; width: parent.width - 56px; text: S.board-due-from == "" ? @tr("дд.мм.гггг") : S.board-due-from; color: S.board-due-from == "" ? G.dim : G.ink; font-size: 13px; vertical-alignment: center; height: 34px; overflow: elide; }
-                        Chev { x: parent.width - 22px; y: 25px; c: G.muted; }
-                        dpfa := TouchArea { clicked => { if (S.dp-drop == "board-from") { S.dp-cancel(); } else { S.board-due-date-open("from"); } } mouse-cursor: pointer; }
-                    }
-                    Rectangle { horizontal-stretch: 1; height: 50px; border-radius: 6px; border-width: 1px; border-color: dpta.has-hover ? G.accent : G.line; background: G.node;
-                        Text { x: 8px; y: 0px; text: @tr("ПО"); height: 12px; color: G.muted; font-size: 10px; vertical-alignment: center; }
-                        Icon { x: 8px; y: 25px; width: 14px; height: 14px; name: "calendar"; c: G.muted; }
-                        Text { x: 30px; y: 14px; width: parent.width - 56px; text: S.board-due-to == "" ? @tr("дд.мм.гггг") : S.board-due-to; color: S.board-due-to == "" ? G.dim : G.ink; font-size: 13px; vertical-alignment: center; height: 34px; overflow: elide; }
-                        Chev { x: parent.width - 22px; y: 25px; c: G.muted; }
-                        dpta := TouchArea { clicked => { if (S.dp-drop == "board-to") { S.dp-cancel(); } else { S.board-due-date-open("to"); } } mouse-cursor: pointer; }
+                HorizontalLayout {
+                    height: 38px; spacing: 10px;
+                    for edge[i] in ["from", "to"]: HorizontalLayout {
+                        spacing: 7px; horizontal-stretch: 1;
+                        Text { text: i == 0 ? @tr("С") : @tr("ПО").to-lowercase(); font-size: 13px; color: G.muted; vertical-alignment: center; }
+                        Rectangle {
+                            property <string> date: i == 0 ? S.board-due-from : S.board-due-to;
+                            property <bool> opened: S.dp-open && S.dp-drop == "board-" + edge;
+                            horizontal-stretch: 1; border-radius: 6px; border-width: 1px;
+                            border-color: date-hit.has-hover || opened ? G.accent : G.line;
+                            background: G.bg;
+                            animate border-color { duration: G.motion == 2 ? 0ms : G.fast; }
+                            Icon { x: 10px; y: (parent.height - self.height)/2; width: 16px; height: 16px; name: "calendar"; c: G.muted; }
+                            Text { x: 34px; y: 0; width: parent.width - 60px; height: parent.height;
+                                text: date == "" ? @tr("дд.мм.гггг") : date;
+                                color: date == "" ? G.muted : G.ink; font-size: 13px; vertical-alignment: center; overflow: elide; }
+                            Chev { x: parent.width - 20px; y: (parent.height - self.height)/2; up: opened; c: G.muted; }
+                            date-hit := TouchArea { clicked => { if (opened) { S.dp-cancel(); } else { S.board-due-date-open(edge); } } mouse-cursor: pointer; }
+                        }
                     }
                 }
-                Text { text: @tr("Или выберите сроки"); color: G.muted; font-size: 14px; }
+                Text { text: @tr("Или выберите сроки"); height: 29px; vertical-alignment: center; color: G.muted; font-size: 14px; }
                 for option in S.board-dues: FilterChoice { item: option; picked => { S.board-due-filter-set(option.id); } }
 
             }
