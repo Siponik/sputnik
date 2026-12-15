@@ -5128,3 +5128,99 @@ msgstr "Top priority today"
 
 msgid "Уже выбраны три задачи. Снимите одну звезду."
 msgstr "Three tasks already selected. Unstar one first."
+
+msgid "ФИЛЬТРЫ"
+msgstr "FILTERS"
+
+msgid "Быстрый выбор"
+msgstr "Quick filters"
+
+msgid "Исполнители"
+msgstr "Assignees"
+
+msgid "Из источников"
+msgstr "From sources"
+
+msgid "Быстрый выбор заменяет текущие фильтры доски."
+msgstr "Quick filters replace the current board filters."
+
+msgid "Только задачи с задержкой на этапе"
+msgstr "Only tasks delayed at their current stage"
+
+msgid "Группировка строк"
+msgstr "Group rows"
+
+msgid "По проектам"
+msgstr "By project"
+
+msgid "По этапам"
+msgstr "By stage"
+
+msgid "Диапазон дат"
+msgstr "Date range"
+
+msgid "Или выберите сроки"
+msgstr "Or select due dates"
+
+msgid "Найти метку"
+msgstr "Find a label"
+
+msgid "Найти исполнителя"
+msgstr "Find an assignee"
+
+msgid "Метки не найдены"
+msgstr "No labels found"
+
+msgid "Исполнители не найдены"
+msgstr "No assignees found"
+
+msgid "Условия сохраняются для списка и влияют только на автоматическое добавление задач. Чтобы снять ограничение, очистите поле и нажмите «Применить»."
+msgstr "These conditions are saved for this list and only affect tasks added automatically. To remove a condition, clear the field and click Apply."
+
+msgid "Настроить источники"
+msgstr "Manage sources"
+
+msgid "Сбросить фильтры доски"
+msgstr "Reset board filters"
+
+msgid "Показать задачи"
+msgstr "Show tasks"
+
+msgid "Фильтры"
+msgstr "Filters"
+
+msgid "Источники задач"
+msgstr "Task sources"
+
+msgid "Прикрепить задачу"
+msgstr "Attach task"
+
+msgid "Массовые действия"
+msgstr "Bulk actions"
+
+msgid "Пороги и автоматизация"
+msgstr "Thresholds and automation"
+
+msgid "Аналитика конвейера"
+msgstr "Pipeline analytics"
+
+msgid "Списки-источники"
+msgstr "Source lists"
+
+msgid "Отдельные задачи"
+msgstr "Individual tasks"
+
+msgid "Фильтры источников"
+msgstr "Source filters"
+
+msgid "Метка или проект"
+msgstr "Label or project"
+
+msgid "Скрывать завершённые"
+msgstr "Hide completed tasks"
+
+msgid "Только моя работа"
+msgstr "Only my work"
+
+msgid "Укажите порог задержки в днях для списка и отдельных этапов."
+msgstr "Set the delay threshold in days for the list and individual stages."
