@@ -129,6 +129,15 @@ fn context(app: &App, board: &str, id: &str) -> Option<(String, String, Value, u
 
 pub fn render(app: &App, u: &mut Ui, g: &S, board: &str, tasks: &[Value]) {
     let cfg = &app.ll(board)["flow"];
+    let filters = vec![
+        entry("area", t!("Метка или проект"), text(&cfg["area"]), false),
+        entry("process", t!("Название процесса"), text(&cfg["process"]), false),
+        entry("person", t!("Исполнитель"), text(&cfg["person"]), false),
+        entry("hideDone", t!("Скрывать завершённые"), "", cfg["hideDone"] == true),
+        entry("mine", t!("Только моя работа"), "", cfg["mine"] == true),
+    ];
+    g.set_source_filter_count(filters.iter().filter(|row| row.on || !row.hint.is_empty()).count() as i32);
+    g.set_source_filters(model(filters));
     g.set_flow_limit(rules::threshold(cfg, "") as i32);
     let panel = &u.flow;
     if panel.board != board
@@ -351,35 +360,7 @@ pub fn render(app: &App, u: &mut Ui, g: &S, board: &str, tasks: &[Value]) {
             };
         }
         "rules" => {
-            for (key, label) in [
-                ("area", t!("Направление · метка или категория")),
-                ("process", t!("Название процесса")),
-                ("person", t!("Исполнитель")),
-                ("limit", t!("Порог задержки в днях")),
-            ] {
-                rows.push(entry(
-                    key,
-                    label,
-                    if key == "limit" {
-                        rules::threshold(cfg, "").to_string()
-                    } else {
-                        text(&cfg[key])
-                    },
-                    false,
-                ));
-            }
-            rows.push(entry(
-                "hideDone",
-                t!("Скрывать завершённые в подборке"),
-                "",
-                cfg["hideDone"] == true,
-            ));
-            rows.push(entry(
-                "mine",
-                t!("Моя работа"),
-                t!("Личные задачи и задачи, назначенные мне"),
-                cfg["mine"] == true,
-            ));
+            rows.push(entry("limit", t!("Порог задержки в днях"), rules::threshold(cfg, "").to_string(), false));
             if board::view_of(app, board) == "pipe" {
                 rows.push(entry(
                     "auto",
@@ -405,7 +386,7 @@ pub fn render(app: &App, u: &mut Ui, g: &S, board: &str, tasks: &[Value]) {
                 ));
             }
             caption =
-                t!("Фильтры применяются к выбранным источникам. Пустое поле снимает ограничение.")
+                t!("Укажите порог задержки в днях для списка и отдельных этапов.")
                     .into();
         }
         "batch" => {
@@ -592,8 +573,16 @@ pub fn wire(g: &S) {
                         *p = Panel::default();
                     }
                 }
+                "filter" => {
+                    match k {
+                        "hideDone" | "mine" => cfg[k] = json!(cfg[k] != true),
+                        "person" | "area" | "process" => cfg[k] = json!(v),
+                        _ => return,
+                    }
+                    write_config(app, cfg);
+                }
                 "save" if p.tab == "rules" => {
-                    if k == "hideDone" || k == "mine" || k == "auto" {
+                    if k == "auto" {
                         cfg[k] = json!(cfg[k] != true);
                     } else if k == "limit" || k.starts_with("days/") {
                         let Ok(num) = v.parse::<i64>() else {
@@ -609,7 +598,7 @@ pub fn wire(g: &S) {
                         } else {
                             cfg[k] = json!(num);
                         }
-                    } else if matches!(k, "start" | "doing" | "end" | "person" | "area" | "process")
+                    } else if matches!(k, "start" | "doing" | "end")
                     {
                         cfg[k] = json!(v);
                     }

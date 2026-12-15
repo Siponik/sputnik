@@ -3,6 +3,36 @@ use super::dialogs::{cal_of, default_mins, dest_of, lead_mins, Create};
 use super::*;
 use sputnik_core::{create as cr, habits as hb, route, search, today as td, when};
 
+// Постоянные условия источников хранятся в данных списка и не сбрасываются.
+fn clear_board_filters(u: &mut Ui) {
+    if !u.slow_list.is_empty() {
+        u.slow_list.clear();
+        u.pipe_open.clear();
+    }
+    u.board_label_filters.clear();
+    u.board_who_filters.clear();
+    u.board_prio_filters.clear();
+    u.board_due_filters.clear();
+    u.board_due_from.clear();
+    u.board_due_to.clear();
+    u.board_label_query.clear();
+    u.board_who_query.clear();
+}
+
+#[test]
+fn reset_filters_keeps_grouping() {
+    let mut u = Ui::default();
+    u.pipe_by = "source".into();
+    u.slow_list = "art".into();
+    u.board_label_filters.push("ui".into());
+    u.board_due_from = "2026-12-15".into();
+    u.board_who_query = "Лена".into();
+    clear_board_filters(&mut u);
+    assert!(u.slow_list.is_empty() && u.board_label_filters.is_empty());
+    assert!(u.board_due_from.is_empty() && u.board_who_query.is_empty());
+    assert_eq!(u.pipe_by, "source");
+}
+
 fn toggle_filter(filters: &mut Vec<String>, value: String) {
     if let Some(i) = filters.iter().position(|filter| filter == &value) { filters.remove(i); }
     else { filters.push(value); }
@@ -264,14 +294,7 @@ pub fn wire(w: &AppWindow) {
         if let Some(n0) = next {
             u.board = n0.clone();
             u.board_sel.clear();
-            u.board_label_filters.clear();
-            u.board_who_filters.clear();
-            u.board_prio_filters.clear();
-            u.board_due_filters.clear();
-            u.board_due_from.clear();
-            u.board_due_to.clear();
-            u.board_label_query.clear();
-            u.board_who_query.clear();
+            clear_board_filters(u);
             app.set_setting("lastBoard", json!(n0));
         }
     }));
@@ -282,12 +305,11 @@ pub fn wire(w: &AppWindow) {
             toggle_filter(&mut u.board_label_filters, id);
         }
     }));
-    g.on_board_who_filter_set(|id| act(|app, u| {
+    g.on_board_who_filter_set(|id| act(|_, u| {
         let id = str_(&id);
+        // render валидирует выбор по всем видимым источникам, включая прикреплённые задачи.
         if id.is_empty() { u.board_who_filters.clear(); }
-        else if id == "__none__" || app.tasks_of(&u.board).iter().any(|task| s(&app.lt(s(&task["id"]))["who"]) == id) {
-            toggle_filter(&mut u.board_who_filters, id);
-        }
+        else { toggle_filter(&mut u.board_who_filters, id); }
     }));
     g.on_board_prio_filter_set(|value| act(|_, u| { toggle_filter(&mut u.board_prio_filters, str_(&value)); }));
     g.on_board_due_filter_set(|value| act(|_, u| { toggle_filter(&mut u.board_due_filters, str_(&value)); }));
@@ -302,7 +324,7 @@ pub fn wire(w: &AppWindow) {
     g.on_board_filter_label_query_set(|value| act(|_, u| { u.board_label_query = str_(&value); }));
     g.on_board_filter_who_query_set(|value| act(|_, u| { u.board_who_query = str_(&value); }));
     g.on_board_filter_preset(|preset| act(|app, u| {
-        u.board_label_filters.clear(); u.board_who_filters.clear(); u.board_prio_filters.clear(); u.board_due_filters.clear(); u.board_due_from.clear(); u.board_due_to.clear();
+        clear_board_filters(u);
         match str_(&preset).as_str() {
             "mine" if !app.shared.me.is_empty() => u.board_who_filters.push(app.shared.me.clone()),
             "overdue" => u.board_due_filters.push("overdue".into()),
@@ -310,9 +332,7 @@ pub fn wire(w: &AppWindow) {
             _ => {}
         }
     }));
-    g.on_board_filters_clear(|| act(|_, u| {
-        u.board_label_filters.clear(); u.board_who_filters.clear(); u.board_prio_filters.clear(); u.board_due_filters.clear(); u.board_due_from.clear(); u.board_due_to.clear();
-    }));
+    g.on_board_filters_clear(|| act(|_, u| clear_board_filters(u)));
     g.on_board_colw_set(|w| act(|app, u| {
         let b = u.board.clone();
         if !b.is_empty() {

@@ -226,10 +226,9 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
     g.set_board_filter_who_query(ss(u.board_who_query.clone()));
     g.set_board_due_from(ss(u.board_due_from.clone()));
     g.set_board_due_to(ss(u.board_due_to.clone()));
-    let result_count = task_rows.iter().filter(|task| board_filter_matches(app, task, u)).count() as i32;
-    g.set_board_filter_result_count(result_count);
     let range_active = filter_date(&u.board_due_from).is_some() || filter_date(&u.board_due_to).is_some();
-    g.set_board_filter_active_count((u.board_label_filters.len() + u.board_who_filters.len() + u.board_prio_filters.len() + u.board_due_filters.len() + if range_active { 1 } else { 0 }) as i32);
+    let delayed = view_of(app, &id) == "pipe" && u.slow_list == id;
+    g.set_board_filter_active_count((usize::from(delayed) + u.board_label_filters.len() + u.board_who_filters.len() + u.board_prio_filters.len() + u.board_due_filters.len() + if range_active { 1 } else { 0 }) as i32);
     g.set_board_label_selected_count(u.board_label_filters.len() as i32);
     g.set_board_who_selected_count(u.board_who_filters.len() as i32);
     g.set_board_priority_selected_count(u.board_prio_filters.len() as i32);
@@ -257,6 +256,7 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
             cs.retain(|c| c.count > 0);
             g.set_board_open(cs.iter().map(|c| c.count).sum());
             g.set_board_tip(ss(t!("Вид «Список» удобен для учёбы: видно, сколько уроков пройдено.")));
+            g.set_board_filter_result_count(cs.iter().map(|c| c.count).sum());
             g.set_columns(model(cs));
         }
         "stickers" => {
@@ -264,6 +264,7 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
             g.set_stk_visible_width(u.stk_width);
             let cols = if u.stk_by == "due" { stickers_by_due(app, &id, &u.board_sel, u) } else { stickers(app, &id, &u.board_sel, u) };
             stk_place(g, &cols, u);
+            g.set_board_filter_result_count(cols.iter().map(|c| c.count).sum());
             g.set_columns(model(cols));
             let week = sputnik_core::dates::ymd(sputnik_core::dates::add_days(sputnik_core::dates::parse_ymd(&today_s()).unwrap(), -7));
             let mut done: Vec<Value> = app.tasks_of(&id).iter().filter(|t| App::top(t) && App::is_done(t) && day10(&t["completed"]) >= week).cloned().collect();
@@ -322,6 +323,7 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
                     });
                 }
             }
+            g.set_board_filter_result_count(rows.len() as i32);
             g.set_slow_count(slow_count);
             g.set_only_slow(only_slow);
             let by_stage = u.pipe_by == "stage";
@@ -398,6 +400,7 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
             }));
             // Замена модели уничтожает TouchArea, удерживающую указатель.
             if !g.get_board_card_grabbed() {
+                g.set_board_filter_result_count(out.iter().map(|c| c.count).sum());
                 g.set_columns(model(out));
             }
         }

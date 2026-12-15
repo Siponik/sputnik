@@ -5,7 +5,7 @@ import { Mono, Button, Node, Brackets, Empty, IconBtn, Icon, ScrollView, Tip, Po
 import { S } from "store.slint";
 import { TodayPage } from "today.slint";
 import { FlowPanel } from "flow.slint";
-import { BoardPage } from "board.slint";
+import { BoardPage, BoardFilters } from "board.slint";
 import { CalendarPage } from "calendar.slint";
 import { HabitsPage } from "habits.slint";
 import { SettingsWin } from "settings.slint";
@@ -115,6 +115,7 @@ export component AppWindow inherits Window {
     keys := FocusScope {
         // Ctrl зажат или нет — для перехода по ссылкам Ctrl+кликом
         capture-key-pressed(e) => {
+            if (S.board-filters-open && e.text == Key.Escape) { if (S.dp-open) { S.dp-cancel(); } else { S.board-filters-open = false; } return accept; }
             if (S.ls-open && e.text == Key.Escape) {
                 if (S.confirm != "") { S.confirm-no(); } else { S.ls-close(); }
                 return accept;
@@ -125,6 +126,7 @@ export component AppWindow inherits Window {
         }
         capture-key-released(e) => { if (e.text == Key.Control) { S.ctrl-held = false; } reject }
         key-pressed(e) => {
+            if (S.board-filters-open) { return reject; }
             if (S.flow-tab != "") {
                 if (e.text == Key.Escape) { S.flow("close","",""); return accept; }
                 return reject;
@@ -512,6 +514,7 @@ export component AppWindow inherits Window {
         }
 
         if S.task-open: TaskDialog { }
+        if S.board-filters-open: BoardFilters { active-tab <=> S.filter-section; }
         if S.flow-tab != "": FlowPanel { }
         // черта под активной вкладкой — едет при переключении
         if S.ul-w > 0: Rectangle {
