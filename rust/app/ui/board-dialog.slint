@@ -4,6 +4,9 @@ import { S } from "store.slint";
 
 // Общая рамка настроек списка и фильтров в стиле SettingsPage.
 export component BoardDialog inherits Overlay {
+    in property <bool> compact;
+    in property <length> anchor-right;
+    in property <length> anchor-top;
     in property <string> title;
     in property <[string]> sections;
     in property <[int]> counts;
@@ -12,14 +15,16 @@ export component BoardDialog inherits Overlay {
     select(i) => { root.active-tab = i; }
     TouchArea { x: win.x; y: win.y; width: win.width; height: win.height; }
     win := Rectangle {
-        width: min(1120px, parent.width - (parent.width < 1024px ? 24px : 96px));
-        height: min(760px, parent.height - (parent.height < 800px ? 24px : 96px));
-        x: (parent.width - self.width)/2; y: (parent.height - self.height)/2;
+        width: root.compact ? min(710px, parent.width - 16px) : min(1120px, parent.width - (parent.width < 1024px ? 24px : 96px));
+        height: root.compact ? min(456px, parent.height - 16px) : min(760px, parent.height - (parent.height < 800px ? 24px : 96px));
+        x: root.compact ? clamp(root.anchor-right - self.width, 8px, parent.width - self.width - 8px) : (parent.width - self.width)/2;
+        y: root.compact ? clamp(root.anchor-top, 8px, parent.height - self.height - 8px) : (parent.height - self.height)/2;
+        property <length> inset: root.compact ? 8px : 20px;
         border-radius: 12px; background: G.ground; border-width: 1px; border-color: G.line-strong;
         drop-shadow-blur: 40px; drop-shadow-color: #000c; clip: true;
         Image { width: 100%; height: 100%; source: @image-url("dot.svg"); horizontal-alignment: left; vertical-alignment: top; horizontal-tiling: repeat; vertical-tiling: repeat; }
         nav := Rectangle {
-            x: 8px; y: 20px; width: win.width < 890px ? 200px : 240px; height: parent.height - 40px;
+            x: 8px; y: win.inset; width: win.width < 890px ? 200px : 240px; height: parent.height - 2 * win.inset;
             border-radius: 8px; background: G.node; border-width: 1px; border-color: G.line;
             Text { x: 12px; y: 0; height: 32px; text: root.title; font-family: G.mono; font-size: 10.5px; font-weight: 600; letter-spacing: 1.4px; color: G.ink; vertical-alignment: center; }
             Rectangle {
@@ -45,7 +50,7 @@ export component BoardDialog inherits Overlay {
             }
         }
         Rectangle {
-            x: nav.width + 32px; y: 20px; width: parent.width - self.x - 20px; height: parent.height - 40px;
+            x: nav.width + (root.compact ? 16px : 32px); y: win.inset; width: parent.width - self.x - win.inset; height: parent.height - 2 * win.inset;
             border-radius: 8px; background: G.node; border-width: 1px; border-color: G.line;
             @children
         }

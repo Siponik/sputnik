@@ -60,6 +60,11 @@ component PriorityChoice inherits Rectangle {
 }
 
 export component BoardFilters inherits BoardDialog {
+    compact: true;
+    win-pop: false;
+    background: transparent;
+    anchor-right: S.filter-right - self.absolute-position.x;
+    anchor-top: S.filter-top - self.absolute-position.y;
     title: @tr("ФИЛЬТРЫ");
     sections: [@tr("Быстрый выбор"), @tr("Срок"), @tr("Приоритет"), @tr("Метки"), @tr("Исполнители"), @tr("Из источников")];
     counts: [S.board-view == "pipe" && S.only-slow ? 1 : 0, S.board-due-selected-count, S.board-priority-selected-count, S.board-label-selected-count, S.board-who-selected-count, S.source-filter-count];
@@ -67,11 +72,11 @@ export component BoardFilters inherits BoardDialog {
     changed active-tab => { if (S.dp-open) { S.dp-cancel(); } }
     VerticalLayout {
         body := VerticalLayout {
-            padding: 24px; spacing: 14px; vertical-stretch: 1;
-            Text { text: root.sections[root.active-tab]; color: G.ink; font-size: 20px; font-weight: 600; }
+            padding: 14px; spacing: 10px; vertical-stretch: 1;
+            Text { text: root.sections[root.active-tab]; color: G.ink; font-size: 17px; font-weight: 600; }
             if root.active-tab == 0: VerticalLayout {
                 alignment: start; vertical-stretch: 0;
-                spacing: 12px;
+                spacing: 6px;
                 Text { text: @tr("Быстрый выбор заменяет текущие фильтры доски."); color: G.muted; font-size: 14px; wrap: word-wrap; }
                 HorizontalLayout {
                     alignment: start; spacing: 8px; height: 30px;
@@ -84,7 +89,7 @@ export component BoardFilters inherits BoardDialog {
                     picked => { S.slow-toggle(S.board-id); }
                 }
                 if S.board-view == "pipe" && !S.pipe-gallery: VerticalLayout {
-                    spacing: 10px;
+                    spacing: 4px;
                     Text { text: @tr("Группировка строк"); color: G.ink; font-size: 16px; font-weight: 600; }
                     for title[i] in [@tr("По проектам"), @tr("По этапам"), @tr("По процессам"), @tr("По спискам")]: GBtn {
                         property <string> key: ["project","stage","process","source"][i];
@@ -94,7 +99,7 @@ export component BoardFilters inherits BoardDialog {
             }
             if root.active-tab == 1: VerticalLayout {
                 alignment: start; vertical-stretch: 0;
-                spacing: 8px;
+                spacing: 5px;
                 Text { text: @tr("Диапазон дат"); color: G.muted; font-size: 14px; }
                 HorizontalLayout { z: 5; height: 50px; spacing: 10px;
                     Rectangle { horizontal-stretch: 1; height: 50px; border-radius: 6px; border-width: 1px; border-color: dpfa.has-hover ? G.accent : G.line; background: G.node;
@@ -103,7 +108,6 @@ export component BoardFilters inherits BoardDialog {
                         Text { x: 30px; y: 14px; width: parent.width - 56px; text: S.board-due-from == "" ? @tr("дд.мм.гггг") : S.board-due-from; color: S.board-due-from == "" ? G.dim : G.ink; font-size: 13px; vertical-alignment: center; height: 34px; overflow: elide; }
                         Chev { x: parent.width - 22px; y: 25px; c: G.muted; }
                         dpfa := TouchArea { clicked => { if (S.dp-drop == "board-from") { S.dp-cancel(); } else { S.board-due-date-open("from"); } } mouse-cursor: pointer; }
-                        if S.dp-open && S.dp-drop == "board-from": DueDrop { x: 0; y: parent.height + 4px; z: 30; }
                     }
                     Rectangle { horizontal-stretch: 1; height: 50px; border-radius: 6px; border-width: 1px; border-color: dpta.has-hover ? G.accent : G.line; background: G.node;
                         Text { x: 8px; y: 0px; text: @tr("ПО"); height: 12px; color: G.muted; font-size: 10px; vertical-alignment: center; }
@@ -111,7 +115,6 @@ export component BoardFilters inherits BoardDialog {
                         Text { x: 30px; y: 14px; width: parent.width - 56px; text: S.board-due-to == "" ? @tr("дд.мм.гггг") : S.board-due-to; color: S.board-due-to == "" ? G.dim : G.ink; font-size: 13px; vertical-alignment: center; height: 34px; overflow: elide; }
                         Chev { x: parent.width - 22px; y: 25px; c: G.muted; }
                         dpta := TouchArea { clicked => { if (S.dp-drop == "board-to") { S.dp-cancel(); } else { S.board-due-date-open("to"); } } mouse-cursor: pointer; }
-                        if S.dp-open && S.dp-drop == "board-to": DueDrop { x: min(0px, parent.width - self.width); y: parent.height + 4px; z: 30; }
                     }
                 }
                 Text { text: @tr("Или выберите сроки"); color: G.muted; font-size: 14px; }
@@ -124,9 +127,9 @@ export component BoardFilters inherits BoardDialog {
                 for option in S.board-priorities: PriorityChoice { item: option; picked => { S.board-prio-filter-set(option.id); } }
             }
             if root.active-tab == 3 || root.active-tab == 4: VerticalLayout {
-                spacing: 12px; vertical-stretch: 1;
-                if root.active-tab == 3: Field { height: 38px; placeholder: @tr("Найти метку"); text: S.board-filter-label-query; edited(t) => { S.board-filter-label-query-set(t); } }
-                if root.active-tab == 4: Field { height: 38px; placeholder: @tr("Найти исполнителя"); text: S.board-filter-who-query; edited(t) => { S.board-filter-who-query-set(t); } }
+                spacing: 6px; vertical-stretch: 1;
+                if root.active-tab == 3: Field { height: 34px; placeholder: @tr("Найти метку"); text: S.board-filter-label-query; edited(t) => { S.board-filter-label-query-set(t); } }
+                if root.active-tab == 4: Field { height: 34px; placeholder: @tr("Найти исполнителя"); text: S.board-filter-who-query; edited(t) => { S.board-filter-who-query-set(t); } }
                 ScrollView {
                     VerticalLayout {
                         spacing: 3px; alignment: start;
@@ -143,10 +146,10 @@ export component BoardFilters inherits BoardDialog {
             }
             if root.active-tab == 5: VerticalLayout {
                 alignment: start; vertical-stretch: 0;
-                spacing: 12px;
+                spacing: 6px;
                 Text { text: @tr("Условия сохраняются для списка и влияют только на автоматическое добавление задач. Чтобы снять ограничение, очистите поле и нажмите «Применить»."); color: G.muted; font-size: 14px; wrap: word-wrap; }
                 for row in S.source-filters: HorizontalLayout {
-                    spacing: 10px; height: 38px;
+                    spacing: 10px; height: 34px;
                     Text { text: row.label; color: G.ink; font-size: 14px; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
                     if row.id == "mine" || row.id == "hideDone": GBtn { text: row.on ? @tr("Вкл") : @tr("Выкл"); kind: row.on ? "acc" : "sec"; clicked => { S.flow("filter",row.id,""); } }
                     if row.id != "mine" && row.id != "hideDone": HorizontalLayout {
@@ -161,11 +164,15 @@ export component BoardFilters inherits BoardDialog {
         }
         Rectangle { height: 1px; background: G.line; }
         HorizontalLayout {
-            height: 64px; padding-left: 18px; padding-right: 18px; spacing: 10px;
-            GBtn { y: 16px; kind: "ghost"; text: @tr("Сбросить фильтры доски"); clicked => { S.board-filters-clear(); } }
+            height: 50px; padding-left: 10px; padding-right: 10px; spacing: 10px;
+            GBtn { y: 9px; kind: "ghost"; text: @tr("Сбросить фильтры доски"); clicked => { S.board-filters-clear(); } }
             Rectangle { }
-            GBtn { y: 16px; kind: "acc"; text: @tr("Показать задачи") + " · " + S.board-filter-result-count; clicked => { root.close(); } }
+            GBtn { y: 9px; kind: "acc"; text: @tr("Показать задачи") + " · " + S.board-filter-result-count; clicked => { root.close(); } }
         }
+    }
+    if S.dp-open && (S.dp-drop == "board-from" || S.dp-drop == "board-to"): DueDrop {
+        x: S.dp-drop == "board-from" ? 14px : parent.width - self.width - 14px;
+        y: min(112px, parent.height - self.height - 8px);
     }
 }
 
@@ -1072,6 +1079,11 @@ export component BoardPage inherits Rectangle {
                     clicked => { S.flow("sources","",""); }
                 }
                 filter-button := Rectangle {
+                    property <length> right-edge: self.absolute-position.x + self.width;
+                    property <length> below: self.absolute-position.y + self.height + 8px;
+                    init => { S.filter-right = right-edge; S.filter-top = below; }
+                    changed right-edge => { S.filter-right = right-edge; }
+                    changed below => { S.filter-top = below; }
                     visible: S.board-id != "";
                     width: area.width > 640px ? filter-label.preferred-width + 45px : 34px; height: 30px; y: 9px; border-radius: 6px;
                     property <bool> active: S.board-filter-active-count > 0;
