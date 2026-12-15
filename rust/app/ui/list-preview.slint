@@ -1,3 +1,4 @@
+import { StickerFace } from "sticker-face.slint";
 import { G } from "theme.slint";
 import { Icon, ScrollView, Tip } from "kit.slint";
 import { S } from "store.slint";
@@ -21,7 +22,12 @@ export component ListPreview inherits Rectangle {
         notes ? [@tr("Ночной режим"), @tr("Новая палитра"), @tr("Скетч карты")] :
         [@tr("Собрать идеи"), @tr("Подготовить макет"), @tr("Сверить детали"), @tr("Отправить файлы")];
     border-radius: 9px; background: G.bg; border-width: 1px; border-color: G.line;
-    changed preset => { canvas.viewport-x = 0px; }
+    property <bool> entering;
+    changed preset => {
+        canvas.viewport-x = 0px;
+        if (G.motion != 2) { entering = true; reveal.running = true; }
+    }
+    reveal := Timer { interval: 16ms; running: false; triggered => { self.running = false; root.entering = false; } }
     HorizontalLayout {
         x: 14px; y: 10px; height: 22px; width: parent.width - 28px; spacing: 10px;
         Text { text: @tr("Предпросмотр") + "  ·  " + root.title; color: G.ink; font-size: 14px; font-weight: 600; overflow: elide; horizontal-stretch: 1; vertical-alignment: center; }
@@ -32,12 +38,14 @@ export component ListPreview inherits Rectangle {
     }
     if count == 0: Text { text: @tr("Метки не найдены"); color: G.muted; horizontal-alignment: center; vertical-alignment: center; }
     canvas := ScrollView {
-        x: 12px; y: 42px; width: parent.width - 24px; height: parent.height - 54px;
+        opacity: root.entering ? 0.45 : 1;
+        animate opacity, y { duration: root.entering || G.motion == 2 ? 0ms : G.fast; easing: ease-out; }
+        x: 12px; y: root.entering && G.motion == 0 ? 47px : 42px; width: parent.width - 24px; height: parent.height - 54px;
         property <length> lead: root.pipeline ? 120px : 0px;
-        property <length> pitch: max(root.pipeline ? 92px : 138px, (self.width - self.lead) / max(1,root.count));
+        property <length> pitch: max(root.pipeline ? 92px : root.notes ? 210px : 138px, (self.width - self.lead) / max(1,root.count));
         content-width: max(self.width, self.lead + root.count * self.pitch);
-        content-height: self.height;
-        property <length> usable: self.height - (self.content-width > self.width + 1px ? 14px : 0px);
+        content-height: root.notes ? max(self.height, 162px) : self.height;
+        property <length> usable: self.content-height - (self.content-width > self.width + 1px ? 14px : 0px);
         property <length> row-h: (self.usable - 34px) / 3;
         if root.pipeline: Rectangle {
             x: 0; y: 0; width: canvas.lead; height: canvas.usable;
@@ -62,26 +70,46 @@ export component ListPreview inherits Rectangle {
                     if i >= self.step: Rectangle { width: 7px; height: 7px; border-radius: 4px; border-width: 1px; border-color: i == parent.step ? G.on-accent : G.line-strong; background: i == parent.step ? G.on-accent : transparent; }
                 }
             }
-            if !root.pipeline: Rectangle {
+            if root.notes: Rectangle {
+                width: min(236px, parent.width - 12px); x: (parent.width - self.width)/2;
+                property <bool> tight: self.height < 210px;
+                HorizontalLayout {
+                    y: 0; height: 22px; spacing: 8px;
+                    Rectangle { width: 7px; height: 7px; y: 8px; border-radius: 2px; background: item.hue; }
+                    Text { text: item.label; font-size: 13px; font-weight: 600; color: G.ink; vertical-alignment: center; overflow: elide; }
+                    Text { text: "1"; font-family: G.mono; font-size: 11px; color: #8A8C96; vertical-alignment: center; }
+                    Rectangle { }
+                }
+                if !self.tight: Rectangle {
+                    y: 28px; height: 36px; border-radius: 4px; border-width: 1px; border-color: #55575F;
+                    Text { x: 10px; height: parent.height; vertical-alignment: center; text: @tr("+ Стикер"); color: G.muted; font-size: 13px; }
+                }
+                StickerFace {
+                    y: parent.tight ? 25px : 72px; height: min(142px, parent.height - self.y - 2px);
+                    hue: item.hue; title: sample; labels: item.label; preview: true; pinned: i == 1;
+                    due: i == 0 ? @tr("Сегодня") : @tr("БЕЗ СРОКА");
+                }
+            }
+            if !root.pipeline && !root.notes: Rectangle {
                 background: G.node; border-radius: 7px;
                 Rectangle { y: 0; height: 30px; border-radius: 6px; background: item.hue.transparentize(0.72);
                     Text { x: 10px; width: parent.width - 18px; height: 30px; text: item.label; color: G.ink; font-size: 13px; font-weight: 600; vertical-alignment: center; overflow: elide; }
                 }
                 Rectangle {
                     x: 8px; y: 38px; width: parent.width - 16px;
-                    height: min(root.notes ? 108px : 82px, parent.height - 46px);
-                    border-radius: 6px; background: root.notes ? item.hue.mix(#fff,0.65) : #303137;
-                    Text { x: 10px; y: 8px; width: parent.width - 20px; height: parent.height - (item.hint != "" && !root.notes && parent.height >= 76px ? 56px : 34px); text: sample;
-                        wrap: word-wrap; overflow: elide; font-size: 13px; font-weight: 600; color: root.notes ? #242328 : G.ink; }
-                    if !root.notes && item.hint != "" && parent.height >= 76px: Rectangle {
+                    height: min(82px, parent.height - 46px);
+                    border-radius: 6px; background: #303137;
+                    Text { x: 10px; y: 8px; width: parent.width - 20px; height: parent.height - (item.hint != "" && parent.height >= 76px ? 56px : 34px); text: sample;
+                        wrap: word-wrap; overflow: elide; font-size: 13px; font-weight: 600; color: G.ink; }
+                    if item.hint != "" && parent.height >= 76px: Rectangle {
                         x: 10px; y: parent.height - 47px; height: 19px; width: min(parent.width - 20px,tag.preferred-width + 12px);
                         border-radius: 4px; border-width: 1px; border-color: item.hue;
                         tag := Text { x: 6px; width: parent.width - 12px; height: parent.height; vertical-alignment: center; text: item.hint; font-size: 11px; color: G.ink; overflow: elide; }
                     }
-                    Rectangle { x: 10px; y: parent.height - 23px; width: 14px; height: 14px; border-radius: root.notes ? 7px : 3px; border-width: 1px; border-color: root.notes ? #353545 : G.blue;
-                        if !root.notes: Icon { name: "check"; width: 12px; height: 12px; c: G.blue; }
+                    Rectangle { x: 10px; y: parent.height - 23px; width: 14px; height: 14px; border-radius: 3px; border-width: 1px; border-color: G.blue;
+                        Icon { name: "check"; width: 12px; height: 12px; c: G.blue; }
                     }
-                    if !root.notes && i < root.count - 1: Icon { name: "next"; width: 12px; height: 12px; x: parent.width - 22px; y: parent.height - 22px; c: G.muted; }
+                    if i < root.count - 1: Icon { name: "next"; width: 12px; height: 12px; x: parent.width - 22px; y: parent.height - 22px; c: G.muted; }
                 }
             }
             hit := TouchArea { }

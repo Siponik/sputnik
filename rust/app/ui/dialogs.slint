@@ -1066,6 +1066,7 @@ export component ListCreateDialog inherits Overlay {
                         @tr("Одна строка — одна задача. Отмечайте этапы слева направо."),
                         @tr("Группируйте короткие заметки по меткам или срокам.")
                     ][i]; }
+                    animate background, border-color { duration: G.motion == 2 ? 0ms : G.fast; }
                     type-tap := TouchArea { mouse-cursor: pointer; clicked => { if (!parent.current) { S.choose-preset("type/" + typ); } } }
                 }
             }
@@ -1082,6 +1083,7 @@ export component ListCreateDialog inherits Overlay {
                     Text { x: 8px; width: parent.width - 16px; height: parent.height; vertical-alignment: center; horizontal-alignment: center;
                         text: option.label; color: option.id == S.list-create-template ? G.accent-ink : G.ink; font-size: 13px; font-weight: 600; overflow: elide; }
                     Tip { on: pick.has-hover; text: option.hint; }
+                    animate background, border-color { duration: G.motion == 2 ? 0ms : G.fast; }
                     pick := TouchArea { clicked => { S.choose-preset(option.id); } mouse-cursor: pointer; }
                 }
             }

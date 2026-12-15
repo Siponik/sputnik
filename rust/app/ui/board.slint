@@ -1,3 +1,4 @@
+import { StickerFace } from "sticker-face.slint";
 // «Доска»: слева списки по сферам, справа доска выбранного списка в одном из четырёх видов:
 // канбан (колонки, перетаскивание), конвейер (строка = ассет, дорожка этапов), стикеры (метки), список.
 import { G } from "theme.slint";
@@ -709,26 +710,14 @@ component Stickers inherits Rectangle {
                     property <bool> me: root.dragging && root.drag-id == it.card.id;
                     x: it.x + (me ? root.dx : 0); y: it.y + (me ? root.dy : 0); width: 236px; height: it.h;
                     z: me ? 10 : 0;
-                    animate x, y { duration: me ? 0ms : 320ms; easing: ease-in-out; }
-                    property <color> tone: it.hue.mix(#1C1D21, 0.17);
-                    property <color> ink: it.hue.mix(#ffffff, 0.45);
-                    Rectangle {
-                        y: 6px;
-                        height: parent.height - 6px;
-                        border-radius: 4px;
-                        background: tone;
-                        border-width: it.card.sel ? 2px : (it.card.pin ? 2px : 0);
-                        border-color: it.card.sel ? G.ink : G.accent;
-                        drop-shadow-blur: me ? 18px : 10px;
-                        drop-shadow-offset-y: me ? 10px : 4px;
-                        drop-shadow-color: #00000066;
-                        opacity: it.card.done ? 0.55 : 1;
-                        st := Text { x: 14px; y: 20px; width: parent.width - 28px; text: it.card.title; wrap: word-wrap; font-size: 14.5px; font-weight: 500; color: title-hot ? #ffffff : ink; }
-                        property <bool> title-hot: sa.has-hover && !root.dragging && sa.mouse-y >= 14px && sa.mouse-y <= 24px + st.preferred-height && sa.mouse-x <= self.width - 14px;
-                        if title-hot: Rectangle { x: 14px; y: 20px + st.preferred-height + 1px; height: 1px; width: min(st.preferred-width, parent.width - 28px); background: #ffffff; }
-                        if it.card.done: Rectangle { x: 14px; y: 30px; height: 1.5px; width: min(st.preferred-width, parent.width - 28px); background: ink; }
-                        Text { x: 14px; y: 26px + st.preferred-height; width: parent.width - 28px; height: 14px; text: it.card.labels == "" ? @tr("Без меток") : it.card.labels; font-size: 10px; color: it.card.labels == "" ? ink.transparentize(0.35) : ink; overflow: elide; }
-                        Text { x: 14px; y: 42px + st.preferred-height; width: parent.width - 28px; height: 14px; text: "● " + it.card.who; font-family: G.mono; font-size: 9.5px; color: it.card.who == @tr("Без исполнителя") ? ink.transparentize(0.35) : ink; overflow: elide; }
+                    animate x, y { duration: me || G.motion == 2 ? 0ms : G.motion == 1 ? G.fast : 320ms; easing: ease-in-out; }
+                    face := StickerFace {
+                        hue: it.hue; title: it.card.title; labels: it.card.labels; who: it.card.who; due: it.card.due;
+                        done: it.card.done; pinned: it.card.pin; selected: it.card.sel; overdue: it.card.overdue;
+                        moving: me; hovered: sa.has-hover;
+                        title-hot: sa.has-hover && !root.dragging && sa.mouse-y >= 14px && sa.mouse-y <= 24px + face.title-height && sa.mouse-x <= self.width - 14px;
+                        toggle => { S.toggle(it.card.list-id, it.card.id); }
+                        pin => { S.pin-card(S.board-id, it.card.id); }
                         sa := TouchArea {
                             mouse-cursor: pointer;
                             pointer-event(e) => {
@@ -755,30 +744,12 @@ component Stickers inherits Rectangle {
                             // клик по названию открывает, по остальному месту — выбирает
                             clicked => {
                                 if (!root.dropped) {
-                                    if (self.mouse-y >= 14px && self.mouse-y <= 24px + st.preferred-height) { S.open-task(it.card.list-id, it.card.id); }
+                                    if (self.mouse-y >= 14px && self.mouse-y <= 24px + face.title-height) { S.open-task(it.card.list-id, it.card.id); }
                                     else { S.card-select(S.board-id, it.card.id); }
                                 }
                             }
                         }
-                        Rectangle {
-                            x: 14px; y: parent.height - 32px; width: 18px; height: 18px; border-radius: 9px;
-                            border-width: 1.5px; border-color: ink;
-                            background: it.card.done ? ink : transparent;
-                            animate background { duration: G.motion == 2 ? 0ms : G.fast; }
-                            Icon { name: "check"; width: 10px; x: 4px; y: 4px; visible: it.card.done; c: tone; stroke-width: 2.2px; }
-                            TouchArea { clicked => { S.toggle(it.card.list-id, it.card.id); } mouse-cursor: pointer; }
-                        }
-                        Text { x: 42px; y: parent.height - 32px; height: 18px; text: it.card.due.to-lowercase(); font-size: 12px; color: it.card.overdue ? #FFB3A3 : ink.transparentize(0.25); vertical-alignment: center; }
-                        Rectangle {
-                            x: parent.width - 28px; y: parent.height - 32px; width: 18px; height: 18px;
-                            opacity: it.card.pin || sa.has-hover || pa.has-hover ? 1 : 0;
-                            Icon { name: "pin"; width: 12px; x: 3px; y: 3px; c: ink; }
-                            pa := TouchArea { clicked => { S.pin-card(S.board-id, it.card.id); } mouse-cursor: pointer; }
-                        }
                     }
-                    // скотч или кнопка
-                    if !it.card.pin: Rectangle { x: (parent.width - 54px) / 2; y: 0; width: 54px; height: 12px; background: #ffffff26; border-radius: 1px; }
-                    if it.card.pin: Rectangle { x: (parent.width - 12px) / 2; y: 0; width: 12px; height: 12px; border-radius: 6px; background: G.red; }
                 }
             }
             // баночка сделанного

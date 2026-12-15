@@ -1,0 +1,57 @@
+import { Icon } from "kit.slint";
+import { G } from "theme.slint";
+
+// The live board supplies drag handling. The template preview is read-only.
+export component StickerFace inherits Rectangle {
+    in property <string> title;
+    in property <string> labels;
+    in property <string> who: @tr("Без исполнителя");
+    in property <string> due: @tr("БЕЗ СРОКА");
+    in property <color> hue;
+    in property <bool> done;
+    in property <bool> pinned;
+    in property <bool> selected;
+    in property <bool> overdue;
+    in property <bool> moving;
+    in property <bool> hovered;
+    in property <bool> title-hot;
+    in property <bool> preview;
+    out property <length> title-height: st.preferred-height;
+    callback toggle;
+    callback pin;
+    property <color> tone: hue.mix(#1C1D21, 0.17);
+    property <color> ink: hue.mix(#ffffff, 0.45);
+    Rectangle {
+        y: 6px; height: parent.height - 6px; border-radius: 4px; background: root.tone;
+        border-width: root.selected || root.pinned ? 2px : 0px;
+        border-color: root.selected ? G.ink : G.accent;
+        drop-shadow-blur: root.moving ? 18px : 10px;
+        drop-shadow-offset-y: root.moving ? 10px : 4px;
+        drop-shadow-color: #00000066;
+        opacity: root.done ? 0.55 : 1;
+        animate opacity { duration: G.motion == 2 ? 0ms : G.fast; }
+        st := Text { x: 14px; y: 20px; width: parent.width - 28px; text: root.title; wrap: word-wrap; font-size: 14.5px; font-weight: 500; color: root.title-hot ? #ffffff : root.ink; }
+        if root.title-hot: Rectangle { x: 14px; y: 20px + root.title-height + 1px; height: 1px; width: min(st.preferred-width, parent.width - 28px); background: #ffffff; }
+        if root.done: Rectangle { x: 14px; y: 30px; height: 1.5px; width: min(st.preferred-width, parent.width - 28px); background: root.ink; }
+        Text { x: 14px; y: 26px + root.title-height; width: parent.width - 28px; height: 14px; text: root.labels == "" ? @tr("Без меток") : root.labels; font-size: 10px; color: root.labels == "" ? root.ink.transparentize(0.35) : root.ink; overflow: elide; }
+        Text { x: 14px; y: 42px + root.title-height; width: parent.width - 28px; height: 14px; text: "● " + root.who; font-family: G.mono; font-size: 9.5px; color: root.who == @tr("Без исполнителя") ? root.ink.transparentize(0.35) : root.ink; overflow: elide; }
+        @children
+        Rectangle {
+            x: 14px; y: parent.height - 32px; width: 18px; height: 18px; border-radius: 9px;
+            border-width: 1.5px; border-color: root.ink; background: root.done ? root.ink : transparent;
+            animate background { duration: G.motion == 2 ? 0ms : G.fast; }
+            Icon { name: "check"; width: 10px; x: 4px; y: 4px; visible: root.done; c: root.tone; stroke-width: 2.2px; }
+            if !root.preview: TouchArea { clicked => { root.toggle(); } mouse-cursor: pointer; }
+        }
+        Text { x: 42px; y: parent.height - 32px; height: 18px; text: root.due.to-lowercase(); font-size: 12px; color: root.overdue ? #FFB3A3 : root.ink.transparentize(0.25); vertical-alignment: center; }
+        Rectangle {
+            x: parent.width - 28px; y: parent.height - 32px; width: 18px; height: 18px;
+            opacity: root.pinned || root.hovered || pa.has-hover ? 1 : 0;
+            animate opacity { duration: G.motion == 2 ? 0ms : G.fast; }
+            Icon { name: "pin"; width: 12px; x: 3px; y: 3px; c: root.ink; }
+            pa := TouchArea { enabled: !root.preview; clicked => { root.pin(); } mouse-cursor: pointer; }
+        }
+    }
+    if !root.pinned: Rectangle { x: (parent.width - 54px) / 2; y: 0; width: 54px; height: 12px; background: #ffffff26; border-radius: 1px; }
+    if root.pinned: Rectangle { x: (parent.width - 12px) / 2; y: 0; width: 12px; height: 12px; border-radius: 6px; background: G.red; }
+}
