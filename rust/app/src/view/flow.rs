@@ -147,6 +147,24 @@ pub fn render(app: &App, u: &mut Ui, g: &S, board: &str, tasks: &[Value]) {
         g.set_flow_tab(ss(""));
         return;
     }
+    render_panel(app, u, g, board, tasks, panel);
+}
+
+// Настройки могут быть открыты из бокового меню для другого списка.
+pub(super) fn render_settings(app: &App, u: &Ui, g: &S, draft: &super::listset::Draft) {
+    let board = &draft.id;
+    let panel = &draft.panel;
+    let tasks = if panel.tab == "stats" {
+        app.tasks_of(board).iter().filter(|task| App::top(task)).cloned()
+            .chain(app.linked(board)).collect::<Vec<_>>()
+    } else {
+        Vec::new()
+    };
+    render_panel(app, u, g, board, &tasks, panel);
+}
+
+fn render_panel(app: &App, u: &Ui, g: &S, board: &str, tasks: &[Value], panel: &Panel) {
+    let cfg = &app.ll(board)["flow"];
     let tab = panel.tab.as_str();
     g.set_flow_tab(ss(tab));
     if tab.is_empty() {
@@ -510,12 +528,16 @@ pub fn wire(g: &S) {
             let cmd = command.as_str();
             let k = key.as_str();
             let v = value.trim();
-            let board = u
-                .task
-                .as_ref()
-                .map(|(list, _)| list.clone())
-                .unwrap_or_else(|| u.board.clone());
-            let p = &mut u.flow;
+            let (board, p) = if let Some(draft) = u.ls.as_mut() {
+                if !matches!(cmd, "sources" | "attach" | "rules" | "stats" | "search" | "toggle" | "save" | "reset" | "close") {
+                    return;
+                }
+                (draft.id.clone(), &mut draft.panel)
+            } else {
+                let board = u.task.as_ref().map(|(list, _)| list.clone())
+                    .unwrap_or_else(|| u.board.clone());
+                (board, &mut u.flow)
+            };
             p.message.clear();
             let id = p.item.clone();
             let mut cfg = app.ll(&board)["flow"].clone();

@@ -6,7 +6,8 @@ use slint::Model;
 use sputnik_core::{boardedit as be, templates as tp, t};
 
 pub struct Draft {
-    id: String,
+    pub(super) id: String,
+    pub(super) panel: super::flow::Panel,
     original: Value,
     data: Value,
 }
@@ -25,7 +26,7 @@ impl Draft {
         data["hidden"] = json!(ll["hidden"] == true);
         data["quiet"] = json!(ll["quiet"] == true);
         data["archive"] = json!(tp::archive_days(ll));
-        Some(Self { id: id.into(), original: data.clone(), data })
+        Some(Self { id: id.into(), panel: Default::default(), original: data.clone(), data })
     }
 
     fn valid(&self) -> bool {
@@ -111,6 +112,9 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     update_rows(g.get_ls_labels(), labels.iter().zip(row_errors(labels)).map(|(row, error)| ListSettingRow {
         name: ss(s(&row["name"])), hue: color(&tp::col_color(row)), error: ss(error), ..Default::default()
     }).collect(), |rows| g.set_ls_labels(rows));
+    g.set_ls_dirty(draft.data != draft.original);
+    g.set_ls_pipeline(draft.original["view"] == "pipe");
+    super::flow::render_settings(app, u, g, draft);
     g.set_ls_open(true);
 }
 

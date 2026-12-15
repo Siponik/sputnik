@@ -5224,3 +5224,9 @@ msgstr "Only my work"
 
 msgid "Укажите порог задержки в днях для списка и отдельных этапов."
 msgstr "Set the delay threshold in days for the list and individual stages."
+
+msgid "Автоматизация"
+msgstr "Automation"
+
+msgid "Пороги задержки"
+msgstr "Delay thresholds"

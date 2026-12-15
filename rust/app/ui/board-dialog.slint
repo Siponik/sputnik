@@ -34,7 +34,7 @@ export component BoardDialog inherits Overlay {
                 exit := TouchArea { clicked => { root.close(); } mouse-cursor: pointer; }
             }
             Rectangle { y: 31px; height: 1px; background: G.line; }
-            Text { x: 12px; y: 38px; width: parent.width - 24px; height: 34px; text: S.board-title; overflow: elide; color: G.muted; font-size: 14px; vertical-alignment: center; }
+            Text { x: 12px; y: 38px; width: parent.width - 24px; height: 34px; text: root.compact ? S.board-title : S.ls-name; overflow: elide; color: G.muted; font-size: 14px; vertical-alignment: center; }
             Rectangle {
                 x: 9px; y: 82px + root.active-tab * 38px; width: parent.width - 18px; height: 36px;
                 border-radius: 6px; border-width: 1px; border-color: G.accent; background: G.accent-wash;

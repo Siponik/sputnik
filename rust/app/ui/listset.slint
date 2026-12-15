@@ -1,3 +1,4 @@
+import { FlowContent } from "flow.slint";
 import { BoardDialog } from "board-dialog.slint";
 // Настройки списка: вкладки слева, рабочая область со своей прокруткой, действия закреплены снизу.
 import { G } from "theme.slint";
@@ -136,6 +137,7 @@ component MainSettings inherits VerticalLayout {
     }
     Toggle { title: @tr("Показывать в «Сегодня»"); hint: @tr("Задачи с датой попадают на главный экран"); checked: S.ls-today; toggled => { S.ls-set("today", ""); } }
     Toggle { title: @tr("В сводке и боте"); hint: @tr("Выключи, если список тихий: доска и напоминания останутся"); checked: !S.ls-quiet; toggled => { S.ls-set("quiet", ""); } }
+    GBtn { text: @tr("Открыть демо-задачу"); kind: "ghost"; clicked => { S.demo-task(); } }
 }
 
 component ChipPreview inherits Rectangle {
@@ -297,12 +299,26 @@ component ViewSettings inherits VerticalLayout {
 
 export component ListSettings inherits BoardDialog {
     title: @tr("СПИСОК");
-    sections: [@tr("Основное"), @tr("Колонки"), @tr("Метки"), @tr("Вид")];
-    counts: [0, S.ls-cols.length, S.ls-labels.length, 0];
-    changed active-tab => { settings-scroll.viewport-y = 0px; }
+    sections: S.ls-pipeline
+        ? [@tr("Основное"), @tr("Колонки"), @tr("Метки"), @tr("Вид"), @tr("Источники"), @tr("Автоматизация"), @tr("Аналитика")]
+        : [@tr("Основное"), @tr("Колонки"), @tr("Метки"), @tr("Вид"), @tr("Источники"), @tr("Пороги задержки")];
+    counts: [0, S.ls-cols.length, S.ls-labels.length, 0, 0, 0, 0];
+    property <bool> immediate: root.active-tab >= 4 && !S.ls-dirty;
+    changed active-tab => {
+        settings-scroll.viewport-y = 0px;
+        if (root.active-tab >= 4) { S.flow(["sources","rules","stats"][root.active-tab - 4],"",""); }
+        else if (S.flow-tab != "") { S.flow("close","",""); }
+    }
     close => { S.ls-close(); }
     VerticalLayout {
+        if root.active-tab >= 4: FlowContent {
+            vertical-stretch: 1;
+            embedded: true;
+            close => { root.active-tab = 0; }
+        }
         settings-scroll := ScrollView {
+            visible: root.active-tab < 4;
+            vertical-stretch: 1;
             horizontal-stretch: 1;
             VerticalLayout {
                 padding-top: 21px; padding-left: settings-scroll.width < 650px ? 18px : 32px; padding-right: settings-scroll.width < 650px ? 18px : 32px; padding-bottom: 20px;
@@ -318,11 +334,12 @@ export component ListSettings inherits BoardDialog {
             Rectangle { y: 0px; height: 1px; background: G.line; }
             HorizontalLayout {
                 padding-left: 18px; padding-right: 18px; spacing: 8px;
-                Caption { text: S.ls-can-save ? @tr("Шаблон") + " · " + S.ls-tpl : @tr("Исправь ошибки, чтобы сохранить");
+                Caption { text: root.immediate ? @tr("Правки сохраняются сразу") : S.ls-can-save ? @tr("Шаблон") + " · " + S.ls-tpl : @tr("Исправь ошибки, чтобы сохранить");
                     color: S.ls-can-save ? G.muted : G.red; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
-                Caption { text: "CTRL ENTER"; vertical-alignment: center; }
-                VerticalLayout { alignment: center; GBtn { text: @tr("Отмена"); kind: "ghost"; clicked => { S.ls-close(); } } }
-                VerticalLayout { alignment: center;
+                if root.immediate: VerticalLayout { alignment: center; GBtn { text: @tr("Готово"); kind: "acc"; clicked => { S.ls-close(); } } }
+                if !root.immediate: Caption { text: "CTRL ENTER"; vertical-alignment: center; }
+                if !root.immediate: VerticalLayout { alignment: center; GBtn { text: @tr("Отмена"); kind: "ghost"; clicked => { S.ls-close(); } } }
+                if !root.immediate: VerticalLayout { alignment: center;
                     GBtn { text: @tr("Сохранить"); kind: S.ls-can-save ? "acc" : "sec"; opacity: S.ls-can-save ? 1 : 0.55;
                         clicked => { if (S.ls-can-save) { S.ls-save(); } } }
                 }
