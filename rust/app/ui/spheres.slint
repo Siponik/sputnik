@@ -1,4 +1,5 @@
 // Сферы (G_Spheres, п.40): обзор сфер, правка выбранной справа; вкладка архива «Сферы и списки» (G_Archive, п.41).
+import { Dashboard } from "dashboard.slint";
 import { G } from "theme.slint";
 import { Check, Field, ScrollView, Icon, IconBtn, Sat, GSeg } from "kit.slint";
 import { S, SphList, SphCard } from "store.slint";
@@ -331,19 +332,11 @@ export component SpheresPage inherits Rectangle {
                 else { S.sph-navigate(S.sph-edit, S.sph-overview ? i : 1); }
             }
         }
-        ScrollView {
+        if S.sph-page == 0: Dashboard { x: 0; y: 101px; height: parent.height - self.y; }
+        if S.sph-page == 1: ScrollView {
             x: 0; y: 100px; width: parent.width; height: parent.height - self.y;
             VerticalLayout {
                 padding-right: 8px; spacing: 6px; alignment: start;
-                if S.sph-page == 0: HorizontalLayout {
-                    height: 86px; spacing: 8px;
-                    for stat[i] in S.sph-stats: Rectangle {
-                        horizontal-stretch: 1; background: G.node; border-radius: 8px; border-width: 1px; border-color: G.line;
-                        Text { x: 16px; y: 12px; text: stat.label; color: G.muted; font-size: 12px; }
-                        Text { x: 16px; y: 34px; text: stat.hint; font-size: 24px; font-weight: 600;
-                            color: stat.hint == "0" ? G.muted : i == 2 ? G.red : i == 1 ? G.accent : G.ink; }
-                    }
-                }
                 Text { text: @tr("Списки в сфере"); height: 28px; color: G.muted; font-size: 13px; vertical-alignment: center; }
                 if S.sph-lists.length == 0: VerticalLayout {
                     spacing: 8px;

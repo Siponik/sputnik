@@ -728,6 +728,7 @@ pub fn wire(w: &AppWindow) {
         let en = sputnik_core::calendar::from_min((m + len).min(1439));
         app.schedule(&l, &t, &d, json!({"s": st, "e": en}));
     }));
+    super::dashboard::wire(&g);
     super::relations::wire(&g);
     g.on_sphere_calendar(|id| act(|_,u| {
         u.tab=1;

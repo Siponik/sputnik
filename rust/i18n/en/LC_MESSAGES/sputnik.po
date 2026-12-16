@@ -5461,3 +5461,72 @@ msgstr "Open task"
 
 msgid "Открыть в Google Calendar"
 msgstr "Open in Google Calendar"
+
+msgid "Загрузка дня"
+msgstr "Day workload"
+
+msgid "Свободные интервалы"
+msgstr "Free slots"
+
+msgid "Три главные задачи"
+msgstr "Top three"
+
+msgid "Ждут моего участия"
+msgstr "Waiting for me"
+
+msgid "По сферам"
+msgstr "By space"
+
+msgid "Обзор недели"
+msgstr "Week overview"
+
+msgid "Прогресс проекта"
+msgstr "Project progress"
+
+msgid "Ближайшие события"
+msgstr "Upcoming events"
+
+msgid "Заблокировано"
+msgstr "Blocked"
+
+msgid "На проверку"
+msgstr "Review"
+
+msgid "Ближайшие сроки"
+msgstr "Upcoming deadlines"
+
+msgid "Активные задачи"
+msgstr "Active tasks"
+
+msgid "Доски и конвейеры"
+msgstr "Boards and pipelines"
+
+msgid "Последняя активность"
+msgstr "Recent activity"
+
+msgid "Конвейер · {} из {}"
+msgstr "Pipeline · {} of {}"
+
+msgid "Завершено"
+msgstr "Completed"
+
+msgid "{} мин · задач {}"
+msgstr "{} min · {} tasks"
+
+msgid "Занято · 09:00–18:00"
+msgstr "Busy · 09:00–18:00"
+
+msgid "К задачам"
+msgstr "Back to tasks"
+
+msgid "Сбросить"
+msgstr "Reset"
+
+msgid "Настроить блоки"
+msgstr "Customize blocks"
+
+msgid "Здесь пока нет данных"
+msgstr "No data yet"
+
+msgid "План дня"
+msgstr "Day plan"

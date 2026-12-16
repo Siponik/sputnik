@@ -1,0 +1,58 @@
+import { G } from "theme.slint";
+import { S } from "store.slint";
+import { ScrollView, Tip, Check } from "kit.slint";
+
+component Action inherits Rectangle {
+    in property <string> label;
+    callback clicked;
+    width: label-text.preferred-width + 20px; height: 28px;
+    background: hit.has-hover ? G.node-hover : G.node; border-radius: 6px;
+    label-text := Text { text: root.label; font-size: 12px; color: G.accent; horizontal-alignment: center; vertical-alignment: center; }
+    hit := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+export component Dashboard inherits Rectangle {
+    in property <bool> today;
+    HorizontalLayout {
+        x: 0; y: 0; height: 30px; spacing: 6px; padding-right: 10px;
+        if root.today: Action { label: @tr("К задачам"); clicked => { S.dash("today",""); } }
+        if root.today: Text { text: S.today-label; color: G.ink; font-size: 14px; vertical-alignment: center; }
+        Rectangle {}
+        if S.dash-edit: Action { label: @tr("Сбросить"); clicked => { S.dash("reset",""); } }
+        Action { label: S.dash-edit ? @tr("Готово") : @tr("Настроить блоки"); clicked => { S.dash("edit",""); } }
+    }
+    ScrollView {
+        y: 36px; height: parent.height - self.y;
+        VerticalLayout { alignment: start; spacing: 3px; padding-right: 12px;
+            if S.dash-rows.length == 0: Text { text: @tr("Здесь пока нет данных"); font-size: 13px; color: G.muted; height: 46px; vertical-alignment: center; }
+            for r in S.dash-rows: Rectangle {
+                property <bool> head: r.kind == "head";
+                property <bool> group: r.kind == "group";
+                height: self.head ? 40px : r.percent >= 0 ? 46px : 33px;
+                background: self.head || self.group ? transparent : a.has-hover ? G.node-hover : G.node;
+                border-radius: 6px;
+                a := TouchArea { enabled: !parent.group; mouse-cursor: pointer;
+                    clicked => { S.dash(parent.head ? (S.dash-edit ? "hidden" : "fold") : r.kind,r.key); } }
+                if self.head && S.dash-edit: Check { x: 8px; done: !r.hidden; toggled => { S.dash("hidden",r.key); } }
+                Text {
+                    x: parent.head && S.dash-edit ? 36px : 12px; y: 0;
+                    height: r.percent >= 0 ? 32px : parent.height;
+                    width: parent.width - self.x - (S.dash-edit ? 100px : caption.width + 30px);
+                    text: (parent.head && !S.dash-edit ? (r.fold ? "▸  " : "▾  ") : "") + r.title;
+                    font-size: parent.head ? 14px : 13px; font-weight: parent.head ? 600 : 400;
+                    color: r.hidden ? G.dim : parent.group ? G.accent : G.ink; overflow: elide; vertical-alignment: center;
+                }
+                caption := Text { visible: !S.dash-edit; width: min(parent.width * 0.42, self.preferred-width); x: parent.width - self.width - 14px; y: 0;
+                    height: r.percent >= 0 ? 32px : parent.height; vertical-alignment: center; horizontal-alignment: right;
+                    text: r.hint; font-size: 11px; font-family: G.mono; color: G.muted; overflow: elide; }
+                if r.percent >= 0: Rectangle {
+                    x: 12px; y: 33px; width: parent.width - 24px; height: 4px; background: G.line; border-radius: 2px;
+                    Rectangle { x: 0; width: parent.width * r.percent / 100; background: G.accent; border-radius: 2px;
+                        animate width { duration: G.motion == 2 ? 0ms : G.fast; } }
+                }
+                if S.dash-edit: Action { x: parent.width - 80px; label: "↑"; clicked => { S.dash("up",r.key); } }
+                if S.dash-edit: Action { x: parent.width - 40px; label: "↓"; clicked => { S.dash("down",r.key); } }
+            }
+        }
+    }
+}

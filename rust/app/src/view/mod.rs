@@ -5,6 +5,7 @@ pub(crate) mod board;
 mod flow;
 mod calendar;
 mod relations;
+mod dashboard;
 mod calweek;
 mod dialogs;
 mod habitedit;
@@ -69,6 +70,8 @@ pub struct Ui {
     pub cal_sel: String,
     pub cal_mode: String,
     pub cal_off: Vec<String>,
+    pub day_plan: bool,
+    pub dash_edit: bool,
     pub relation: Option<(String,String,String)>,
     pub relation_q: String,
     pub cal_sphere: String,
@@ -231,6 +234,7 @@ pub fn start(app: App) -> AppWindow {
     UI.with(|u| {
         let mut u = u.borrow_mut();
         u.cal_mode = "week".into();
+        u.day_plan=app.setting("dayPlan")==true;
         u.habit_mode = "today".into();
         u.habit_part = "all".into();
         u.tab = match app.layer["settings"]["start"]["v"].as_str() {
@@ -328,6 +332,7 @@ fn render(app: &App) {
         datetime::render(app, &u, &g);
         listset::render(app, &u, &g);
         spheres::render_list_create(app, &u, &g);
+        dashboard::render(app,&u,&g);
         relations::render(app,&u,&g);
         space_dialog::render(&u, &g);
         tpl::render(app, &u, &g);

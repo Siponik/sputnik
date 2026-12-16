@@ -1,0 +1,28 @@
+use serde_json::json;
+use sputnik_core::dashboard::*;
+#[test]
+fn overlapping_and_overnight() {
+    assert_eq!(
+        load(
+            540,
+            1080,
+            vec![(550, 650), (530, 590), (600, 630), (900, 1200), (830, 800)]
+        ),
+        (290, vec![(650, 900)])
+    );
+    assert_eq!(load(0, 60, vec![]), (0, vec![(0, 60)]));
+    assert_eq!(load(0, 60, vec![(0, 30), (30, 60)]), (60, vec![]));
+}
+#[test]
+fn custom_order_survives_new_modules() {
+    let keys = ["a", "b", "c"];
+    let mut rows = layout(&json!([{"key":"b"},{"key":"b"},{"key":"old"}]), &keys);
+    change(&mut rows, "a", "hidden");
+    change(&mut rows, "b", "fold");
+    change(&mut rows, "c", "up");
+    let r = layout(&json!(rows), &keys);
+    assert_eq!(r.len(), 3);
+    assert_eq!(r[1]["key"], "c");
+    assert_eq!(r[0]["fold"], true);
+    assert_eq!(r[2]["hidden"], true);
+}

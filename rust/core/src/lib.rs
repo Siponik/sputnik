@@ -48,3 +48,4 @@ pub mod updnotes;
 pub mod when;
 pub mod wikilink;
 pub mod production;
+pub mod dashboard;

@@ -1,6 +1,7 @@
 // «Сегодня» по макету G_Today (design/system-g/screens): холст 1220 px по центру.
 // Слева «01 · Источники» — ноды списков, «От Claude» и привычек; провода к строкам «Сборки дня» в середине;
 // справа «03 · Вывод» — «Дальше» и «Итог дня». Координаты проводов считает Rust (view/today.rs).
+import { Dashboard } from "dashboard.slint";
 import { G } from "theme.slint";
 import { Tip, Mono, Brackets, Button, Field, Empty, Icon, ScrollView, Wire, Chev } from "kit.slint";
 import { S, TaskRow, SrcNode, Wire } from "store.slint";
@@ -135,7 +136,9 @@ export component TodayPage inherits Rectangle {
     public function focus-quick() { quick.grab(); }
     // схема не ужимается меньше 1080 px и растёт вниз со списком дел — в маленьком окне
     // (масштаб Windows 125–150 %) её прокручивают, а не теряют низ и правый край
+    if S.dash-today: Dashboard { today: true; width: min(940px,parent.width - 36px); y: 16px; height: parent.height - 32px; }
     sv := ScrollView {
+    visible: !S.dash-today;
     content-width: max(self.visible-width, 1080px);
     content-height: max(self.visible-height, 24px + cv.content-h);
     cv := Rectangle {
@@ -202,7 +205,10 @@ export component TodayPage inherits Rectangle {
                     Text { text: @tr("СЕГОДНЯ"); font-family: G.mono; font-size: 11px; font-weight: 600; letter-spacing: 1.6px; color: #ffffff; vertical-alignment: center; }
                     Text { text: S.today-label; font-family: G.mono; font-size: 11px; letter-spacing: 1.6px; color: #ffffffb8; vertical-alignment: center; overflow: elide; }
                     Rectangle { }
-                    Text { text: @tr("{} ЗАДАЧИ · {} ПРИВЫЧКИ", S.today-count, S.today-habits.length); font-family: G.mono; font-size: 10.5px; letter-spacing: 1.4px; color: #ffffffb8; vertical-alignment: center; }
+                    Text { text: @tr("План дня"); font-size: 12px; color: #fff; vertical-alignment: center;
+                        TouchArea { mouse-cursor: pointer; clicked => { S.dash("today",""); } }
+                    }
+                    if root.width > 1260px: Text { text: @tr("{} ЗАДАЧИ · {} ПРИВЫЧКИ", S.today-count, S.today-habits.length); font-family: G.mono; font-size: 10.5px; letter-spacing: 1.4px; color: #ffffffb8; vertical-alignment: center; }
                 }
             }
             Rectangle {

@@ -31,7 +31,7 @@ pub fn row(app: &App, list: &str, t: &Value) -> TaskRow {
     }
 }
 
-fn day_picks(app:&App,day:&str)->Vec<String>{
+pub(super) fn day_picks(app:&App,day:&str)->Vec<String>{
     let saved=app.setting("dayPicks");
     if saved["date"]!=day{return Vec::new()}
     a(&saved["tasks"]).iter().map(text).take(3).collect()
