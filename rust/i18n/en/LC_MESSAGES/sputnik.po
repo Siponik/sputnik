@@ -5560,3 +5560,18 @@ msgstr "Could not update link"
 
 msgid "Показать"
 msgstr "Show"
+
+msgid "Проверь поля и права доступа"
+msgstr "Check the fields and access rights"
+
+msgid "В сфере может быть до 10 участников"
+msgstr "A space can have up to 10 members"
+
+msgid "Укажи причину возврата"
+msgstr "Enter a reason for returning the work"
+
+msgid "Превышен размер данных сферы"
+msgstr "Space size limit exceeded"
+
+msgid "Ошибка очереди"
+msgstr "Invalid queue"

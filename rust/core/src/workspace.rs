@@ -1,0 +1,212 @@
+//! Offline projection of Worker commands. The server validates every change and owns revisions.
+use crate::{j::*, t};
+pub fn active(t: &Value) -> Option<usize> {
+    a(&t["steps"]).iter().position(|v| v["finished"].is_null())
+}
+pub fn selected<'a>(doc: &'a Value, id: &str) -> Option<&'a Value> {
+    a(&doc["tasks"]).iter().find(|x| x["id"] == id)
+}
+pub fn can_edit(role: &str) -> bool {
+    matches!(role, "owner" | "admin" | "editor")
+}
+pub fn manage(role: &str) -> bool {
+    matches!(role, "owner" | "admin")
+}
+pub fn prepare(
+    old: &Value,
+    mut cmd: Value,
+    user: &str,
+    now: i64,
+) -> Result<(Value, Value), String> {
+    let fail = || t!("Проверь поля и права доступа").to_string();
+    let mut doc = old.clone();
+    let rev = old["rev"].as_u64().unwrap_or_default();
+    cmd["rev"] = json!(rev);
+    let kind = s(&cmd["type"]);
+    let project = s(&cmd["project"]);
+    if user.is_empty() || project.is_empty() || s(&cmd["request"]).is_empty() {
+        return Err(fail());
+    }
+    let role = s(&old["people"][user]);
+    if kind != "create" && (old["id"] != project || !can_edit(role)) {
+        return Err(fail());
+    }
+    let title = s(&cmd["title"]).trim();
+    if matches!(kind, "create" | "task" | "list" | "process")
+        && (title.is_empty() || title.encode_utf16().count() > 160)
+    {
+        return Err(fail());
+    }
+    match kind {
+        "create" if old.is_null() => {
+            doc = json!({"id":project,"title":title,"people":{(user):"owner"},"templates":[],"tasks":[],"lists":[{"id":project,"title":"Основная доска","kind":"board"}]})
+        }
+        "member" => {
+            let email = s(&cmd["email"]);
+            let next = s(&cmd["role"]);
+            if !manage(role)
+                || email == user
+                || !email.contains('@')
+                || email.contains(char::is_whitespace)
+                || email.len() > 254
+                || email.is_empty()
+                || old["people"][email] == "owner"
+                || role != "owner" && (next == "admin" || old["people"][email] == "admin")
+            {
+                return Err(fail());
+            }
+            let people = doc["people"].as_object_mut().ok_or_else(fail)?;
+            if next == "remove" {
+                people.remove(email);
+            } else if matches!(next, "viewer" | "editor" | "admin") {
+                people.insert(email.into(), json!(next));
+            } else {
+                return Err(fail());
+            }
+            if people.len() > 10 {
+                return Err(t!("В сфере может быть до 10 участников").into());
+            }
+            if matches!(next, "remove" | "viewer") {
+                for section in ["tasks", "templates"] {
+                    for x in doc[section].as_array_mut().ok_or_else(fail)? {
+                        for step in x["steps"].as_array_mut().ok_or_else(fail)? {
+                            if step["assignee"] == email && step["finished"].is_null() {
+                                step["assignee"] = json!("")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        "list" if matches!(s(&cmd["kind"]), "board" | "stickers" | "pipeline") => {
+            doc["lists"]
+                .as_array_mut()
+                .ok_or_else(fail)?
+                .push(json!({"id":cmd["list"],"title":title,"kind":cmd["kind"]}));
+        }
+        "task"
+            if a(&old["lists"]).iter().any(|l| l["id"] == cmd["list"])
+                && selected(old, s(&cmd["task"])).is_none() =>
+        {
+            doc["tasks"]
+                .as_array_mut()
+                .ok_or_else(fail)?
+                .push(json!({"id":cmd["task"],"source":cmd["list"],"title":title,
+            "places":{(s(&cmd["list"])):0},"steps":[],"history":[],"done":false}));
+        }
+        _ => {
+            let task = doc["tasks"]
+                .as_array_mut()
+                .ok_or_else(fail)?
+                .iter_mut()
+                .find(|x| x["id"] == cmd["task"])
+                .ok_or_else(fail)?;
+            let i = cmd["index"].as_u64().unwrap_or(0) as usize;
+            let assignee = s(&cmd["assignee"]);
+            let steps = a(&task["steps"]);
+            let current = active(task);
+            let stage = steps.get(i).cloned().unwrap_or_default();
+            match kind {
+                "done" if steps.is_empty() => task["done"] = json!(task["done"] != true),
+                "process" if steps.is_empty() && task["done"] != true => {
+                    let incoming = a(&cmd["steps"]);
+                    if !(1..=32).contains(&incoming.len())
+                        || title.encode_utf16().count() > 80
+                        || incoming.iter().any(|v| {
+                            v["finished"].is_object()
+                                || s(&v["title"]).trim().is_empty()
+                                || s(&v["discipline"]).is_empty()
+                                || !s(&v["assignee"]).is_empty()
+                                    && !can_edit(s(&old["people"][s(&v["assignee"])]))
+                        })
+                    {
+                        return Err(fail());
+                    }
+                    task["steps"] = cmd["steps"].clone();
+                    task["process"] = json!(title);
+                }
+                "assign"
+                    if stage.is_object()
+                        && stage["finished"].is_null()
+                        && can_edit(s(&old["people"][assignee]))
+                        && (manage(role)
+                            || stage["assignee"] == user
+                            || stage["assignee"] == "" && assignee == user) =>
+                {
+                    task["steps"][i]["assignee"] = json!(assignee);
+                }
+                "finish" | "return" | "skip" if current == Some(i) && stage["assignee"] == user => {
+                    let link = s(&cmd["link"]);
+                    if !link.is_empty()
+                        && !(link.starts_with("https://") || link.starts_with("http://"))
+                        || link.encode_utf16().count() > 1000
+                        || s(&cmd["result"]).encode_utf16().count() > 2000
+                    {
+                        return Err(fail());
+                    }
+                    if kind == "return" {
+                        let target = cmd["target"].as_u64().ok_or_else(fail)? as usize;
+                        if target >= i || s(&cmd["result"]).trim().is_empty() {
+                            return Err(t!("Укажи причину возврата").into());
+                        }
+                        for n in target..i {
+                            task["steps"][n]
+                                .as_object_mut()
+                                .ok_or_else(fail)?
+                                .remove("finished");
+                        }
+                    } else {
+                        if kind == "skip" && stage["optional"] != true {
+                            return Err(fail());
+                        }
+                        task["steps"][i]["finished"] =
+                            json!({"by":user,"at":now,"skipped":kind=="skip"});
+                        task["done"] = json!(active(task).is_none());
+                    }
+                }
+                _ => return Err(fail()),
+            }
+            if kind != "done" {
+                let next = active(task)
+                    .map(|k| text(&task["steps"][k]["assignee"]))
+                    .unwrap_or_default();
+                let entry = json!({"type":kind,"stage":task["steps"][i]["title"],"actor":user,"to":next,"at":now,
+                "result":text(&cmd["result"]),"link":text(&cmd["link"]),"request":cmd["request"]});
+                task["history"].as_array_mut().ok_or_else(fail)?.push(entry);
+            }
+        }
+    }
+    doc["rev"] = json!(rev + 1);
+    if doc.to_string().len() >= 1_500_000 || cmd.to_string().len() >= 64000 {
+        return Err(t!("Превышен размер данных сферы").into());
+    }
+    Ok((doc, cmd))
+}
+
+pub fn enqueue(data: &mut Value, cmd: Value, user: &str, now: i64) -> Result<(), String> {
+    let key = text(&cmd["project"]);
+    let (doc, cmd) = prepare(&data["docs"][&key], cmd, user, now)?;
+    data["queue"]
+        .as_array_mut()
+        .ok_or_else(|| t!("Ошибка очереди").to_string())?
+        .push(cmd);
+    data["docs"][key] = doc;
+    Ok(())
+}
+pub fn acknowledge(data: &mut Value, server: &Value) -> bool {
+    let queue = a(&data["queue"]);
+    let Some(cmd) = queue.first() else {
+        return false;
+    };
+    let project = text(&cmd["project"]);
+    if server["id"] != project
+        || server["rev"].as_u64().unwrap_or(0) <= cmd["rev"].as_u64().unwrap_or(0)
+    {
+        return false;
+    }
+    if !queue[1..].iter().any(|x| x["project"] == project) {
+        data["docs"][&project] = server.clone();
+    }
+    data["queue"].as_array_mut().unwrap().remove(0);
+    true
+}
