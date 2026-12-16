@@ -68,6 +68,14 @@ pub fn render(app: &App, u: &Ui, g: &S) {
         .unwrap_or_else(|| id.clone());
     g.set_rel_title(ss(title));
     g.set_rel_event(section == "eventLinks");
+    let cal = sputnik_core::sharedcore::cal_of_sphere(sp);
+    let file = app.notes_sync.ids.get(id);
+    g.set_rel_drive(file.is_some());
+    g.set_rel_team(cal.is_some());
+    g.set_rel_published(
+        cal.and_then(|c| app.shared.sphere_rec(c))
+            .is_some_and(|r| file.is_some_and(|f| r["f"][format!("doc-{f}")] == true)),
+    );
     g.set_rel_external(event.is_some_and(|e| e["htmlLink"].is_string()));
     g.set_rel_spaces(model(options(app, sp)));
     let mut tasks = vec![];

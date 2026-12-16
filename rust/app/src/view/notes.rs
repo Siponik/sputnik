@@ -13,9 +13,12 @@ thread_local! {
 }
 
 pub fn render(app: &App, u: &Ui, g: &S) {
+    super::knowledge::render(app,u,g);
     let n0 = &app.notes;
     // список по папкам: строка папки — path пустой, title — папка, sub — число заметок
     let mut found: Vec<&crate::notes::Note> = if u.note_q.trim().is_empty() { n0.notes.iter().collect() } else { n0.search(&u.note_q) };
+    let allowed=|p:&str|u.note_space.is_empty()||app.layer["noteLinks"][p]["sphere"]==u.note_space;
+    found.retain(|x|allowed(&x.path));
     found.sort_by(|a, b| (folder(&a.path), a.title.to_lowercase()).cmp(&(folder(&b.path), b.title.to_lowercase())));
     // заметки и канвасы вместе, по папкам; у канваса sub = "canvas"
     let q = u.note_q.trim().to_lowercase().replace('ё', "е");
@@ -34,6 +37,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     let pk = |p: &str, k: String| if pinned.iter().any(|x| x == p) { format!("!{k}") } else { format!("~{k}") };
     let mut items: Vec<(String, String, String, &str)> = found.iter().map(|x| (folder(&x.path), pk(&x.path, key(x)), x.path.clone(), "")).collect();
     for p in &n0.canvases {
+        if !allowed(p){continue}
         let t = p.rsplit('/').next().unwrap_or(p).trim_end_matches(".canvas").to_string();
         if q.is_empty() || t.to_lowercase().replace('ё', "е").contains(&q) {
             items.push((folder(p), pk(p, if u.note_sort == 1 { t.to_lowercase() } else { format!("~{}", t.to_lowercase()) }), p.clone(), "canvas"));
@@ -54,7 +58,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     }
     g.set_notes(model(list));
     // дерево папок (G_Notes): папки — сначала, потом заметки; открыты папки текущей заметки и те, что открыли руками
-    let searching = !q.is_empty();
+    let searching = !q.is_empty() || !u.note_space.is_empty();
     let mut dirs: Vec<String> = if searching { vec![] } else { n0.dirs.clone() };
     for (f, ..) in &items {
         let mut cur = String::new();
@@ -106,7 +110,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     }
     g.set_note_tree(model(tree));
     // «Недавние» — последние открытые вкладки, свежие сверху
-    g.set_note_recent(model(u.note_tabs.iter().rev().take(3).map(|p| TreeRow {
+    g.set_note_recent(model(u.note_tabs.iter().rev().filter(|p|allowed(p)).take(3).map(|p| TreeRow {
         path: ss(p.clone()), title: ss(title_of(p)), kind: ss(if super::canvas::is_canvas(p) { "canvas" } else { "note" }), depth: 0, open: false, n: ss(""), hue: grey, own: false,
     }).collect()));
     g.set_notes_count(n0.notes.len() as i32);

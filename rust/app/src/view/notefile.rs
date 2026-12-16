@@ -78,6 +78,7 @@ pub fn rename(app: &mut App, u: &mut Ui, path: &str, name: &str) {
         u.note_path = new_path.clone();
     }
     repath_open_state(u, path, &new_path);
+    super::knowledge::moved(app,path,&new_path);
     super::notes::pin_move(path, &new_path);
     super::notes::order_move(path, &new_path);
     // открытый холст перечитать: в нём могли поменяться пути
@@ -156,6 +157,7 @@ pub fn move_to(app: &mut App, u: &mut Ui, path: &str, dir: &str) -> Option<Strin
         parent.push_str(part);
         if !u.note_fold.contains(&parent) { u.note_fold.push(parent.clone()); }
     }
+    super::knowledge::moved(app,path,&new_path);
     super::notes::pin_move(path, &new_path);
     u.cv = None;
     app.notes.rescan();
@@ -259,6 +261,7 @@ pub fn trash(app: &mut App, u: &mut Ui, path: &str) {
         app.say(t!("Не удалилось: {}", e));
         return;
     }
+    super::knowledge::moved(app,path,"");
     u.note_tabs.retain(|t| t != path);
     if u.note_path == path {
         u.note_path = u.note_tabs.last().cloned().unwrap_or_default();

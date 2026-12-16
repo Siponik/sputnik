@@ -103,6 +103,7 @@ fn lift(app: &mut App, u: &mut Ui, dir: &str) {
         let new = free(&sputnik_core::notefile::lift_path(&old, dir), |p| root.join(p).exists());
         if let Some(d) = root.join(&new).parent() { let _ = std::fs::create_dir_all(d); }
         if std::fs::rename(&f, root.join(&new)).is_ok() {
+            super::knowledge::moved(app,&old,&new);
             moved += 1;
             for t in u.note_tabs.iter_mut().filter(|t| **t == old) { *t = new.clone(); }
             if u.note_path == old { u.note_path = new.clone(); }
@@ -129,6 +130,8 @@ fn trash(app: &mut App, u: &mut Ui, dir: &str) {
         return;
     }
     let inside = |p: &str| p.starts_with(&format!("{dir}/"));
+    let paths:Vec<_>=o(&app.layer["noteLinks"]).keys().filter(|p|inside(p)).cloned().collect();
+    for path in paths {super::knowledge::moved(app,&path,"");}
     u.note_tabs.retain(|t| !inside(t));
     if inside(&u.note_path) { u.note_path = u.note_tabs.last().cloned().unwrap_or_default(); }
     forget(dir);

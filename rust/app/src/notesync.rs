@@ -16,6 +16,8 @@ const STATE: &str = "notes-sync.json";
 /// Что показать в «Состоянии».
 #[derive(Default, Clone)]
 pub struct Status {
+    pub ids: BTreeMap<String,String>,
+    pub team: BTreeMap<String,String>,
     pub busy: bool,
     pub ok: bool,
     /// «всё отправлено · 22:38», «нет связи — 3 изменения ждут» и т. п.
@@ -25,6 +27,7 @@ pub struct Status {
 }
 
 struct Done {
+    ids:BTreeMap<String,String>,
     base: BTreeMap<String, Base>,
     folder: String,
     files: usize,
@@ -151,7 +154,7 @@ fn run(root: PathBuf) -> Done {
         cache.clear();
         hist.clear();
     }
-    let mut done = Done { base: BTreeMap::new(), folder: root_s.clone(), files: 0, changed: 0, copies: vec![], err: None, pending: 0 };
+    let mut done = Done { ids:BTreeMap::new(), base: BTreeMap::new(), folder: root_s.clone(), files: 0, changed: 0, copies: vec![], err: None, pending: 0 };
     let res: Result<(), crate::data::google::Fail> = (|| {
         let top = api::ensure_folder(None, "Спутник")?;
         let drive_root = api::ensure_folder(Some(&top), "Знания")?;
@@ -166,6 +169,7 @@ fn run(root: PathBuf) -> Done {
             }
         }
         let remote: BTreeMap<String, Remote> = files.iter().filter(|f| ns::wanted(&f.0) && ns::original_of(&f.0).is_none()).map(|f| (f.0.clone(), Remote { id: f.1.clone(), md5: f.2.clone() })).collect();
+        done.ids=remote.iter().map(|(p,r)|(p.clone(),r.id.clone())).collect();
         let mut local = scan(&root, &mut cache);
         let copies: Vec<String> = local.keys().filter(|p| ns::original_of(p).is_some()).cloned().collect();
         for p in copies {
@@ -209,10 +213,11 @@ fn run(root: PathBuf) -> Done {
                 Step::Upload(p) => {
                     let bytes = std::fs::read(root.join(&p)).map_err(|e| crate::data::google::Fail::Net(e.to_string()))?;
                     let h = hash(&bytes);
-                    let (_, md5) = match remote.get(&p) {
+                    let (id, md5) = match remote.get(&p) {
                         Some(r) => api::upload_to(&r.id, bytes)?,
                         None => api::upload_new(&folder_of(&p, &mut dir_ids)?, &name_of(&p), bytes)?,
                     };
+                    done.ids.insert(p.clone(),id);
                     remember(&mut hist, &p, &h);
                     base.insert(p, Base { hash: h, md5 });
                 }
@@ -309,7 +314,25 @@ pub fn sync_now(app: &mut App) {
     let Some(root) = app.notes.root.clone() else { return };
     app.notes_sync.busy = true;
     app.notes_sync.text = t!("сверяю…").into();
-    crate::state::run(move || run(root), |app, d: Done| {
+    let team_ids:std::collections::BTreeSet<_>=app.shared.sphere_items().iter().filter(|sp|sp["lost"]!=true)
+        .flat_map(|sp|sputnik_core::j::o(sp).iter().filter(|(_,v)|**v==true).filter_map(|(k,_)|k.strip_prefix("doc-").map(String::from))).collect();
+    crate::state::run(move || {
+        let d=run(root);
+        let mut team=BTreeMap::new();
+        for id in team_ids.into_iter().filter(|id| !d.ids.values().any(|i|i==id)).take(100){
+            if id.is_empty() || id.len()>255 || !id.bytes().all(|b|b.is_ascii_alphanumeric()||b==b'-'||b==b'_'){continue}
+            let url=format!("https://www.googleapis.com/drive/v3/files/{id}?fields=name,trashed");
+            if let Ok(meta)=crate::data::google::api("GET",&url,None){
+                if let Some(name)=meta["name"].as_str().filter(|_|meta["trashed"]==false){ team.insert(id,name.to_owned()); }
+            }
+        }
+        (d,team)
+    }, |app, (mut d,team)| {
+        d.ids.retain(|p,_|d.base.contains_key(p));
+        if app.notes.root.as_ref().is_some_and(|r|r.to_string_lossy()==d.folder){
+            app.notes_sync.ids=d.ids;
+            app.notes_sync.team=team;
+        }
         app.notes_sync.busy = false;
         let at = chrono::Local::now().format("%H:%M");
         match &d.err {

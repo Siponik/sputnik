@@ -160,7 +160,13 @@ fn task(app: &App, u: &mut Ui, g: &S, list: &str, t0: &Value) {
     // блок «Заметки»: заметки по ссылкам [[…]] и по названию задачи (G_NotesSearch, окно задачи)
     let titles: Vec<String> = app.notes.notes.iter().map(|n| n.title.clone()).collect();
     let gs = super::graph::groups(app);
-    g.set_t_note_links(model(sputnik_core::wikilink::about(&text(&t0["title"]), &text(&t0["notes"]), &titles).into_iter().map(|i| {
+    let mut linked=sputnik_core::wikilink::about(&text(&t0["title"]), &text(&t0["notes"]), &titles);
+    let pair=json!([list,id]);
+    for (i,note) in app.notes.notes.iter().enumerate(){
+        let rec=&app.layer["noteLinks"][&note.path];
+        if rec["sphere"].is_string() && app.sphere_of(list).as_deref()==rec["sphere"].as_str() && a(&rec["tasks"]).contains(&pair) && !linked.contains(&i){linked.push(i)}
+    }
+    g.set_t_note_links(model(linked.into_iter().map(|i| {
         let n = &app.notes.notes[i];
         let f = super::notes::folder(&n.path);
         let top = f.split('/').next().unwrap_or("").to_string();

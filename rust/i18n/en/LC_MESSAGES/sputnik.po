@@ -5530,3 +5530,33 @@ msgstr "No data yet"
 
 msgid "План дня"
 msgstr "Day plan"
+
+msgid "Сфера и задачи документа"
+msgstr "Document space and tasks"
+
+msgid "Права в Drive"
+msgstr "Manage in Drive"
+
+msgid "Файл ещё не синхронизирован с Drive"
+msgstr "File not yet synced to Drive"
+
+msgid "Убрать ссылку"
+msgstr "Remove link"
+
+msgid "Показать команде"
+msgstr "Show to team"
+
+msgid "Сначала дождись синхронизации с Drive"
+msgstr "Wait for Drive sync first"
+
+msgid "Убрать ссылку из общей сферы? Права Drive сохранятся."
+msgstr "Remove this link from the shared space? Drive permissions will stay the same."
+
+msgid "Показать ссылку участникам сферы? Права доступа меняются отдельно в Google Drive."
+msgstr "Show the link to space members? Manage permissions separately in Google Drive."
+
+msgid "Не удалось обновить ссылку"
+msgstr "Could not update link"
+
+msgid "Показать"
+msgstr "Show"

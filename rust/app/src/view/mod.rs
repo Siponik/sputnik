@@ -5,6 +5,7 @@ pub(crate) mod board;
 mod flow;
 mod calendar;
 mod relations;
+mod knowledge;
 mod dashboard;
 mod calweek;
 mod dialogs;
@@ -99,6 +100,7 @@ pub struct Ui {
     pub habit_mode: String,
     pub habit_part: String,
     pub habit_sel: String,
+    pub note_space:String,
     pub note_q: String,
     pub note_path: String,
     pub note_dirty: bool,

@@ -31,7 +31,7 @@ export component Relations inherits Overlay {
                             height: 43px; border-radius: 5px; background: hit.has-hover ? G.node-hover : G.bg;
                             Check { x: 10px; done: task.on; toggled => { S.rel-action("task",task.id); } }
                             Text { x: 40px; y: 4px; width: parent.width - 84px; text: task.label; font-size: 13px; color: G.ink; overflow: elide; }
-                            Text { x: 40px; y: 23px; width: parent.width - 84px; text: task.hint; font-size: 11px; color: G.muted; overflow: elide; }
+                            Text { x: 40px; y: 23px; width: parent.width - 84px; text: task.hint; font-size: 11px; color: task.hue; overflow: elide; }
                             hit := TouchArea { x: 0; width: parent.width - 40px; mouse-cursor: pointer; clicked => { S.rel-action("task",task.id); } }
                             IconBtn { x: parent.width - 34px; icon: "edit"; tip: @tr("Открыть задачу"); clicked => { S.rel-action("open",task.id); } }
                         }
@@ -40,6 +40,9 @@ export component Relations inherits Overlay {
             }
         }
         HorizontalLayout { x: 16px; y: parent.height - 48px; width: parent.width - 32px; height: 32px; spacing: 8px;
+            if !S.rel-event && S.rel-drive: GBtn { text: @tr("Права в Drive"); clicked => { S.knowledge("drive",""); } }
+            if !S.rel-event && !S.rel-drive: Text { text: @tr("Файл ещё не синхронизирован с Drive"); color: G.muted; font-size: 12px; vertical-alignment: center; }
+            if !S.rel-event && S.rel-drive && S.rel-team: GBtn { text: S.rel-published ? @tr("Убрать ссылку") : @tr("Показать команде"); clicked => { S.knowledge("publish",""); } }
             if S.rel-external: GBtn { text: @tr("Открыть в Google Calendar"); clicked => { S.rel-action("external",""); } }
             Rectangle {}
             GBtn { text: @tr("Готово"); kind: "acc"; clicked => { root.close(); } }

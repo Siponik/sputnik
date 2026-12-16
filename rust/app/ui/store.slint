@@ -364,6 +364,13 @@ export global S {
     callback sphere-calendar(string);
     in property <bool> rel-open;
     in property <bool> rel-event;
+    in property <bool> rel-drive;
+    in property <bool> rel-team;
+    in property <bool> rel-published;
+    in property <string> knowledge-filter;
+    in property <[Opt]> knowledge-spaces;
+    in property <[Opt]> knowledge-team;
+    callback knowledge(string,string);
     in property <bool> rel-external;
     in property <string> rel-title;
     in property <string> rel-summary;

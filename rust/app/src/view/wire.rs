@@ -729,6 +729,7 @@ pub fn wire(w: &AppWindow) {
         app.schedule(&l, &t, &d, json!({"s": st, "e": en}));
     }));
     super::dashboard::wire(&g);
+    super::knowledge::wire(&g);
     super::relations::wire(&g);
     g.on_sphere_calendar(|id| act(|_,u| {
         u.tab=1;

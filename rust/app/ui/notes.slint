@@ -404,8 +404,26 @@ export component NotesPage inherits Rectangle {
             pa := TouchArea { mouse-cursor: pointer; clicked => { S.menu-ctx("newnote", root.q != "" ? root.q : "Новая заметка", self.absolute-position.x, self.absolute-position.y + self.height + 4px); } }
             Tip { text: @tr("Новая заметка, холст или папка"); on: pa.has-hover; }
         }
+        Rectangle { x: 10px; y: 92px; width: parent.width - 54px; height: 28px;
+            background: filter-hit.has-hover ? G.node-hover : G.bg; border-radius: 6px;
+            Text { x: 9px; width: parent.width - 16px; text: "▾  " + S.knowledge-filter; font-size: 12px; color: G.accent; vertical-alignment: center; overflow: elide; }
+            filter-hit := TouchArea { mouse-cursor: pointer; clicked => { spaces.show(); } }
+            spaces := PopupWindow { x: 0; y: 30px; width: 220px; height: min(220px,S.knowledge-spaces.length * 32px + 10px);
+                Rectangle { background: G.node; border-radius: 7px; border-width: 1px; border-color: G.line;
+                    ScrollView { width: parent.width - 8px; height: parent.height - 8px;
+                        VerticalLayout { alignment: start;
+                            for sp in S.knowledge-spaces: Rectangle { height: 32px; background: hit.has-hover ? G.node-hover : transparent;
+                                Text { x: 8px; width: parent.width - 24px; text: sp.label; color: sp.on ? G.accent : G.ink; font-size: 13px; overflow: elide; vertical-alignment: center; }
+                                hit := TouchArea { mouse-cursor: pointer; clicked => { spaces.close(); S.knowledge("filter",sp.id); } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if S.note-path != "": IconBtn { x: parent.width - 40px; y: 92px; icon: "spheres"; tip: @tr("Сфера и задачи документа"); clicked => { S.knowledge("link",""); } }
         tree-scroll := ScrollView {
-            x: 0; y: 93px; width: parent.width; height: parent.height - 93px - 37px; content-height: col.preferred-height;
+            x: 0; y: 126px; width: parent.width; height: parent.height - 126px - 37px; content-height: col.preferred-height;
             // список стал короче (свернули папку, открыли холст) — не оставаться прокрученным в пустоту
             changed content-height => { self.viewport-y = max(self.viewport-y, min(0px, self.visible-height - self.content-height)); }
             col := VerticalLayout {
@@ -416,6 +434,12 @@ export component NotesPage inherits Rectangle {
                 if S.note-recent.length > 0 && root.q == "": Rectangle { height: 9px; Rectangle { y: 8px; height: 1px; background: G.line; } }
                 Text { height: 28px; x: 16px; text: root.q == "" ? @tr("ПАПКИ") : @tr("НАЙДЕНО"); font-family: G.mono; font-size: 9.5px; letter-spacing: 1.2px; color: G.muted; vertical-alignment: bottom; }
                 Rectangle { height: 4px; }
+                for doc in S.knowledge-team: Rectangle {
+                    height: 42px; background: drive-hit.has-hover ? G.node-hover : transparent;
+                    Text { x: 14px; y: 4px; width: parent.width - 30px; text: doc.label; font-size: 13px; color: G.ink; overflow: elide; }
+                    Text { x: 14px; y: 22px; width: parent.width - 30px; text: "Drive · " + doc.hint; font-size: 11px; color: G.muted; overflow: elide; }
+                    drive-hit := TouchArea { mouse-cursor: pointer; clicked => { S.knowledge("team",doc.id); } }
+                }
                 for r[i] in S.note-tree: TreeLine {
                     r: r; cur: S.note-path; row-index: i; row-count: S.note-tree.length;
                     drop-here: root.drag-path != "" && root.drag-target-index == i;
