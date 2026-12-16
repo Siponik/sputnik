@@ -37,6 +37,7 @@ pub mod sharedcore;
 pub mod shell;
 pub mod small;
 pub mod spheres;
+pub mod space_templates;
 pub mod stagelog;
 pub mod stickers;
 pub mod taskpanel;
