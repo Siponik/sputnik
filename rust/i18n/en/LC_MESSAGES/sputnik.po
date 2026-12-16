@@ -5377,3 +5377,75 @@ msgstr "Due today"
 
 msgid "Сегодня, Календарь, Сферы, Привычки — в каком порядке стоят в шапке. Клавиши 1–4 идут так же."
 msgstr "Order of Today, Calendar, Spaces and Habits in the header. Keys 1–4 follow the same order."
+
+msgid "Новая общая сфера"
+msgstr "New shared space"
+
+msgid "Название сферы"
+msgstr "Space name"
+
+msgid "Списки можно добавить после создания сферы."
+msgstr "You can add lists after creating the space."
+
+msgid "Выбрано списков: {}"
+msgstr "Selected lists: {}"
+
+msgid "Создаём…"
+msgstr "Creating…"
+
+msgid "Проверь списки в Google Tasks перед повтором: {}. {}"
+msgstr "Check these lists in Google Tasks before retrying: {}. {}"
+
+msgid "Не удалось отменить создание. Проверь календарь сферы «{}». {}"
+msgstr "Could not undo creation. Check the calendar for space “{}”. {}"
+
+msgid "Пустая"
+msgstr "Blank"
+
+msgid "Разработка игры"
+msgstr "Game development"
+
+msgid "Разработка ПО"
+msgstr "Software development"
+
+msgid "Творческий проект"
+msgstr "Creative project"
+
+msgid "Обучение"
+msgstr "Learning"
+
+msgid "Основная доска"
+msgstr "Main board"
+
+msgid "Баги"
+msgstr "Bugs"
+
+msgid "Проекты"
+msgstr "Projects"
+
+msgid "Дела"
+msgstr "Tasks"
+
+msgid "Цели"
+msgstr "Goals"
+
+msgid "Курсы"
+msgstr "Courses"
+
+msgid "Конспекты"
+msgstr "Notes"
+
+msgid "Риг"
+msgstr "Rigging"
+
+msgid "Блокинг"
+msgstr "Blocking"
+
+msgid "Полировка"
+msgstr "Polish"
+
+msgid "Идеи"
+msgstr "Ideas"
+
+msgid "Дождись завершения создания сферы"
+msgstr "Wait for space creation to finish"

@@ -6,6 +6,7 @@ pub struct Plan {
     pub lists: Vec<List>,
 }
 
+#[derive(Clone)]
 pub struct List {
     pub title: String,
     pub settings: Value,

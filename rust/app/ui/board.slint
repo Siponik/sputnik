@@ -231,7 +231,7 @@ component SideCol inherits Rectangle {
                                         mouse-cursor: pointer;
                                         clicked => {
                                             create-menu.close();
-                                            if (i == 0) { S.sph-show(""); }
+                                            if (i == 0) { S.sph-new(false); }
                                             else if (i == 1) { S.list-create-seed(S.side-list-sphere, "blank-list"); }
                                             else { S.list-create-open(S.side-list-sphere); }
                                         }

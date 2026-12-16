@@ -59,7 +59,7 @@ fn habit_by(app: &App, id: &str) -> Option<Value> {
 }
 
 /// Изменить Ui из колбэка App (после фоновой работы): App уже занят, Ui — свободен.
-fn ui_now(f: impl FnOnce(&mut Ui)) {
+pub(super) fn ui_now(f: impl FnOnce(&mut Ui)) {
     super::UI.with(|u| {
         if let Ok(mut u) = u.try_borrow_mut() {
             f(&mut u)
@@ -177,6 +177,10 @@ pub fn wire(w: &AppWindow) {
     g.on_win_max(move || { if let Some(w) = ww.upgrade() { let m = w.window().is_maximized(); w.window().set_maximized(!m); w.global::<S>().set_win_maxed(!m); } });
     let ww = w.as_weak();
     fn saved_before_exit() -> bool {
+        if super::UI.with(|u| u.borrow().space_dialog.as_ref().is_some_and(|d| d.busy)) {
+            act(|app, _| app.say(t!("Дождись завершения создания сферы")));
+            return false;
+        }
         if crate::state::peek(App::flush_files) == Some(true) { return true; }
         act(|_, u| ask(u, t!("Не удалось сохранить данные на диске. Выйти с потерей несохранённых правок?"), t!("Всё равно выйти"), |_, _| { let _ = slint::quit_event_loop(); }));
         false
@@ -600,30 +604,7 @@ pub fn wire(w: &AppWindow) {
         u.sphere_page = 0;
         app.say(t!("Сфера сохранена"));
     }));
-    g.on_sph_new(|| act(|app, u| {
-        u.tab = 2;
-        u.arch = false;
-        let n0 = app.spheres().len();
-        let id = app.save_sphere(None, json!({"name": "Новая сфера", "color": sputnik_core::spheres::PICKER[n0 % 7]}));
-        u.sph = Some(id);
-    }));
-    g.on_sph_new_shared(|name| act(|app, u| {
-        let name = name.trim().to_string();
-        if name.is_empty() { app.say(t!("Нужно название сферы")); return; }
-        u.tab = 2;
-        u.arch = false;
-        app.shared_job(Box::new(move |sh| {
-            let result = sh.create_sphere(&name, "clay", "star").map_err(|e| e.to_string());
-            Box::new(move |app| match result {
-                Ok(cal) => {
-                    ui_now(|u| { u.tab = 2; u.arch = false; u.sph = Some(sputnik_core::sharedcore::sphere_id(&cal)); });
-                    app.say(t!("Общая сфера создана — пригласи участников"));
-                    app.refresh();
-                }
-                Err(e) => app.say(t!("Не получилось создать общую сферу: {}", e)),
-            })
-        }));
-    }));
+    super::space_dialog::wire(&g);
     g.on_sph_invite(|id, email| act(|app, _| {
         let Some(cal) = sputnik_core::sharedcore::cal_of_sphere(&id) else { return };
         let email = email.trim();

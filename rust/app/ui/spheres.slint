@@ -227,10 +227,9 @@ component SphEditor inherits Rectangle {
 export component SpheresPage inherits Rectangle {
 
     property <bool> ed: S.sph-edit != "";
-    property <bool> making-shared;
     property <bool> joining;
-    property <length> content-top: 64px + (root.making-shared ? 50px : 0px) + (root.joining ? 50px : 0px);
-    changed ed => { root.making-shared = false; root.joining = false; }
+    property <length> content-top: 64px + (root.joining ? 50px : 0px);
+    changed ed => { root.joining = false; }
     // Обзор сфер
     if !root.ed: Rectangle {
         x: 0; y: 0; width: parent.width - 8px; height: 48px;
@@ -245,27 +244,18 @@ export component SpheresPage inherits Rectangle {
             }
             Rectangle { horizontal-stretch: 1; }
             VerticalLayout { alignment: center;
-                GBtn { sm: true; text: @tr("Войти по коду"); clicked => { root.joining = !root.joining; root.making-shared = false; } }
+                GBtn { sm: true; text: @tr("Войти по коду"); clicked => { root.joining = !root.joining; } }
             }
             VerticalLayout { alignment: center;
-                GBtn { sm: true; text: @tr("＋ Общая"); clicked => { root.making-shared = !root.making-shared; root.joining = false; } }
+                GBtn { sm: true; text: @tr("＋ Общая"); clicked => { S.sph-new(true); root.joining = false; } }
             }
             VerticalLayout { alignment: center;
-                GBtn { sm: true; kind: "acc"; text: @tr("＋ Сфера"); clicked => { S.sph-new(); } }
+                GBtn { sm: true; kind: "acc"; text: @tr("＋ Сфера"); clicked => { S.sph-new(false); } }
             }
         }
-    }
-    if !root.ed && root.making-shared: Rectangle {
-        x: 0; y: 52px; width: parent.width - 8px; height: 46px; border-radius: 6px; background: G.node;
-        sf := Field { x: 10px; y: 6px; width: parent.width - 128px; height: 32px; placeholder: @tr("Название общей сферы"); font-size: 13px;
-            init => { self.grab(); }
-            accepted(t) => { if (t != "") { S.sph-new-shared(t); root.making-shared = false; } }
-            escape => { root.making-shared = false; }
-        }
-        GBtn { x: parent.width - self.width - 10px; y: 8px; sm: true; kind: "acc"; text: @tr("Создать"); clicked => { S.sph-new-shared(sf.text); root.making-shared = false; } }
     }
     if !root.ed && root.joining: Rectangle {
-        x: 0; y: root.making-shared ? 102px : 52px; width: parent.width - 8px; height: 46px; border-radius: 6px; background: G.node;
+        x: 0; y: 52px; width: parent.width - 8px; height: 46px; border-radius: 6px; background: G.node;
         jf := Field { x: 10px; y: 6px; width: parent.width - 116px; height: 32px; placeholder: @tr("Код общей сферы"); font-size: 13px;
             init => { self.grab(); }
             accepted(t) => { if (t != "") { S.sph-join(t); root.joining = false; } }

@@ -645,8 +645,18 @@ export global S {
     callback sph-show(string);              // открыть экран «Сферы»: "" — без правки, id — правка
     callback sph-close();
     callback sph-save(string, int, bool);         // название, цвет
-    callback sph-new();
-    callback sph-new-shared(string);
+    callback sph-new(bool);
+    in property <bool> space-open;
+    in property <bool> space-team;
+    in property <bool> space-busy;
+    in property <string> space-error;
+    in property <[Opt]> space-presets;
+    in property <[Opt]> space-rows;
+    in property <int> space-count;
+    callback space-select(int);
+    callback space-toggle(int);
+    callback space-create(string);
+    callback space-cancel();
     callback sph-invite(string, string); // сфера, email
     callback sph-remove-member(string, string); // сфера, email
     callback sph-join(string);           // код календаря

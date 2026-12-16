@@ -26,6 +26,7 @@ pub mod tpl;
 mod settings;
 mod recovery;
 pub mod spheres;
+mod space_dialog;
 mod today;
 mod wire;
 
@@ -134,6 +135,7 @@ pub struct Ui {
     /// Экран «Сферы» (п.40): Some("") — без правки, Some(id) — правка сферы.
     pub sph: Option<String>,
     pub sphere_page: i32,
+    pub space_dialog: Option<space_dialog::Draft>,
     /// Вкладка архива: 0 — задачи, 1 — сферы и списки (п.41).
     pub arch_tab: i32,
     /// «Сегодня» при многих задачах (п.39): раскрыты «Ещё N задач» и «Сделано».
@@ -323,6 +325,7 @@ fn render(app: &App) {
         datetime::render(app, &u, &g);
         listset::render(app, &u, &g);
         spheres::render_list_create(app, &u, &g);
+        space_dialog::render(&u, &g);
         tpl::render(app, &u, &g);
         menu::render(app, &u, &g);
         g.set_ed_cmd(ss(u.ed_cmd.0.clone()));
