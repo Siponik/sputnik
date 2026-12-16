@@ -270,3 +270,10 @@ pub fn quota() -> R<(u64, u64)> {
     let n = |k: &str| v["storageQuota"][k].as_str().and_then(|x| x.parse().ok()).unwrap_or(0);
     Ok((n("usage"), n("limit")))
 }
+
+/// Only compensate a freshly created list if Google still reports it empty.
+pub fn rollback_empty_list(id: &str) -> bool {
+    let url = format!("{TASKS}/lists/{}/tasks?maxResults=1&showCompleted=true&showHidden=true", enc(id));
+    api("GET", &url, None).is_ok_and(|v| v["kind"] == "tasks#tasks" && items(&v).is_empty())
+        && delete_list(id).is_ok()
+}

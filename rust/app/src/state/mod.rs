@@ -8,6 +8,7 @@ pub mod shared;
 mod alerts;
 pub mod sync;
 mod production;
+mod space_create;
 
 use serde_json::{json, Value};
 use sputnik_core::dates::{add_days, parse_ymd, ymd, ymd_to_due};
@@ -976,6 +977,13 @@ impl App {
             self.shared_patch(&cal, sputnik_core::sharedcore::SPHERE_KEY, &fields);
             return sputnik_core::sharedcore::sphere_id(&cal);
         }
+        let sid = self.stage_sphere(id, fields);
+        self.save_layer();
+        sid
+    }
+
+    // Batch creation writes the sphere and all its list settings in one layer snapshot.
+    fn stage_sphere(&mut self, id: Option<&str>, fields: Value) -> String {
         let sid = id.map(String::from).unwrap_or_else(|| {
             let mut n = now_ms() as i64;
             loop {
@@ -989,7 +997,7 @@ impl App {
             let order = self.spheres().iter().filter_map(|x| n(&x["order"])).filter(|x| *x < 1000.0).fold(0.0, f64::max) + 1.0;
             f["order"] = num(order);
         }
-        self.touch("spheres", &sid, f);
+        lay::touch(&mut self.layer, "spheres", &sid, &f, now_ms());
         sid
     }
 
