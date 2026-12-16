@@ -45,7 +45,7 @@ fn list_row(app: &App, list: &Value) -> SphList {
     };
     let today = crate::state::today_ymd();
     let mut row = SphList { id: ss(id), name: ss(s(&list["title"])), letter: ss(letter(view)),
-        info: ss(format!("{kind} · {}", s(&board["name"]))), ..Default::default() };
+        info: ss(if s(&board["name"]).is_empty() { kind.to_string() } else { format!("{kind} · {}", s(&board["name"])) }), ..Default::default() };
     for task in app.tasks_of(id).iter().filter(|task| App::top(task) && !App::is_done(task)) {
         row.count += 1;
         let due = day10(&task["due"]);
@@ -138,7 +138,17 @@ pub fn render(app: &App, u: &Ui, g: &S) {
         g.set_sph_cards_l(model(left.into_iter().map(|(_, card)| card).collect()));
         g.set_sph_cards_r(model(right.into_iter().map(|(_, card)| card).collect()));
     } else {
-        g.set_sph_lists(model(lists_of(app, eid).iter().map(|list| list_row(app, list)).collect()));
+        let rows: Vec<_> = lists_of(app, eid).iter().map(|list| list_row(app, list)).collect();
+        let overview = rec["hideOverview"] != true;
+        g.set_sph_overview(overview);
+        g.set_sph_page(if !overview && u.sphere_page == 0 { 1 } else { u.sphere_page });
+        let stat = |label: &str, count: i32| Opt { label: ss(label), hint: ss(count.to_string()), ..Default::default() };
+        g.set_sph_stats(model(vec![
+            stat(t!("Открыто"), rows.iter().map(|r| r.count).sum()),
+            stat(t!("На сегодня"), rows.iter().map(|r| r.today).sum()),
+            stat(t!("Просрочено"), rows.iter().map(|r| r.overdue).sum()),
+        ]));
+        g.set_sph_lists(model(rows));
     }
     g.set_sph_ename(ss(text(&rec["name"])));
     let c = s(&rec["color"]);

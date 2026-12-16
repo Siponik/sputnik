@@ -4,7 +4,7 @@ use super::dialogs::opt;
 use crate::Opt;
 use sputnik_core::t;
 
-pub const STARTS: [(&str, &str); 4] = [("today", "Сегодня"), ("calendar", "Календарь"), ("board", "Доска"), ("habits", "Привычки")];
+pub const STARTS: [(&str, &str); 4] = [("today", "Сегодня"), ("calendar", "Календарь"), ("board", "Сферы"), ("habits", "Привычки")];
 pub const REMINDS: [(i64, &str); 5] = [(-1, "Не напоминать"), (0, "В момент начала"), (15, "За 15 минут"), (60, "За час"), (1440, "За день")];
 pub const HOURS: [&str; 5] = ["08:00", "09:00", "10:00", "12:00", "off"];
 

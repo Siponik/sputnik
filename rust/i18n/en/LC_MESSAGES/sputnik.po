@@ -5353,3 +5353,27 @@ msgstr "Current stage"
 
 msgid "Впереди"
 msgstr "Upcoming"
+
+msgid "Доски"
+msgstr "Boards"
+
+msgid "Обзор"
+msgstr "Overview"
+
+msgid "Настройки сферы"
+msgstr "Space settings"
+
+msgid "Разделы"
+msgstr "Sections"
+
+msgid "Показывать обзор сферы"
+msgstr "Show space overview"
+
+msgid "Открыто"
+msgstr "Open"
+
+msgid "На сегодня"
+msgstr "Due today"
+
+msgid "Сегодня, Календарь, Сферы, Привычки — в каком порядке стоят в шапке. Клавиши 1–4 идут так же."
+msgstr "Order of Today, Calendar, Spaces and Habits in the header. Keys 1–4 follow the same order."

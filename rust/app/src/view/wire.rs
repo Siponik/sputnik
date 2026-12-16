@@ -585,15 +585,19 @@ pub fn wire(w: &AppWindow) {
     g.on_arch_tab_set(|i| act(|_, u| u.arch_tab = i));
     // ---------- Сферы (п.40) и архив сфер и списков (п.41) ----------
     g.on_sph_filter(|filter| act(|_, u| u.sphere_filter = filter.clamp(0, 2)));
-    g.on_sph_show(|id| act(|_, u| { u.tab = 2; u.arch = false; u.sph = Some(str_(&id)); }));
+    g.on_sph_navigate(|id, page| act(|_, u| { u.tab = 2; u.arch = false; u.sphere_page = page; u.sph = Some(str_(&id)); }));
+    g.on_sph_show(|id| act(|_, u| { u.tab = 2; u.arch = false; u.sphere_page = 0; u.sph = Some(str_(&id)); }));
     g.on_sph_close(|| act(|_, u| { u.sph = None; }));
-    g.on_sph_save(|name, ci| act(|app, u| {
+    g.on_sph_save(|name, ci, overview| act(|app, u| {
         let Some(id) = u.sph.clone().filter(|x| !x.is_empty()) else { return };
         let name = name.trim().to_string();
         if name.is_empty() { app.say(t!("Нужно название сферы")); return; }
         let c = sputnik_core::spheres::PICKER.get(ci.max(0) as usize).copied().unwrap_or("clay");
         let keep = ci < 0;  // старый бирюзовый цвет, которого нет в правке: не трогаем
-        app.save_sphere(Some(&id), if keep { json!({"name": name}) } else { json!({"name": name, "color": c}) });
+        let mut fields = json!({"name": name, "hideOverview": !overview});
+        if !keep { fields["color"] = json!(c); }
+        app.save_sphere(Some(&id), fields);
+        u.sphere_page = 0;
         app.say(t!("Сфера сохранена"));
     }));
     g.on_sph_new(|| act(|app, u| {

@@ -163,7 +163,7 @@ pub fn pick(app: &mut App, u: &mut Ui, id: &str) {
     if m.kind == "sphere" {
         let sid = m.id.clone();
         match id {
-            "sph-edit" | "sph-share" => { u.tab = 2; u.arch = false; u.sph = Some(sid); }
+            "sph-edit" | "sph-share" => { u.tab = 2; u.arch = false; u.sphere_page = if id == "sph-share" { 3 } else { 2 }; u.sph = Some(sid); }
             "sph-list" => { u.tab = 2; u.arch = false; u.sph = Some(sid.clone()); super::spheres::open_list_create(u, &sid, sputnik_core::templates::BLANK_LIST); }
             "sph-arch" => super::spheres::archive(app, u, "sphere", &sid, true),
             "sph-del" => super::spheres::ask_delete(app, u, sid),

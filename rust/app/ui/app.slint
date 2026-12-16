@@ -78,7 +78,7 @@ export component AppWindow inherits Window {
     default-font-family: G.sans;
     icon: @image-url("../../assets/icon/sputnik.png");
 
-    // имена и иконки разделов по id (0 Сегодня · 1 Календарь · 2 Доска · 3 Привычки · 4 Знания)
+    // имена и иконки разделов по id (0 Сегодня · 1 Календарь · 2 Сферы · 3 Привычки · 4 Знания)
     // смена раздела (каталог G_Motion): новый раздел въезжает на 12 px со стороны направления и проявляется,
     // 220 мс. «Минимум» — только проявление 120 мс, «выкл» — сразу.
     property <int> pg-tab: S.tab;
@@ -97,7 +97,7 @@ export component AppWindow inherits Window {
         root.pg-seen = root.pg-tab;
     }
     tpg := Timer { interval: 1ms; running: false; triggered => { self.running = false; root.pg-snap = false; root.pg-off = 0; root.pg-op = 1; } }
-    property <[string]> tab-names: [@tr("СЕГОДНЯ"), @tr("КАЛЕНДАРЬ"), @tr("ДОСКА"), @tr("ПРИВЫЧКИ"), @tr("ЗНАНИЯ")];
+    property <[string]> tab-names: [@tr("СЕГОДНЯ"), @tr("КАЛЕНДАРЬ"), @tr("СФЕРЫ"), @tr("ПРИВЫЧКИ"), @tr("ЗНАНИЯ")];
     property <[string]> tab-icons: ["today", "calendar", "board", "habits", "notes"];
 
     // Холст: точки 1 px через 24 px.
@@ -176,7 +176,7 @@ export component AppWindow inherits Window {
                 if ((e.text == "e" || e.text == "у" || e.text == "\u{05}") && S.tab == 2 && S.sph-open && S.sph-edit != "") { S.sph-archive("sphere", S.sph-edit, true); return accept; }
                 return reject;
             }
-            if (e.text == Key.Escape && S.tab == 2 && S.sph-open) { if (S.sph-edit != "") { S.sph-show(""); } else { S.sph-close(); } return accept; }
+            if (e.text == Key.Escape && S.tab == 2 && S.sph-open) { if (S.sph-page >= 2 && S.sph-edit != "") { S.sph-show(S.sph-edit); } else if (S.sph-edit != "") { S.sph-show(""); } else { S.sph-close(); } return accept; }
             if (e.text == Key.F5 || e.text == "r" || e.text == "к") { S.refresh(); return accept; }
             if (e.text == "/" || e.text == ".") { S.search-open-set(true); return accept; }
             if (e.text == "n" || e.text == "т") { S.create(""); return accept; }

@@ -280,7 +280,7 @@ component SideCol inherits Rectangle {
                         if self.editable: IconBtn {
                             x: parent.width - 54px; y: 0; width: 26px; height: 26px;
                             icon: "settings"; tip: @tr("Править сферу"); on: parent.on;
-                            clicked => { S.sph-focus = S.sph-focus + 1; S.sph-show(r.id); }
+                            clicked => { S.sph-navigate(r.id, 2); }
                         }
                         if self.editable: Rectangle {
                             x: parent.width - 28px; y: 0; width: 26px; height: 26px;

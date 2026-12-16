@@ -317,7 +317,7 @@ export component SettingsPage inherits Rectangle {
                             drop-shadow-color: #0009;
                             animate y, drop-shadow-blur { duration: G.fast; }
                             Icon { x: 10px; width: 14px; name: "drag"; c: me ? G.accent : G.dim; }
-                            Text { x: 30px; text: [@tr("СЕГОДНЯ"), @tr("КАЛЕНДАРЬ"), @tr("ДОСКА"), @tr("ПРИВЫЧКИ"), @tr("ЗНАНИЯ")][t]; font-family: G.mono; font-size: 10px; font-weight: 600; letter-spacing: 1.3px; color: G.ink; vertical-alignment: center; height: parent.height; }
+                            Text { x: 30px; text: [@tr("СЕГОДНЯ"), @tr("КАЛЕНДАРЬ"), @tr("СФЕРЫ"), @tr("ПРИВЫЧКИ"), @tr("ЗНАНИЯ")][t]; font-family: G.mono; font-size: 10px; font-weight: 600; letter-spacing: 1.3px; color: G.ink; vertical-alignment: center; height: parent.height; }
                             Text { x: parent.width - 18px; text: ((me ? tgt : slot) + 1) + ""; font-family: G.mono; font-size: 9.5px; color: me ? G.accent : #7A7C86; vertical-alignment: center; height: parent.height; }
                         }
                         dg := TouchArea {
