@@ -437,6 +437,7 @@ impl App {
 
     pub fn sign_out(&mut self) {
         crate::cloud::stop();
+        self.team.disconnect();
         self.cloud_reminders.clear();
         crate::data::google::sign_out();
         self.flags.need_login = true;
@@ -625,6 +626,7 @@ impl App {
             mk(120, |a| a.refresh()),
             mk(30, |a| a.flush(false)),
             mk(60, |a| a.tick_notify()),
+            mk(90, |a| a.team_sync()),
             mk(3600, |a| a.gift_tasks()),
         ];
         if !self.flags.demo {

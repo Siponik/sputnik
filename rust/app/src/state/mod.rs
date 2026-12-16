@@ -9,6 +9,7 @@ mod alerts;
 pub mod sync;
 mod production;
 mod space_create;
+pub mod team;
 
 use serde_json::{json, Value};
 use sputnik_core::dates::{add_days, parse_ymd, ymd, ymd_to_due};
@@ -68,6 +69,7 @@ pub struct App {
     pub toast: Option<Toast>,
     pub outbox: sync::Outbox,
     pub shared: shared::Shared,
+    pub team: team::Session,
     pub cloud_reminders: Vec<Value>,
     pub bot_err: String,
     pub bot_at: Option<f64>,
@@ -117,6 +119,7 @@ impl App {
             toast: None,
             outbox: sync::Outbox::new(ops),
             shared: shared.unwrap_or_default(),
+            team: Default::default(),
             cloud_reminders: vec![],
             bot_err: String::new(),
             bot_at: None,

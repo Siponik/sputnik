@@ -1,0 +1,309 @@
+//! Native client for the opt-in Worker. Only the identity login exchanges credentials.
+//! Cache format is shared with the pilot, indexed by server-verified email.
+use super::*;
+use crate::{
+    cloud::{local, remote},
+    data::{google, store},
+};
+use rusqlite::Connection;
+use sputnik_core::workspace as ws;
+
+#[derive(Default)]
+pub struct Session {
+    token: String,
+    generation: u64,
+    pub email: String,
+    pub status: String,
+    pub busy: bool,
+    pub cache: Value,
+    pub conflict: Option<Value>,
+}
+impl Session {
+    pub fn disconnect(&mut self) {
+        let token = std::mem::take(&mut self.token);
+        *self = Self {
+            generation: self.generation + 1,
+            ..Self::default()
+        };
+        if !token.is_empty() {
+            std::thread::spawn(move || {
+                let _ = remote("logout", json!({}), &token);
+            });
+        }
+    }
+    pub fn data(&self) -> &Value {
+        &self.cache["data"]
+    }
+}
+pub fn uid() -> String {
+    let h = format!("{:032x}", rand::random::<u128>());
+    format!(
+        "{}-{}-{}-{}-{}",
+        &h[..8],
+        &h[8..12],
+        &h[12..16],
+        &h[16..20],
+        &h[20..]
+    )
+}
+fn cache(email: &str, next: Option<&Value>) -> Result<Value, String> {
+    let db = Connection::open(store::own("workspaces.sqlite3")).map_err(|e| e.to_string())?;
+    let mut result = local(&db, email, next).map_err(|e| e.to_string())?;
+    if let Some(msg) = result["error"].as_str() {
+        return Err(msg.into());
+    }
+    if let Some(next) = next {
+        result["data"] = next["data"].clone();
+    } else if result["version"] == 0 {
+        result["data"] = json!({"docs":{},"queue":[]});
+    }
+    if !result["data"]["docs"].is_object() || !result["data"]["queue"].is_array() {
+        return Err(t!("Ошибка очереди").into());
+    }
+    Ok(result)
+}
+fn backup(data: &Value) -> Result<String, String> {
+    let file = format!("spaces-{}.json", uid());
+    store::write_json(&file, data).map_err(|e| e.to_string())?;
+    Ok(file)
+}
+enum Sync {
+    Updated(Value),
+    Conflict(Value),
+    Expired,
+}
+fn exchange(mut saved: Value, token: &str) -> Result<Sync, String> {
+    let data = &mut saved["data"];
+    if let Some(cmd) = a(&data["queue"]).first() {
+        let r = remote("apply", cmd.clone(), token)?;
+        if r["status"] == 401 {
+            return Ok(Sync::Expired);
+        }
+        if matches!(r["status"].as_i64(), Some(400 | 403 | 409 | 413)) {
+            return Ok(Sync::Conflict(r));
+        }
+        if !ws::acknowledge(data, &r["doc"]) {
+            return Err(text(&r["error"]));
+        }
+    } else {
+        let versions: Json = o(&data["docs"])
+            .iter()
+            .map(|(k, v)| (k.clone(), v["rev"].clone()))
+            .collect();
+        let reply = remote("sync", json!({"versions":versions}), token)?;
+        if reply["status"] == 401 {
+            return Ok(Sync::Expired);
+        }
+        if !reply["allowed"].is_array() || !reply["docs"].is_array() {
+            return Err(text(&reply["error"]));
+        }
+        let allowed = a(&reply["allowed"]);
+        data["docs"]
+            .as_object_mut()
+            .unwrap()
+            .retain(|key, _| allowed.iter().any(|id| id == key.as_str()));
+        for doc in a(&reply["docs"]) {
+            if allowed.contains(&doc["id"]) {
+                data["docs"][text(&doc["id"])] = doc.clone()
+            }
+        }
+    }
+    Ok(Sync::Updated(saved))
+}
+impl App {
+    pub fn team_login(&mut self) {
+        if self.team.busy || self.flags.demo || self.flags.need_login {
+            return;
+        }
+        self.team.disconnect();
+        let gen = self.team.generation;
+        self.team.busy = true;
+        self.team.status = t!("Вход через Google").into();
+        run(
+            move || -> Result<_, String> {
+                let reply = remote("login", google::cloud_identity()?, "")?;
+                let email = text(&reply["email"]);
+                let token = text(&reply["token"]);
+                if email.is_empty() || token.is_empty() {
+                    return Err(t!("Вход в облако не выполнен").into());
+                }
+                let saved = cache(&email, None)?;
+                Ok((email, token, saved))
+            },
+            move |app, r| {
+                if gen != app.team.generation {
+                    return;
+                }
+                app.team.busy = false;
+                match r {
+                    Ok((email, token, saved)) => {
+                        app.team.email = email;
+                        app.team.token = token;
+                        app.team.cache = saved;
+                        app.team_sync();
+                    }
+                    Err(e) => app.team.status = e,
+                }
+            },
+        );
+    }
+
+    pub fn team_save(&mut self, mut cmd: Value) {
+        if self.team.busy || self.team.email.is_empty() {
+            return;
+        }
+        let mut next = self.team.cache.clone();
+        let resolve = cmd["type"] == "accept";
+        let export = cmd["type"] == "export";
+        if resolve {
+            if self.team.conflict.is_none() {
+                return;
+            }
+            let id = text(&next["data"]["queue"][0]["project"]);
+            next["data"]["queue"]
+                .as_array_mut()
+                .unwrap()
+                .retain(|a| a["project"] != id);
+            next["data"]["docs"].as_object_mut().unwrap().remove(&id);
+        } else if !export {
+            if self.team.conflict.is_some() {
+                return;
+            }
+            cmd["request"] = json!(uid());
+            if let Err(e) = ws::enqueue(&mut next["data"], cmd, &self.team.email, now_ms() as i64) {
+                self.team.status = e;
+                return;
+            }
+        }
+        let prior = self.team.data().clone();
+        let email = self.team.email.clone();
+        let gen = self.team.generation;
+        self.team.busy = true;
+        run(
+            move || -> Result<_, String> {
+                let file = if resolve || export {
+                    backup(&prior)?
+                } else {
+                    String::new()
+                };
+                if export {
+                    return Ok((None, file));
+                }
+                Ok((Some(cache(&email, Some(&next))?), file))
+            },
+            move |app, r| {
+                if gen != app.team.generation {
+                    return;
+                }
+                app.team.busy = false;
+                match r {
+                    Ok((saved, file)) => {
+                        if !file.is_empty() {
+                            app.team.status = t!("Копия сохранена: {}", file);
+                            let _ = open::that(store::own(&file).parent().unwrap());
+                        }
+                        if let Some(saved) = saved {
+                            app.team.cache = saved;
+                            app.team.conflict = None;
+                            app.team_sync();
+                        }
+                    }
+                    Err(e) => app.team.status = e,
+                }
+            },
+        );
+    }
+
+    pub fn team_sync(&mut self) {
+        if self.team.busy
+            || self.team.token.is_empty()
+            || self.team.conflict.is_some()
+            || self.flags.need_login
+        {
+            return;
+        }
+        let token = self.team.token.clone();
+        let saved = self.team.cache.clone();
+        let email = self.team.email.clone();
+        let gen = self.team.generation;
+        let sending = !a(&saved["data"]["queue"]).is_empty();
+        self.team.busy = true;
+        self.team.status = t!("Синхронизация").into();
+        run(
+            move || {
+                let result = exchange(saved.clone(), &token)?;
+                if let Sync::Updated(ref v) = result {
+                    if v != &saved {
+                        return cache(&email, Some(v)).map(Sync::Updated);
+                    }
+                }
+                Ok(result)
+            },
+            move |app, r| {
+                if gen != app.team.generation {
+                    return;
+                }
+                app.team.busy = false;
+                match r {
+                    Ok(Sync::Expired) => {
+                        app.team.disconnect();
+                        app.team.status = t!("Войди в облако повторно").into();
+                    }
+                    Ok(Sync::Conflict(r)) => {
+                        app.team.status = t!("Конфликт версий или отказ сервера").into();
+                        app.team.conflict = Some(r);
+                    }
+                    Ok(Sync::Updated(saved)) => {
+                        let me = &app.team.email;
+                        let old = &app.team.data()["docs"];
+                        let mut notices = vec![];
+                        for (id, doc) in o(&saved["data"]["docs"]) {
+                            if old[id].is_null() || old[id]["rev"] == doc["rev"] {
+                                continue;
+                            }
+                            for task in a(&doc["tasks"]) {
+                                let Some(i) = ws::active(task) else { continue };
+                                let Some(event) = a(&task["history"]).last() else {
+                                    continue;
+                                };
+                                if task["steps"][i]["assignee"] == me.as_str()
+                                    && event["actor"] != me.as_str()
+                                    && event["to"] == me.as_str()
+                                    && !ws::selected(&old[id], s(&task["id"])).is_some_and(|x| {
+                                        a(&x["history"])
+                                            .iter()
+                                            .any(|ev| ev["request"] == event["request"])
+                                    })
+                                {
+                                    notices.push(format!(
+                                        "{} · {}",
+                                        s(&task["title"]),
+                                        s(&task["steps"][i]["title"])
+                                    ));
+                                }
+                            }
+                        }
+                        app.team.cache = saved;
+                        app.team.status = t!("Синхронизировано").into();
+                        for msg in notices {
+                            if app.setting("notify") != &false {
+                                crate::notify::show(t!("Новый этап"), &msg)
+                            }
+                            app.say(msg);
+                        }
+                        if sending {
+                            app.team_sync()
+                        }
+                    }
+                    Err(e) => {
+                        app.team.status = if e == "offline" || e.is_empty() {
+                            t!("Нет сети · правки в очереди").into()
+                        } else {
+                            e
+                        }
+                    }
+                }
+            },
+        );
+    }
+}

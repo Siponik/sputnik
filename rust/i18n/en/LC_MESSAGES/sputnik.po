@@ -5575,3 +5575,27 @@ msgstr "Space size limit exceeded"
 
 msgid "Ошибка очереди"
 msgstr "Invalid queue"
+
+msgid "Вход через Google"
+msgstr "Sign in with Google"
+
+msgid "Вход в облако не выполнен"
+msgstr "Cloud sign-in failed"
+
+msgid "Копия сохранена: {}"
+msgstr "Copy saved: {}"
+
+msgid "Войди в облако повторно"
+msgstr "Sign in to the cloud again"
+
+msgid "Конфликт версий или отказ сервера"
+msgstr "Version conflict or server rejection"
+
+msgid "Синхронизировано"
+msgstr "Synced"
+
+msgid "Новый этап"
+msgstr "New stage"
+
+msgid "Нет сети · правки в очереди"
+msgstr "Offline · changes queued"

@@ -43,7 +43,7 @@ pub fn launch() -> Result<(),String>{
     open::that(url).map_err(|e|e.to_string())
 }
 
-fn remote(path:&str,body:Value,token:&str)->Result<Value,String>{
+pub(crate) fn remote(path:&str,body:Value,token:&str)->Result<Value,String>{
     let agent=ureq::AgentBuilder::new().user_agent("Sputnik-beta/2").timeout(Duration::from_secs(15)).redirects(0).build();
     let r=agent.post(&format!("{SERVICE}/{path}")).set("Authorization",&format!("Bearer {token}")).send_json(body);
     match r {
@@ -57,14 +57,16 @@ fn remote(path:&str,body:Value,token:&str)->Result<Value,String>{
         Err(_)=>Err("offline".into())
     }
 }
-fn local(db:&Connection,email:&str,next:Option<&Value>)->rusqlite::Result<Value>{
+pub(crate) fn local(db:&Connection,email:&str,next:Option<&Value>)->rusqlite::Result<Value>{
     db.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;
         CREATE TABLE IF NOT EXISTS cache(email TEXT PRIMARY KEY, version INTEGER NOT NULL, data TEXT NOT NULL);")?;
+    let tx=db.unchecked_transaction()?;
     let (version,data)=db.query_row("SELECT version,data FROM cache WHERE email=?",[email],
         |r|Ok((r.get::<_,i64>(0)?,r.get::<_,String>(1)?))).optional()?.unwrap_or((0,"{}".into()));
     if let Some(v)=next{
         if v["version"].as_i64()!=Some(version){return Ok(json!({"error":"Открыта другая копия. Перезапустите сферу."}));}
         db.execute("INSERT INTO cache VALUES(?,?,?) ON CONFLICT(email) DO UPDATE SET data=excluded.data, version=excluded.version",params![email,version+1,v["data"].to_string()])?;
+        tx.commit()?;
         return Ok(json!({"version":version+1}));
     }
     Ok(json!({"version":version,"data":serde_json::from_str::<Value>(&data).map_err(|_|rusqlite::Error::InvalidQuery)?}))
