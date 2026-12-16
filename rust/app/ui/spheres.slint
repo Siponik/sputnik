@@ -133,12 +133,13 @@ component Label inherits Text { font-size: 12.5px; font-weight: 500; color: G.mu
 
 component SphEditor inherits Rectangle {
     in property <length> available-height;
+    property <string> draft-name: S.sph-ename;
     property <int> ci: S.sph-ecolor;
     property <string> eid: S.sph-edit;
     property <int> section: S.sph-page == 3 ? 2 : 0;
     property <bool> overview: S.sph-overview;
     property <bool> archive-help-open;
-    changed eid => { root.section = S.sph-page == 3 ? 2 : 0; root.overview = S.sph-overview; root.ci = S.sph-ecolor; nf.text = S.sph-ename; root.archive-help-open = false; }
+    changed eid => { root.section = S.sph-page == 3 ? 2 : 0; root.overview = S.sph-overview; root.ci = S.sph-ecolor; root.draft-name = S.sph-ename; root.archive-help-open = false; }
     height: root.available-height;
     border-radius: 8px; background: G.node; border-width: 1px; border-color: G.line; clip: true;
     Rectangle {
@@ -165,9 +166,9 @@ component SphEditor inherits Rectangle {
     ev := VerticalLayout {
         padding-left: 18px; padding-right: 18px; padding-top: 16px; padding-bottom: 16px;
         spacing: 18px;
-        VerticalLayout { spacing: 8px; visible: root.section == 0;
+        if root.section == 0: VerticalLayout { spacing: 8px;
             Label { text: @tr("Название"); }
-            nf := Field { height: 38px; font-size: 14px; text: S.sph-ename; accepted(t) => { S.sph-save(t, root.ci, root.overview); } escape => { S.sph-show(S.sph-edit); } }
+            Field { height: 38px; font-size: 14px; text <=> root.draft-name; accepted(t) => { S.sph-save(t, root.ci, root.overview); } escape => { S.sph-show(S.sph-edit); } }
         }
         if root.section == 0: VerticalLayout { spacing: 8px;
             Label { text: @tr("Цвет сферы"); }
@@ -210,14 +211,14 @@ component SphEditor inherits Rectangle {
         VerticalLayout { spacing: 10px;
             Rectangle { height: 5px; Rectangle { y: 4px; height: 1px; background: G.line; } }
             HorizontalLayout { spacing: 8px; height: 32px;
-                GBtn { text: @tr("Сохранить"); kind: "acc"; clicked => { S.sph-save(nf.text, root.ci, root.overview); } }
+                GBtn { text: @tr("Сохранить"); kind: "acc"; clicked => { S.sph-save(root.draft-name, root.ci, root.overview); } }
                 if root.section == 0 && !S.sph-shared: GBtn { text: @tr("В архив"); clicked => { S.sph-archive("sphere", S.sph-edit, true); } }
                 if root.section == 0 && !S.sph-shared: IconBtn { icon: "info"; tip: @tr("Что будет в архиве"); on: root.archive-help-open;
                     clicked => { root.archive-help-open = !root.archive-help-open; } }
                 Rectangle { }
                 if root.section == 0: GBtn { text: @tr("Удалить"); kind: "ghost"; ink: G.red; clicked => { S.sph-delete("sphere", S.sph-edit); } }
             }
-            if !S.sph-shared && root.archive-help-open: Text { text: @tr("В архиве сфера со всеми списками пропадает из колонки, «Сегодня», доски и календаря. Задачи остаются в Google, вернуть можно в любой момент.");
+            if root.section == 0 && !S.sph-shared && root.archive-help-open: Text { text: @tr("В архиве сфера со всеми списками пропадает из колонки, «Сегодня», доски и календаря. Задачи остаются в Google, вернуть можно в любой момент.");
                 font-size: 12px; color: G.dim; wrap: word-wrap; }
         }
     }
