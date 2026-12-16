@@ -112,7 +112,7 @@ pub fn wire(g: &S) {
             }
             d.busy = true;
             d.error.clear();
-            let lists = d.plan.lists.iter().filter(|l| l.enabled).cloned().collect();
+            let lists = d.plan.selected();
             app.create_space(name.into(), d.team, lists, |result| {
                 super::wire::ui_now(|u| match result {
                     Ok(id) => {

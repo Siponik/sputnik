@@ -1,36 +1,6 @@
 use super::*;
 use crate::data::api;
-use sputnik_core::space_templates::List;
-
-type Rows = Vec<(Value, Value)>;
-
-fn personal(
-    lists: Vec<List>,
-    mut create: impl FnMut(&str) -> Result<Value, String>,
-    mut rollback: impl FnMut(&str) -> bool,
-) -> Result<Rows, String> {
-    let mut created: Rows = Vec::new();
-    for list in lists {
-        match create(&list.title) {
-            Ok(row) if !s(&row["id"]).is_empty() => created.push((row, list.settings)),
-            result => {
-                let mut left = vec![list.title];
-                for (row, _) in created.iter().rev() {
-                    if !rollback(s(&row["id"])) {
-                        left.push(text(&row["title"]));
-                    }
-                }
-                // A failed POST may have reached Google even if we received no ID.
-                return Err(t!(
-                    "Проверь списки в Google Tasks перед повтором: {}. {}",
-                    left.join(", "),
-                    result.err().unwrap_or_default()
-                ));
-            }
-        }
-    }
-    Ok(created)
-}
+use sputnik_core::space_templates::{create_personal_lists, List, Rows};
 
 fn team(
     sh: &mut shared::Shared,
@@ -73,7 +43,7 @@ impl App {
             let result = if demo {
                 let seed = now_ms();
                 let mut n = 0;
-                personal(
+                create_personal_lists(
                     lists,
                     |title| {
                         n += 1;
@@ -85,7 +55,7 @@ impl App {
             } else if team_space {
                 team(sh, &name, lists)
             } else {
-                personal(
+                create_personal_lists(
                     lists,
                     |title| api::create_list(title).map_err(|e| e.to_string()),
                     api::rollback_empty_list,
@@ -110,29 +80,4 @@ impl App {
             })
         }));
     }
-}
-
-#[test]
-fn failed_batch_rolls_back_only_returned_ids_and_reports_leftovers() {
-    let mut removed = vec![];
-    let mut count = 0;
-    let err = personal(
-        sputnik_core::space_templates::plan(1).unwrap().selected(),
-        |title| {
-            count += 1;
-            if count == 3 {
-                Err("offline".into())
-            } else {
-                Ok(json!({"id":count.to_string(),"title":title}))
-            }
-        },
-        |id| {
-            removed.push(id.to_owned());
-            id != "2"
-        },
-    )
-    .unwrap_err();
-    assert_eq!(removed, ["2", "1"]);
-    assert_eq!(count, 3);
-    assert!(err.contains("3D") && err.contains("offline"));
 }

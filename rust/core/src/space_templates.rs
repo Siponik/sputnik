@@ -97,7 +97,38 @@ pub fn plan(index: usize) -> Option<Plan> {
 }
 
 impl Plan {
-    pub fn selected(self) -> Vec<List> {
-        self.lists.into_iter().filter(|l| l.enabled).collect()
+    pub fn selected(&self) -> Vec<List> {
+        self.lists.iter().filter(|l| l.enabled).cloned().collect()
     }
+}
+
+pub type Rows = Vec<(Value, Value)>;
+
+/// Commit only a complete batch. A failed POST without an ID is never retried or deleted by title.
+pub fn create_personal_lists(
+    lists: Vec<List>,
+    mut create: impl FnMut(&str) -> Result<Value, String>,
+    mut rollback: impl FnMut(&str) -> bool,
+) -> Result<Rows, String> {
+    let mut created: Rows = Vec::new();
+    for list in lists {
+        match create(&list.title) {
+            Ok(row) if !s(&row["id"]).is_empty() => created.push((row, list.settings)),
+            result => {
+                let mut left = vec![list.title];
+                for (row, _) in created.iter().rev() {
+                    if !rollback(s(&row["id"])) {
+                        left.push(text(&row["title"]));
+                    }
+                }
+                // A failed POST may have reached Google even if we received no ID.
+                return Err(crate::t!(
+                    "Проверь списки в Google Tasks перед повтором: {}. {}",
+                    left.join(", "),
+                    result.err().unwrap_or_default()
+                ));
+            }
+        }
+    }
+    Ok(created)
 }
