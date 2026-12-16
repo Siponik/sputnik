@@ -86,6 +86,7 @@ pub struct Ui {
     /// Высота под сетку недели (без шапки и «весь день») — сетка заполняет её целиком.
     pub cal_avail: f64,
     pub add_time: String,
+    pub add_minutes: Option<i64>,
     pub cal_free: Option<(String, String)>,
     pub quick: String,
     pub task: Option<(String, String)>,

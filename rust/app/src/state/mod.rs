@@ -438,12 +438,13 @@ impl App {
             .events
             .iter()
             .filter(|e| {
+                if e["status"] == "cancelled" { return false; }
                 let st = &e["start"];
                 if st["date"].is_string() {
                     let end = if e["end"]["date"].is_string() { s(&e["end"]["date"]) } else { s(&st["date"]) };
                     return s(&st["date"]) <= day && day < end;
                 }
-                sputnik_core::calendar::local_dt(s(&st["dateTime"])).is_some_and(|d| ymd(d.date()) == day)
+                sputnik_core::dashboard::timed_span(s(&st["dateTime"]), s(&e["end"]["dateTime"]), day).is_some()
             })
             .cloned()
             .collect();

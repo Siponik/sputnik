@@ -199,6 +199,7 @@ pub fn wire(w: &AppWindow) {
                 return;
             }
             u.set_open = false;
+            u.dash_edit = false;
             u.tab = i;
             if i == 4 { app.notes.rescan(); }
         });
@@ -702,9 +703,9 @@ pub fn wire(w: &AppWindow) {
     }));
     g.on_cal_sphere_pick(|id| act(|_, u| u.cal_sphere = str_(&id)));
     g.on_cal_free_take(|| act(|_, u| {
-        if let Some((d, t)) = u.cal_free.clone() { u.cal_sel = d; u.add_time = t; }
+        if let Some((d, t)) = u.cal_free.clone() { u.cal_sel = d; u.add_time = t; u.add_minutes = None; }
     }));
-    g.on_cal_add_close(|| act(|_, u| u.add_time.clear()));
+    g.on_cal_add_close(|| act(|_, u| { u.add_time.clear(); u.add_minutes = None; }));
     g.on_cal_edge(|up, h| act(|_, u| {
         let slot = if up { &mut u.cal_up } else { &mut u.cal_down };
         *slot = if slot.is_some() || h < 0 { None } else { Some(h as i64) };
@@ -713,7 +714,8 @@ pub fn wire(w: &AppWindow) {
         let day = if d.is_empty() { u.cal_sel.clone() } else { str_(&d) };
         let tm = tm.trim().replace('.', ":");
         let time = if tm.is_empty() { None } else { Some(if tm.len() <= 2 { format!("{:0>2}:00", tm) } else { format!("{:0>5}", tm) }) };
-        add_on_day(app, &day, time.map(|st| { let en = cr::add_min(&st, 60); (st, en) }), &title, ev, &u.cal_sphere);
+        let minutes = u.add_minutes.take().filter(|_| tm == u.add_time).unwrap_or(60);
+        add_on_day(app, &day, time.map(|st| { let en = cr::add_min(&st, minutes); (st, en) }), &title, ev, &u.cal_sphere);
         u.add_time.clear();
     }));
     g.on_cal_drop(|l, id, d, y| act(|app, u| {

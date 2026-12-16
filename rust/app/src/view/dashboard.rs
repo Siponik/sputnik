@@ -272,6 +272,17 @@ pub fn wire(g: &S) {
                         u.task = Some((text(&pair[0]), text(&pair[1])))
                     }
                 }
+                "cloud" => {
+                    if let Ok([project, list, task]) = serde_json::from_str::<[String; 3]>(key) {
+                        u.team = team::View {
+                            open: true,
+                            project,
+                            list,
+                            task,
+                            members: false,
+                        };
+                    }
+                }
                 "event" => relations::open_event(app, u, key),
                 "boards" => u.sphere_page = 1,
                 "list" => {
@@ -287,8 +298,12 @@ pub fn wire(g: &S) {
                     } else {
                         key.to_string()
                     };
+                    u.cal_draft = None;
+                    u.add_minutes = None;
                     u.add_time = if action == "slot" {
-                        key.into()
+                        let (time, duration) = key.split_once('/').unwrap_or((key, "60"));
+                        u.add_minutes = duration.parse().ok();
+                        time.into()
                     } else {
                         String::new()
                     };
@@ -309,7 +324,10 @@ fn day(app: &App) -> Sections {
         let items = calendar::day_items(app, &state, &date);
         let slots = items
             .iter()
-            .filter(|x| x.chip.kind != 2)
+            .filter(|x| {
+                x.chip.kind != 2
+                    && (x.chip.kind != 1 || !s(&app.lt(x.chip.id.as_str())["slot"]["e"]).is_empty())
+            })
             .filter_map(|x| x.s.map(|(a, b)| (a as i64, b as i64)))
             .collect();
         let (busy, free) = dash::load(540, 1080, slots);
@@ -339,7 +357,7 @@ fn day(app: &App) -> Sections {
             let label = format!("{}–{}", cal::from_min(start), cal::from_min(end));
             out.entry("free").or_default().push(row(
                 "slot",
-                &cal::from_min(start),
+                &format!("{}/{}", cal::from_min(start), (end - start).min(60)),
                 &label,
                 &t!("{} мин", end - start),
             ));
@@ -408,6 +426,24 @@ fn day(app: &App) -> Sections {
                 out.entry("mine")
                     .or_default()
                     .push(task(id, x, s(&l["title"])));
+            }
+        }
+    }
+    if !app.team.email.is_empty() {
+        for (project, doc) in o(&app.team.data()["docs"]) {
+            for task in a(&doc["tasks"]) {
+                let Some(i) = sputnik_core::workspace::active(task) else {
+                    continue;
+                };
+                let step = &task["steps"][i];
+                if step["assignee"] == app.team.email.as_str() {
+                    out.entry("mine").or_default().push(row(
+                        "cloud",
+                        &json!([project, task["source"], task["id"]]).to_string(),
+                        s(&task["title"]),
+                        &format!("{} · {}", s(&doc["title"]), s(&step["title"])),
+                    ));
+                }
             }
         }
     }

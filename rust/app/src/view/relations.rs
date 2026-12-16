@@ -99,7 +99,11 @@ pub fn render(app: &App, u: &Ui, g: &S) {
                 tasks.push(Opt {
                     id: ss(pair.to_string()),
                     label: ss(name),
-                    hint: ss(text(&list["title"])),
+                    hint: ss(if App::is_done(task) {
+                        format!("{} · {}", s(&list["title"]), t!("Готово"))
+                    } else {
+                        text(&list["title"])
+                    }),
                     on: a(&rec["tasks"]).contains(&pair),
                     hue: if App::is_done(task) {
                         color("green")

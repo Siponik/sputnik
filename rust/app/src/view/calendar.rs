@@ -36,13 +36,9 @@ pub fn day_items(app: &App, u: &Ui, day: &str) -> Vec<Item> {
         let chip = event_chip(app,&e);
         let st = cal::local_dt(s(&e["start"]["dateTime"]));
         let en = cal::local_dt(s(&e["end"]["dateTime"]));
-        let span = match (st, en) {
-            (Some(a0), Some(b0)) if !bd => {
-                let sm = (a0.time() - chrono::NaiveTime::MIN).num_minutes() as f64;
-                let em = if b0.date() > a0.date() { 1440.0 } else { (b0.time() - chrono::NaiveTime::MIN).num_minutes() as f64 };
-                Some((sm, em.max(sm + 15.0)))
-            }
-            _ => None,
+        let span = if bd { None } else {
+            sputnik_core::dashboard::timed_span(s(&e["start"]["dateTime"]), s(&e["end"]["dateTime"]), day)
+                .map(|(start,end)| (start as f64, end as f64))
         };
         let sub = match (st, en) { (Some(a0), Some(b0)) => format!("{}–{}", a0.format("%H:%M"), b0.format("%H:%M")), _ => String::new() };
         let src = app.calendars.iter().find(|c| c["id"] == e["calId"]).map(|c| text(&c["summary"])).unwrap_or_default().to_uppercase();

@@ -51,3 +51,23 @@ pub fn load(start: i64, end: i64, mut slots: Vec<(i64, i64)>) -> (i64, Vec<(i64,
     }
     (busy, free)
 }
+
+/// Portion of a local calendar event in one day. The end at midnight is exclusive.
+pub fn timed_span(start: &str, end: &str, day: &str) -> Option<(i64, i64)> {
+    let midnight = chrono::NaiveDate::parse_from_str(day, "%Y-%m-%d")
+        .ok()?
+        .and_hms_opt(0, 0, 0)?;
+    let start = crate::calendar::local_dt(start)?;
+    let end = crate::calendar::local_dt(end).unwrap_or(start + chrono::Duration::minutes(15));
+    let a = (start - midnight).num_seconds().max(0);
+    let b = (end - midnight).num_seconds().min(86400);
+    (a < b).then_some((a / 60, (b + 59) / 60))
+}
+
+#[test]
+fn midnight_is_exclusive() {
+    let span = |date| timed_span("2026-03-01T22:30:00", "2026-03-03T00:00:00", date);
+    assert_eq!(span("2026-03-01"), Some((1350, 1440)));
+    assert_eq!(span("2026-03-02"), Some((0, 1440)));
+    assert_eq!(span("2026-03-03"), None);
+}
