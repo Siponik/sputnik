@@ -1,6 +1,6 @@
 import { G } from "theme.slint";
 import { S } from "store.slint";
-import { ScrollView, Tip, Check } from "kit.slint";
+import { ScrollView, Chev, Check } from "kit.slint";
 
 component Action inherits Rectangle {
     in property <string> label;
@@ -33,12 +33,13 @@ export component Dashboard inherits Rectangle {
                 border-radius: 6px;
                 a := TouchArea { enabled: !parent.group; mouse-cursor: pointer;
                     clicked => { S.dash(parent.head ? (S.dash-edit ? "hidden" : "fold") : r.kind,r.key); } }
+                if self.head && !S.dash-edit: Chev { x: 14px; up: !r.fold; }
                 if self.head && S.dash-edit: Check { x: 8px; done: !r.hidden; toggled => { S.dash("hidden",r.key); } }
                 Text {
-                    x: parent.head && S.dash-edit ? 36px : 12px; y: 0;
+                    x: parent.head ? 36px : 12px; y: 0;
                     height: r.percent >= 0 ? 32px : parent.height;
                     width: parent.width - self.x - (S.dash-edit ? 100px : caption.width + 30px);
-                    text: (parent.head && !S.dash-edit ? (r.fold ? "▸  " : "▾  ") : "") + r.title;
+                    text: r.title;
                     font-size: parent.head ? 14px : 13px; font-weight: parent.head ? 600 : 400;
                     color: r.hidden ? G.dim : parent.group ? G.accent : G.ink; overflow: elide; vertical-alignment: center;
                 }

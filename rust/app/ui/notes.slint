@@ -1,7 +1,7 @@
 // «Знания»: слева заметки и поиск, в центре — заметка (правка сохраняется только по кнопке/Ctrl+S),
 // справа — ссылки [[…]] из неё и обратные ссылки.
 import { G } from "theme.slint";
-import { Node, Mono, Button, Field, Empty, IconBtn, Link, Seg, Brackets, Icon, Sat, ScrollView, Tip, Pop } from "kit.slint";
+import { Chev, Node, Mono, Button, Field, Empty, IconBtn, Link, Seg, Brackets, Icon, Sat, ScrollView, Tip, Pop } from "kit.slint";
 import { S, NoteRow, TreeRow, MdRow, GDot, GLine } from "store.slint";
 import { CanvasView, CvCam } from "canvas.slint";
 import { MdLine } from "linknote.slint";
@@ -406,7 +406,8 @@ export component NotesPage inherits Rectangle {
         }
         Rectangle { x: 10px; y: 92px; width: parent.width - 54px; height: 28px;
             background: filter-hit.has-hover ? G.node-hover : G.bg; border-radius: 6px;
-            Text { x: 9px; width: parent.width - 16px; text: "▾  " + S.knowledge-filter; font-size: 12px; color: G.accent; vertical-alignment: center; overflow: elide; }
+            Chev { x: 7px; }
+            Text { x: 23px; width: parent.width - 28px; text: S.knowledge-filter; font-size: 12px; color: G.accent; vertical-alignment: center; overflow: elide; }
             filter-hit := TouchArea { mouse-cursor: pointer; clicked => { spaces.show(); } }
             spaces := PopupWindow { x: 0; y: 30px; width: 220px; height: min(220px,S.knowledge-spaces.length * 32px + 10px);
                 Rectangle { background: G.node; border-radius: 7px; border-width: 1px; border-color: G.line;
