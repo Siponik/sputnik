@@ -432,11 +432,14 @@ export component TodayPage inherits Rectangle {
                 viewport-height: evl.preferred-height;
                 evl := VerticalLayout {
                     padding-left: 12px; padding-right: 12px;
-                    for e in S.today-events: HorizontalLayout {
+                    for e in S.today-events: Rectangle { height: 26px;
+                    HorizontalLayout {
                         height: 26px;
                         spacing: 10px;
-                        Text { text: e.time; font-family: G.mono; font-size: 11px; width: 44px; vertical-alignment: center; color: #8A8C96; }
+                        Text { text: e.time; font-family: G.mono; font-size: 11px; width: 60px; vertical-alignment: center; color: e.hue; }
                         Text { text: e.title; color: G.ink; font-size: 13px; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                    }
+                    TouchArea { mouse-cursor: pointer; clicked => { S.open-event(e.id); } }
                     }
                 }
             }

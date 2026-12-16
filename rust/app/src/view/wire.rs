@@ -709,7 +709,7 @@ pub fn wire(w: &AppWindow) {
         let day = if d.is_empty() { u.cal_sel.clone() } else { str_(&d) };
         let tm = tm.trim().replace('.', ":");
         let time = if tm.is_empty() { None } else { Some(if tm.len() <= 2 { format!("{:0>2}:00", tm) } else { format!("{:0>5}", tm) }) };
-        add_on_day(app, &day, time.map(|st| { let en = cr::add_min(&st, 60); (st, en) }), &title, ev);
+        add_on_day(app, &day, time.map(|st| { let en = cr::add_min(&st, 60); (st, en) }), &title, ev, &u.cal_sphere);
         u.add_time.clear();
     }));
     g.on_cal_drop(|l, id, d, y| act(|app, u| {
@@ -728,13 +728,12 @@ pub fn wire(w: &AppWindow) {
         let en = sputnik_core::calendar::from_min((m + len).min(1439));
         app.schedule(&l, &t, &d, json!({"s": st, "e": en}));
     }));
-    g.on_open_event(|id| act(|app, _| {
-        let (cal, eid) = id.split_once('|').unwrap_or(("", id.as_str()));
-        if let Some(e) = app.events.iter().find(|e| e["id"] == eid && (cal.is_empty() || e["calId"] == cal)) {
-            if let Some(link) = e["htmlLink"].as_str() {
-                let _ = open::that(link);
-            }
-        }
+    super::relations::wire(&g);
+    g.on_sphere_calendar(|id| act(|_,u| {
+        u.tab=1;
+        u.cal_sphere=id.to_string();
+        u.cal_sel=today_s();
+        u.cal_off.retain(|f| f!="tasks" && f!="events");
     }));
 
     // ---------- Привычки ----------
@@ -2036,7 +2035,7 @@ fn submit(app: &mut App, c: &Create) -> bool {
             let rec = if x["repeat"].is_object() { cr::recurrence_of(&x["repeat"]) } else { Value::Null };
             let (dest, _) = dest_of(app, c);
             let labels: Vec<String> = c.labels.iter().filter(|id| a(&app.board(&dest)["labels"]).iter().any(|l| s(&l["id"]) == id.as_str())).cloned().collect();
-            app.create_event(&title, &day, slot.filter(|_| c.dur >= 0), c.notes.trim(), &mins, &cal, c.place.trim(), rec, &dest, &labels);
+            app.create_event(&title, &day, slot.filter(|_| c.dur >= 0), c.notes.trim(), &mins, &cal, c.place.trim(), rec, &dest, &labels, "");
             true
         }
         _ => {
@@ -2193,14 +2192,15 @@ fn around(body: &str, q: &str) -> String {
 }
 
 /// Задача (список угадывается по названию) или событие в основном календаре на день, со временем или без.
-pub fn add_on_day(app: &mut App, day: &str, slot: Option<(String, String)>, title: &str, ev: bool) {
+pub fn add_on_day(app: &mut App, day: &str, slot: Option<(String, String)>, title: &str, ev: bool, sphere:&str) {
     if ev {
         let cal = cal_of(app, &Create::default());
         let mins = default_mins(app, 1);
-        app.create_event(title, day, slot, "", &mins, &cal, "", Value::Null, "", &[]);
+        app.create_event(title, day, slot, "", &mins, &cal, "", Value::Null, "", &[], sphere);
     } else {
         let r = route::route(title, &app.board_lists(), &app.layer, &app.tasks, None, crate::state::now_ms());
-        let Some(dest) = r.first().map(|x| text(&x["listId"])).or_else(|| app.board_lists().first().map(|l| text(&l["id"]))) else { return };
+        let accepts=|id:&str| sphere.is_empty() || app.sphere_of(id).as_deref().unwrap_or(":none")==sphere;
+        let Some(dest)=r.iter().map(|x|text(&x["listId"])).find(|id|accepts(id)).or_else(||app.board_lists().iter().map(|l|text(&l["id"])).find(|id|accepts(id))) else {app.say(t!("Сначала создай список в этой сфере"));return};
         let mut patch = json!({});
         if let Some((st, en)) = slot {
             patch["slot"] = json!({"s": st, "e": en});

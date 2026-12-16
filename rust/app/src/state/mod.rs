@@ -672,7 +672,7 @@ impl App {
 
     #[allow(clippy::too_many_arguments)]
     pub fn create_event(&mut self, title: &str, day: &str, slot: Option<(String, String)>, notes: &str, remind: &[i64], cal: &str,
-        location: &str, recurrence: Value, label_list: &str, labels: &[String]) {
+        location: &str, recurrence: Value, label_list: &str, labels: &[String], sphere:&str) {
         let mut body = json!({"summary": title});
         match &slot {
             Some((st, en)) => {
@@ -696,6 +696,9 @@ impl App {
         if !labels.is_empty() {
             body["extendedProperties"]["private"]["sputnikLabels"] = json!(serde_json::to_string(labels).unwrap_or_default());
             body["extendedProperties"]["private"]["sputnikLabelList"] = json!(label_list);
+        }
+        if !sphere.is_empty() && self.spheres().iter().any(|sp|sp["id"]==sphere && sp["lost"]!=true) {
+            body["extendedProperties"]["private"]["sputnikSphere"]=json!(sphere);
         }
         if recurrence.is_array() {
             body["recurrence"] = recurrence;

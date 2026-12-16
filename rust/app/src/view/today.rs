@@ -226,7 +226,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     }
 
     // встречи
-    let evs: Vec<Chip> = app.events_on(&tdy).iter().map(|e| event_chip(e)).collect();
+    let evs: Vec<Chip> = app.events_on(&tdy).iter().map(|e| event_chip(app,e)).collect();
     g.set_today_events(model(evs));
 
     // привычки
@@ -260,12 +260,12 @@ pub fn understood(app: &App, line: &str) -> (Vec<String>, String) {
     (und, dest)
 }
 
-pub fn event_chip(e: &Value) -> Chip {
+pub fn event_chip(app:&App,e: &Value) -> Chip {
     let time = sputnik_core::calendar::local_dt(s(&e["start"]["dateTime"])).map(|d| d.format("%H:%M").to_string()).unwrap_or_default();
     let bd = App::is_birthday(e);
     Chip {
         title: ss(text(&e["summary"])),
-        hue: if bd { color("gold") } else { color("work") },
+        hue: app.spheres().iter().find(|sp|sp["id"]==super::relations::sphere(app,e)).map(|sp|color(&sputnik_core::spheres::sphere_color(sp))).unwrap_or_else(||if bd { color("gold") } else { color("work") }),
         done: false,
         kind: if bd { 3 } else { 0 },
         list_id: ss(text(&e["calId"])),

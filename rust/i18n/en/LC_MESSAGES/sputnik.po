@@ -5449,3 +5449,15 @@ msgstr "Ideas"
 
 msgid "Дождись завершения создания сферы"
 msgstr "Wait for space creation to finish"
+
+msgid "Сначала создай список в этой сфере"
+msgstr "Create a list in this space first"
+
+msgid "Найти задачу в сфере"
+msgstr "Find a task in this space"
+
+msgid "Открыть задачу"
+msgstr "Open task"
+
+msgid "Открыть в Google Calendar"
+msgstr "Open in Google Calendar"

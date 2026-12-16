@@ -197,6 +197,6 @@ pub fn wire(g: &S) {
         }
         app.set_setting("calAddKind", json!(if ev { "event" } else { "task" }));
         let (st, en) = (cal::from_min(d.s as i64), cal::from_min((d.e as i64).min(1439)));
-        super::wire::add_on_day(app, &d.day, Some((st, en)), &title, ev);
+        super::wire::add_on_day(app, &d.day, Some((st, en)), &title, ev, &u.cal_sphere);
     }));
 }

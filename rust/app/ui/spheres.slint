@@ -324,12 +324,15 @@ export component SpheresPage inherits Rectangle {
             Text { x: all.x + all.width + 12px; width: add.x - self.x - 12px; height: parent.height;
                 text: S.sph-ename; font-size: 15px; font-weight: 600; color: G.ink; vertical-alignment: center; overflow: elide; }
         }
-        if S.sph-overview: GSeg {
-            x: 0; y: 60px; items: [@tr("Обзор"), @tr("Доски")]; current: S.sph-page;
-            picked(i) => { S.sph-navigate(S.sph-edit, i); }
+        GSeg {
+            x: 0; y: 60px; items: S.sph-overview ? [@tr("Обзор"), @tr("Доски"), @tr("Календарь")] : [@tr("Доски"), @tr("Календарь")]; current: S.sph-overview ? S.sph-page : 0;
+            picked(i) => {
+                if (i == (S.sph-overview ? 2 : 1)) { S.sphere-calendar(S.sph-edit); }
+                else { S.sph-navigate(S.sph-edit, S.sph-overview ? i : 1); }
+            }
         }
         ScrollView {
-            x: 0; y: S.sph-overview ? 100px : 60px; width: parent.width; height: parent.height - self.y;
+            x: 0; y: 100px; width: parent.width; height: parent.height - self.y;
             VerticalLayout {
                 padding-right: 8px; spacing: 6px; alignment: start;
                 if S.sph-page == 0: HorizontalLayout {

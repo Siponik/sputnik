@@ -4,6 +4,7 @@
 pub(crate) mod board;
 mod flow;
 mod calendar;
+mod relations;
 mod calweek;
 mod dialogs;
 mod habitedit;
@@ -68,6 +69,8 @@ pub struct Ui {
     pub cal_sel: String,
     pub cal_mode: String,
     pub cal_off: Vec<String>,
+    pub relation: Option<(String,String,String)>,
+    pub relation_q: String,
     pub cal_sphere: String,
     /// Неделя раскрыта кликом по чипу «↑ раньше / ↓ позже» до этого часа.
     pub cal_up: Option<i64>,
@@ -325,6 +328,7 @@ fn render(app: &App) {
         datetime::render(app, &u, &g);
         listset::render(app, &u, &g);
         spheres::render_list_create(app, &u, &g);
+        relations::render(app,&u,&g);
         space_dialog::render(&u, &g);
         tpl::render(app, &u, &g);
         menu::render(app, &u, &g);

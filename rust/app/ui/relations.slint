@@ -1,0 +1,48 @@
+import { G } from "theme.slint";
+import { S } from "store.slint";
+import { Overlay, Field, ScrollView, IconBtn, Check } from "kit.slint";
+import { GBtn } from "spheres.slint";
+
+export component Relations inherits Overlay {
+    close => { S.rel-action("close",""); }
+    Rectangle {
+        width: min(720px, parent.width - 32px); height: min(570px, parent.height - 32px);
+        background: G.node; border-radius: 10px; border-width: 1px; border-color: G.line;
+        TouchArea {}
+        Text { x: 20px; y: 16px; width: parent.width - 74px; text: S.rel-title; font-size: 17px; font-weight: 600; color: G.ink; overflow: elide; }
+        IconBtn { x: parent.width - 42px; y: 10px; icon: "close"; tip: @tr("Закрыть"); clicked => { root.close(); } }
+        Rectangle { x: 16px; y: 54px; width: parent.width - 32px; height: parent.height - 122px;
+            ScrollView { x: 0; width: 194px;
+                VerticalLayout { alignment: start; spacing: 4px; padding-right: 10px;
+                    for sp in S.rel-spaces: Rectangle {
+                        height: 34px; border-radius: 6px; background: sp.on ? G.accent-wash : a.has-hover ? G.node-hover : transparent;
+                        Rectangle { x: 8px; width: 7px; height: 7px; background: sp.hue; border-radius: 3px; }
+                        Text { x: 23px; width: parent.width - 29px; text: sp.label; color: sp.on ? G.accent : G.ink; font-size: 13px; overflow: elide; vertical-alignment: center; }
+                        a := TouchArea { mouse-cursor: pointer; clicked => { S.rel-action("sphere",sp.id); } }
+                    }
+                }
+            }
+            Rectangle { x: 210px; width: parent.width - self.x;
+                Text { x: 0; y: 4px; text: S.rel-summary; color: G.accent; font-size: 14px; }
+                Field { y: 32px; height: 34px; placeholder: @tr("Найти задачу в сфере"); edited(q) => { S.rel-search(q); } }
+                ScrollView { y: 78px; height: parent.height - self.y;
+                    VerticalLayout { alignment: start; spacing: 3px; padding-right: 10px;
+                        for task in S.rel-tasks: Rectangle {
+                            height: 43px; border-radius: 5px; background: hit.has-hover ? G.node-hover : G.bg;
+                            Check { x: 10px; done: task.on; toggled => { S.rel-action("task",task.id); } }
+                            Text { x: 40px; y: 4px; width: parent.width - 84px; text: task.label; font-size: 13px; color: G.ink; overflow: elide; }
+                            Text { x: 40px; y: 23px; width: parent.width - 84px; text: task.hint; font-size: 11px; color: G.muted; overflow: elide; }
+                            hit := TouchArea { x: 0; width: parent.width - 40px; mouse-cursor: pointer; clicked => { S.rel-action("task",task.id); } }
+                            IconBtn { x: parent.width - 34px; icon: "edit"; tip: @tr("Открыть задачу"); clicked => { S.rel-action("open",task.id); } }
+                        }
+                    }
+                }
+            }
+        }
+        HorizontalLayout { x: 16px; y: parent.height - 48px; width: parent.width - 32px; height: 32px; spacing: 8px;
+            if S.rel-external: GBtn { text: @tr("Открыть в Google Calendar"); clicked => { S.rel-action("external",""); } }
+            Rectangle {}
+            GBtn { text: @tr("Готово"); kind: "acc"; clicked => { root.close(); } }
+        }
+    }
+}

@@ -356,6 +356,16 @@ export global S {
     in property <bool> draft-event;
     in property <string> add-time;
     callback cal-edge(bool, int);             // чип «↑ раньше» (true) / «↓ позже»: раскрыть до часа или свернуть
+    callback sphere-calendar(string);
+    in property <bool> rel-open;
+    in property <bool> rel-event;
+    in property <bool> rel-external;
+    in property <string> rel-title;
+    in property <string> rel-summary;
+    in property <[Opt]> rel-spaces;
+    in property <[Opt]> rel-tasks;
+    callback rel-action(string,string);
+    callback rel-search(string);
     callback open-event(string);
 
     // ---------- Привычки ----------

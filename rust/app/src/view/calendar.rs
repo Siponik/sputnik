@@ -31,7 +31,9 @@ pub fn day_items(app: &App, u: &Ui, day: &str) -> Vec<Item> {
         if (bd && !on(u, "bdays")) || (!bd && !on(u, "events")) {
             continue;
         }
-        let chip = event_chip(&e);
+        let event_space=super::relations::sphere(app,&e);
+        if !u.cal_sphere.is_empty() && u.cal_sphere != (if event_space.is_empty(){NO_SPHERE}else{event_space}) {continue}
+        let chip = event_chip(app,&e);
         let st = cal::local_dt(s(&e["start"]["dateTime"]));
         let en = cal::local_dt(s(&e["end"]["dateTime"]));
         let span = match (st, en) {
@@ -75,7 +77,7 @@ pub fn day_items(app: &App, u: &Ui, day: &str) -> Vec<Item> {
             });
         }
     }
-    if on(u, "habits") {
+    if u.cal_sphere.is_empty() && on(u, "habits") {
         let hs = app.habits();
         for b in cal::habit_blocks(&hs, app.habit_log(), day, &tdy) {
             let h = &b["h"];
@@ -233,7 +235,7 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
             let all: Vec<Chip> = sputnik_core::calweek::day_order(&keys).into_iter().map(|i| { let mut c = chips[i].chip.clone(); c.time = ss(""); c }).collect();
             let busy: f64 = items.iter().filter(|x| x.chip.kind != 2).filter_map(|x| x.s.map(|(a0, b0)| b0 - a0)).sum();
             let dl = cal::day_label(d);
-            let (hl, hd) = habits_line(app, d);
+            let (hl, hd) = if u.cal_sphere.is_empty(){habits_line(app, d)}else{Default::default()};
             Day { ymd: ss(d.clone()), label: ss(""), num: ss(format!("{:02}", dl["n"].as_u64().unwrap_or(0))), today: *d == tdy, sel: *d == u.cal_sel,
                 more: 0, all: model(all), blocks: model(vec![]), habits: ss(hl),
                 load: (busy / 480.0) as f32, in_month: &d[..7] == sel_month, hdots: model(hd), ..Default::default() }
@@ -259,7 +261,7 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
     let mut items = day_items(app, u, &u.cal_sel);
     // привычки дня — отдельным разделом
     let log = app.habit_log();
-    let hs = app.habits();
+    let hs = if u.cal_sphere.is_empty(){app.habits()}else{vec![]};
     let hopts: Vec<Opt> = hs.iter().filter(|h| hb::scheduled_on(h, log, &u.cal_sel)).map(|h| {
         let goal = hb::goal_n(h);
         let hint = if goal > 1 { format!("{}/{}", hb::count_on(log, h, &u.cal_sel), goal) } else {
