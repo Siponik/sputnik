@@ -15,6 +15,7 @@ pub struct Session {
     pub email: String,
     pub status: String,
     pub busy: bool,
+    pub saving: bool,
     pub cache: Value,
     pub conflict: Option<Value>,
 }
@@ -112,7 +113,11 @@ fn exchange(mut saved: Value, token: &str) -> Result<Sync, String> {
 }
 impl App {
     pub fn team_login(&mut self) {
-        if self.team.busy || self.flags.demo || self.flags.need_login {
+        if self.flags.demo || self.flags.need_login {
+            self.team.status = t!("Сначала войди в аккаунт Спутника").into();
+            return;
+        }
+        if self.team.busy {
             return;
         }
         self.team.disconnect();
@@ -179,6 +184,7 @@ impl App {
         let email = self.team.email.clone();
         let gen = self.team.generation;
         self.team.busy = true;
+        self.team.saving = true;
         run(
             move || -> Result<_, String> {
                 let file = if resolve || export {
@@ -196,6 +202,7 @@ impl App {
                     return;
                 }
                 app.team.busy = false;
+                app.team.saving = false;
                 match r {
                     Ok((saved, file)) => {
                         if !file.is_empty() {

@@ -7,6 +7,7 @@ mod calendar;
 mod relations;
 mod knowledge;
 mod dashboard;
+mod team;
 mod calweek;
 mod dialogs;
 mod habitedit;
@@ -71,6 +72,7 @@ pub struct Ui {
     pub cal_sel: String,
     pub cal_mode: String,
     pub cal_off: Vec<String>,
+    pub team: team::View,
     pub day_plan: bool,
     pub dash_edit: bool,
     pub relation: Option<(String,String,String)>,
@@ -334,6 +336,7 @@ fn render(app: &App) {
         datetime::render(app, &u, &g);
         listset::render(app, &u, &g);
         spheres::render_list_create(app, &u, &g);
+        team::render(app,&mut u,&g);
         dashboard::render(app,&u,&g);
         relations::render(app,&u,&g);
         space_dialog::render(&u, &g);

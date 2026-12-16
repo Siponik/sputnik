@@ -177,6 +177,10 @@ pub fn wire(w: &AppWindow) {
     g.on_win_max(move || { if let Some(w) = ww.upgrade() { let m = w.window().is_maximized(); w.window().set_maximized(!m); w.global::<S>().set_win_maxed(!m); } });
     let ww = w.as_weak();
     fn saved_before_exit() -> bool {
+        if crate::state::peek(|app| app.team.saving) == Some(true) {
+            act(|app, _| app.say(t!("Дождись сохранения локальной копии")));
+            return false;
+        }
         if super::UI.with(|u| u.borrow().space_dialog.as_ref().is_some_and(|d| d.busy)) {
             act(|app, _| app.say(t!("Дождись завершения создания сферы")));
             return false;
@@ -728,6 +732,7 @@ pub fn wire(w: &AppWindow) {
         let en = sputnik_core::calendar::from_min((m + len).min(1439));
         app.schedule(&l, &t, &d, json!({"s": st, "e": en}));
     }));
+    super::team::wire(&g);
     super::dashboard::wire(&g);
     super::knowledge::wire(&g);
     super::relations::wire(&g);
@@ -1443,7 +1448,7 @@ pub fn wire(w: &AppWindow) {
     g.on_bot_test(|| act(|app, _| app.bot_test()));
     g.on_bot_unlink(|| act(|app, u| ask(u, t!("Отключить Telegram? Напоминания перестанут приходить."), t!("Отключить"), |app, _| app.bot_unlink())));
     g.on_sign_out(|| act(|_, u| ask(u, t!("Выйти из Google на этом компьютере? Правки, которые ещё не ушли, останутся в очереди."), t!("Выйти"), |app, _| app.sign_out())));
-    g.on_cloud_open(|| act(|app, _| { if let Err(e) = crate::cloud::launch() { app.say(e); } }));
+    g.on_cloud_open(|| act(|app, _| { if app.team.busy { return; } app.team.disconnect(); if let Err(e) = crate::cloud::launch() { app.say(e); } }));
     super::recovery::wire_controls(&g);
     g.on_open_backups(|| act(|_, _| {
         let _ = open::that(crate::data::store::own("backups"));

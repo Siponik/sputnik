@@ -1,5 +1,6 @@
 // Главное окно Спутника: шапка с вкладками, разделы, плашка внизу и окна поверх.
 // Вся логика — в Rust (src/view, src/state); окно только показывает модели из глобала S.
+import { TeamDialog } from "team.slint";
 import { Relations } from "relations.slint";
 import { SpaceDialog } from "space-dialog.slint";
 import { G } from "theme.slint";
@@ -114,7 +115,7 @@ export component AppWindow inherits Window {
         if (i < 0) { return d < 0 ? o[n - 1] : o[0]; }
         return o[Math.mod(i + d + n, n)];
     }
-    property <bool> board-overlay: S.rel-open || S.space-open || S.board-filters-open || S.ls-open || S.flow-tab != "" || S.task-open || S.create-open || S.list-create-visible || S.sph-open || S.arch-open || S.search-open || S.set-open;
+    property <bool> board-overlay: S.team-open || S.rel-open || S.space-open || S.board-filters-open || S.ls-open || S.flow-tab != "" || S.task-open || S.create-open || S.list-create-visible || S.sph-open || S.arch-open || S.search-open || S.set-open;
     changed board-overlay => { if (S.tab == 2 && !root.board-overlay) { keys.focus(); } }
     keys := FocusScope {
         // Ctrl зажат или нет — для перехода по ссылкам Ctrl+кликом
@@ -135,6 +136,7 @@ export component AppWindow inherits Window {
                 if (e.text == Key.Escape) { S.flow("close","",""); return accept; }
                 return reject;
             }
+            if (S.team-open) { if (e.text == Key.Escape) { S.team("close","",""); return accept; } return reject; }
             if (S.rel-open) { if (e.text == Key.Escape) { S.rel-action("close",""); return accept; } return reject; }
             if (S.space-open) { if (e.text == Key.Escape) { S.space-cancel(); return accept; } return reject; }
             if (S.list-create-visible) {
@@ -535,6 +537,7 @@ export component AppWindow inherits Window {
         if S.search-open: SearchDialog { right: sbox.absolute-position.x + sbox.width; top: sbox.absolute-position.y; from-w: sbox.width; }
         if S.tp-open: Templates { }
         if S.ls-open: ListSettings { }
+        if S.team-open: TeamDialog {}
         if S.rel-open: Relations {}
         if S.space-open: SpaceDialog { }
         if S.list-create-visible: ListCreateDialog { }

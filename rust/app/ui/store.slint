@@ -4,6 +4,7 @@
 
 export struct TaskRow { featured: bool, list-id: string, id: string, title: string, list: string, hue: color, when: string, overdue: bool, done: bool, prio: int, sub: string }
 export struct Chip { title: string, hue: color, done: bool, kind: int, list-id: string, id: string, time: string }
+export struct TeamStep { title:string, who:string, due:string, done:bool, change:bool, optional:bool }
 export struct DashRow { kind:string, key:string, title:string, hint:string, percent:int, hidden:bool, fold:bool }
 export struct Opt { id: string, label: string, hint: string, hue: color, on: bool }
 export struct Card { chips: [Opt], pipeline: bool, has-date: bool, tracks: [Opt], extra-tracks: int, list-id: string, id: string, title: string, hue: color, due: string, overdue: bool, prio: int, subs: string, note: bool, done: bool, who: string, pin: bool, sub-done: int, sub-total: int, tag: string, labels: string, label-hue: color, sel: bool }
@@ -819,6 +820,30 @@ export global S {
     in property <string> pending-info;
     callback recovery(int);
     callback cloud-open();
+    callback team(string,string,string);
+    in property <string> team-email;
+    in property <string> team-status;
+    in property <string> team-conflict;
+    in property <string> team-task;
+    in property <string> team-title;
+    in property <bool> team-open;
+    in property <bool> team-busy;
+    in property <bool> team-edit;
+    in property <bool> team-manage;
+    in property <bool> team-members;
+    in property <bool> team-done;
+    in property <bool> team-mine;
+    in property <int> team-pending;
+    in property <int> team-active;
+    in property <[Opt]> team-spaces;
+    in property <[Opt]> team-lists;
+    in property <[Opt]> team-tasks;
+    in property <[Opt]> team-people;
+    in property <[Opt]> team-assignees;
+    in property <[Opt]> team-presets;
+    in property <[Opt]> team-roles;
+    in property <[Opt]> team-history;
+    in property <[TeamStep]> team-steps;
     in property <[TaskTrack]> t-tracks;
     callback track-move(string,string,int);
     in property <[Opt]> t-connections;

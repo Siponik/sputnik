@@ -5599,3 +5599,102 @@ msgstr "New stage"
 
 msgid "Нет сети · правки в очереди"
 msgstr "Offline · changes queued"
+
+msgid "Облачные сферы"
+msgstr "Cloud spaces"
+
+msgid "Браузер ↗"
+msgstr "Browser ↗"
+
+msgid "Участники · {} / 10"
+msgstr "Members · {} / 10"
+
+msgid "Email участника"
+msgstr "Member email"
+
+msgid "Выдать роль"
+msgstr "Grant role"
+
+msgid "Назначить процесс"
+msgstr "Assign a workflow"
+
+msgid "Возобновить"
+msgstr "Reopen"
+
+msgid "Завершить"
+msgstr "Complete"
+
+msgid "Результат или причина возврата"
+msgstr "Result or reason for return"
+
+msgid "Ссылка на материалы"
+msgstr "Link to materials"
+
+msgid "Передать"
+msgstr "Hand off"
+
+msgid "Пропустить"
+msgstr "Skip"
+
+msgid "История передач"
+msgstr "Handoff history"
+
+msgid "Обновить"
+msgstr "Refresh"
+
+msgid "Войди через Google для работы с командой. Личные списки останутся в Google Tasks."
+msgstr "Sign in with Google to work with your team. Personal lists stay in Google Tasks."
+
+msgid "Сохранить копию и принять версию сервера"
+msgstr "Save a copy and accept server version"
+
+msgid "Новая доска"
+msgstr "New board"
+
+msgid " · в очереди {}"
+msgstr " · queued {}"
+
+msgid "Исправление бага"
+msgstr "Bug fix"
+
+msgid "Администратор"
+msgstr "Admin"
+
+msgid "Редактор"
+msgstr "Editor"
+
+msgid "Наблюдатель"
+msgstr "Viewer"
+
+msgid "Передано"
+msgstr "Handed off"
+
+msgid "Возврат"
+msgstr "Returned"
+
+msgid "Назначение"
+msgstr "Assigned"
+
+msgid "Пропущено"
+msgstr "Skipped"
+
+msgid "Процесс"
+msgstr "Workflow"
+
+msgid "В очереди"
+msgstr "Queued"
+
+msgid "На сервере"
+msgstr "Server version"
+
+msgid "Назначить"
+msgstr "Assign"
+
+msgid "Сначала войди в аккаунт Спутника"
+msgstr "Sign in to Sputnik first"
+
+msgid "Дождись сохранения локальной копии"
+msgstr "Wait for the local copy to be saved"
+
+msgid "Все правки этой сферы из очереди останутся только в копии"
+msgstr "All pending changes to this space will remain only in the backup"

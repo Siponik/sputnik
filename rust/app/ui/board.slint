@@ -201,6 +201,7 @@ component SideCol inherits Rectangle {
                     overview := TouchArea { clicked => { S.sph-show(""); } mouse-cursor: pointer; }
                 }
                 Rectangle { }
+                IconBtn { icon: "share"; tip: @tr("Облачные сферы"); clicked => { S.team("open","",""); } }
                 Text { text: S.side-spheres; font-family: G.mono; font-size: 10.5px; color: #8A8C96; vertical-alignment: center; }
                 IconBtn {
                     icon: "plus";
