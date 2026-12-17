@@ -5707,3 +5707,12 @@ msgstr "On this device"
 
 msgid "Технические детали"
 msgstr "Technical details"
+
+msgid "Папка"
+msgstr "Folder"
+
+msgid "Критерии проверки · {}"
+msgstr "Checklist · {}"
+
+msgid "Переходов пока нет"
+msgstr "No stage changes yet"

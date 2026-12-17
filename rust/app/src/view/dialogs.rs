@@ -191,29 +191,7 @@ fn task(app: &App, u: &mut Ui, g: &S, list: &str, t0: &Value) {
     g.set_t_prio(n(&l["priority"]).unwrap_or(0.0) as i32);
     let shared = list.starts_with("sh:");
     g.set_t_shared(shared || (app.flags.demo && list=="game"));
-    let people = sputnik_core::sharedcore::list_key(list)
-        .and_then(|key| app.shared.cal_of_list(Some(key)))
-        .map(|cal| app.shared.people(&cal)).unwrap_or_default();
-    let person_name = |key: &str, empty: &str| {
-        if key.is_empty() { empty.to_string() }
-        else if key == app.shared.me { t!("Я").to_string() }
-        else { people.iter().find(|p| s(&p["email"]) == key)
-            .map(|p| text(&p["name"])).unwrap_or_else(|| sputnik_core::sharedcore::name_of(&json!(key))) }
-    };
-    let who = s(&l["who"]);
-    let watcher = s(&l["watcher"]);
-    g.set_t_who(ss(person_name(who, t!("Без исполнителя"))));
-    g.set_t_watcher(ss(person_name(watcher, t!("Не выбран"))));
-    let options = |selected: &str, empty: &str| {
-        let mut rows = vec![Opt { id: ss(""), label: ss(empty), hint: ss(""), hue: color(""), on: selected.is_empty() }];
-        rows.extend(people.iter().filter(|p| p["joined"] == true || s(&p["email"]) == selected).map(|p| {
-            let email = s(&p["email"]);
-            Opt { id: ss(email), label: ss(person_name(email, empty)), hint: ss(""), hue: color(s(&p["color"])), on: email == selected }
-        }));
-        rows
-    };
-    g.set_t_assignees(model(options(who, t!("Без исполнителя"))));
-    g.set_t_watchers(model(options(watcher, t!("Не выбран"))));
+    task_people(app, list, l, g, false);
     let task_labels: Vec<crate::Opt> = a(&app.board(list)["labels"]).iter().map(|label| crate::Opt {
         id: ss(text(&label["id"])), label: ss(text(&label["name"])), hint: ss(""),
         hue: color(&sputnik_core::templates::col_color(label)),
@@ -298,7 +276,6 @@ fn create(app: &App, c: &Create, g: &S) {
     let habit = (c.kind == 2).then(|| cr::parse_habit(&c.text, &c.m.off_json()));
     let marks = match &habit { Some(h) => h["marks"].clone(), None => p["marks"].clone() };
     g.set_c_line_md(line_md(&c.text, &marks));
-    g.set_c_title(ss(match &habit { Some(h) => text(&h["name"]), None => text(&x["title"]) }));
     g.set_c_prio(x["priority"].as_i64().unwrap_or(0) as i32);
     // понятое из строки — чипы с «×»
     g.set_c_toks(model(if c.kind == 2 { vec![] } else {
@@ -311,13 +288,6 @@ fn create(app: &App, c: &Create, g: &S) {
     g.set_c_quick(model(cr2::quick_days(tdy).iter().filter(|d| c.kind == 0 || d.0 != "none").map(|(id, l, _)| opt(*id, *l, *id == q)).collect()));
     let every = s(&x["repeat"]["every"]);
     g.set_c_reps(model([("", t!("нет")), ("day", t!("каждый день")), ("weekdays", t!("по будням")), ("week", t!("каждую неделю")), ("month", t!("каждый месяц"))].iter().map(|(id, l)| opt(*id, *l, every == *id)).collect()));
-    let meta: Vec<String> = {
-        let mut v = vec![if c.kind == 3 { x["day"].as_str().map(cr::day_month).unwrap_or_else(|| t!("дата?").into()) } else { cr2::when_label(&x["day"], &x["slot"], tdy) }];
-        if let Some(pr) = x["priority"].as_i64().filter(|p| *p > 0 && c.kind == 0) { v.push(["", t!("!!! высокий"), t!("!! средний"), t!("! низкий")][pr as usize].into()); }
-        if !every.is_empty() { v.push(format!("↻ {}", sputnik_core::repeat::repeat_label(&x["repeat"]))); }
-        v
-    };
-    g.set_c_meta(ss(match &habit { Some(h) => a(&h["toks"]).iter().map(|x| text(&x["l"])).collect::<Vec<_>>().join(" · "), None => meta.join(" · ") }));
     let hint = match c.kind {
         2 => t!("Привычка: цель («8 стаканов»), частота («по будням», «3 раза в неделю») и часть дня («утром»).").to_string(),
         3 => t!("Имя и дата: «Мама 12 марта». Каждый год, задача «Подарок» заведётся сама.").into(),
@@ -328,10 +298,8 @@ fn create(app: &App, c: &Create, g: &S) {
         }
     };
     g.set_c_hint(ss(hint));
-    let (dest, why) = dest_of(app, c);
+    let (dest, _) = dest_of(app, c);
     g.set_c_dest(ss(app.list_name(&dest)));
-    g.set_c_dest_hue(list_hue(app, &dest));
-    g.set_c_dest_why(ss(why));
     g.set_c_lists(model(list_opts(app, &dest).into_iter().enumerate().map(|(i, mut o)| { if i < 9 { o.hint = ss(format!("{}   {}", o.hint, i + 1).trim().to_string()); } o }).collect()));
     let create_labels: Vec<crate::Opt> = a(&app.board(&dest)["labels"]).iter().map(|label| {
         let id = text(&label["id"]);
@@ -380,36 +348,6 @@ fn create(app: &App, c: &Create, g: &S) {
     g.set_c_hpart(model([("morning", t!("Утро")), ("day", t!("День")), ("evening", t!("Вечер")), ("any", t!("Любое"))].iter().map(|(k, l)| opt(*k, *l, part_eff == *k && !custom_win)).collect()));
     g.set_c_hwin_s(ss(s(&win_eff["s"])));
     g.set_c_hwin_e(ss(s(&win_eff["e"])));
-    // превью по макетам
-    {
-        use chrono::Datelike;
-        let tdy = hb::now().date();
-        let (pa, pb, psub, hours): (String, String, String, Vec<String>) = match c.kind {
-            2 => ("0".into(), [("morning", t!("УТРО")), ("day", t!("ДЕНЬ")), ("evening", t!("ВЕЧЕР"))].iter().find(|x| x.0 == part_eff).map(|x| x.1).unwrap_or("").into(), String::new(), vec![]),
-            3 => match x["day"].as_str().and_then(sputnik_core::dates::parse_ymd) {
-                Some(d) => {
-                    let mut next = chrono::NaiveDate::from_ymd_opt(tdy.year(), d.month(), d.day()).unwrap_or(d);
-                    if next < tdy { next = chrono::NaiveDate::from_ymd_opt(tdy.year() + 1, d.month(), d.day()).unwrap_or(next); }
-                    let left = (next - tdy).num_days();
-                    let when = match left { 0 => t!("сегодня").to_string(), 1 => t!("завтра").into(), n2 => t!("через {}", pl(n2 as i64, ["день", "дня", "дней"])) };
-                    let age = cr::bday_year(&c.year).map(|y| t!("Исполнится {} · ", next.year() as i64 - y)).unwrap_or_default();
-                    (d.day().to_string(), sputnik_core::i18n::month_short(d.month0() as usize).to_uppercase(), format!("{age}{when}"), vec![])
-                }
-                None => ("?".into(), String::new(), t!("дата?").into(), vec![]),
-            },
-            1 => {
-                let st = x["slot"]["s"].as_str().unwrap_or("");
-                let en = x["slot"]["e"].as_str().unwrap_or("");
-                let h0 = if st.is_empty() { 9 } else { (cr::to_min(st) / 60 - 1).clamp(0, 20) };
-                (String::new(), String::new(), if st.is_empty() { t!("весь день").into() } else { format!("{st} – {en}") }, (h0..h0 + 4).map(|h| format!("{h:02}:00")).collect())
-            }
-            _ => (String::new(), String::new(), String::new(), vec![]),
-        };
-        g.set_c_pv_a(ss(pa));
-        g.set_c_pv_b(ss(pb));
-        g.set_c_pv_sub(ss(psub));
-        g.set_c_pv_hours(strings(hours));
-    }
     props(app, c, g, &x, &dest, &mins, &every);
 }
 
@@ -610,4 +548,37 @@ fn gift_hint(app: &App, c: &Create) -> String {
     }
     let from = cr::gift_date(&day, days);
     t!("Задача «Подарок …» появится {} — сама, в список со стикерами", cr::day_month(&from))
+}
+
+pub(super) fn task_people(app: &App, list: &str, l: &Value, g: &S, pipe: bool) {
+    let people = sputnik_core::sharedcore::list_key(list)
+        .and_then(|key| app.shared.cal_of_list(Some(key)))
+        .map(|cal| app.shared.people(&cal)).unwrap_or_default();
+    let person_name = |key: &str, empty: &str| {
+        if key.is_empty() { empty.to_string() }
+        else if key == app.shared.me { t!("Я").to_string() }
+        else { people.iter().find(|p| s(&p["email"]) == key)
+            .map(|p| text(&p["name"])).unwrap_or_else(|| sputnik_core::sharedcore::name_of(&json!(key))) }
+    };
+    let who = s(&l["who"]);
+    let watcher = s(&l["watcher"]);
+    let options = |selected: &str, empty: &str| {
+        let mut rows = vec![Opt { id: ss(""), label: ss(empty), hint: ss(""), hue: color(""), on: selected.is_empty() }];
+        rows.extend(people.iter().filter(|p| p["joined"] == true || s(&p["email"]) == selected).map(|p| {
+            let email = s(&p["email"]);
+            Opt { id: ss(email), label: ss(person_name(email, empty)), hint: ss(""), hue: color(s(&p["color"])), on: email == selected }
+        }));
+        rows
+    };
+    if pipe {
+        g.set_pipe_who(ss(person_name(who, t!("Без исполнителя"))));
+        g.set_pipe_watcher(ss(person_name(watcher, t!("Не выбран"))));
+        g.set_pipe_assignees(model(options(who, t!("Без исполнителя"))));
+        g.set_pipe_watchers(model(options(watcher, t!("Не выбран"))));
+    } else {
+        g.set_t_who(ss(person_name(who, t!("Без исполнителя"))));
+        g.set_t_watcher(ss(person_name(watcher, t!("Не выбран"))));
+        g.set_t_assignees(model(options(who, t!("Без исполнителя"))));
+        g.set_t_watchers(model(options(watcher, t!("Не выбран"))));
+    }
 }

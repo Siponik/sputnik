@@ -12,7 +12,7 @@ export struct Card { chips: [Opt], pipeline: bool, has-date: bool, tracks: [Opt]
 // стикер, разложенный по месту: x/y/h считает Rust, Slint только едет к ним (перелёт при смене раскладки)
 export struct StkItem { card: Card, lane: string, hue: color, x: length, y: length, h: length }
 export struct Column { id: string, name: string, count: int, limit: int, over: bool, done: bool, hue: color, cards: [Card] }
-export struct PipeRow { steps: [string], slow: bool, list-id: string, id: string, title: string, stage: int, stage-name: string, project: string, due: string, overdue: bool, prio: int, done: bool, meta: string, next-name: string, group: string, group-info: string, first: bool, thumb: image, has-thumb: bool, size: string }
+export struct PipeRow { route: string, steps: [string], slow: bool, list-id: string, id: string, title: string, stage: int, stage-name: string, project: string, due: string, overdue: bool, prio: int, done: bool, meta: string, next-name: string, group: string, group-info: string, first: bool, thumb: image, has-thumb: bool, size: string }
 export struct SideRow { id: string, name: string, count: int, header: bool, hue: color, active: bool, view: string }
 export struct SrcRow { title: string, right: string, done: bool, accent: bool, fold: bool, hue: color }
 export struct SrcNode { title: string, label: string, hue: color, y: float, h: float, rows: [SrcRow], dashed: bool }
@@ -253,6 +253,14 @@ export global S {
     in property <string> pipe-note;
     in property <string> pipe-client;
     in property <string> pipe-due;
+    in property <string> pipe-who;
+    in property <string> pipe-watcher;
+    in property <[Opt]> pipe-assignees;
+    in property <[Opt]> pipe-watchers;
+    in property <[Opt]> pipe-history;
+    in property <bool> pipe-folder;
+    callback pipe-person(string, string, string, string);
+    callback pipe-check(string, string, int);
     in property <int> pipe-prio;
     in property <string> pipe-prev;
     in property <[PipeBlock]> pipe-blocks;
@@ -276,7 +284,6 @@ export global S {
     in property <string> list-create-sphere;
     in property <string> list-create-template;
     in property <string> create-view;
-    in property <[Opt]> create-preview;
     callback choose-preset(string);
     in property <[Opt]> list-create-spheres;
     in property <[Opt]> list-create-templates;
@@ -551,8 +558,6 @@ export global S {
     in property <[Opt]> c-reps;       // повтор: "", day, weekdays, week, month
     in property <string> c-notes;
     in property <string> c-dest;
-    in property <string> c-dest-why;
-    in property <color> c-dest-hue;
     in property <[Opt]> c-lists;
     in property <[Opt]> c-labels;
     in property <int> c-label-count;
@@ -718,8 +723,6 @@ export global S {
     callback menu-pick(string);
     callback menu-close();
     in property <styled-text> c-line-md;        // строка с подсвеченными распознанными кусками
-    in property <string> c-title;              // название без даты, «!!!», @списка
-    in property <string> c-meta;               // «Завтра 17:00 · !!!»
     in property <int> c-prio;                  // 0 нет · 1 высокий · 2 средний · 3 низкий
     // §18–19: «Когда», полоса дней, «Попадёт», «Свойства», подзадачи
     in property <string> c-time;               // «17:00» | ""
@@ -737,10 +740,6 @@ export global S {
     callback c-cal-step(int);
     in property <string> c-end;                // событие: конец «15:30»
     callback c-end-set(string);                // своё время конца — длительность считается сама
-    in property <string> c-pv-a;               // превью: число (день рождения — день, привычка — серия)
-    in property <string> c-pv-b;               // месяц «НОЯ» | часть дня «УТРО»
-    in property <string> c-pv-sub;             // «Исполнится 32 · через 7 дней» | «15:00 – 16:00»
-    in property <[string]> c-pv-hours;         // событие: часы вокруг начала
     pure callback c-tnorm(string, string) -> string;   // ввод времени → «17:30» ("" — не понял); второе — текущее значение
     callback c-time-set(string);
     callback c-strip-set(string);

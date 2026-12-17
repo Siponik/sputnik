@@ -962,11 +962,12 @@ pub fn wire(w: &AppWindow) {
     }));
     g.on_t_person_set(|field, email| act(|app, u| {
         let Some((list, id)) = cur(u) else { return };
-        if !list.starts_with("sh:") || (field.as_str() != "who" && field.as_str() != "watcher") { return; }
-        let Some(cal) = sputnik_core::sharedcore::list_key(&list).and_then(|key| app.shared.cal_of_list(Some(key))) else { return };
-        if !email.is_empty() && !app.shared.people(&cal).iter().any(|p| p["email"] == email.as_str() && p["joined"] == true) { return; }
-        let value = if email.is_empty() { Value::Null } else { json!(email.as_str()) };
-        app.set_task(&id, if field.as_str() == "who" { json!({"who": value}) } else { json!({"watcher": value}) });
+        set_person(app, &list, &id, &field, &email);
+    }));
+    g.on_pipe_person(|list, id, field, email| act(|app, u| {
+        if u.pipe_open == id.as_str() && app.task(&list, &id).is_some() {
+            set_person(app, &list, &id, &field, &email);
+        }
     }));
     g.on_t_label_toggle(|label| act(|app, u| {
         let Some((list, id)) = cur(u) else { return };
@@ -2292,4 +2293,12 @@ fn kanban_keyboard_roundtrip() {
     tick();
     press(Key::LeftArrow);
     assert_eq!(selected(), Some(1));
+}
+
+fn set_person(app: &mut App, list: &str, id: &str, field: &str, email: &str) {
+    if !list.starts_with("sh:") || (field != "who" && field != "watcher") { return; }
+    let Some(cal) = sputnik_core::sharedcore::list_key(list).and_then(|key| app.shared.cal_of_list(Some(key))) else { return };
+    if !email.is_empty() && !app.shared.people(&cal).iter().any(|p| p["email"] == email && p["joined"] == true) { return; }
+    let value = if email.is_empty() { Value::Null } else { json!(email) };
+    app.set_task(id, if field == "who" { json!({"who": value}) } else { json!({"watcher": value}) });
 }

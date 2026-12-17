@@ -274,14 +274,9 @@ component SideCol inherits Rectangle {
                         Rectangle { x: 8px; width: 6px; height: 6px; y: 10px; border-radius: 2px; background: r.hue; }
                         Text { x: 22px; width: ha.width - 24px; text: r.name.to-uppercase(); font-family: G.mono; font-size: 9.5px; letter-spacing: 1.4px; color: ha.has-hover || parent.on ? G.ink : #8A8C96; vertical-alignment: center; height: parent.height; overflow: elide; }
                         ha := TouchArea {
-                            x: 0; width: parent.width - (parent.editable ? 54px : 0px);
+                            x: 0; width: parent.width - (parent.editable ? 28px : 0px);
                             clicked => { S.sph-show(r.id); } mouse-cursor: pointer;
                             pointer-event(e) => { if (r.id != "" && e.button == PointerEventButton.right && e.kind == PointerEventKind.down) { S.menu-ctx("sphere", r.id, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y); } }
-                        }
-                        if self.editable: IconBtn {
-                            x: parent.width - 54px; y: 0; width: 26px; height: 26px;
-                            icon: "settings"; tip: @tr("Править сферу"); on: parent.on;
-                            clicked => { S.sph-navigate(r.id, 2); }
                         }
                         if self.editable: Rectangle {
                             x: parent.width - 28px; y: 0; width: 26px; height: 26px;

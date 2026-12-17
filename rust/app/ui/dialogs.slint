@@ -1,4 +1,3 @@
-import { ListPreview } from "list-preview.slint";
 // Окна поверх: задача, «Создать», поиск, подтверждение.
 import { G } from "theme.slint";
 import { Node, Mono, Button, Pill, Check, Field, SubtaskInput, IconBtn, Overlay, Link, Brackets, Icon, Chev, ScrollInput, ScrollView, Pop, Tip, PropertyPicker, PropertyChoices, LabelPicker } from "kit.slint";
@@ -66,74 +65,6 @@ component CChip inherits Rectangle {
     ca := TouchArea { clicked => { root.clicked(); } mouse-cursor: pointer; }
 }
 
-// Превью «Появится на доске» — нода вне окна, провод цвета вида (§19).
-component Preview inherits Rectangle {
-    width: 236px;
-    height: S.c-kind == 1 ? 30px + 4 * 28px + 12px : S.c-kind == 2 ? 30px + 118px : 30px + 92px;
-    border-radius: 8px; background: G.node; border-width: 1px; border-color: G.line;
-    drop-shadow-blur: 16px; drop-shadow-color: #0008;
-    property <color> hue: S.c-kind == 0 ? S.c-dest-hue : S.c-kind == 2 ? G.gold : (S.c-kind == 3 ? G.violet : G.blue);
-    property <string> name: S.c-title == "" ? @tr("Название") : S.c-title;
-    Text { x: 12px; y: 8px; text: S.c-kind == 0 ? @tr("ПОЯВИТСЯ НА ДОСКЕ") : S.c-kind == 2 ? @tr("ПОЯВИТСЯ В «ПРИВЫЧКАХ»") : @tr("ПОЯВИТСЯ В КАЛЕНДАРЕ"); font-family: G.mono; font-size: 9.5px; letter-spacing: 1px; color: #A3A5AE; }
-    Rectangle {
-        x: 8px; y: 30px; width: parent.width - 16px; height: parent.height - 38px;
-        border-radius: 6px; border-width: 1px; border-color: G.line; background: G.bg; clip: true;
-        // задача — карточка доски
-        if S.c-kind == 0: Rectangle {
-            Rectangle {
-                y: 0; height: 26px; background: root.hue.mix(#1C1D21, 0.55);
-                Text { x: 10px; width: parent.width - 20px; text: S.c-dest.to-uppercase(); font-family: G.mono; font-size: 9.5px; font-weight: 600; letter-spacing: 1.2px; color: #fff; vertical-alignment: center; height: parent.height; overflow: elide; }
-            }
-            Rectangle {
-                x: 10px; y: 38px; width: 36px; height: 36px; border-radius: 6px; background: root.hue.mix(#1C1D21, 0.3);
-                Icon { x: 9px; y: 9px; width: 18px; height: 18px; name: "check"; c: #fff; }
-            }
-            Text { x: 56px; y: 38px; width: parent.width - 66px; text: root.name; font-size: 13.5px; font-weight: 600; color: S.c-title == "" ? #6E7079 : G.ink; overflow: elide; }
-            Text { x: 56px; y: 58px; width: parent.width - 66px; text: S.c-meta + (S.c-subs.length > 0 ? " · 0 / " + S.c-subs.length : ""); font-size: 11.5px; color: #A3A5AE; overflow: elide; }
-        }
-        // событие — кусок дня в календаре
-        if S.c-kind == 1: Rectangle {
-            for h[i] in S.c-pv-hours: Rectangle {
-                y: 6px + i * 28px; height: 28px;
-                Text { x: 10px; y: 0; text: h; font-family: G.mono; font-size: 10px; color: #8A8C96; }
-                Rectangle { y: 0; x: 52px; width: parent.width - 60px; height: 1px; background: G.line; }
-            }
-            Rectangle {
-                x: 54px; y: 6px + 28px + 2px; width: parent.width - 64px; height: 44px;
-                border-radius: 5px; border-width: 1px; border-color: G.blue; background: G.blue.mix(#1C1D21, 0.25);
-                Text { x: 8px; y: 5px; width: parent.width - 16px; text: root.name; font-size: 12.5px; font-weight: 600; color: G.ink; overflow: elide; }
-                Text { x: 8px; y: 23px; text: S.c-pv-sub; font-size: 11px; color: #C8CAD2; }
-            }
-        }
-        // привычка — карточка с серией
-        if S.c-kind == 2: Rectangle {
-            Rectangle {
-                x: 10px; y: 10px; width: 24px; height: 24px; border-radius: 5px; background: G.gold;
-                Icon { x: 5px; y: 5px; width: 14px; height: 14px; name: "habits"; c: #2A1A0A; }
-            }
-            Text { x: 42px; y: 10px; height: 24px; width: parent.width - 100px; text: root.name; font-size: 13.5px; font-weight: 600; color: S.c-title == "" ? #6E7079 : G.ink; vertical-alignment: center; overflow: elide; }
-            Text { x: parent.width - self.preferred-width - 10px; y: 10px; height: 24px; text: S.c-pv-b; font-family: G.mono; font-size: 9.5px; letter-spacing: 1px; color: #A3A5AE; vertical-alignment: center; }
-            Rectangle { y: 44px; height: 1px; background: G.line; }
-            big := Text { x: 14px; y: 50px; text: S.c-pv-a; font-size: 40px; font-weight: 300; color: G.ink; }
-            Text { x: 24px + big.preferred-width; y: 76px; text: @tr("ДН ПОДРЯД"); font-family: G.mono; font-size: 9.5px; letter-spacing: 1px; color: #A3A5AE; }
-        }
-        // день рождения — плашка с датой
-        if S.c-kind == 3: Rectangle {
-            Rectangle {
-                x: 12px; y: 14px; width: 40px; height: 48px; border-radius: 5px; background: G.violet.mix(#1C1D21, 0.55);
-                Text { y: 4px; width: parent.width; text: S.c-pv-a; font-size: 18px; font-weight: 600; color: #fff; horizontal-alignment: center; }
-                Text { y: 30px; width: parent.width; text: S.c-pv-b; font-family: G.mono; font-size: 9px; letter-spacing: 1px; color: #fff; horizontal-alignment: center; }
-            }
-            // название в 2 строки не наезжает на «через N дней»: столбиком
-            VerticalLayout {
-                x: 62px; y: 12px; width: parent.width - 72px; spacing: 3px; alignment: start;
-                Text { text: S.c-title == "" ? @tr("День рождения") : @tr("День рождения {}", S.c-title); font-size: 13px; font-weight: 600; color: G.ink; wrap: word-wrap; }
-                Text { text: S.c-pv-sub; font-size: 11.5px; color: #A3A5AE; wrap: word-wrap; }
-            }
-        }
-    }
-}
-
 component Cap inherits Text {
     font-family: G.mono; font-size: 10px; letter-spacing: 1.2px; color: #A3A5AE;
 }
@@ -182,6 +113,7 @@ component DateBox inherits Box {
 
 // Поле времени с выпадающим списком (шаг 15 минут); пустое — «—:—». clearable — строка «без времени».
 export component TimeBox inherits Box {
+    in property <length> popup-x;
     callback picked(string);
     in property <string> val;
     in property <string> label;          // что показать вместо val (например, интервал «12:30–13:30»)
@@ -215,7 +147,7 @@ export component TimeBox inherits Box {
     property <string> typed;
     if root.open: Catch { z: 19; clicked => { root.put(root.typed); S.drop = 0; } }
     if root.open: Pop {
-        x: 0; y: parent.height + 4px; width: 344px; height: 12px + 34px + 8px + 30px + 10px + 4 * 30px + 12px; z: 20;
+        x: root.popup-x; y: parent.height + 4px; width: 344px; height: 12px + 34px + 8px + 30px + 10px + 4 * 30px + 12px; z: 20;
         border-radius: 8px; background: G.node; border-width: 1px; border-color: G.line;
         drop-shadow-blur: 16px; drop-shadow-color: #0009;
         TouchArea { }
@@ -603,9 +535,6 @@ export component CreateDialog inherits Overlay {
     property <length> W: min(920px, self.width - 32px);
     property <length> H: min(700px, self.height - 48px);
     property <length> body-space: max(0px, root.H - 132px - 60px - 18px);
-    // превью — отдельная нода справа от окна, если хватает места
-    property <bool> side: self.width >= root.W + 300px;
-    property <color> hue: S.c-kind == 0 ? S.c-dest-hue : S.c-kind == 2 ? G.gold : (S.c-kind == 3 ? G.violet : G.blue);
     // цвет окна по виду: задача — рыжий, событие — синий, привычка — зелёный, день рождения — фиолетовый
     property <color> kc: S.c-kind == 1 ? #2F5A9A : S.c-kind == 2 ? #8A6A1E : S.c-kind == 3 ? #6A4A9A : G.head-main;
     property <bool> fits: hl.preferred-width < line.width - 4px && S.c-text == line.text;
@@ -654,7 +583,7 @@ export component CreateDialog inherits Overlay {
             reject
         }
     win := Rectangle {
-        x: (parent.width - root.W - (root.side ? 270px : 0)) / 2;
+        x: (parent.width - root.W) / 2;
         y: max(24px, (parent.height - root.H) / 2 - 10px);
         width: root.W;
         height: root.H;
@@ -788,12 +717,6 @@ export component CreateDialog inherits Overlay {
         }
     }
     Brackets { x: win.x; y: win.y; width: win.width; height: win.height; }
-    if root.side: Preview { x: win.x + win.width + 34px; y: win.y + 132px; }
-    if root.side: Rectangle {
-        x: win.x + win.width; y: win.y + 132px + 46px; width: 34px; height: 2px;
-        background: root.hue;
-        Rectangle { x: 30px; y: -3px; width: 8px; height: 8px; border-radius: 4px; background: root.hue; }
-    }
     }
     init => { line.grab(); }
 }
@@ -1032,7 +955,7 @@ export component ListCreateDialog inherits Overlay {
     }
     TouchArea { x: form.x; y: form.y; width: form.width; height: form.height; }
     form := Rectangle {
-        width: min(928px, parent.width - 24px); height: min(594px, parent.height - 16px);
+        width: min(928px, parent.width - 24px); height: min(self.preferred-height, parent.height - 16px);
         x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
         border-radius: 14px; background: G.node; border-width: 1px; border-color: G.line-strong;
         VerticalLayout {
@@ -1087,10 +1010,9 @@ export component ListCreateDialog inherits Overlay {
                     pick := TouchArea { clicked => { S.choose-preset(option.id); } mouse-cursor: pointer; }
                 }
             }
-            ListPreview { vertical-stretch: 1; title: name.text == "" ? @tr("Название списка") : name.text; }
             HorizontalLayout {
                 height: 34px; spacing: 8px;
-                Text { text: @tr("Примеры задач не добавятся в список."); font-size: 13px; color: G.muted; vertical-alignment: center; horizontal-stretch: 1; }
+                Rectangle {}
                 Button { text: @tr("Отмена"); clicked => { root.close(); } }
                 Button { text: @tr("Создать"); primary: true; clicked => { root.submit(name.text); } }
             }

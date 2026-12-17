@@ -314,7 +314,7 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
                     let assigned = s(&l["who"]);
                     meta.push(if assigned.is_empty() { t!("Без исполнителя").to_string() } else if assigned == app.shared.me { t!("я").to_string() } else { sputnik_core::sharedcore::name_of(&json!(assigned)) });
                     let preview = thumb(&l["preview"]);
-                    rows.push(PipeRow { slow, steps:strings(stages.iter().map(|x|text(&x["name"])).collect()),
+                    rows.push(PipeRow { slow, route: ss(""), steps:strings(stages.iter().map(|x|text(&x["name"])).collect()),
                         list_id: ss(source), id: ss(s(&t["id"])), title: ss(text(&t["title"])), stage: ci as i32,
                         stage_name: ss(text(&c["name"])), project: ss(p), due: ss(if late { due.replace(&t!("просрочено · {}", ""), "") } else { due }), overdue: late && !App::is_done(t),
                         prio, done: App::is_done(t) || ci+1==stages.len(), meta: ss(meta.join(" · ")),
@@ -337,7 +337,13 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
                 rows[i].group = ss(k.clone());
                 rows[i].first = first;
                 if first {
-                    let cnt = rows.iter().filter(|r| key(r) == k).count();
+                    let group = rows[i..].iter().take_while(|r| key(r) == k);
+                    let cnt = group.clone().count();
+                    let stages = |r: &PipeRow| slint::Model::iter(&r.steps).map(|name| name.to_string()).collect::<Vec<_>>();
+                    let route = stages(&rows[i]);
+                    if group.skip(1).all(|r| stages(r) == route) {
+                        rows[i].route = ss(route.join(" → "));
+                    }
                     rows[i].group_info = ss(format!("{cnt} {}", sputnik_core::habits::plural(cnt as i64, ["ассет", "ассета", "ассетов"])));
                 }
             }
@@ -357,6 +363,8 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
                 let id=source.to_owned();
                 let tid = s(&t["id"]).to_string();
                 let l = app.lt(&tid);
+                super::dialogs::task_people(app, source, l, g, true);
+                g.set_pipe_folder(!s(&l["folder"]).is_empty());
                 g.set_pipe_connections(model(super::flow::connections(app,source,t)));
                 g.set_pipe_note(ss(text(&t["notes"])));
                 super::notes::sync_task_note(g, true, &format!("{id}|{tid}"), &text(&t["notes"]));
@@ -509,6 +517,12 @@ fn pipe_detail(app: &App, list: &str, t: &Value, cols: &[(Value, Vec<Value>)], c
     let spans = sl::spans(log, now);
     let ids: Vec<String> = cols.iter().map(|c| text(&c.0["id"])).collect();
     let name_of = |id: &str| cols.iter().find(|c| s(&c.0["id"]) == id).map(|c| text(&c.0["name"])).unwrap_or_else(|| id.to_string());
+    g.set_pipe_history(model(a(log).iter().rev().map(|event| {
+        let stamp = n(&event["at"]).and_then(|ms| chrono::DateTime::from_timestamp_millis(ms as i64))
+            .map(|dt| dt.with_timezone(&chrono::Local).format("%d.%m %H:%M").to_string())
+            .unwrap_or_default();
+        Opt { label: ss(name_of(s(&event["stage"]))), hint: ss(stamp), ..Default::default() }
+    }).collect()));
     let dm = |d: &str| if d.len() >= 10 { format!("{}.{}", &d[8..10], &d[5..7]) } else { String::new() };
     let mut blocks = vec![];
     for (i, sid) in ids.iter().enumerate() {
@@ -535,6 +549,7 @@ fn pipe_detail(app: &App, list: &str, t: &Value, cols: &[(Value, Vec<Value>)], c
         };
         blocks.push(PipeBlock { stage_id: ss(sid.clone()), name: ss(name_of(sid)), state, info: ss(info), done_n, total, subs: model(mine) });
     }
+    blocks.sort_by_key(|b| b.state != 1);
     g.set_pipe_blocks(model(blocks));
     // полоска времени
     let total = sl::total_days(log, now);

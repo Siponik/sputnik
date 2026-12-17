@@ -523,6 +523,16 @@ pub fn wire(g: &S) {
             }
         })
     });
+    g.on_pipe_check(|id, stage, index| act(|app, u| {
+        if u.pipe_open != id.as_str() || index < 0 { return; }
+        let Some((_, _, shape, current)) = context(app, &u.board, &id) else { return };
+        if shape["cols"][current]["id"] != stage.as_str() { return; }
+        let mut checks = app.lt(&id)["quality"].clone();
+        let Some(item) = checks.get_mut(stage.as_str()).and_then(|v| v.get_mut(index as usize)) else { return };
+        if !item.is_object() { return; }
+        item["done"] = json!(item["done"] != true);
+        app.set_task(&id, json!({"quality":checks}));
+    }));
     g.on_flow(|command, key, value| {
         act(|app, u| {
             let cmd = command.as_str();
@@ -648,8 +658,9 @@ pub fn wire(g: &S) {
                         app.set_task(&id, json!({"folder":v,"versions":versions}));
                     }
                 }
-                "folder" => {
-                    let path = s(&app.lt(&id)["folder"]);
+                "folder" | "pipe-folder" => {
+                    let target = if cmd == "pipe-folder" { k } else { id.as_str() };
+                    let path = s(&app.lt(target)["folder"]);
                     let local = std::path::Path::new(path);
                     if path.starts_with("https://")
                         || (local.is_absolute()

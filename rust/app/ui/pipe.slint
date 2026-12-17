@@ -1,9 +1,9 @@
 // Конвейер: строка — ассет, дорожка этапов; клик по этапу переносит, «→» — следующий.
 import { Connections } from "flow.slint";
 import { G } from "theme.slint";
-import { Tip, Node, Field, Empty, IconBtn, Brackets, Icon, Chev, ScrollView, Pop } from "kit.slint";
+import { Tip, PropertyPicker, Field, Empty, IconBtn, Brackets, Icon, Chev, ScrollView, Pop } from "kit.slint";
 import { MdNote } from "mdnote.slint";
-import { S, PipeRow } from "store.slint";
+import { S, Opt, PipeRow } from "store.slint";
 import { TimeBox } from "dialogs.slint";
 import { DueDrop } from "datetime.slint";
 
@@ -38,17 +38,34 @@ component StageChip inherits Rectangle {
 
 }
 
-// Строка конвейера. Раскрытая часть (п.30–33): слева подзадачи по этапам, справа срок, приоритет и заметка,
-// внизу время по этапам.
+component Panel inherits Rectangle {
+    background: G.bg; border-radius: G.r-node; border-width: 1px; border-color: G.line-soft;
+}
+component Caption inherits Text {
+    x: 12px; y: 9px; height: 16px; font-family: G.mono; font-size: 10px;
+    color: G.muted; letter-spacing: 1.2px; vertical-alignment: center;
+}
+
 component PipeLine inherits Rectangle {
     in property <PipeRow> r;
     property <bool> rpop;   // выпадающий список напоминаний
     property <bool> open: S.pipe-open == r.id;
-    property <int> past-open: -1;     // раскрытый пройденный этап
+    property <int> past-open: -1;
+    property <bool> single: self.width < 740px;
+    property <length> rail: single ? self.width - 32px : clamp(self.width * 0.33, 330px, 410px);
+    property <length> rail-y: single ? 364px : 6px;
+    property <string> picker;
+    property <[Opt]> priorities: [
+        { id: "1", label: @tr("!!! Высокий"), on: S.pipe-prio == 1 },
+        { id: "2", label: @tr("!! Средний"), on: S.pipe-prio == 2 },
+        { id: "3", label: @tr("! Низкий"), on: S.pipe-prio == 3 }];
+    property <length> extra: picker == "" ? 0px : 6px + 30px * min(6, picker == "prio" ? 3 : picker == "who" ? S.pipe-assignees.length : S.pipe-watchers.length);
+    property <length> detail-h: rail-y + 410px + extra;
+    changed open => { root.picker = ""; root.rpop = false; root.past-open = -1; }
     property <bool> stacked: self.width < 540px + r.steps.length * 78px;
     property <length> top-h: stacked ? 114px : 76px;
     property <color> status: r.done ? G.green : r.overdue ? G.red : r.slow ? G.gold : G.accent;
-    height: top-h + (open ? 394px : 0px);
+    height: top-h + (open ? detail-h : 0px);
     border-radius: 8px;
     background: G.node;
     border-width: 1px;
@@ -57,8 +74,9 @@ component PipeLine inherits Rectangle {
     clip: true;
     ra := TouchArea { clicked => { S.pipe-toggle(r.id); } mouse-cursor: pointer; }
     Rectangle { x: 0; y: 12px; height: 44px; width: 3px; border-radius: 2px; background: root.status; }
+    Chev { x: 9px; y: 29px; up: root.open; c: root.open || ra.has-hover ? G.accent : G.muted; }
     Rectangle {
-        x: 14px; y: 13px; width: 42px; height: 42px; border-radius: 8px; clip: true;
+        x: 26px; y: 13px; width: 42px; height: 42px; border-radius: 8px; clip: true;
         background: root.status.mix(G.node, 0.10);
         if r.has-thumb: Image { source: r.thumb; image-fit: cover; }
         if !r.has-thumb: Text {
@@ -71,7 +89,7 @@ component PipeLine inherits Rectangle {
     property <bool> narrow: self.width < 530px;
     property <length> info-end: stacked ? self.width - (narrow ? 126px : 210px) : 320px;
     rt := Text {
-        x: 68px; y: 13px; width: root.info-end - self.x - 78px;
+        x: 78px; y: 13px; width: root.info-end - self.x - 78px;
         text: r.title; font-size: 15px; font-weight: 600; overflow: elide;
         color: rta.has-hover ? G.accent-ink : r.done ? G.muted : G.ink;
         Tip { on: rta.has-hover; text: r.title; }
@@ -83,7 +101,7 @@ component PipeLine inherits Rectangle {
         Text { text: @tr("На доску"); color: G.accent-ink; font-size: 11px; horizontal-alignment: center; vertical-alignment: center; }
         more := TouchArea { mouse-cursor: pointer; clicked => { S.flow("boards",r.id,""); } }
     }
-    Text { x: 68px; y: 38px; width: root.info-end - self.x - (root.narrow ? 78px : 0px); text: (r.slow && !r.done ? "⚠ " : "") + r.meta;
+    Text { x: 78px; y: 38px; width: root.info-end - self.x - (root.narrow ? 78px : 0px); text: (r.slow && !r.done ? "⚠ " : "") + r.meta;
         font-size: 12px; color: r.slow && !r.done ? G.gold : G.muted; overflow: elide; }
     ScrollView {
         x: root.stacked ? 14px : 334px; y: root.stacked ? 64px : 19px;
@@ -126,108 +144,143 @@ component PipeLine inherits Rectangle {
         na := TouchArea { clicked => { S.move-card(S.board-id, r.id, r.stage + 1, 999); } mouse-cursor: pointer; }
     }
     if open: Rectangle {
-        x: 0; y: root.top-h; width: parent.width; height: 394px;
-        TouchArea { }
-        // слева — подзадачи по этапам
-        ScrollView {
-            x: 36px; y: 12px; width: min(440px, parent.width * 0.5); height: 262px;
-            viewport-height: bvl.preferred-height;
-            bvl := VerticalLayout {
-                spacing: 8px; alignment: start;
-                for b[bi] in S.pipe-blocks: Rectangle {
-                    property <bool> expanded: b.state == 1 || root.past-open == bi || (b.state == 2 && root.past-open == bi);
-                    height: hd.height + (expanded ? b.subs.length * 28px + 8px : 0);
-                    border-radius: 8px;
-                    background: b.state == 1 ? G.accent-wash : transparent;
-                    border-width: 1px;
-                    border-color: b.state == 1 ? G.accent-line : b.state == 0 ? #3F6B47 : G.line;
-                    hd := Rectangle {
-                        y: 0; height: b.state == 1 ? 44px : 34px;
-                        if b.state == 0: Icon { x: 10px; y: (parent.height - 12px) / 2; width: 12px; height: 12px; name: "check"; c: G.green; }
-                        Text { x: b.state == 0 ? 28px : 12px; width: parent.width * 0.45; text: b.name; font-size: 13px; font-weight: 600; color: b.state == 0 ? G.green : b.state == 1 ? G.ink : G.muted; vertical-alignment: center; height: b.state == 1 ? 30px : parent.height; overflow: elide; }
-                        Text { x: parent.width - self.preferred-width - 12px; text: b.info; font-family: G.mono; font-size: 9.5px; letter-spacing: 1.1px; color: b.state == 1 ? G.accent-ink : G.muted; vertical-alignment: center; height: b.state == 1 ? 30px : parent.height; }
-                        if b.state == 1: Rectangle {
-                            x: 12px; y: 32px; width: parent.width - 24px; height: 3px; border-radius: 1.5px; background: #45464D;
-                            Rectangle { x: 0; width: parent.width * (b.total > 0 ? b.done-n / b.total : 0); border-radius: 1.5px; background: G.accent; }
-                        }
-                        if b.state == 1: TouchArea { clicked => { S.flow("quality",r.id,""); } mouse-cursor: pointer; }
-                        if b.state != 1: TouchArea { clicked => { root.past-open = root.past-open == bi ? -1 : bi; } mouse-cursor: pointer; }
+        x: 0; y: root.top-h; width: parent.width; height: root.detail-h;
+        TouchArea {}
+        work := Rectangle {
+            x: 16px; y: 6px; width: parent.width - 32px - (root.single ? 0px : root.rail + 12px); height: 346px;
+            Connections { x: 0; y: 0; width: parent.width; height: 46px; items: S.pipe-connections; task: r.id; }
+            Panel {
+                y: 54px; height: parent.height - self.y;
+                Caption { text: @tr("ЗАМЕТКА"); }
+                HorizontalLayout {
+                    x: 92px; y: 4px; height: 26px; width: parent.width - 104px; alignment: end; spacing: 14px;
+                    if S.pipe-folder: Text {
+                        text: @tr("Папка") + " ↗"; color: G.accent-ink; font-size: 12px; vertical-alignment: center;
+                        TouchArea { mouse-cursor: pointer; clicked => { S.flow("pipe-folder",r.id,""); } }
                     }
-                    if expanded: VerticalLayout {
-                        x: 8px; y: hd.height; width: parent.width - 16px;
-                        spacing: 0;
-                        for sb[si] in b.subs: Rectangle {
-                            height: 28px;
-                            Text { x: 8px; text: sb.done ? "✓" : "○"; color: sb.done ? G.green : G.ink; vertical-alignment: center; }
-                            st := Text { x: 42px; text: sb.title; font-size: 13px; color: sb.done ? G.muted : G.ink; vertical-alignment: center; height: parent.height; overflow: elide; width: parent.width - 48px; }
-                            if sb.done: Rectangle { x: 42px; y: 14px; height: 1px; width: min(st.preferred-width, parent.width - 48px); background: G.muted; }
-                            if b.state == 1: TouchArea { clicked => { S.flow("quality",r.id,""); } mouse-cursor: pointer; }
+                    Text { text: @tr("Открыть полностью") + " →"; font-size: 12px; color: G.accent; vertical-alignment: center;
+                        TouchArea { mouse-cursor: pointer; clicked => { S.open-task(r.list-id,r.id); } }
+                    }
+                }
+                MdNote {
+                    x: 12px; y: 32px; width: parent.width - 24px; height: 92px; zoom: 0.9;
+                    text: S.pipe-note; lines: S.pipe-note-lines; links: S.pipe-note-links; key: r.list-id + "|" + r.id;
+                    edited(t) => { S.pipe-notes-set(r.list-id, r.id, t); }
+                }
+                Rectangle { x: 12px; y: 128px; height: 1px; width: parent.width - 24px; background: G.line; }
+                ScrollView {
+                    x: 12px; y: 134px; width: parent.width - 20px; height: parent.height - self.y - 6px;
+                    content-height: checks.preferred-height;
+                    checks := VerticalLayout {
+                        alignment: start; padding-right: 10px; spacing: 3px;
+                        for b[bi] in S.pipe-blocks: Rectangle {
+                            property <bool> expanded: b.state == 1 || root.past-open == bi;
+                            property <int> cols: self.width >= 470px ? 2 : 1;
+                            height: 30px + (self.expanded ? ceil(b.subs.length / self.cols) * 28px : 0px);
+                            Rectangle {
+                                y: 0; height: 30px; border-radius: 5px;
+                                background: head.has-hover ? G.node-hover : transparent;
+                                Text { x: 4px; width: parent.width - 84px; text: b.state == 1 ? @tr("Критерии проверки · {}", b.name) : b.name;
+                                    font-size: 12px; color: b.state == 1 ? G.accent-ink : G.muted; font-weight: 600; overflow: elide; vertical-alignment: center; }
+                                Text { x: parent.width - 82px; width: 76px; text: b.done-n + " / " + b.total + (b.state == 1 ? "  ↗" : root.past-open == bi ? "  −" : "  +");
+                                    font-family: G.mono; color: G.muted; font-size: 11px; vertical-alignment: center; horizontal-alignment: right; }
+                                Tip { on: head.has-hover; text: b.info; }
+                                head := TouchArea { mouse-cursor: pointer; clicked => {
+                                    if b.state == 1 { S.flow("quality",r.id,""); }
+                                    else { root.past-open = root.past-open == bi ? -1 : bi; }
+                                } }
+                            }
+                            for sb[i] in b.subs: Rectangle {
+                                visible: parent.expanded; width: parent.width / parent.cols;
+                                x: mod(i,parent.cols) * self.width; y: 30px + floor(i/parent.cols) * 28px; height: 28px;
+                                background: toggle.has-hover ? G.node-hover : transparent; border-radius: 5px;
+                                Text { x: 4px; text: sb.done ? "✓" : "○"; font-size: 14px; color: sb.done ? G.green : G.muted; vertical-alignment: center; }
+                                Text { x: 23px; width: parent.width - 29px; text: sb.title; color: sb.done ? G.green : G.ink; font-size: 13px; overflow: elide; vertical-alignment: center; }
+                                Tip { on: toggle.has-hover; text: sb.title; }
+                                toggle := TouchArea { enabled: b.state == 1; mouse-cursor: pointer; clicked => { S.pipe-check(r.id,b.stage-id,i); } }
+                            }
                         }
-
                     }
                 }
             }
         }
-        // справа — срок и приоритет в одну строку, под ними заметка
-        property <length> rx: 36px + min(440px, parent.width * 0.5) + 24px;
-        // п.42 (G_Conveyor): дата, время и приоритет в ряд, ниже напоминания — те же поля, что в окне задачи
-        Rectangle {
-            x: rx; y: 12px; width: min(196px, (parent.width - rx - 20px) * 0.4); height: 34px;
-            border-radius: 8px; border-width: 1px; border-color: dta.has-hover ? G.accent : G.accent-line; background: G.bg;
-            Icon { x: 10px; y: 10px; width: 14px; height: 14px; name: "calendar"; c: G.muted; }
-            Text { x: 32px; width: parent.width - 56px; text: S.pipe-due; font-size: 13px; color: G.ink; vertical-alignment: center; height: parent.height; overflow: elide; }
-            Chev { x: parent.width - 20px; y: 12px; c: G.muted; }
-            z: S.dp-drop == "pipe" ? 30 : 0;
-            dta := TouchArea { clicked => { if (S.dp-drop == "pipe") { S.dp-cancel(); } else { S.drop = 0; S.w-date(r.list-id, r.id); } } mouse-cursor: pointer; }
-            if S.dp-open && S.dp-drop == "pipe": DueDrop { x: 0; y: parent.height + 4px; }
+        rail := Rectangle {
+            x: parent.width - root.rail - 16px; y: root.rail-y; width: root.rail; height: 350px + root.extra;
+            Panel {
+                y: 0; height: 106px; z: 2;
+                Caption { text: @tr("КОГДА"); }
+                Rectangle {
+                    x: 144px; y: 30px; width: parent.width - 156px; height: 34px;
+                    border-radius: 8px; border-width: 1px; border-color: dta.has-hover ? G.accent : G.accent-line; background: G.bg;
+                    Icon { x: 10px; y: 10px; width: 14px; height: 14px; name: "calendar"; c: G.muted; }
+                    Text { x: 32px; width: parent.width - 56px; text: S.pipe-due; font-size: 13px; color: G.ink; vertical-alignment: center; height: parent.height; overflow: elide; }
+                    Chev { x: parent.width - 20px; y: 12px; c: G.muted; }
+                    z: S.dp-drop == "pipe" ? 30 : 0;
+                    dta := TouchArea { clicked => { if (S.dp-drop == "pipe") { S.dp-cancel(); } else { S.drop = 0; S.w-date(r.list-id, r.id); } } mouse-cursor: pointer; }
+                    if S.dp-open && S.dp-drop == "pipe": DueDrop { x: parent.width - self.width; y: parent.height + 4px; }
+                }
+                ptb := TimeBox { x: 12px; y: 30px; width: 124px; popup-x: min(0px, parent.width - 356px); height: 34px; z: self.open ? 20 : 0; border-radius: 8px;
+                    val: S.pipe-time; label: S.pipe-time-label; empty: @tr("Весь день"); clearable: true; picked(t) => { S.w-time(r.list-id, r.id, t); } }
+                HorizontalLayout {
+                    x: 12px; y: 71px; height: 26px; width: parent.width - 24px; spacing: 6px; alignment: start;
+                    Rectangle { width: 16px; Icon { x: 0; y: 6px; width: 14px; height: 14px; name: "bell"; c: G.muted; } }
+                    for o in S.pipe-reminds: Rectangle {
+                        property <bool> show: o.on && o.hint.to-float() < (root.rail < 380px ? 1 : 2);
+                        visible: show; width: show ? rct.preferred-width + 20px : 0px;
+                        border-radius: 7px; border-width: 1px; border-color: G.accent; background: G.accent-wash;
+                        rct := Text { text: o.label + " ×"; font-family: G.mono; font-size: 11px; color: G.ink; horizontal-alignment: center; vertical-alignment: center; }
+                        TouchArea { clicked => { S.w-remind(r.list-id, r.id, o.id); } mouse-cursor: pointer; }
+                    }
+                    Rectangle {
+                        width: rpt.preferred-width + 20px; border-radius: 7px; border-width: 1px; border-color: root.rpop ? G.accent : G.line;
+                        background: rpa.has-hover ? G.node-hover : transparent;
+                        animate background { duration: G.motion == 2 ? 0ms : G.fast; }
+                        rpt := Text { text: S.pipe-remind-n > (root.rail < 380px ? 1 : 2) ? "+" + (S.pipe-remind-n - (root.rail < 380px ? 1 : 2)) : "＋"; font-size: 12px; color: #C9CAD0; horizontal-alignment: center; vertical-alignment: center; }
+                        rpa := TouchArea { clicked => { root.rpop = !root.rpop; } mouse-cursor: pointer; }
+                    }
+                }
+            }
+            properties := Panel {
+                y: 114px; height: 68px + (r.list-id.starts-with("sh:") ? 64px : 0px) + root.extra;
+                Caption { text: @tr("СВОЙСТВА"); }
+                VerticalLayout {
+                    y: 28px; height: parent.height - 28px; alignment: start;
+                    PropertyPicker {
+                        key: @tr("Приоритет"); icon: "priority"; choices: root.priorities;
+                        val: S.pipe-prio >= 1 && S.pipe-prio <= 3 ? root.priorities[S.pipe-prio - 1].label : "";
+                        open: root.picker == "prio"; toggle => { root.picker = self.open ? "" : "prio"; }
+                        picked(v) => { S.pipe-prio-set(r.list-id,r.id,v.to-float()); root.picker = ""; }
+                    }
+                    for k in r.list-id.starts-with("sh:") ? ["who","watcher"] : []: PropertyPicker {
+                        key: k == "who" ? @tr("Исполнитель") : @tr("Смотритель"); icon: k == "who" ? "share" : "eye";
+                        val: k == "who" ? S.pipe-who : S.pipe-watcher; color-choices: true;
+                        choices: k == "who" ? S.pipe-assignees : S.pipe-watchers;
+                        open: root.picker == k; toggle => { root.picker = self.open ? "" : k; }
+                        picked(v) => { S.pipe-person(r.list-id,r.id,k,v); root.picker = ""; }
+                    }
+                }
+            }
+            Panel {
+                y: properties.y + properties.height + 8px; height: parent.height - self.y;
+                Caption { text: @tr("ИСТОРИЯ"); }
+                Text { x: parent.width - 60px; width: 48px; y: 8px; text: S.pipe-history.length; color: G.muted; font-family: G.mono; font-size: 11px; horizontal-alignment: right; }
+                if S.pipe-history.length == 0: Text { x: 12px; y: 36px; text: @tr("Переходов пока нет"); color: G.muted; font-size: 12px; }
+                ScrollView {
+                    x: 12px; y: 29px; width: parent.width - 18px; height: parent.height - 35px;
+                    content-height: S.pipe-history.length * 26px;
+                    for event[i] in S.pipe-history: Rectangle {
+                        y: i * 26px; height: 26px; width: parent.width - 12px;
+                        Rectangle { x: 0; y: 10px; width: 6px; height: 6px; border-radius: 3px; background: i == 0 ? G.accent : G.green; }
+                        Text { x: 14px; width: parent.width - 118px; text: event.label; color: G.ink; font-size: 13px; overflow: elide; vertical-alignment: center; }
+                        Text { x: parent.width - 100px; width: 100px; text: event.hint; font-family: G.mono; color: G.muted; font-size: 11px; horizontal-alignment: right; vertical-alignment: center; }
+                    }
+                }
+            }
         }
-        ptb := TimeBox { x: rx + min(196px, (parent.width - rx - 20px) * 0.4) + 6px; y: 12px; width: 128px; height: 34px; z: self.open ? 20 : 0; border-radius: 8px;
-            val: S.pipe-time; label: S.pipe-time-label; empty: @tr("Весь день"); clearable: true; picked(t) => { S.w-time(r.list-id, r.id, t); } }
+        // Переход назад и время по этапам
+        Rectangle { x: 0; y: parent.height - 50px; height: 1px; background: G.line; }
         HorizontalLayout {
-            x: ptb.x + ptb.width + 16px; y: 12px; height: 34px; spacing: 6px;
-            for p[k] in ["!!!", "!!", "!"]: Rectangle {
-                width: 34px; border-radius: 8px;
-                border-width: 1px; border-color: S.pipe-prio == k + 1 ? G.accent : G.line;
-                background: S.pipe-prio == k + 1 ? G.accent-wash : transparent;
-                Text { text: p; font-family: G.mono; font-size: 12px; color: G.ink; horizontal-alignment: center; vertical-alignment: center; }
-                TouchArea { clicked => { S.pipe-prio-set(r.list-id, r.id, k + 1); } mouse-cursor: pointer; }
-            }
-        }
-        HorizontalLayout {
-            x: rx; y: 54px; height: 26px; width: parent.width - rx - 20px; spacing: 6px; alignment: start;
-            Rectangle { width: 16px; Icon { x: 0; y: 6px; width: 14px; height: 14px; name: "bell"; c: G.muted; } }
-            for o in S.pipe-reminds: Rectangle {
-                property <bool> show: o.on && o.hint.to-float() < 2;
-                visible: show; width: show ? rct.preferred-width + 20px : 0px;
-                border-radius: 7px; border-width: 1px; border-color: G.accent; background: G.accent-wash;
-                rct := Text { text: o.label + " ×"; font-family: G.mono; font-size: 11px; color: G.ink; horizontal-alignment: center; vertical-alignment: center; }
-                TouchArea { clicked => { S.w-remind(r.list-id, r.id, o.id); } mouse-cursor: pointer; }
-            }
-            Rectangle {
-                width: rpt.preferred-width + 20px; border-radius: 7px; border-width: 1px; border-color: root.rpop ? G.accent : G.line;
-                background: rpa.has-hover ? G.node-hover : transparent;
-                animate background { duration: G.motion == 2 ? 0ms : G.fast; }
-                rpt := Text { text: S.pipe-remind-n > 2 ? "+" + (S.pipe-remind-n - 2) : "＋"; font-size: 12px; color: #C9CAD0; horizontal-alignment: center; vertical-alignment: center; }
-                rpa := TouchArea { clicked => { root.rpop = !root.rpop; } mouse-cursor: pointer; }
-            }
-        }
-        Rectangle {
-            x: rx; y: 90px; width: parent.width - rx - 20px; height: 184px;
-            border-radius: 8px; background: G.node-hover; border-width: 1px; border-color: G.line;
-            Text { x: 10px; y: 8px; text: @tr("ЗАМЕТКА"); font-family: G.mono; font-size: 9.5px; letter-spacing: 1.3px; color: G.muted; }
-            IconBtn { x: parent.width - 30px; y: 4px; icon: "expand"; clicked => { S.open-task(r.list-id, r.id); } }
-            pn := MdNote {
-                x: 10px; y: 30px; width: parent.width - 20px; height: parent.height - 38px;
-                zoom: 0.86;
-                text: S.pipe-note; lines: S.pipe-note-lines; links: S.pipe-note-links; key: r.list-id + "|" + r.id;
-                edited(t) => { S.pipe-notes-set(r.list-id, r.id, t); }
-            }
-        }
-        Connections { x: 32px; y: 284px; width: parent.width - 52px; height: 44px; items: S.pipe-connections; task: r.id; }
-        // низ: назад, время по этапам, «Открыть полностью»
-        Rectangle { x: 0; y: 340px; height: 1px; background: G.line; }
-        HorizontalLayout {
-            x: 36px; y: 341px; width: parent.width - 56px; height: 52px;
+            x: 16px; y: parent.height - 49px; width: parent.width - 32px; height: 48px;
             spacing: 14px;
             if S.pipe-prev != "": Text {
                 text: "← " + S.pipe-prev; font-size: 12.5px; color: ba.has-hover ? G.ink : #A3A5AE; vertical-alignment: center;
@@ -254,18 +307,11 @@ component PipeLine inherits Rectangle {
                 Text { text: S.pipe-caption; font-family: G.mono; font-size: 9px; letter-spacing: 1.1px; color: G.muted; overflow: elide; }
             }
             if S.pipe-segs.length == 0: Rectangle { }
-            Rectangle { width: oft.preferred-width; }   // место под «Открыть полностью»
-        }
-        // «Открыть полностью» всегда у правого края, есть полоса этапов или нет
-        oft := Text {
-            x: parent.width - 20px - self.preferred-width; y: 287px; height: 52px;
-            text: @tr("Открыть полностью"); font-size: 12.5px; color: ofa.has-hover ? G.accent-ink : G.accent; vertical-alignment: center;
-            ofa := TouchArea { clicked => { S.open-task(r.list-id, r.id); } mouse-cursor: pointer; }
         }
     }
     if open && root.rpop: TouchArea { x: 0; y: 0; width: parent.width; height: parent.height; z: 29; clicked => { root.rpop = false; } }
     if open && root.rpop: Pop {
-        x: 36px + min(440px, parent.width * 0.5) + 24px; y: 82px + 4px; width: 200px; height: S.pipe-reminds.length * 30px + 10px; z: 30;
+        x: parent.width - 226px; y: root.top-h + root.rail-y + 100px; width: 200px; height: S.pipe-reminds.length * 30px + 10px; z: 30;
         border-radius: 8px; background: G.node; border-width: 1px; border-color: G.line;
         drop-shadow-blur: 16px; drop-shadow-color: #0009;
         VerticalLayout {
@@ -291,12 +337,13 @@ export component Pipe inherits Rectangle {
             for r[i] in S.pipe: VerticalLayout {
                 spacing: 8px;
                 if r.first: HorizontalLayout {
-                    height: 22px;
+                    height: 22px; padding-right: 14px;
                     spacing: 8px;
                     Rectangle { width: 6px; height: 6px; y: 8px; border-radius: 2px; background: G.accent; }
-                    Text { text: r.group; font-size: 13px; font-weight: 600; color: G.ink; vertical-alignment: center; }
+                    Text { text: r.group; max-width: root.width * 0.45; overflow: elide; font-size: 13px; font-weight: 600; color: G.ink; vertical-alignment: center; }
+                    Text { text: r.route.to-uppercase(); font-family: G.mono; font-size: 10px; color: G.muted;
+                        horizontal-stretch: 1; vertical-alignment: center; overflow: elide; }
                     Text { text: r.group-info; font-size: 12px; color: G.muted; vertical-alignment: center; }
-                    Rectangle { }
                 }
                 PipeLine { r: r; }
             }
