@@ -1,3 +1,4 @@
+import { ListPreview } from "list-preview.slint";
 // Окна поверх: задача, «Создать», поиск, подтверждение.
 import { G } from "theme.slint";
 import { Node, Mono, Button, Pill, Check, Field, SubtaskInput, IconBtn, Overlay, Link, Brackets, Icon, Chev, ScrollInput, ScrollView, Pop, Tip, PropertyPicker, PropertyChoices, LabelPicker } from "kit.slint";
@@ -955,7 +956,7 @@ export component ListCreateDialog inherits Overlay {
     }
     TouchArea { x: form.x; y: form.y; width: form.width; height: form.height; }
     form := Rectangle {
-        width: min(928px, parent.width - 24px); height: min(self.preferred-height, parent.height - 16px);
+        width: min(928px, parent.width - 24px); height: min(594px, parent.height - 16px);
         x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
         border-radius: 14px; background: G.node; border-width: 1px; border-color: G.line-strong;
         VerticalLayout {
@@ -1010,9 +1011,10 @@ export component ListCreateDialog inherits Overlay {
                     pick := TouchArea { clicked => { S.choose-preset(option.id); } mouse-cursor: pointer; }
                 }
             }
+            ListPreview { vertical-stretch: 1; title: name.text == "" ? @tr("Название списка") : name.text; }
             HorizontalLayout {
                 height: 34px; spacing: 8px;
-                Rectangle {}
+                Text { text: @tr("Примеры задач не добавятся в список."); font-size: 13px; color: G.muted; vertical-alignment: center; horizontal-stretch: 1; }
                 Button { text: @tr("Отмена"); clicked => { root.close(); } }
                 Button { text: @tr("Создать"); primary: true; clicked => { root.submit(name.text); } }
             }
