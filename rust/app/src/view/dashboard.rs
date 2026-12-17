@@ -228,20 +228,15 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     let mut rows = vec![];
     let layout = config(app, u).1;
     // Keep the summary independent of folding and respect hidden sections.
-    let metrics: &[&str] = if u.tab == 0 {
-        &["load", "free", "mine"]
-    } else {
-        &["progress", "late", "blocked", "review"]
-    };
     let mut summary = vec![];
-    for &key in metrics {
+    for key in ["load", "free", "mine"] {
         if !layout.iter().any(|item| item["key"] == key && item["hidden"] != true) {
             continue;
         }
         let values = data.get(key).map(Vec::as_slice).unwrap_or_default();
         let title = names.iter().find(|x| x.0 == key).unwrap().1;
         let mut metric = row("metric", key, title, &values.len().to_string());
-        if matches!(key, "progress" | "load") {
+        if key == "load" {
             metric.percent = values.first().map_or(-1, |r| r.percent);
             metric.hint = ss(if metric.percent < 0 {
                 "—".to_owned()
@@ -251,15 +246,28 @@ pub fn render(app: &App, u: &Ui, g: &S) {
         }
         summary.push(metric);
     }
-    g.set_dash_summary(model(summary));
+    let mut blocks = vec![];
+    let mut left_port = 0;
     for item in layout {
         let k = s(&item["key"]);
         let mut values = data.remove(k).unwrap_or_default();
         let hidden = item["hidden"] == true;
+        // The socket on the right aligns with the matching counter, including
+        // when a section is empty, collapsed or moved by the user.
+        let lane = match k {
+            "lists" | "events" | "activity" => 0,
+            "progress" | "active" => 1,
+            _ => 2,
+        };
+        let title = names.iter().find(|x| x.0 == k).unwrap().1;
+        let port = if lane == 2 { summary.len() as i32 } else { left_port };
+        if u.tab != 0 && !u.dash_edit && !hidden && lane == 2 {
+            summary.push(row("metric", k, title, &values.len().to_string()));
+        }
         if !u.dash_edit && (hidden || values.is_empty()) {
             continue;
         }
-        let mut head = row("head", k, names.iter().find(|x| x.0 == k).unwrap().1, "");
+        let mut head = row("head", k, title, "");
         head.hidden = hidden;
         head.fold = item["fold"] == true;
         for value in &mut values {
@@ -269,11 +277,25 @@ pub fn render(app: &App, u: &Ui, g: &S) {
             head.hint = ss(values.len().to_string())
         }
         let show = !head.fold && !u.dash_edit;
+        if u.tab != 0 && !u.dash_edit {
+            if lane == 0 {
+                left_port += 1;
+            }
+            blocks.push(crate::DashBlock {
+                heading: head,
+                entries: model(if show { values } else { Vec::new() }),
+                lane,
+                port,
+            });
+            continue;
+        }
         rows.push(head);
         if show {
             rows.append(&mut values)
         }
     }
+    g.set_dash_summary(model(summary));
+    g.set_dash_blocks(model(blocks));
     g.set_dash_rows(model(rows));
 }
 pub fn wire(g: &S) {

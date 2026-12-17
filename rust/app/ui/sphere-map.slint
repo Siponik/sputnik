@@ -1,0 +1,148 @@
+import { G } from "theme.slint";
+import { S, DashBlock } from "store.slint";
+import { ScrollView, Wire, Brackets, Tip, Chev } from "kit.slint";
+
+global Palette {
+    public pure function tone(key: string) -> color {
+        return key == "late" ? G.red : key == "blocked" ? G.gold :
+            key == "review" ? G.violet : key == "progress" ? G.green :
+            key == "events" || key == "lists" ? G.blue :
+            key == "activity" ? G.grey : G.accent;
+    }
+}
+
+component Socket inherits Rectangle {
+    in property <color> hue;
+    width: 10px; height: 10px; border-radius: 3px;
+    background: hue; border-width: 1.5px; border-color: G.bg;
+}
+
+component Section inherits Rectangle {
+    in property <DashBlock> block;
+    in property <bool> middle;
+    in property <bool> active;
+    property <color> hue: Palette.tone(block.heading.key);
+    height: body.preferred-height;
+    border-radius: 8px; background: middle ? G.bg : G.node;
+    border-width: 1px; border-color: G.line;
+    body := VerticalLayout {
+        alignment: start;
+        Rectangle {
+            height: 34px; border-radius: 8px;
+            background: root.hue.mix(G.node, hit.has-hover ? 0.39 : 0.24);
+            if root.block.entries.length > 0: Rectangle { y: 26px; height: 8px; background: parent.background; }
+            HorizontalLayout {
+                padding-left: 14px; padding-right: 12px; spacing: 8px;
+                Text { text: root.block.heading.title.to-uppercase(); font-family: G.mono;
+                    font-weight: 600; font-size: 11px; letter-spacing: 1px; color: #fff;
+                    horizontal-stretch: 1; overflow: elide; vertical-alignment: center; }
+                Text { text: root.block.heading.hint; color: #fff; font-family: G.mono;
+                    font-size: 12px; vertical-alignment: center; }
+                Chev { y: 12px; up: !root.block.heading.fold; c: #fff; }
+            }
+            hit := TouchArea { mouse-cursor: pointer; clicked => { S.dash("fold",root.block.heading.key); } }
+        }
+        for r[i] in root.active ? root.block.entries : []: Rectangle {
+            property <bool> stacked: self.width < 345px && r.hint != "";
+            height: (self.stacked ? 54px : 40px) + (r.percent >= 0 ? 10px : 0px);
+            background: tap.has-hover ? G.node-hover : transparent;
+            if i > 0: Rectangle { x: 14px; y: 0; width: parent.width - 28px; height: 1px; background: G.line-soft; }
+            title := Text {
+                x: 14px; y: 0; height: parent.stacked ? 32px : 40px;
+                width: parent.width - 28px - (parent.stacked ? 0px : hint.width + 10px);
+                text: r.title; font-size: 14px; font-weight: 500; color: G.ink;
+                vertical-alignment: center; overflow: elide;
+            }
+            hint := Text {
+                width: parent.stacked ? parent.width - 28px : min(parent.width * 0.48,self.preferred-width);
+                x: parent.width - self.width - 14px; y: parent.stacked ? 28px : 0px;
+                height: parent.stacked ? 18px : 40px;
+                text: r.hint + (r.percent >= 0 ? "   " + r.percent + "%" : "");
+                font-size: 11px; font-family: G.mono; color: root.hue; overflow: elide;
+                vertical-alignment: center; horizontal-alignment: parent.stacked ? left : right;
+            }
+            if r.percent >= 0: Rectangle {
+                x: 14px; y: parent.height - 11px; width: parent.width - 28px; height: 4px;
+                border-radius: 2px; background: G.line;
+                Rectangle { x: 0; width: parent.width * r.percent / 100; background: root.hue;
+                    border-radius: 2px; animate width { duration: G.motion == 0 ? G.mid : 0ms; } }
+            }
+            tap := TouchArea { mouse-cursor: pointer; clicked => { S.dash(r.kind,r.key); } }
+            Tip { on: tap.has-hover && (title.preferred-width > title.width || hint.preferred-width > hint.width);
+                text: r.title + "  " + r.hint; }
+        }
+    }
+}
+
+component Lane inherits VerticalLayout {
+    in property <int> lane;
+    in property <length> gap;
+    in property <bool> compact;
+    alignment: start;
+    for b in S.dash-blocks: Rectangle {
+        property <bool> present: root.compact || b.lane == root.lane;
+        property <bool> left-side: root.lane == 0;
+        property <length> anchor: (self.left-side ? 19px + b.port * 32px : 59px + b.port * 26px) - self.y;
+        height: self.present ? section.height + 16px : 0px;
+        visible: self.present;
+        section := Section { x: 0; y: 0; width: parent.width; block: b; active: parent.present; middle: root.lane == 1 && !root.compact; }
+        if !root.compact && root.lane != 1: Rectangle {
+            x: parent.left-side ? parent.width : -root.gap; width: root.gap;
+            y: min(17px,parent.anchor) - 6px; height: abs(parent.anchor - 17px) + 12px;
+            property <length> outer: 17px - self.y;
+            property <length> inner: parent.anchor - self.y;
+            Wire {
+                width: parent.width; height: parent.height; x: 0; y: 0;
+                viewbox-width: self.width / 1px; viewbox-height: self.height / 1px;
+                x1: 0; x2: self.width / 1px; k: self.width / 2px;
+                y1: (root.lane == 0 ? parent.outer : parent.inner) / 1px;
+                y2: (root.lane == 0 ? parent.inner : parent.outer) / 1px;
+                hue: Palette.tone(b.heading.key);
+            }
+            Socket { x: -5px; y: (root.lane == 0 ? parent.outer : parent.inner) - 5px; hue: Palette.tone(b.heading.key); }
+            Socket { x: parent.width - 5px; y: (root.lane == 0 ? parent.inner : parent.outer) - 5px; hue: Palette.tone(b.heading.key); }
+        }
+    }
+}
+
+export component SphereMap inherits Rectangle {
+    property <bool> compact: self.width < 920px;
+    property <length> gap: clamp(self.width * 0.05, 42px, 72px);
+    property <length> side: self.width * 0.26;
+    ScrollView {
+        content-height: max(self.visible-height, 26px + max(hub.height, lhs.height, rhs.height));
+        hub := Rectangle {
+            x: root.compact ? 12px : root.side + root.gap + 12px; y: 10px;
+            width: root.width - 2 * self.x; height: max(160px,sections.y + sections.height + (S.dash-blocks.length == 0 ? 44px : 0px));
+            background: G.node; border-radius: 12px; border-width: 1px; border-color: G.accent-line;
+            Brackets {}
+            Rectangle {
+                y: 0; height: 38px; background: G.head-main; border-radius: 11px;
+                Rectangle { y: 27px; height: 11px; background: parent.background; }
+                Text { x: 14px; width: parent.width - 28px; text: S.sph-ename.to-uppercase();
+                    color: #fff; font-family: G.mono; font-weight: 600; letter-spacing: 1.4px;
+                    font-size: 13px; overflow: elide; vertical-alignment: center; }
+            }
+            totals := VerticalLayout {
+                x: 14px; y: 46px; width: parent.width - 28px; height: self.preferred-height;
+                for m in S.dash-summary: HorizontalLayout {
+                    height: 26px; spacing: 8px;
+                    Rectangle { y: 10px; height: 6px; width: 6px; border-radius: 2px; background: Palette.tone(m.key); }
+                    Text { text: m.title; font-size: 13px; color: G.ink; horizontal-stretch: 1; vertical-alignment: center; overflow: elide; }
+                    Text { text: m.hint; font-size: 14px; font-weight: 600; font-family: G.mono;
+                        color: m.hint == "0" ? G.muted : Palette.tone(m.key); vertical-alignment: center; }
+                }
+            }
+            sections := Lane {
+                x: 12px; y: totals.y + totals.height + 10px; width: parent.width - 24px;
+                height: self.preferred-height; lane: 1; compact: root.compact;
+            }
+            if S.dash-blocks.length == 0: Text { y: sections.y; height: 28px; text: @tr("Здесь пока нет данных");
+                horizontal-alignment: center; color: G.muted; font-size: 13px; }
+        }
+        lhs := Lane { x: 12px; y: 10px; width: root.side; lane: 0; gap: root.gap;
+            visible: !root.compact; height: root.compact ? 0px : self.preferred-height; }
+        rhs := Lane { x: root.width - root.side - 12px; y: 10px; width: root.side; lane: 2; gap: root.gap;
+            visible: !root.compact; height: root.compact ? 0px : self.preferred-height; }
+    }
+}

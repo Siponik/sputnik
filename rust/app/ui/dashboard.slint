@@ -1,3 +1,4 @@
+import { SphereMap } from "sphere-map.slint";
 import { G } from "theme.slint";
 import { S } from "store.slint";
 import { ScrollView, Chev, Check } from "kit.slint";
@@ -27,7 +28,10 @@ export component Dashboard inherits Rectangle {
         if S.dash-edit: Action { label: @tr("Сбросить"); clicked => { S.dash("reset",""); } }
         Action { label: S.dash-edit ? @tr("Готово") : @tr("Настроить блоки"); clicked => { S.dash("edit",""); } }
     }
-    ScrollView {
+    if !root.today && !S.dash-edit: SphereMap {
+        y: 36px; height: parent.height - self.y;
+    }
+    if root.today || S.dash-edit: ScrollView {
         y: 36px; height: parent.height - self.y;
         VerticalLayout { alignment: start; spacing: 3px; padding-right: 12px;
             if !S.dash-edit && S.dash-summary.length > 0: Rectangle {

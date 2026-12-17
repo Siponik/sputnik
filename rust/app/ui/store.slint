@@ -6,6 +6,7 @@ export struct TaskRow { featured: bool, list-id: string, id: string, title: stri
 export struct Chip { title: string, hue: color, done: bool, kind: int, list-id: string, id: string, time: string }
 export struct TeamStep { title:string, who:string, due:string, done:bool, change:bool, optional:bool }
 export struct DashRow { section:string, kind:string, key:string, title:string, hint:string, percent:int, hidden:bool, fold:bool }
+export struct DashBlock { heading: DashRow, entries: [DashRow], lane: int, port: int }
 export struct Opt { id: string, label: string, hint: string, hue: color, on: bool }
 export struct Card { chips: [Opt], pipeline: bool, has-date: bool, tracks: [Opt], extra-tracks: int, list-id: string, id: string, title: string, hue: color, due: string, overdue: bool, prio: int, subs: string, note: bool, done: bool, who: string, pin: bool, sub-done: int, sub-total: int, tag: string, labels: string, label-hue: color, sel: bool }
 // стикер, разложенный по месту: x/y/h считает Rust, Slint только едет к ним (перелёт при смене раскладки)
@@ -358,6 +359,7 @@ export global S {
     in property <bool> draft-event;
     in property <string> add-time;
     callback cal-edge(bool, int);             // чип «↑ раньше» (true) / «↓ позже»: раскрыть до часа или свернуть
+    in property <[DashBlock]> dash-blocks;
     in property <[DashRow]> dash-summary;
     in property <[DashRow]> dash-rows;
     in property <bool> dash-edit;
