@@ -122,7 +122,25 @@ export component TeamDialog inherits Overlay {
         if S.team-conflict != "": Rectangle {
             x: 24px; width: parent.width - 48px; y: 65px; height: parent.height - 126px;
             ScrollView { y: 0; height: parent.height - 60px;
-                VerticalLayout { Text { text: S.team-conflict; color: G.ink; font-size: 13px; wrap: char-wrap; } }
+                VerticalLayout {
+                    alignment: start; spacing: 12px; padding-right: 14px;
+                    Text { text: S.team-conflict; color: G.gold; font-size: 17px; font-weight: 600; }
+                    Text { text: @tr("Все правки этой сферы из очереди останутся только в копии"); color: G.ink; font-size: 14px; wrap: word-wrap; }
+                    for label[i] in [@tr("На устройстве"), @tr("На сервере")]: Rectangle {
+                        background: G.bg; border-radius: 8px;
+                        VerticalLayout {
+                            padding: 14px; spacing: 6px;
+                            Text { text: label; color: i == 0 ? G.accent : G.blue; font-size: 12px; }
+                            Text { text: i == 0 ? S.team-local-version : S.team-remote-version; color: G.ink; font-size: 15px; wrap: word-wrap; }
+                        }
+                    }
+                    details := GBtn {
+                        property <bool> expanded;
+                        text: @tr("Технические детали");
+                        clicked => { self.expanded = !self.expanded; }
+                    }
+                    if details.expanded: Text { text: S.team-details; color: G.muted; font-family: G.mono; font-size: 12px; wrap: char-wrap; }
+                }
             }
             GBtn { y: parent.height - 42px; text: @tr("Сохранить копию и принять версию сервера"); clicked => { S.team("accept","",""); } }
         }

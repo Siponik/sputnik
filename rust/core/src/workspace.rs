@@ -210,3 +210,16 @@ pub fn acknowledge(data: &mut Value, server: &Value) -> bool {
     data["queue"].as_array_mut().unwrap().remove(0);
     true
 }
+
+/// Move only the first sendable command to the front of a working copy.
+/// Acknowledging it leaves the relative order of every remaining command intact.
+pub fn select_pending(data: &mut Value, blocked: impl Fn(&str) -> bool) -> bool {
+    let Some(queue) = data["queue"].as_array_mut() else {
+        return false;
+    };
+    let Some(i) = queue.iter().position(|cmd| !blocked(s(&cmd["project"]))) else {
+        return false;
+    };
+    queue[..=i].rotate_right(1);
+    true
+}

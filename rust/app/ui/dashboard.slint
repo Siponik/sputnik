@@ -12,6 +12,12 @@ component Action inherits Rectangle {
 }
 
 export component Dashboard inherits Rectangle {
+    pure function tone(key: string) -> color {
+        return key == "late" ? G.red : key == "blocked" ? G.gold :
+            key == "review" || key == "mine" ? G.violet :
+            key == "progress" || key == "free" ? G.green :
+            key == "events" || key == "week" ? G.blue : G.accent;
+    }
     in property <bool> today;
     HorizontalLayout {
         x: 0; y: 0; height: 30px; spacing: 6px; padding-right: 10px;
@@ -24,32 +30,56 @@ export component Dashboard inherits Rectangle {
     ScrollView {
         y: 36px; height: parent.height - self.y;
         VerticalLayout { alignment: start; spacing: 3px; padding-right: 12px;
+            if !S.dash-edit && S.dash-summary.length > 0: Rectangle {
+                property <int> cols: root.width < 620px && S.dash-summary.length > 2 ? 2 : max(1,S.dash-summary.length);
+                height: S.dash-summary.length > self.cols ? 178px : 94px;
+                for m[i] in S.dash-summary: Rectangle {
+                    property <color> tint: root.tone(m.key);
+                    width: (parent.width + 10px) / parent.cols - 10px;
+                    x: mod(i, parent.cols) * (self.width + 10px);
+                    y: 6px + floor(i / parent.cols) * 84px; height: 74px;
+                    border-radius: 10px; background: G.node; border-width: 1px; border-color: G.line;
+                    Text { x: 14px; y: 10px; width: parent.width - 22px; text: m.title;
+                        font-size: 12px; color: G.muted; overflow: elide; }
+                    Text { x: 14px; y: 30px; text: m.hint; font-size: 24px; font-weight: 600;
+                        color: m.hint == "0" || m.hint == "—" ? G.muted : parent.tint; }
+                    if m.percent >= 0: Rectangle {
+                        x: 14px; y: 62px; width: parent.width - 28px; height: 3px; border-radius: 2px; background: G.line;
+                        Rectangle { x: 0; width: parent.width * m.percent / 100; background: root.tone(m.key); border-radius: 2px; }
+                    }
+                }
+            }
             if S.dash-rows.length == 0: Text { text: @tr("Здесь пока нет данных"); font-size: 13px; color: G.muted; height: 46px; vertical-alignment: center; }
             for r in S.dash-rows: Rectangle {
                 property <bool> head: r.kind == "head";
                 property <bool> group: r.kind == "group";
-                height: self.head ? 40px : r.percent >= 0 ? 46px : 33px;
-                background: self.head || self.group ? transparent : a.has-hover ? G.node-hover : G.node;
+                property <color> tint: root.tone(self.head ? r.key : r.section);
+                height: self.head ? 44px : r.percent >= 0 ? 54px : 38px;
+                background: a.has-hover ? G.node-hover : self.head || self.group ? transparent : G.node;
+                if !self.group && !self.head: Rectangle {
+                    x: 12px; y: 16px; height: 6px; width: 6px; border-radius: 3px; background: parent.tint;
+                }
                 border-radius: 6px;
                 a := TouchArea { enabled: !parent.group; mouse-cursor: pointer;
                     clicked => { S.dash(parent.head ? (S.dash-edit ? "hidden" : "fold") : r.kind,r.key); } }
                 if self.head && !S.dash-edit: Chev { x: 14px; up: !r.fold; }
                 if self.head && S.dash-edit: Check { x: 8px; done: !r.hidden; toggled => { S.dash("hidden",r.key); } }
                 Text {
-                    x: parent.head ? 36px : 12px; y: 0;
-                    height: r.percent >= 0 ? 32px : parent.height;
+                    x: parent.head ? 36px : 28px; y: 0;
+                    height: r.percent >= 0 ? 38px : parent.height;
                     width: parent.width - self.x - (S.dash-edit ? 100px : caption.width + 30px);
                     text: r.title;
                     font-size: parent.head ? 14px : 13px; font-weight: parent.head ? 600 : 400;
                     color: r.hidden ? G.dim : parent.group ? G.accent : G.ink; overflow: elide; vertical-alignment: center;
                 }
                 caption := Text { visible: !S.dash-edit; width: min(parent.width * 0.42, self.preferred-width); x: parent.width - self.width - 14px; y: 0;
-                    height: r.percent >= 0 ? 32px : parent.height; vertical-alignment: center; horizontal-alignment: right;
-                    text: r.hint; font-size: 11px; font-family: G.mono; color: G.muted; overflow: elide; }
+                    height: r.percent >= 0 ? 38px : parent.height; vertical-alignment: center; horizontal-alignment: right;
+                    text: r.percent >= 0 && parent.width > 520px ? r.hint + "   " + r.percent + "%" : r.hint;
+                    font-size: 12px; font-family: G.mono; color: parent.head || r.section == "late" ? parent.tint : G.muted; overflow: elide; }
                 if r.percent >= 0: Rectangle {
-                    x: 12px; y: 33px; width: parent.width - 24px; height: 4px; background: G.line; border-radius: 2px;
-                    Rectangle { x: 0; width: parent.width * r.percent / 100; background: G.accent; border-radius: 2px;
-                        animate width { duration: G.motion == 2 ? 0ms : G.fast; } }
+                    x: 28px; y: 39px; width: parent.width - 42px; height: 4px; background: G.line; border-radius: 2px;
+                    Rectangle { x: 0; width: parent.width * r.percent / 100; background: root.tone(r.section); border-radius: 2px;
+                        animate width { duration: G.motion == 0 ? G.mid : 0ms; } }
                 }
                 if S.dash-edit: Action { x: parent.width - 80px; label: "↑"; clicked => { S.dash("up",r.key); } }
                 if S.dash-edit: Action { x: parent.width - 40px; label: "↓"; clicked => { S.dash("down",r.key); } }

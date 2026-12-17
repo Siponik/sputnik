@@ -18,6 +18,7 @@ pub struct Session {
     pub saving: bool,
     pub cache: Value,
     pub conflict: Option<Value>,
+    deferred: std::collections::HashMap<String, Value>,
 }
 impl Session {
     pub fn disconnect(&mut self) {
@@ -211,6 +212,7 @@ impl App {
                         }
                         if let Some(saved) = saved {
                             app.team.cache = saved;
+                            app.team.deferred.clear();
                             app.team.conflict = None;
                             app.team_sync();
                         }
@@ -230,10 +232,17 @@ impl App {
             return;
         }
         let token = self.team.token.clone();
-        let saved = self.team.cache.clone();
+        let mut saved = self.team.cache.clone();
+        let sending = !a(&saved["data"]["queue"]).is_empty();
+        if sending && !ws::select_pending(&mut saved["data"], |id| self.team.deferred.contains_key(id)) {
+            let first = s(&saved["data"]["queue"][0]["project"]);
+            self.team.conflict = self.team.deferred.get(first).cloned();
+            self.team.status = t!("Конфликт версий или отказ сервера").into();
+            return;
+        }
+        let project = s(&saved["data"]["queue"][0]["project"]).to_owned();
         let email = self.team.email.clone();
         let gen = self.team.generation;
-        let sending = !a(&saved["data"]["queue"]).is_empty();
         self.team.busy = true;
         self.team.status = t!("Синхронизация").into();
         run(
@@ -257,8 +266,9 @@ impl App {
                         app.team.status = t!("Войди в облако повторно").into();
                     }
                     Ok(Sync::Conflict(r)) => {
-                        app.team.status = t!("Конфликт версий или отказ сервера").into();
-                        app.team.conflict = Some(r);
+                        // Keep the original queue untouched until another project is acknowledged.
+                        app.team.deferred.insert(project, r);
+                        app.team_sync();
                     }
                     Ok(Sync::Updated(saved)) => {
                         let me = &app.team.email;

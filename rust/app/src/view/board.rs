@@ -313,12 +313,13 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
                     meta.push(if task_labels.is_empty() { t!("Без меток").to_string() } else { task_labels.join(" · ") });
                     let assigned = s(&l["who"]);
                     meta.push(if assigned.is_empty() { t!("Без исполнителя").to_string() } else if assigned == app.shared.me { t!("я").to_string() } else { sputnik_core::sharedcore::name_of(&json!(assigned)) });
+                    let preview = thumb(&l["preview"]);
                     rows.push(PipeRow { slow, steps:strings(stages.iter().map(|x|text(&x["name"])).collect()),
                         list_id: ss(source), id: ss(s(&t["id"])), title: ss(text(&t["title"])), stage: ci as i32,
                         stage_name: ss(text(&c["name"])), project: ss(p), due: ss(if late { due.replace(&t!("просрочено · {}", ""), "") } else { due }), overdue: late && !App::is_done(t),
                         prio, done: App::is_done(t) || ci+1==stages.len(), meta: ss(meta.join(" · ")),
                         next_name: ss(stages.get(ci+1).map(|x|text(&x["name"])).unwrap_or_default()), group: ss(""), group_info: ss(""), first: false,
-                        thumb: thumb(&l["preview"]).unwrap_or_default(), has_thumb: thumb(&l["preview"]).is_some(),
+                        has_thumb: preview.is_some(), thumb: preview.unwrap_or_default(),
                         size: ss(if l["preview"]["w"].is_number() { format!("{} × {}", l["preview"]["w"], l["preview"]["h"]) } else { String::new() }),
                     });
                 }

@@ -522,14 +522,15 @@ pub fn hm(ms: f64) -> String {
 }
 
 thread_local! {
-    static THUMBS: RefCell<std::collections::HashMap<String, slint::Image>> = RefCell::new(Default::default());
+    static THUMBS: RefCell<std::collections::HashMap<[u8; 32], slint::Image>> = RefCell::new(Default::default());
 }
 
 /// Превью задачи из слоя (`tasks[id].preview.thumb` — JPEG/PNG data URL) → картинка окна; раскодированные кешируются.
 pub fn thumb(p: &Value) -> Option<slint::Image> {
     use base64::Engine;
     let url = p["thumb"].as_str()?;
-    let key = format!("{}|{}", url.len(), &url[url.len().saturating_sub(40)..]);
+    use sha2::{Digest, Sha256};
+    let key: [u8; 32] = Sha256::digest(url.as_bytes()).into();
     if let Some(i) = THUMBS.with(|t| t.borrow().get(&key).cloned()) {
         return Some(i);
     }

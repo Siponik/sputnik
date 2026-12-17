@@ -73,6 +73,25 @@ fn history(x: &Value) -> Opt {
         false,
     )
 }
+fn conflict_version(doc: &Value, id: &str) -> String {
+    let mut parts = vec![s(&doc["title"])];
+    if !id.is_empty() {
+        if let Some(task) = ws::selected(doc, id) {
+            parts.push(s(&task["title"]));
+            if let Some(i) = ws::active(task) {
+                let step = &task["steps"][i];
+                parts.extend([s(&step["title"]), s(&step["assignee"])]);
+            } else if task["done"] == true {
+                parts.push(t!("Готово"));
+            }
+        } else {
+            parts.push("—");
+        }
+    }
+    parts.retain(|v| !v.is_empty());
+    if parts.is_empty() { "—".into() } else { parts.join(" · ") }
+}
+
 pub fn render(app: &App, u: &mut Ui, g: &S) {
     let view = &mut u.team;
     g.set_team_open(view.open);
@@ -86,24 +105,27 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
     g.set_team_status(ss(&state.status));
     let queue = a(&state.data()["queue"]);
     g.set_team_pending(queue.len() as i32);
-    g.set_team_conflict(ss(
-        if let (Some(error), Some(cmd)) = (&state.conflict, queue.first()) {
-            let server = &error["doc"];
-            let theirs = ws::selected(server, s(&cmd["task"]))
-                .map(|t| t.to_string())
-                .unwrap_or_else(|| text(&server["title"]));
-            format!(
-                "{}\n{}\n{}\n{}\n{}",
-                s(&error["error"]),
-                t!("Все правки этой сферы из очереди останутся только в копии"),
-                cmd,
-                t!("На сервере"),
-                theirs
-            )
-        } else {
-            String::new()
-        },
-    ));
+    if let (Some(error), Some(cmd)) = (&state.conflict, queue.first()) {
+        let project = s(&cmd["project"]);
+        let id = s(&cmd["task"]);
+        let server = &error["doc"];
+        let local = &state.data()["docs"][project];
+        let count = queue.iter().filter(|c| c["project"] == project).count();
+        g.set_team_conflict(ss(t!("Затронуто правок в этой сфере: {}", count)));
+        g.set_team_local_version(ss(conflict_version(local, id)));
+        g.set_team_remote_version(ss(conflict_version(server, id)));
+        let record = ws::selected(server, id).unwrap_or(&server["title"]);
+        g.set_team_details(ss(format!(
+            "{}\n{cmd:#}\n{}\n{record:#}",
+            s(&error["error"]),
+            t!("На сервере")
+        )));
+    } else {
+        g.set_team_conflict(ss(""));
+        g.set_team_details(ss(""));
+        g.set_team_local_version(ss(""));
+        g.set_team_remote_version(ss(""));
+    }
     let docs = o(&state.data()["docs"]);
     if !docs.contains_key(&view.project) {
         view.project = docs.keys().next().cloned().unwrap_or_default();

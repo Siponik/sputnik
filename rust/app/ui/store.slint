@@ -5,7 +5,7 @@
 export struct TaskRow { featured: bool, list-id: string, id: string, title: string, list: string, hue: color, when: string, overdue: bool, done: bool, prio: int, sub: string }
 export struct Chip { title: string, hue: color, done: bool, kind: int, list-id: string, id: string, time: string }
 export struct TeamStep { title:string, who:string, due:string, done:bool, change:bool, optional:bool }
-export struct DashRow { kind:string, key:string, title:string, hint:string, percent:int, hidden:bool, fold:bool }
+export struct DashRow { section:string, kind:string, key:string, title:string, hint:string, percent:int, hidden:bool, fold:bool }
 export struct Opt { id: string, label: string, hint: string, hue: color, on: bool }
 export struct Card { chips: [Opt], pipeline: bool, has-date: bool, tracks: [Opt], extra-tracks: int, list-id: string, id: string, title: string, hue: color, due: string, overdue: bool, prio: int, subs: string, note: bool, done: bool, who: string, pin: bool, sub-done: int, sub-total: int, tag: string, labels: string, label-hue: color, sel: bool }
 // стикер, разложенный по месту: x/y/h считает Rust, Slint только едет к ним (перелёт при смене раскладки)
@@ -119,7 +119,7 @@ export global S {
     in property <float> habits-top;
     in property <float> center-h;
     // низ схемы «Сегодня» (источники и середина) — для прокрутки
-    in property <float> today-h;
+    in property <float> source-height;
     in property <[color]> hour-cells;
     in property <float> claude-y;
     // п.39 (G_TodayMany): когда задач и списков много — свёрнутые строки «Ещё N задач» и «Сделано · N»
@@ -358,6 +358,7 @@ export global S {
     in property <bool> draft-event;
     in property <string> add-time;
     callback cal-edge(bool, int);             // чип «↑ раньше» (true) / «↓ позже»: раскрыть до часа или свернуть
+    in property <[DashRow]> dash-summary;
     in property <[DashRow]> dash-rows;
     in property <bool> dash-edit;
     in property <bool> dash-today;
@@ -824,6 +825,9 @@ export global S {
     in property <string> team-email;
     in property <string> team-status;
     in property <string> team-conflict;
+    in property <string> team-local-version;
+    in property <string> team-remote-version;
+    in property <string> team-details;
     in property <string> team-task;
     in property <string> team-title;
     in property <bool> team-open;

@@ -91,3 +91,24 @@ fn isolation_and_roles() {
     )
     .is_err());
 }
+
+#[test]
+fn conflicts_do_not_hold_back_other_projects() {
+    let mut d = json!({"docs":{"p":{"title":"local"},"q":{"title":"later"}},"queue":[
+        {"project":"p","rev":1}, {"project":"q","rev":0},
+        {"project":"p","rev":2}, {"project":"r","rev":3}, {"project":"q","rev":1}
+    ]});
+    let blocked = |k: &str| k == "p" || k == "r";
+    assert!(select_pending(&mut d, blocked));
+    assert!(acknowledge(&mut d, &json!({"id":"q","rev":1})));
+    assert_eq!(d["docs"]["q"]["title"], "later");
+    assert!(select_pending(&mut d, blocked));
+    assert!(acknowledge(&mut d, &json!({"id":"q","rev":2})));
+    let before = d.clone();
+    assert!(!select_pending(&mut d, blocked));
+    assert_eq!(d, before);
+    assert_eq!(d["docs"]["p"]["title"], "local");
+    assert_eq!(d["queue"], json!([
+        {"project":"p","rev":1}, {"project":"p","rev":2}, {"project":"r","rev":3}
+    ]));
+}

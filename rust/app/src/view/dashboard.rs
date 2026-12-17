@@ -226,7 +226,33 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     };
     let names = catalog(u.tab == 0);
     let mut rows = vec![];
-    for item in config(app, u).1 {
+    let layout = config(app, u).1;
+    // Keep the summary independent of folding and respect hidden sections.
+    let metrics: &[&str] = if u.tab == 0 {
+        &["load", "free", "mine"]
+    } else {
+        &["progress", "late", "blocked", "review"]
+    };
+    let mut summary = vec![];
+    for &key in metrics {
+        if !layout.iter().any(|item| item["key"] == key && item["hidden"] != true) {
+            continue;
+        }
+        let values = data.get(key).map(Vec::as_slice).unwrap_or_default();
+        let title = names.iter().find(|x| x.0 == key).unwrap().1;
+        let mut metric = row("metric", key, title, &values.len().to_string());
+        if matches!(key, "progress" | "load") {
+            metric.percent = values.first().map_or(-1, |r| r.percent);
+            metric.hint = ss(if metric.percent < 0 {
+                "—".to_owned()
+            } else {
+                format!("{}%", metric.percent)
+            });
+        }
+        summary.push(metric);
+    }
+    g.set_dash_summary(model(summary));
+    for item in layout {
         let k = s(&item["key"]);
         let mut values = data.remove(k).unwrap_or_default();
         let hidden = item["hidden"] == true;
@@ -236,6 +262,9 @@ pub fn render(app: &App, u: &Ui, g: &S) {
         let mut head = row("head", k, names.iter().find(|x| x.0 == k).unwrap().1, "");
         head.hidden = hidden;
         head.fold = item["fold"] == true;
+        for value in &mut values {
+            value.section = ss(k);
+        }
         if values.len() > 1 {
             head.hint = ss(values.len().to_string())
         }
