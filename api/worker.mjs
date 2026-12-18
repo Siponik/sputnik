@@ -2,8 +2,9 @@ import {personal} from './personal.mjs'
 import {apply,create,key,requireThat} from './model.mjs'
 const json=(value,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store'}})
 const digest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),n=>n.toString(16).padStart(2,'0')).join('')
-async function handle(req,db) {
+async function handle(req,db,personalMode) {
   const path=new URL(req.url).pathname
+  if(path==='/personal'&&!personalMode)return json({},404)
   if(path==='/health') return json({ok:true})
   if(req.method!=='POST'||!req.headers.get('content-type')?.startsWith('application/json'))return json({},405)
   const query=(sql,...params)=>db.prepare(sql).bind(...params)
@@ -23,11 +24,13 @@ async function handle(req,db) {
        claims.aud!==a.client || claims.exp*1000<=now || String(claims.email_verified)!=='true' ||
        !claims.email || payload.nonce!==await digest(a.proof))return json({},401)
     const email=claims.email.toLowerCase(), token=crypto.randomUUID()+crypto.randomUUID()
-    await db.batch([query('DELETE FROM cloud_sessions WHERE expires<?',now),
-      query('INSERT INTO cloud_sessions VALUES(?,?,?)',await digest(token),email,now+7*86400000),
+    const commands=[query('DELETE FROM cloud_sessions WHERE expires<?',now),
+      query('INSERT INTO cloud_sessions VALUES(?,?,?)',await digest(token),email,now+7*86400000)]
+    if(personalMode)commands.push(
       query('INSERT OR IGNORE INTO personal_accounts VALUES(?,?)',claims.sub,now),
-      query('INSERT INTO personal_sessions VALUES(?,?)',await digest(token),claims.sub)])
-    return json({token,email,subject:claims.sub})
+      query('INSERT INTO personal_sessions VALUES(?,?)',await digest(token),claims.sub))
+    await db.batch(commands)
+    return json(personalMode?{token,email,subject:claims.sub}:{token,email})
   }
   const auth=req.headers.get('Authorization')
   if(!auth?.startsWith('Bearer '))return json({},401)
@@ -75,7 +78,7 @@ async function handle(req,db) {
   return json({doc})
 }
 export default {async fetch(req,env){
-  try{return await handle(req,env.DB)}catch(e){
+  try{return await handle(req,env.DB,env.PERSONAL===true)}catch(e){
     if(e instanceof SyntaxError)return json({},400)
     if(/D1|SQLITE|fetch|network/i.test(e.message))return json({error:'Сервис временно недоступен'},503)
     return json({error:e.message},400)

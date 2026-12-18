@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {readFileSync} from 'node:fs'
 import worker from './worker.mjs'
+import personalWorker from './personal-worker.mjs'
 const sql=new DatabaseSync(':memory:')
 sql.exec(readFileSync(new URL('./migrations/0002_workspace.sql',import.meta.url),'utf8'))
 const DB={
@@ -23,7 +24,7 @@ for(const email of [owner,guest]){
  sql.prepare('INSERT INTO cloud_sessions VALUES(?,?,?)').run(digest,email,Date.now()+100000)
 }
 async function post(email,data,path='apply'){
- const res=await worker.fetch(new Request('https://test/'+path,{method:'POST',headers:{authorization:'Bearer '+email,'content-type':'application/json'},body:JSON.stringify({request:uuid(),project:id,...data})}),{DB})
+ const res=await (path==='personal'?personalWorker:worker).fetch(new Request('https://test/'+path,{method:'POST',headers:{authorization:'Bearer '+email,'content-type':'application/json'},body:JSON.stringify({request:uuid(),project:id,...data})}),{DB})
  return {code:res.status,...await res.json()}
 }
 test('isolated workspace, no duplicate writes, incremental sync and revocation',async()=>{
