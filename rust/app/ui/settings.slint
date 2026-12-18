@@ -457,18 +457,6 @@ export component SettingsPage inherits Rectangle {
                     TChip { o: { id: "beta", label: @tr("Бета"), hint: "", hue: #00000000, on: S.upd-channel == "beta" }; clicked => { S.upd-channel-set("beta"); } }
                 }
                 Text { text: S.upd-channel == "beta" ? @tr("Бета получает сборки из ветки beta. Вернуться к стабильным можно здесь же.") : @tr("Основной канал получает только стабильные сборки из main."); color: G.dim; font-size: 12px; wrap: word-wrap; }
-                if S.upd-rows.length > 0: VerticalLayout {
-                    spacing: 4px;
-                    alignment: start;
-                    for r in S.upd-rows: Text {
-                        text: r.id == "h" ? r.label.to-uppercase() : "· " + r.label;
-                        font-family: r.id == "h" ? G.mono : G.sans;
-                        font-size: r.id == "h" ? 9.5px : 12.5px;
-                        letter-spacing: r.id == "h" ? 1.2px : 0px;
-                        color: r.id == "h" ? G.gold : G.ink;
-                        wrap: word-wrap;
-                    }
-                }
                 Note { text: (S.upd-phase == 2 ? @tr("СКАЧИВАЮ ВЕРСИЮ {}", S.upd-version) : S.upd-phase == 3 ? @tr("СТАВЛЮ ВЕРСИЮ {} — СПУТНИК ПЕРЕЗАПУСТИТСЯ САМ", S.upd-version) : S.upd-version != "" ? @tr("ВЫШЛА ВЕРСИЯ {} — ЧИП «ВЕРСИЯ» В ШАПКЕ", S.upd-version) : S.upd-info).to-uppercase(); }
                 if S.upd-phase == 2 || S.upd-phase == 3: UpdBar { frac: S.upd-phase == 3 ? -1 : S.upd-frac; text: S.upd-progress; }
                 if S.upd-phase == 4: UpdFail { what: S.upd-err; hint: S.upd-hint; }
@@ -476,6 +464,20 @@ export component SettingsPage inherits Rectangle {
                     if S.upd-phase != 2 && S.upd-phase != 3: Button { text: S.upd-busy ? @tr("Проверяю…") : @tr("Проверить обновления"); clicked => { S.upd-check(); } }
                     if S.upd-version != "" && S.upd-phase != 2 && S.upd-phase != 3: Button { text: S.upd-phase == 4 ? @tr("Повторить") : @tr("Обновить сейчас"); primary: true; clicked => { S.upd-install(); } }
                     if S.upd-phase == 2: Button { text: @tr("Остановить"); clicked => { S.upd-cancel(); } }
+                }
+                if S.upd-rows.length > 0: VerticalLayout {
+                    spacing: 4px;
+                    alignment: start;
+                    for r in S.upd-rows: Text {
+                        // Учитываем все перенесённые строки при расчёте высоты карточки.
+                        height: self.preferred-height;
+                        text: r.id == "h" ? r.label.to-uppercase() : "· " + r.label;
+                        font-family: r.id == "h" ? G.mono : G.sans;
+                        font-size: r.id == "h" ? 9.5px : 12.5px;
+                        letter-spacing: r.id == "h" ? 1.2px : 0px;
+                        color: r.id == "h" ? G.gold : G.ink;
+                        wrap: word-wrap;
+                    }
                 }
             }
         }
