@@ -18,7 +18,7 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
         g.set_he_open(false);
         return;
     };
-    let Some(h) = app.habits().into_iter().find(|h| text(&h["id"]) == he.id) else {
+    let Some(h) = app.space_habits().into_iter().find(|h| text(&h["id"]) == he.id) else {
         // привычку удалили (или список ещё не загружен) — окно закрывается
         u.hedit = None;
         g.set_he_open(false);

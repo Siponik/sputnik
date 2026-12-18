@@ -57,6 +57,13 @@ impl App {
         }
     }
 
+    pub fn space_habits(&self) -> Vec<Value> {
+        self.habits()
+            .into_iter()
+            .filter(|h| self.in_space(&format!("h:{}", s(&h["id"]))))
+            .collect()
+    }
+
     pub fn space_lists(&self) -> impl Iterator<Item = &Value> {
         self.browsable_lists().filter(|l| {
             self.active_space.is_empty()
@@ -92,5 +99,33 @@ fn shared_and_personal_sources() {
     );
     for id in ["s:local", "l:list", "c:calendar", "s:"] {
         assert_eq!(default_space(id), "personal");
+    }
+}
+
+impl App {
+    pub fn seed_space(&mut self, title: String) {
+        if self.flags.demo || !crate::data::d1::enabled() {
+            return;
+        }
+        let id = self.active_space.clone();
+        for kind in ["l", "c"] {
+            self.place_new(format!("{kind}:{id}"), &id);
+        }
+        let layer = self.layer.clone();
+        run(
+            move || crate::data::d1::seed_space(&id, &title, &layer),
+            |app, result| match result {
+                Ok((list, cal)) => {
+                    if app.list(s(&list["id"])).is_none() {
+                        app.lists.push(list)
+                    }
+                    if !app.calendars.iter().any(|c| c["id"] == cal["id"]) {
+                        app.calendars.push(cal)
+                    }
+                    app.save_cache();
+                }
+                Err(e) => app.say(format!("Не удалось добавить календарь и входящие. {e}")),
+            },
+        );
     }
 }

@@ -2,6 +2,12 @@ use super::*;
 use sputnik_core::sharedcore;
 
 pub fn moved(app: &mut App, old: &str, new: &str) {
+    let key=format!("n:{old}");
+    if old!=new && app.layer["spaceItems"][&key].is_object(){
+        let owner=app.space_owner(&key).to_owned();
+        if !new.is_empty(){app.place_new(format!("n:{new}"),&owner);}
+        app.touch("spaceItems",&key,json!({"space":"","gone":true}));
+    }
     let links = app.layer["noteLinks"][old].clone();
     if links.is_object() && links["gone"] != true && old != new {
         if !new.is_empty() {

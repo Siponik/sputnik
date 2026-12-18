@@ -234,6 +234,16 @@ impl App {
             }
         }
         let mut moved = false;
+        // The server replaces temporary task IDs, including habits.
+        for (section,old,new) in [("habits",tmp.to_owned(),rid.clone()),("spaceItems",format!("h:{tmp}"),format!("h:{rid}"))] {
+            if let Some(map)=self.layer[section].as_object_mut(){
+                if let Some(record)=map.get(&old).cloned(){
+                    map.insert(new,record);
+                    map.insert(old,json!({"gone":true,"t":now_ms()}));
+                    moved=true;
+                }
+            }
+        }
         let mut linked = Vec::new();
         if let Some(lt) = self.layer["tasks"].as_object_mut() {
             for (key, r) in lt.iter_mut() {

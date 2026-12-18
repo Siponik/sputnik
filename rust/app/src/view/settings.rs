@@ -141,6 +141,10 @@ pub fn render(app: &App, u: &Ui, g: &S) {
         if f.need_login { t!("не выполнен вход").to_string() } else if f.offline { t!("нет связи").into() } else { f.synced_at.map(|x| t!("синхронизировано в {}", super::hm(x))).unwrap_or(t!("ещё не синхронизировано").into()) },
         f.cloud_err.clone().map(|e| t!("ошибка — {}", e)).unwrap_or_else(|| f.cloud_at.map(|x| t!("сверен в {}", super::hm(x))).unwrap_or(t!("ещё не сверялся").into())),
         app.outbox.ops.len(), f.load_ms)));
+    if crate::data::d1::enabled(){
+        let status=f.error.clone().or_else(||f.cloud_err.clone()).unwrap_or_else(||g.get_status().to_string());
+        g.set_sync_info(ss(format!("Спутник · D1 · {status}")));
+    }
     g.set_backup_info(ss(match crate::data::store::last_backup() {
         Some(b) => t!("Резервные копии слоя — раз в день, хранятся 14. Последняя: {}", b),
         None => t!("Резервные копии слоя — раз в день, хранятся 14. Пока ни одной.").into(),

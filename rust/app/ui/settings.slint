@@ -410,7 +410,7 @@ export component SettingsPage inherits Rectangle {
                     spacing: 8px;
                     alignment: start;
                     Button { text: @tr("Синхронизировать сейчас"); primary: true; clicked => { S.refresh(); } }
-                    Button { text: @tr("Выйти из Google"); clicked => { S.sign-out(); } }
+                    Button { text: S.d1 ? @tr("Выйти из Спутника") : @tr("Выйти из Google"); clicked => { S.sign-out(); } }
                 }
                 Note { text: S.backup-info.to-uppercase(); }
                 HorizontalLayout { alignment: start; Button { text: @tr("Открыть папку с копиями"); clicked => { S.open-backups(); } } }
@@ -450,7 +450,7 @@ export component SettingsPage inherits Rectangle {
             }
             if S.set-tab == 3: Sec {
                 num: "02"; title: @tr("ОБНОВЛЕНИЯ"); aside: @tr("СТОИТ {}", S.version);
-                Text { text: @tr("Спутник {} — Rust + Slint. Данные в Google Tasks и Календаре, свой слой — на этом компьютере и в скрытой папке приложения на Google Drive. Своего сервера нет.", S.version); color: G.ink; font-size: 13px; wrap: word-wrap; }
+                Text { text: S.d1 ? @tr("Спутник {} · D1. Данные профиля хранятся в базе Спутника. Google используется для входа и разового импорта.", S.version) : @tr("Спутник {} — Rust + Slint. Данные в Google Tasks и Календаре, свой слой — на этом компьютере и в скрытой папке приложения на Google Drive. Своего сервера нет.", S.version); color: G.ink; font-size: 13px; wrap: word-wrap; }
                 Text { text: @tr("Канал обновлений"); color: G.muted; font-size: 12px; }
                 HorizontalLayout { alignment: start; spacing: 8px;
                     TChip { o: { id: "main", label: @tr("Основной"), hint: "", hue: #00000000, on: S.upd-channel != "beta" }; clicked => { S.upd-channel-set("main"); } }

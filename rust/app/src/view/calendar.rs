@@ -75,7 +75,7 @@ pub fn day_items(app: &App, u: &Ui, day: &str) -> Vec<Item> {
         }
     }
     if u.cal_sphere.is_empty() && on(u, "habits") {
-        let hs = app.habits();
+        let hs = app.space_habits();
         for b in cal::habit_blocks(&hs, app.habit_log(), day, &tdy) {
             let h = &b["h"];
             out.push(Item {
@@ -92,7 +92,7 @@ pub fn day_items(app: &App, u: &Ui, day: &str) -> Vec<Item> {
 
 /// Привычки дня: «2/3» и точки (1 — сделано, 2 — сегодня, ещё нет, 0 — не сделано, 3 — впереди/не по расписанию).
 pub(super) fn habits_line(app: &App, day: &str) -> (String, Vec<i32>) {
-    let hs = app.habits();
+    let hs = app.space_habits();
     let log = app.habit_log();
     let tdy = today_s();
     let mut dots = vec![];
@@ -258,7 +258,7 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
     let mut items = day_items(app, u, &u.cal_sel);
     // привычки дня — отдельным разделом
     let log = app.habit_log();
-    let hs = if u.cal_sphere.is_empty(){app.habits()}else{vec![]};
+    let hs = if u.cal_sphere.is_empty(){app.space_habits()}else{vec![]};
     let hopts: Vec<Opt> = hs.iter().filter(|h| hb::scheduled_on(h, log, &u.cal_sel)).map(|h| {
         let goal = hb::goal_n(h);
         let hint = if goal > 1 { format!("{}/{}", hb::count_on(log, h, &u.cal_sel), goal) } else {

@@ -171,7 +171,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
         y += h + if many { 20.0 } else { 28.0 };
     }
     let log0 = app.habit_log();
-    let hs0: Vec<Value> = app.habits().iter().filter(|h| hb::scheduled_on(h, log0, &tdy)).cloned().collect();
+    let hs0: Vec<Value> = app.space_habits().iter().filter(|h| hb::scheduled_on(h, log0, &tdy)).cloned().collect();
     let habits_top = if ib.is_empty() { rows_end + 6.0 } else { rows_end + 52.0 };
     let habits_y = habits_top + 38.0;
     if !hs0.is_empty() {
@@ -231,7 +231,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
 
     // привычки
     let log = app.habit_log();
-    let hs: Vec<HabitChip> = app.habits().iter().filter(|h| hb::scheduled_on(h, log, &tdy)).map(|h| habit_chip(h, log, &tdy)).collect();
+    let hs: Vec<HabitChip> = app.space_habits().iter().filter(|h| hb::scheduled_on(h, log, &tdy)).map(|h| habit_chip(h, log, &tdy)).collect();
     g.set_today_habits(model(hs));
 
     // входящие

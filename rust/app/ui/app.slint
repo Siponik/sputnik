@@ -362,7 +362,7 @@ export component AppWindow inherits Window {
             if S.offline && S.signed-in: Rectangle {
                 height: 26px;
                 background: #3A2020;
-                Text { text: @tr("Нет связи с Google — правки сохранены здесь и уйдут сами, когда связь вернётся"); color: G.red; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
+                Text { text: @tr("Нет связи с сервером — правки сохранены здесь и уйдут сами, когда связь вернётся"); color: G.red; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
             }
             if S.signed-in && S.sph-invite-count > 0: Rectangle {
                 height: 32px; background: G.accent-wash;
@@ -478,7 +478,7 @@ export component AppWindow inherits Window {
                         x: parent.mx; y: parent.height - 90px; width: 520px; height: 40px;
                         border-radius: 6px; border-width: 1px; border-color: #55575F;
                         Rectangle { x: 14px; y: 17px; width: 6px; height: 6px; border-radius: 3px; background: G.red; }
-                        Text { x: 28px; text: @tr("НЕТ СВЯЗИ С GOOGLE · ПОВТОРЮ ЧЕРЕЗ МИНУТУ"); font-family: G.mono; font-size: 9.5px; letter-spacing: 1.2px; color: G.red; vertical-alignment: center; height: parent.height; }
+                        Text { x: 28px; text: @tr("НЕТ СВЯЗИ С СЕРВЕРОМ · ПОВТОРЮ ЧЕРЕЗ МИНУТУ"); font-family: G.mono; font-size: 9.5px; letter-spacing: 1.2px; color: G.red; vertical-alignment: center; height: parent.height; }
                     }
                     }
                 }

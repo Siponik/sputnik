@@ -21,14 +21,14 @@ pub fn st_num(st: &str, today: bool) -> i32 {
 pub fn render(app: &App, u: &Ui, g: &S) {
     let log = app.habit_log();
     let tdy = today_s();
-    let hs: Vec<Value> = app.habits().into_iter().filter(|h| u.habit_part == "all" || hb::part_of(h) == u.habit_part).collect();
+    let hs: Vec<Value> = app.space_habits().into_iter().filter(|h| u.habit_part == "all" || hb::part_of(h) == u.habit_part).collect();
     g.set_habit_mode(ss(u.habit_mode.clone()));
     let mut parts = vec![Opt { id: ss("all"), label: ss(t!("Все")), hint: ss(""), hue: color("accent"), on: u.habit_part == "all" }];
     for p in a(&hb::parts()) {
         parts.push(Opt { id: ss(text(&p["id"])), label: ss(text(&p["name"])), hint: ss(""), hue: color("accent"), on: u.habit_part == s(&p["id"]) });
     }
     g.set_parts(model(parts));
-    let all = app.habits();
+    let all = app.space_habits();
     let sch: Vec<&Value> = all.iter().filter(|h| hb::scheduled_on(h, log, &tdy)).collect();
     g.set_habit_meta(ss(t!("{} {} · СЕГОДНЯ {} / {}", all.len(), hb::plural(all.len() as i64, ["ПРИВЫЧКА", "ПРИВЫЧКИ", "ПРИВЫЧЕК"]), sch.iter().filter(|h| hb::is_done(log, &h["id"], &tdy)).count(), sch.len())));
     let cards: Vec<HabitCard> = hs.iter().map(|h| {

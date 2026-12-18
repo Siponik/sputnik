@@ -50,7 +50,7 @@ fn task_of(app: &App, list: &str, id: &str) -> Option<Value> {
 }
 
 fn habit_by(app: &App, id: &str) -> Option<Value> {
-    let hs = app.habits();
+    let hs = app.space_habits();
     if let Some(k) = id.strip_prefix('#') {
         let i: usize = k.parse().unwrap_or(0);
         return hs.get(i.wrapping_sub(1)).cloned();
@@ -751,7 +751,7 @@ pub fn wire(w: &AppWindow) {
     g.on_habit_new(|| act(|_, u| u.create = Some(Create { kind: 2, ..Default::default() })));
     g.on_habit_all(|| act(|app, _| {
         let d = today_s();
-        for h in app.habits() {
+        for h in app.space_habits() {
             if hb::scheduled_on(&h, app.habit_log(), &d) && !hb::is_done(app.habit_log(), &h["id"], &d) && hb::goal_n(&h) <= 1 {
                 app.toggle_habit(&h);
             }
@@ -1451,7 +1451,7 @@ pub fn wire(w: &AppWindow) {
     g.on_bot_link(|c| act(|app, _| app.bot_link(&c)));
     g.on_bot_test(|| act(|app, _| app.bot_test()));
     g.on_bot_unlink(|| act(|app, u| ask(u, t!("Отключить Telegram? Напоминания перестанут приходить."), t!("Отключить"), |app, _| app.bot_unlink())));
-    g.on_sign_out(|| act(|_, u| ask(u, t!("Выйти из Google на этом компьютере? Правки, которые ещё не ушли, останутся в очереди."), t!("Выйти"), |app, _| app.sign_out())));
+    g.on_sign_out(|| act(|_, u| ask(u, t!("Выйти из аккаунта на этом компьютере? Правки, которые ещё не ушли, останутся в очереди."), t!("Выйти"), |app, _| app.sign_out())));
     g.on_cloud_open(|| act(|app, _| { if app.team.busy { return; } app.team.disconnect(); if let Err(e) = crate::cloud::launch() { app.say(e); } }));
     super::recovery::wire_controls(&g);
     g.on_open_backups(|| act(|_, _| {

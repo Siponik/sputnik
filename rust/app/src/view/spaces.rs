@@ -20,10 +20,10 @@ pub fn items(app: &App, m: &Menu) -> (String, Vec<MItem>) {
         };
         return (title.into(), rows);
     }
-    if m.sub == "profile" {
+    if m.kind == "profile" {
         rows.push(it("sub:nick", t!("Изменить ник"), "edit", ""));
         rows.push(it("sub:icon", t!("Сменить значок"), "star", ""));
-        rows.push(it("sub:", t!("К пространствам"), "spheres", ""));
+        rows.push(it("settings", t!("Настройки"), "settings", ""));
         return (format!("{icon}  {nick}"), rows);
     }
     if m.sub == "edit" {
@@ -52,6 +52,9 @@ pub fn items(app: &App, m: &Menu) -> (String, Vec<MItem>) {
         for c in app.calendars.iter().filter(|c| app.cal_shown(c)) {
             source(format!("c:{}", s(&c["id"])), s(&c["summary"]), "calendar");
         }
+        for h in app.habits() {
+            source(format!("h:{}", s(&h["id"])), s(&h["name"]), "habits");
+        }
         for n in &app.notes.notes {
             if s(&app.layer["noteLinks"][&n.path]["sphere"]).is_empty() {
                 source(format!("n:{}", n.path), &n.title, "notes");
@@ -79,15 +82,14 @@ pub fn items(app: &App, m: &Menu) -> (String, Vec<MItem>) {
         ..it("sub:new", t!("Новое пространство"), "plus", "")
     });
     rows.push(it("cloud", t!("Облачные сферы"), "share", "↗"));
-    rows.push(MItem {
-        sep: true,
-        sub: true,
-        ..it("sub:profile", &format!("{icon}  {nick}"), "settings", "")
-    });
     (t!("Пространства").into(), rows)
 }
 
 pub fn pick(app: &mut App, u: &mut Ui, mut m: Menu, id: &str) {
+    if id == "settings" {
+        u.set_open = true;
+        return;
+    }
     if id == "cloud" {
         u.team.open = true;
         return;
@@ -141,6 +143,7 @@ pub fn pick(app: &mut App, u: &mut Ui, mut m: Menu, id: &str) {
         }
         app.touch("spaces", &app.active_space.clone(), json!({"name":name}));
         if m.sub == "new" {
+            app.seed_space(name.into());
             m.sub = "edit".into();
             u.menu = Some(m);
         }

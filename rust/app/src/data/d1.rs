@@ -76,6 +76,10 @@ impl Db {
             return Err(fail("Не подтверждена версия D1"));
         }
         self.rev += 1;
+        if self.rev == 1 && self.rows.is_empty() {
+            self.rows = rows;
+            return Ok(());
+        }
         for r in rows {
             let deleted = r["body"].is_null();
             let child = match r["kind"].as_str() {
@@ -120,18 +124,22 @@ pub fn login() -> Result<(), String> {
         if store::read("identity.json") != Some(json!(key)) {
             return Err("Профиль D1 принадлежит другому аккаунту".into());
         }
-    } else {
-        store::write_json("identity.json", &json!(key)).map_err(|e| e.to_string())?;
     }
     let mut db = Db {
         token,
         ..Default::default()
     };
     db.pull().map_err(|e| e.to_string())?;
-    if db.rev == 0 {
-        let rows = if IMPORT.load(std::sync::atomic::Ordering::Relaxed)
-            || std::env::args_os().any(|a| a == "--import-google")
-        {
+    let importing = IMPORT.load(std::sync::atomic::Ordering::Relaxed)
+        || std::env::args_os().any(|a| a == "--import-google");
+    if store::read("verify-pending.json").is_some_and(|p|p["account"]!=key || p["import"]!=importing){
+        return Err("Повтори тот же способ входа для завершения сверки.".into());
+    }
+    if importing && db.rev > 0 && !store::own("verify-pending.json").exists() {
+        return Err("В D1 уже есть данные. Выбери вход без переноса.".into());
+    }
+    if db.rev == 0 || store::own("verify-pending.json").exists() {
+        let rows = if importing {
             super::import::collect(reply["email"].as_str().ok_or("Нет адреса")?)
                 .map_err(|e| e.to_string())?
         } else {
@@ -151,8 +159,15 @@ pub fn login() -> Result<(), String> {
             ]
         };
         let mut expected = rows.clone();
-        db.commit(rows, &uid()).map_err(|e| e.to_string())?;
-        db.pull().map_err(|e| e.to_string())?;
+        if db.rev == 0 {
+            store::write_json(
+                "verify-pending.json",
+                &json!({"import":importing,"account":key}),
+            )
+            .map_err(|e| e.to_string())?;
+            db.commit(rows, &uid()).map_err(|e| e.to_string())?;
+            db.pull().map_err(|e| e.to_string())?;
+        }
         let sort = |rows: &mut Vec<Value>| {
             rows.sort_by_cached_key(|r| json!([r["kind"], r["parent"], r["id"]]).to_string())
         };
@@ -166,6 +181,12 @@ pub fn login() -> Result<(), String> {
             &json!({"records":db.rows.len(),"rev":db.rev}),
         )
         .map_err(|e| e.to_string())?;
+    }
+    if !path.exists() {
+        store::write_json("identity.json", &json!(key)).map_err(|e| e.to_string())?;
+    }
+    if store::own("verify-pending.json").exists() {
+        std::fs::remove_file(store::own("verify-pending.json")).map_err(|e| e.to_string())?;
     }
     *DB.lock().unwrap() = Some(db);
     Ok(())
@@ -283,4 +304,23 @@ pub fn download(path: &str) -> R<Vec<u8>> {
         return Err(fail("Не совпала сумма файла"));
     }
     Ok(b)
+}
+
+/// Seed the inbox, calendar and their membership in one D1 transaction.
+pub fn seed_space(id: &str, title: &str, layer: &Value) -> R<(Value, Value)> {
+    with(|db| {
+        let list = json!({"id":id,"title":format!("Входящие · {title}")});
+        let calendar = json!({"id":id,"summary":title,"selected":true,"accessRole":"owner"});
+        let current = db.get("layer", "", "main").unwrap_or(Value::Null);
+        let merged = sputnik_core::layer::merge(layer, &current).merged;
+        db.commit(
+            vec![
+                row("list", "", id, list.clone()),
+                row("calendar", "", id, calendar.clone()),
+                row("layer", "", "main", merged),
+            ],
+            &format!("seed-{id}"),
+        )?;
+        Ok((list, calendar))
+    })
 }

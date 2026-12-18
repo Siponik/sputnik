@@ -21,7 +21,7 @@ const VIEWS: [(&str, &str, &str); 4] = [("kanban", "Канбан", "board"), ("p
 
 fn items(app: &App, u: &Ui, m: &Menu) -> (String, Vec<MItem>) {
     match m.kind.as_str() {
-        "spaces" => super::spaces::items(app,m),
+        "spaces" | "profile" => super::spaces::items(app,m),
         "cv-node" | "cv-bg" => super::cvmenu::items(u, m),
         "dir" => super::notedir::items(m),
         "ed" => super::edmenu::items(m),
@@ -130,8 +130,10 @@ fn note_pick(app: &mut App, u: &mut Ui, m: &Menu, id: &str) {
 }
 
 pub fn render(app: &App, u: &Ui, g: &S) {
+    g.set_profile_name(ss(app.setting("nickname").as_str().unwrap_or(t!("Мой профиль"))));
+    g.set_profile_icon(ss(text(app.setting("avatar"))));
     g.set_space_name(ss(app.space_names().into_iter().find(|(id,_)|*id==app.active_space).map(|(_,n)|n).unwrap_or_default()));
-    g.set_space_naming(u.menu.as_ref().is_some_and(|m|m.kind=="spaces" && matches!(m.sub.as_str(),"new"|"rename"|"nick"|"icon")));
+    g.set_space_naming(u.menu.as_ref().is_some_and(|m|matches!(m.kind.as_str(),"spaces"|"profile") && matches!(m.sub.as_str(),"new"|"rename"|"nick"|"icon")));
     g.set_menu_open(u.menu.is_some());
     let Some(m) = &u.menu else { return };
     let (title, v) = items(app, u, m);
@@ -150,7 +152,7 @@ pub fn pick(app: &mut App, u: &mut Ui, id: &str) {
         return;
     }
     u.menu = None;
-    if m.kind=="spaces"{super::spaces::pick(app,u,m,id);return}
+    if matches!(m.kind.as_str(),"spaces"|"profile"){super::spaces::pick(app,u,m,id);return}
     if m.kind == "note" || m.kind == "tab" { note_pick(app, u, &m, id); return; }
     if m.kind == "ed" { super::edmenu::pick(u, &m, id); return; }
     if m.kind == "tbl" { super::notetable::pick(app, u, &m, id); return; }

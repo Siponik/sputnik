@@ -534,18 +534,24 @@ impl App {
     }
 
     pub fn add_habit(&mut self, name: String, fields: Value, notes: &str) {
+        self.add_space_habit(name,fields,notes,self.active_space.clone());
+    }
+
+    fn add_space_habit(&mut self,name:String,fields:Value,notes:&str,owner:String){
         if let Some(hl) = self.habit_list() {
-            let t = self.add_task(s(&hl["id"]), &name, None, json!({}), None, notes);
+            let t = self.queue_task(s(&hl["id"]), &name, None, json!({}), None, notes);
+            self.place_new(format!("h:{}",s(&t["id"])),&owner);
             let mut f = fields;
             f["createdAt"] = json!(today_ymd());
             self.touch("habits", s(&t["id"]), f);
+            self.after_outbox();
             return;
         }
         let notes = notes.to_string();
         run(|| crate::data::api::create_list("Привычки"), move |app, r| match r {
             Ok(l) => {
                 app.lists.push(l);
-                app.add_habit(name, fields, &notes);
+                app.add_space_habit(name, fields, &notes,owner);
             }
             Err(e) => app.say(t!("Не получилось создать список «Привычки»: {}", e)),
         });
