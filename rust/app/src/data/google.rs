@@ -56,7 +56,8 @@ fn now() -> u64 {
 }
 
 fn agent() -> ureq::Agent {
-    ureq::AgentBuilder::new().timeout(Duration::from_secs(30)).build()
+    static AGENT: std::sync::OnceLock<ureq::Agent> = std::sync::OnceLock::new();
+    AGENT.get_or_init(|| ureq::AgentBuilder::new().timeout(Duration::from_secs(30)).build()).clone()
 }
 
 fn parse_secret(text: &str) -> Option<Secret> {
@@ -111,6 +112,23 @@ static FORGOT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::ne
 static CANCEL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Остановить ожидание входа (кнопка «Отмена»).
+pub fn begin_login() {
+    CANCEL.store(false, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub fn cancelled() -> bool {
+    CANCEL.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+pub fn progress(stage: impl Into<String>) {
+    let stage = stage.into();
+    let _ = slint::invoke_from_event_loop(move || {
+        crate::state::with(|app| {
+            if app.flags.logging_in && !cancelled() { app.flags.login_stage = stage; }
+        });
+    });
+}
+
 pub fn cancel_login() {
     CANCEL.store(true, std::sync::atomic::Ordering::Relaxed);
 }
@@ -155,7 +173,6 @@ fn error_text(e: ureq::Error) -> String {
 /// Вход через браузер. Ждёт до 5 минут.
 pub fn login() -> Result<(), String> {
     if super::d1::enabled(){return super::d1::login()}
-    CANCEL.store(false, std::sync::atomic::Ordering::Relaxed);
     let secret = read_secret()?;
     let verifier = random_b64(32);
     let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
@@ -247,7 +264,7 @@ fn wait_for_code(listener: &TcpListener, state: &str) -> Result<String, String> 
             continue;
         };
         let text = if result.is_ok() {
-            "Готово, Спутник подключён к Google. Вернись в приложение — это окно можно закрыть."
+            "Ответ Google получен. Вернись в Спутник, чтобы проверить вход и ход переноса. Эту вкладку можно закрыть."
         } else {
             "Вход не завершён. Вернись в Спутник и попробуй ещё раз."
         };
@@ -363,6 +380,7 @@ pub fn api_bytes(method: &str, url: &str, body: Option<(Vec<u8>, &str)>) -> Resu
     let mut waits = [1u64, 3].into_iter();
     let mut refreshed = false;
     loop {
+        if super::import::reading(){super::import::checkpoint()?;}
         let token = access_token(refreshed).map_err(auth_fail)?;
         let req = agent().request(method, url).set("Authorization", &format!("Bearer {token}"));
         let res = match &body {
@@ -399,7 +417,6 @@ pub fn api_bytes(method: &str, url: &str, body: Option<(Vec<u8>, &str)>) -> Resu
 
 /// Dedicated identity-only authorization. Never forward the normal desktop token.
 pub fn cloud_identity() -> Result<Value, String> {
-    CANCEL.store(false, std::sync::atomic::Ordering::Relaxed);
     let secret = read_secret()?;
     let verifier = random_b64(32);
     let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
@@ -421,6 +438,7 @@ pub fn cloud_identity() -> Result<Value, String> {
         .append_pair("state", &state);
     open::that(u.as_str()).map_err(|e| e.to_string())?;
     let code = wait_for_code(&listener, &state)?;
+    progress("Подтверждаю вход через Google…");
     let tokens: Value = agent().post(TOKEN_URL).send_form(&[
         ("code", &code), ("client_id", &secret.client_id), ("client_secret", &secret.client_secret),
         ("redirect_uri", &redirect), ("grant_type", "authorization_code"), ("code_verifier", &verifier)

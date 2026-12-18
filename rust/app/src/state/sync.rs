@@ -432,16 +432,20 @@ impl App {
     // ---------- вход ----------
 
     pub fn login(&mut self) {
+        if self.flags.logging_in { return; }
+        crate::data::google::begin_login();
         self.flags.logging_in = true;
+        self.flags.login_stage = "Жду ответа в браузере…".into();
         self.flags.error = None;
-        run(crate::data::google::login, |app, r| {
+        run(|| std::panic::catch_unwind(crate::data::google::login)
+            .unwrap_or_else(|_| Err("Не удалось завершить вход. Повтори попытку.".into())), |app, r| {
             app.flags.logging_in = false;
             match r {
                 Ok(()) => {
                     app.flags.need_login = false;
                     app.refresh();
                 }
-                Err(e) => app.flags.error = Some(e),
+                Err(e) => app.flags.error = Some(format!("{} — {}",app.flags.login_stage,e)),
             }
         });
     }

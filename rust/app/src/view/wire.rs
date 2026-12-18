@@ -220,7 +220,7 @@ pub fn wire(w: &AppWindow) {
     g.on_import_login(|| act(|app, _| {crate::data::d1::request_import(true); app.login();}));
     g.on_cancel_login(|| act(|app, _| {
         crate::data::google::cancel_login();
-        app.flags.logging_in = false;
+        app.flags.login_stage = "Отменяю вход…".into();
     }));
     g.on_refresh(|| act(|app, _| { app.refresh(); crate::notesync::sync_now(app); }));
     g.on_toast_act(|| {

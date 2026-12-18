@@ -414,9 +414,9 @@ export component AppWindow inherits Window {
                             if S.d1 && !S.logging-in: Button { text: @tr("Войти и перенести данные из Google"); primary: true; height: 38px; clicked => { S.import-login(); } }
                             Text { text: S.error; color: G.red; font-size: 13px; wrap: word-wrap; visible: S.error != ""; }
                             Rectangle {
-                                height: 38px; border-radius: 6px;
+                                height: S.logging-in ? 54px : 38px; border-radius: 6px;
                                 background: S.logging-in ? G.node-hover : (la.has-hover ? G.accent-ink : G.accent);
-                                Text { text: S.logging-in ? @tr("Жду ответа в браузере…") : S.d1 ? @tr("Войти через Google без переноса") : @tr("Продолжить в Google"); font-size: 13.5px; font-weight: 600; color: S.logging-in ? G.ink : G.on-accent; horizontal-alignment: center; vertical-alignment: center; }
+                                Text { wrap: word-wrap; text: S.logging-in ? S.login-stage : S.d1 ? @tr("Войти через Google без переноса") : @tr("Продолжить в Google"); font-size: 13.5px; font-weight: 600; color: S.logging-in ? G.ink : G.on-accent; horizontal-alignment: center; vertical-alignment: center; }
                                 la := TouchArea { clicked => { if (!S.logging-in) { S.login(); } } mouse-cursor: pointer; }
                             }
                             if S.logging-in: Rectangle {

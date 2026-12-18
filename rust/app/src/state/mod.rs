@@ -44,6 +44,7 @@ pub struct Flags {
     pub offline: bool,
     pub need_login: bool,
     pub logging_in: bool,
+    pub login_stage: String,
     pub error: Option<String>,
     pub synced_at: Option<f64>,
     pub cloud_at: Option<f64>,

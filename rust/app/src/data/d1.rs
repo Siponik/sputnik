@@ -115,7 +115,12 @@ impl Db {
 }
 
 pub fn login() -> Result<(), String> {
-    let reply = remote("login", google::cloud_identity()?, "")?;
+    let identity = google::cloud_identity()?;
+    if google::cancelled() {
+        return Err("Вход отменён".into());
+    }
+    google::progress("Открываю профиль Спутника…");
+    let reply = remote("login", identity, "")?;
     let subject = reply["subject"]
         .as_str()
         .filter(|x| !x.is_empty())
@@ -132,10 +137,16 @@ pub fn login() -> Result<(), String> {
         token,
         ..Default::default()
     };
+    google::progress("Вход выполнен · проверяю базу D1…");
     db.pull().map_err(|e| e.to_string())?;
+    if google::cancelled() {
+        return Err("Вход отменён".into());
+    }
     let importing = IMPORT.load(std::sync::atomic::Ordering::Relaxed)
         || std::env::args_os().any(|a| a == "--import-google");
-    if store::read("verify-pending.json").is_some_and(|p|p["account"]!=key || p["import"]!=importing){
+    if store::read("verify-pending.json")
+        .is_some_and(|p| p["account"] != key || p["import"] != importing)
+    {
         return Err("Повтори тот же способ входа для завершения сверки.".into());
     }
     if importing && db.rev > 0 && !store::own("verify-pending.json").exists() {
@@ -161,14 +172,19 @@ pub fn login() -> Result<(), String> {
                 ),
             ]
         };
+        if google::cancelled() {
+            return Err("Перенос отменён до записи".into());
+        }
         let mut expected = rows.clone();
         if db.rev == 0 {
+            google::progress(format!("Сохраняю в D1 · {} записей", rows.len()));
             store::write_json(
                 "verify-pending.json",
                 &json!({"import":importing,"account":key}),
             )
             .map_err(|e| e.to_string())?;
             db.commit(rows, &uid()).map_err(|e| e.to_string())?;
+            google::progress("Сверяю данные после переноса…");
             db.pull().map_err(|e| e.to_string())?;
         }
         let sort = |rows: &mut Vec<Value>| {

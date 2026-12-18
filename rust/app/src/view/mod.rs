@@ -361,6 +361,7 @@ fn shell(app: &App, u: &Ui, g: &S) {
     g.set_d1(crate::data::d1::enabled());
     g.set_signed_in(!f.need_login);
     g.set_logging_in(f.logging_in);
+    g.set_login_stage(ss(f.login_stage.clone()));
     g.set_busy(f.syncing);
     g.set_offline(f.offline);
     g.set_error(f.error.clone().unwrap_or_default().into());
