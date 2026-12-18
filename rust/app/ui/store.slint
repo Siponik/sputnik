@@ -70,6 +70,7 @@ export global S {
     // ---------- оболочка ----------
     in-out property <int> tab: 0;              // 0 Сегодня · 1 Календарь · 2 Доска · 3 Привычки · 4 Знания · 5 Настройки
     in property <bool> signed-in;
+    in property <bool> first-login;
     in property <bool> logging-in;
     in property <string> login-stage;
     in property <bool> busy;
@@ -98,6 +99,7 @@ export global S {
     in-out property <bool> win-maxed;
     callback win-resize(int);              // 0 угол · 1 право · 2 низ · 3 лево
     callback login();
+    callback password-login(string, string, bool);
     callback import-login();
     callback cancel-login();
     callback refresh();
@@ -880,6 +882,7 @@ export global S {
     callback bot-unlink();
     callback sign-out();
     callback open-backups();
+    callback drive-connect();
     callback notes-root-set(string);
 
     // ---------- Знания ----------

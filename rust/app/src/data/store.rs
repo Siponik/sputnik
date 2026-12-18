@@ -12,8 +12,21 @@ pub fn config_dir() -> PathBuf {
     base.join("com.siponik.sputnik")
 }
 
-/// Only a verified import can reconnect the previous local knowledge folder.
+pub fn notes_account() -> Option<String> {
+    if !super::d1::enabled() { return None; }
+    let dir = config_dir().join("d1");
+    let profile = read_json(dir.join("identity.json"))?;
+    let link = read_json(dir.join("notes-account.json"))?;
+    if !profile.is_string() || profile != link["profile"] { return None; }
+    link["drive"].as_str().map(String::from)
+}
+
 pub fn drive_linked() -> bool {
+    legacy_notes() || notes_account().is_some()
+}
+
+/// Only a verified import can reconnect the previous local knowledge folder.
+pub fn legacy_notes() -> bool {
     if !super::d1::enabled() { return false; }
     let dir = config_dir().join("d1");
     let Some(key) = read_json(dir.join("identity.json")).filter(Value::is_string) else {return false};
@@ -22,7 +35,7 @@ pub fn drive_linked() -> bool {
 
 /// Файл в своей подпапке rust\.
 pub fn own(name: &str) -> PathBuf {
-    if matches!(name, "notes" | "notes.json" | "notes-sync.json") && drive_linked() {
+    if matches!(name, "notes" | "notes.json" | "notes-sync.json") && legacy_notes() {
         return config_dir().join("rust").join(name);
     }
     config_dir().join(if super::d1::enabled() {"d1"} else {"rust"}).join(name)

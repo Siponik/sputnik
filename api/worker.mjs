@@ -1,8 +1,9 @@
+import {passwordAccount} from './password.mjs'
 import {personal} from './personal.mjs'
 import {apply,create,key,requireThat} from './model.mjs'
 const json=(value,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store'}})
 const digest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),n=>n.toString(16).padStart(2,'0')).join('')
-async function handle(req,db,personalMode) {
+async function handle(req,db,personalMode,accounts) {
   const path=new URL(req.url).pathname
   if(path==='/personal'&&!personalMode)return json({},404)
   if(path==='/health') return json({ok:true})
@@ -12,6 +13,21 @@ async function handle(req,db,personalMode) {
   const raw=await req.text()
   if(raw.length>(path==='/personal'?12000000:64000))return json({},413)
   const a=JSON.parse(raw)
+  async function issue(email,subject){
+    const token=crypto.randomUUID()+crypto.randomUUID()
+    const commands=[query('DELETE FROM cloud_sessions WHERE expires<?',now),
+      query('INSERT INTO cloud_sessions VALUES(?,?,?)',await digest(token),email,now+7*86400000)]
+    if(personalMode)commands.push(
+      query('INSERT OR IGNORE INTO personal_accounts VALUES(?,?)',subject,now),
+      query('INSERT INTO personal_sessions VALUES(?,?)',await digest(token),subject))
+    await db.batch(commands)
+    return json(personalMode?{token,email,subject:subject}:{token,email})
+  }
+  if(personalMode && (path==='/register'||path==='/password')){
+    const account=await passwordAccount(query,now,req.headers.get('CF-Connecting-IP'),a,path==='/register')
+    if(account.error)return json({error:account.error},account.status)
+    return issue(account.email,account.subject)
+  }
   if(path==='/login'){
     // Dedicated OpenID flow. No Tasks, Calendar, Drive or refresh tokens.
     requireThat(typeof a.token==='string' && a.token.length<8192 && await digest(a.client)==='09618f61c6d40e38f68b70bd138a39c997c5cb24e95b2a0451c246b7b26c5855')
@@ -23,20 +39,23 @@ async function handle(req,db,personalMode) {
     if(!['accounts.google.com','https://accounts.google.com'].includes(claims.iss) ||
        claims.aud!==a.client || claims.exp*1000<=now || String(claims.email_verified)!=='true' ||
        !claims.email || payload.nonce!==await digest(a.proof))return json({},401)
-    const email=claims.email.toLowerCase(), token=crypto.randomUUID()+crypto.randomUUID()
-    const commands=[query('DELETE FROM cloud_sessions WHERE expires<?',now),
-      query('INSERT INTO cloud_sessions VALUES(?,?,?)',await digest(token),email,now+7*86400000)]
-    if(personalMode)commands.push(
-      query('INSERT OR IGNORE INTO personal_accounts VALUES(?,?)',claims.sub,now),
-      query('INSERT INTO personal_sessions VALUES(?,?)',await digest(token),claims.sub))
-    await db.batch(commands)
-    return json(personalMode?{token,email,subject:claims.sub}:{token,email})
+    if(claims.email.toLowerCase().endsWith('.invalid'))return json({},401)
+    return issue(claims.email.toLowerCase(),claims.sub)
   }
   const auth=req.headers.get('Authorization')
   if(!auth?.startsWith('Bearer '))return json({},401)
   const hash=await digest(auth.slice(7))
-  const session=await query('SELECT email FROM cloud_sessions WHERE digest=? AND expires>?',hash,now).first()
+  let session
+  if(!personalMode && auth.startsWith('Bearer app:')){
+    if(!accounts)return json({error:'Не подключён сервис аккаунтов'},503)
+    const result=await accounts.fetch('https://accounts/me',{method:'POST',
+      headers:{'Content-Type':'application/json',Authorization:'Bearer '+auth.slice(11)},body:'{}'})
+    if(!result.ok)return json({},result.status===401?401:503)
+    session=await result.json()
+    if(!session?.email)return json({},503)
+  }else session=await query('SELECT email FROM cloud_sessions WHERE digest=? AND expires>?',hash,now).first()
   if(!session)return json({},401)
+  if(personalMode && path==='/me')return json({email:session.email})
   if(path==='/personal')return personal(db,query,hash,a,now)
   const user=session.email
   if(path==='/logout'){
@@ -129,7 +148,7 @@ async function handle(req,db,personalMode) {
   return json({doc})
 }
 export default {async fetch(req,env){
-  try{return await handle(req,env.DB,env.PERSONAL===true)}catch(e){
+  try{return await handle(req,env.DB,env.PERSONAL===true,env.ACCOUNTS)}catch(e){
     if(e instanceof SyntaxError)return json({},400)
     if(/D1|SQLITE|fetch|network/i.test(e.message))return json({error:'Сервис временно недоступен'},503)
     return json({error:e.message},400)

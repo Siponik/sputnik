@@ -216,11 +216,32 @@ pub fn wire(w: &AppWindow) {
         });
         out as i32
     });
+    g.on_password_login(|name, password, register| act(|app, _| {
+        if crate::data::d1::enabled() && app.flags.need_login {
+            app.authenticate(Some((name.to_string(), password.to_string(), register)));
+        }
+    }));
     g.on_login(|| act(|app, _| {crate::data::d1::request_import(false); app.login();}));
     g.on_import_login(|| act(|app, _| {crate::data::d1::request_import(true); app.login();}));
     g.on_cancel_login(|| act(|app, _| {
         crate::data::google::cancel_login();
         app.flags.login_stage = "Отменяю вход…".into();
+    }));
+    g.on_drive_connect(|| act(|app, _| {
+        if app.flags.need_login || app.notes_sync.busy || !crate::data::d1::enabled() { return; }
+        app.notes_sync.busy = true;
+        app.notes_sync.text = t!("Жду подтверждения Google Drive…").into();
+        crate::data::google::begin_login();
+        crate::state::run(crate::data::google::connect_drive, |app, result| {
+            app.notes_sync.busy = false;
+            match result {
+                Ok(()) => {
+                    app.notes_sync.text = t!("Google Drive подключён").into();
+                    crate::notesync::sync_now(app);
+                }
+                Err(message) => app.notes_sync.text = message,
+            }
+        });
     }));
     g.on_refresh(|| act(|app, _| { app.refresh(); crate::notesync::sync_now(app); }));
     g.on_toast_act(|| {

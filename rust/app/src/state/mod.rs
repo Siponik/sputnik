@@ -768,6 +768,7 @@ impl App {
 
     /// Подарки ко дням рождения: задача заводится сама, когда подошёл день (settings.gifts — уже заведённые).
     pub fn gift_tasks(&mut self) {
+        if self.flags.need_login { return; }
         let due = sputnik_core::create::gifts_due(&self.events, &today_ymd());
         for g in due {
             let key = text(&g["key"]);
@@ -1330,6 +1331,7 @@ impl App {
 
     /// Уведомления, пока приложение открыто: окно привычки; задачи — если бот не привязан или не напоминает.
     pub fn tick_notify(&mut self) {
+        if self.flags.need_login { return; }
         let windows = self.layer["settings"]["notify"]["v"] != false;
         let td = today_ymd();
         let sent: Vec<Value> = self.shown.iter().map(|x| json!(x)).collect();

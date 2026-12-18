@@ -145,10 +145,15 @@ export component TeamDialog inherits Overlay {
             Text { text: S.team-email; color: G.muted; font-size: 12px; overflow: elide; horizontal-stretch: 1; vertical-alignment: center; }
             if S.team-email != "": GBtn { text: @tr("Обновить"); clicked => { S.team("sync","",""); } }
             if S.team-email != "": GBtn { text: @tr("Экспорт"); clicked => { S.team("export","",""); } }
-            if S.team-email != "": GBtn { text: @tr("Выйти"); clicked => { S.team("logout","",""); } }
+            if !S.d1 && S.team-email != "": GBtn { text: @tr("Выйти"); clicked => { S.team("logout","",""); } }
             IconBtn { icon: "close"; tip: @tr("Закрыть"); clicked => { root.close(); } }
         }
-        if S.team-email == "": VerticalLayout {
+        if S.d1 && S.team-email == "": VerticalLayout {
+            alignment: center; spacing: 12px;
+            Text { text: S.team-status; color: G.ink; horizontal-alignment: center; }
+            GBtn { text: @tr("Обновить"); clicked => { S.team("sync","",""); } }
+        }
+        if !S.d1 && S.team-email == "": VerticalLayout {
             width: 440px; height: 180px; spacing: 14px; alignment: center;
             Text { text: @tr("Google нужен только для входа. Создай пространство или введи код от владельца. Задачи и календарь хранятся в Спутнике. Личные данные и знания остаются закрытыми."); color: G.ink; font-size: 15px; wrap: word-wrap; }
             HorizontalLayout { height: 32px; alignment: center;

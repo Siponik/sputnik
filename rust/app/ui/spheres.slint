@@ -242,14 +242,14 @@ export component SpheresPage inherits Rectangle {
             if root.width >= 838px: Text { text: S.sph-info; font-family: G.mono; font-size: 10px; color: G.muted;
                 vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
             VerticalLayout { alignment: center;
-                GSeg { items: [@tr("Все"), @tr("Мои"), @tr("Общие")]; current: S.sph-filter-index; picked(i) => { S.sph-filter(i); } }
+                GSeg { items: [@tr("Все"), @tr("Мои"), @tr("Общие")]; current: S.sph-filter-index; picked(i) => { if (S.d1 && i == 2) { S.team("open","",""); } else { S.sph-filter(i); } } }
             }
             Rectangle { horizontal-stretch: 1; }
             VerticalLayout { alignment: center;
-                GBtn { sm: true; text: @tr("Войти по коду"); clicked => { root.joining = !root.joining; } }
+                GBtn { sm: true; text: @tr("Войти по коду"); clicked => { if (S.d1) { S.team("open","",""); } else { root.joining = !root.joining; } } }
             }
             VerticalLayout { alignment: center;
-                GBtn { sm: true; text: @tr("＋ Общая"); clicked => { S.sph-new(true); root.joining = false; } }
+                GBtn { sm: true; text: @tr("＋ Общая"); clicked => { if (S.d1) { S.team("new","",""); } else { S.sph-new(true); } root.joining = false; } }
             }
             VerticalLayout { alignment: center;
                 GBtn { sm: true; kind: "acc"; text: @tr("＋ Сфера"); clicked => { S.sph-new(false); } }

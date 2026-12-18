@@ -18,7 +18,7 @@ pub fn request_import(on: bool) {
 pub fn enabled() -> bool {
     static MODE: OnceLock<bool> = OnceLock::new();
     *MODE.get_or_init(|| {
-        let beta = option_env!("SPUTNIK_CHANNEL") == Some("beta");
+        let beta = option_env!("SPUTNIK_CHANNEL") != Some("main");
         option_env!("SPUTNIK_D1").is_some()
             || std::env::args_os().any(|a| a == "--d1")
             || (beta && !std::env::args_os().any(|a| a == "--google"))
@@ -28,12 +28,13 @@ pub fn enabled() -> bool {
 #[derive(Default)]
 struct Db {
     token: String,
+    email: String,
     rev: u64,
     rows: Vec<Value>,
 }
 static DB: Mutex<Option<Db>> = Mutex::new(None);
 fn auth() -> Fail {
-    Fail::Auth(google::SIGN_IN_AGAIN.into())
+    Fail::Auth(google::APP_SIGN_IN_AGAIN.into())
 }
 fn fail(s: &str) -> Fail {
     Fail::Status(400, s.into())
@@ -125,12 +126,35 @@ impl Db {
 }
 
 pub fn login() -> Result<(), String> {
-    let identity = google::cloud_identity()?;
+    let importing = IMPORT.load(std::sync::atomic::Ordering::Relaxed)
+        || std::env::args_os().any(|a| a == "--import-google");
+    let dir = store::config_dir();
+    let legacy = dir.join("rust/token.json").exists() || dir.join("token.json").exists();
+    let identity = if importing && !legacy {
+        google::import_identity()?
+    } else {
+        google::cloud_identity()?
+    };
+    authenticate("login", identity, importing, legacy)
+}
+
+pub fn password(username: String, password: String, register: bool) -> Result<(), String> {
+    if register && store::own("identity.json").exists() {
+        return Err("На этом устройстве уже есть профиль. Войди в него.".into());
+    }
+    authenticate(if register { "register" } else { "password" }, json!({ "username":username, "password":password }), false, false)
+}
+
+fn authenticate(endpoint: &str, identity: Value, importing: bool, legacy: bool) -> Result<(), String> {
     if google::cancelled() {
         return Err("Вход отменён".into());
     }
     google::progress("Открываю профиль Спутника…");
-    let reply = remote("login", identity, "")?;
+    let reply = remote(endpoint, identity, "")?;
+    if let Some(message) = reply["error"].as_str() {
+        return Err(message.into());
+    }
+    let email = reply["email"].as_str().filter(|s| !s.is_empty()).ok_or("Нет имени аккаунта")?.to_owned();
     let subject = reply["subject"]
         .as_str()
         .filter(|x| !x.is_empty())
@@ -144,7 +168,7 @@ pub fn login() -> Result<(), String> {
         }
     }
     let mut db = Db {
-        token,
+        token, email,
         ..Default::default()
     };
     google::progress("Вход выполнен · проверяю базу D1…");
@@ -152,8 +176,6 @@ pub fn login() -> Result<(), String> {
     if google::cancelled() {
         return Err("Вход отменён".into());
     }
-    let importing = IMPORT.load(std::sync::atomic::Ordering::Relaxed)
-        || std::env::args_os().any(|a| a == "--import-google");
     let pending = store::read("verify-pending.json");
     if pending.is_none() && store::own("verify-pending.json").exists() {
         return Err("Не удалось прочитать данные незавершённой сверки".into());
@@ -173,7 +195,7 @@ pub fn login() -> Result<(), String> {
         let expected = if let (1.., Some(rows)) = (db.rev, saved) {
             rows.as_array().ok_or("Повреждён снимок для сверки")?.clone()
         } else if importing {
-            super::import::collect(reply["email"].as_str().ok_or("Нет адреса")?)
+            super::import::collect(&db.email, legacy)
                 .map_err(|e| e.to_string())?
         } else {
             vec![
@@ -198,7 +220,7 @@ pub fn login() -> Result<(), String> {
             google::progress(format!("Сохраняю в D1 · {} записей", expected.len()));
             store::write_json(
                 "verify-pending.json",
-                &json!({"import":importing,"account":key,"rows":expected}),
+                &json!({"import":importing,"legacy":legacy,"account":key,"rows":expected}),
             )
             .map_err(|e| e.to_string())?;
             db.commit(expected.clone(), &uid()).map_err(|e| e.to_string())?;
@@ -217,14 +239,14 @@ pub fn login() -> Result<(), String> {
     if !path.exists() {
         store::write_json("identity.json", &json!(key)).map_err(|e| e.to_string())?;
     }
-    if importing {
+    if importing && legacy && pending.as_ref().is_none_or(|p| p["legacy"] != false) {
         // collect() already checked that the legacy profile belongs to this user.
         store::write_json("drive-link.json", &json!(key)).map_err(|e|e.to_string())?;
     }
     if store::own("verify-pending.json").exists() {
         std::fs::remove_file(store::own("verify-pending.json")).map_err(|e| e.to_string())?;
     }
-    Personal.save(&key, &db.token);
+    Personal.save(&format!("{key}:{}", db.email), &db.token);
     *DB.lock().unwrap() = Some(db);
     Ok(())
 }
@@ -233,12 +255,19 @@ pub fn restore() -> bool {
         return false;
     }
     let Some((account, token)) = Personal.load() else { return false };
-    if store::read("identity.json") != Some(json!(account)) {
+    let (key,email) = account.split_once(':').unwrap_or((&account,""));
+    if store::read("identity.json") != Some(json!(key)) {
         return false;
     }
-    *DB.lock().unwrap() = Some(Db { token, ..Default::default() });
+    *DB.lock().unwrap() = Some(Db { token, email:email.into(), ..Default::default() });
     true
 }
+pub fn session() -> Option<(String, String)> {
+    let guard = DB.lock().unwrap();
+    let db = guard.as_ref()?;
+    Some((db.email.clone(), db.token.clone()))
+}
+
 pub fn logout() {
     Personal.clear();
     if let Some(db) = DB.lock().unwrap().take() {

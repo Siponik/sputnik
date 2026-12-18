@@ -1,3 +1,4 @@
+import { AuthScreen } from "auth.slint";
 // Главное окно Спутника: шапка с вкладками, разделы, плашка внизу и окна поверх.
 // Вся логика — в Rust (src/view, src/state); окно только показывает модели из глобала S.
 import { TeamDialog } from "team.slint";
@@ -124,7 +125,11 @@ export component AppWindow inherits Window {
     }
     property <bool> board-overlay: S.team-open || S.rel-open || S.space-open || S.board-filters-open || S.ls-open || S.flow-tab != "" || S.task-open || S.create-open || S.list-create-visible || S.sph-open || S.arch-open || S.search-open || S.set-open;
     changed board-overlay => { if (S.tab == 2 && !root.board-overlay) { keys.focus(); } }
+    if !S.signed-in: AuthScreen {}
+    property <bool> authenticated: S.signed-in;
+    changed authenticated => { if (S.signed-in) { keys.focus(); } }
     keys := FocusScope {
+        enabled: S.signed-in;
         // Ctrl зажат или нет — для перехода по ссылкам Ctrl+кликом
         capture-key-pressed(e) => {
             if (S.board-filters-open && e.text == Key.Escape) { if (S.dp-open) { S.dp-cancel(); } else { S.board-filters-open = false; } return accept; }
@@ -226,6 +231,7 @@ export component AppWindow inherits Window {
             reject
         }
 
+        if S.signed-in: Rectangle {
         VerticalLayout {
             // Шапка (макет G_*: знак-орбита, разделы моно-шрифтом, дата, «Найти · CTRL K», светлая «＋ Создать»)
             Rectangle {
@@ -378,115 +384,6 @@ export component AppWindow inherits Window {
                 vertical-stretch: 1;
                 // клик по пустому месту возвращает клавиши окну (1–5, N, R…)
                 TouchArea { clicked => { keys.focus(); } }
-                // первый запуск: на маленьком экране или при масштабе 125–150 % — прокрутка, а не обрезка
-                if !S.signed-in: fr := ScrollView {
-                    content-width: self.visible-width;
-                    content-height: max(self.visible-height, st1.y + st1.height + 140px);
-                    Rectangle {
-                    width: fr.content-width;
-                    height: fr.content-height;
-                    property <length> mx: 8px;
-                    property <length> nw: (self.width - 2 * self.mx - 2 * 42px) / 3.4;
-                    Text { x: parent.mx; y: 14px; text: @tr("Первый запуск"); font-size: 60px; font-weight: 200; color: G.ink; }
-                    Text { x: parent.mx; y: 90px; text: @tr("ТРИ ШАГА · ОКОЛО МИНУТЫ · ВСЁ МОЖНО ПОМЕНЯТЬ В НАСТРОЙКАХ"); font-family: G.mono; font-size: 9.5px; letter-spacing: 1.4px; color: #8A8C96; }
-                    // 01 · вход и доступы
-                    st1 := Rectangle {
-                        x: parent.mx; y: 148px; width: parent.nw * 1.4; height: 30px + s1.preferred-height;
-                        border-radius: 12px; background: G.node; border-width: 1px; border-color: G.accent-line; clip: true;
-                        Rectangle { y: 0; height: 30px; background: G.head-main;
-                            Text { x: 12px; text: @tr("01  ВХОД И ДОСТУПЫ"); font-family: G.mono; font-size: 10.5px; font-weight: 600; letter-spacing: 1.4px; color: #fff; vertical-alignment: center; height: parent.height; }
-                            Text { x: parent.width - self.preferred-width - 12px; text: @tr("СЕЙЧАС"); font-family: G.mono; font-size: 9.5px; letter-spacing: 1.4px; color: #fff; vertical-alignment: center; height: parent.height; } }
-                        s1 := VerticalLayout {
-                            y: 30px;
-                            height: self.preferred-height;
-                            padding: 14px;
-                            spacing: 10px;
-                            HorizontalLayout {
-                                spacing: 12px;
-                                Rectangle { width: 44px; height: 44px; border-radius: 22px; border-width: 1px; border-color: #6E7079;
-                                    Text { text: @tr("ПРИВЕТ"); font-family: G.mono; font-size: 7.5px; color: #8A8C96; horizontal-alignment: center; vertical-alignment: center; } }
-                                Text { text: S.d1 ? @tr("Спутник · D1. Первый вход создаёт профиль в облачной базе Спутника. Если уже пользуешься Спутником, перенеси данные при первом входе. Оригиналы останутся в Google. Знания остаются на Drive. Общие сферы Google не переносятся.") : @tr("Привет! Я Спутник. Работаю поверх твоих Google Задач и Календаря. Своего сервера нет: всё остаётся в твоём аккаунте."); wrap: word-wrap; color: G.ink; font-size: 13.5px; }
-                            }
-                            for a in [[@tr("Задачи"), @tr("читать и менять списки и задачи")], [@tr("Календарь"), @tr("показывать события и создавать новые")], [@tr("Контакты"), @tr("дни рождения, только чтение")], [@tr("Скрытая папка Drive"), @tr("слой Спутника для второго компьютера")]]: Rectangle {
-                                height: S.d1 ? 0px : 50px; visible: !S.d1;
-                                Rectangle { x: 0; y: 8px; width: 14px; height: 14px; border-radius: 3px; background: #3D3E45; border-width: 1px; border-color: #7C7E88;
-                                    Icon { name: "check"; width: 10px; x: 2px; y: 2px; c: G.ink; stroke-width: 2.2px; } }
-                                Text { x: 24px; y: 4px; text: a[0]; font-size: 13.5px; font-weight: 600; color: G.ink; }
-                                Text { x: 24px; y: 24px; text: a[1]; font-size: 12px; color: #A3A5AE; }
-                                Rectangle { y: parent.height - 1px; height: 1px; background: G.line-soft; }
-                            }
-                            if S.d1 && !S.logging-in: Button { text: @tr("Общие пространства · вход по коду"); height: 38px; clicked => { S.team("open","",""); } }
-                            if S.d1 && !S.logging-in: Button { text: @tr("Войти и перенести задачи и календари"); primary: true; height: 38px; clicked => { S.import-login(); } }
-                            Text { text: S.error; color: G.red; font-size: 13px; wrap: word-wrap; visible: S.error != ""; }
-                            Rectangle {
-                                height: S.logging-in ? 54px : 38px; border-radius: 6px;
-                                background: S.logging-in ? G.node-hover : (la.has-hover ? G.accent-ink : G.accent);
-                                Text { wrap: word-wrap; text: S.logging-in ? S.login-stage : S.d1 ? @tr("Войти через Google без переноса") : @tr("Продолжить в Google"); font-size: 13.5px; font-weight: 600; color: S.logging-in ? G.ink : G.on-accent; horizontal-alignment: center; vertical-alignment: center; }
-                                la := TouchArea { clicked => { if (!S.logging-in) { S.login(); } } mouse-cursor: pointer; }
-                            }
-                            if S.logging-in: Rectangle {
-                                height: 30px;
-                                Text { text: @tr("Отмена"); font-size: 13px; color: G.muted; horizontal-alignment: center; vertical-alignment: center; }
-                                TouchArea { clicked => { S.cancel-login(); } mouse-cursor: pointer; }
-                            }
-                            if !S.d1: Text { text: @tr("GOOGLE ДАЁТ СНЯТЬ ГАЛОЧКИ · БЕЗ ВСЕХ ЧЕТЫРЁХ ВХОД НЕ ЗАСЧИТАЕТСЯ"); font-family: G.mono; font-size: 9px; letter-spacing: 1.2px; color: #7A7C86; wrap: word-wrap; }
-                        }
-                    }
-                    Brackets { x: st1.x; y: st1.y; width: st1.width; height: st1.height; }
-                    // провода
-                    Rectangle { x: st1.x + st1.width; y: st1.y + 15px; width: 42px; height: 1.5px; background: G.accent; }
-                    Rectangle { x: st1.x + st1.width - 4px; y: st1.y + 11px; width: 9px; height: 9px; border-radius: 3px; background: G.accent; }
-                    // 02 · что показывать
-                    st2 := Rectangle {
-                        x: st1.x + st1.width + 42px; y: 148px; width: parent.nw; height: 30px + s2.preferred-height;
-                        border-radius: 8px; background: G.node; border-width: 1px; border-color: G.line; clip: true;
-                        Rectangle { y: 0; height: 30px; background: #3D3E45;
-                            Text { x: 12px; text: @tr("02  ЧТО ПОКАЗЫВАТЬ"); font-family: G.mono; font-size: 10.5px; font-weight: 600; letter-spacing: 1.4px; color: #fff; vertical-alignment: center; height: parent.height; }
-                            Text { x: parent.width - self.preferred-width - 12px; text: @tr("ДАЛЬШЕ"); font-family: G.mono; font-size: 9.5px; letter-spacing: 1.4px; color: #FFFFFFE6; vertical-alignment: center; height: parent.height; } }
-                        s2 := VerticalLayout {
-                            y: 30px; height: self.preferred-height; padding: 14px; spacing: 0;
-                            for c[i] in [@tr("Мои задачи"), @tr("Основной календарь"), @tr("Праздники России"), @tr("Дни рождения"), @tr("Рабочий календарь")]: Rectangle {
-                                height: 36px;
-                                Rectangle { x: 0; y: 11px; width: 14px; height: 14px; border-radius: 3px; border-width: 1px; border-color: #7C7E88; background: i < 3 ? #3D3E45 : transparent;
-                                    Icon { name: "check"; width: 10px; x: 2px; y: 2px; visible: i < 3; c: G.ink; stroke-width: 2.2px; } }
-                                Text { x: 24px; text: c; font-size: 13.5px; color: G.ink; vertical-alignment: center; height: parent.height; }
-                            }
-                        }
-                    }
-                    Rectangle { x: st2.x + st2.width; y: st2.y + 15px; width: 42px; height: 1px; background: #6E7079; }
-                    // 03 · готово
-                    Rectangle {
-                        x: st2.x + st2.width + 42px; y: 148px; width: parent.nw; height: 30px + s3.preferred-height;
-                        border-radius: 8px; background: G.node; border-width: 1px; border-color: G.line; clip: true;
-                        Rectangle { y: 0; height: 30px; background: #3D3E45;
-                            Text { x: 12px; text: @tr("03  ГОТОВО"); font-family: G.mono; font-size: 10.5px; font-weight: 600; letter-spacing: 1.4px; color: #fff; vertical-alignment: center; height: parent.height; }
-                            Text { x: parent.width - self.preferred-width - 12px; text: @tr("ДАЛЬШЕ"); font-family: G.mono; font-size: 9.5px; letter-spacing: 1.4px; color: #FFFFFFE6; vertical-alignment: center; height: parent.height; } }
-                        s3 := VerticalLayout {
-                            y: 30px; height: self.preferred-height; padding: 12px; spacing: 0;
-                            for h[i] in [@tr("Ctrl N — создать из любого места"), @tr("«Запиши в Спутник» в чате с Claude"), @tr("Сводка дня в Telegram в 8:00")]: Rectangle {
-                                height: 27px;
-                                Text { x: 0; text: [@tr("А"), @tr("Б"), @tr("В")][i]; font-family: G.mono; font-size: 9px; color: #7A7C86; vertical-alignment: center; height: parent.height; }
-                                Text { x: 18px; text: h; font-size: 13px; color: G.ink; vertical-alignment: center; height: parent.height; overflow: elide; width: parent.width - 18px; }
-                            }
-                        }
-                    }
-                    // размерная линия
-                    Rectangle {
-                        x: parent.mx; y: parent.height - 120px; width: parent.width - 2 * parent.mx; height: 12px;
-                        Rectangle { x: 0; width: 1px; background: #55575F; }
-                        Rectangle { x: parent.width - 1px; width: 1px; background: #55575F; }
-                        Rectangle { x: 12px; y: 6px; width: parent.width - 24px; height: 1px; background: #3A3B42; }
-                        Rectangle { x: (parent.width - rt.preferred-width) / 2 - 10px; width: rt.preferred-width + 20px; background: G.ground; }
-                        rt := Text { x: (parent.width - self.preferred-width) / 2; text: @tr("ВХОД И ДОСТУПЫ → ЧТО ПОКАЗЫВАТЬ → ГОТОВО"); font-family: G.mono; font-size: 9px; letter-spacing: 1.2px; color: #7A7C86; vertical-alignment: center; height: parent.height; }
-                    }
-                    if S.offline: Rectangle {
-                        x: parent.mx; y: parent.height - 90px; width: 520px; height: 40px;
-                        border-radius: 6px; border-width: 1px; border-color: #55575F;
-                        Rectangle { x: 14px; y: 17px; width: 6px; height: 6px; border-radius: 3px; background: G.red; }
-                        Text { x: 28px; text: @tr("НЕТ СВЯЗИ С СЕРВЕРОМ · ПОВТОРЮ ЧЕРЕЗ МИНУТУ"); font-family: G.mono; font-size: 9.5px; letter-spacing: 1.2px; color: G.red; vertical-alignment: center; height: parent.height; }
-                    }
-                    }
-                }
                 Rectangle {
                     x: root.pg-off; y: 0; width: parent.width; height: parent.height;
                     opacity: root.pg-op;
@@ -666,6 +563,7 @@ export component AppWindow inherits Window {
             }
         }
         if S.confirm != "": Confirm { }
+        }
     }
     // без рамки Windows — тянуть за правый нижний угол и края, чтобы менять размер
     TouchArea { x: parent.width - 14px; y: parent.height - 14px; width: 14px; height: 14px; mouse-cursor: nwse-resize; pointer-event(e) => { if (e.kind == PointerEventKind.down) { S.win-resize(0); } } }

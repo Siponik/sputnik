@@ -97,13 +97,17 @@ fn conflict_version(doc: &Value, id: &str) -> String {
     }
 }
 
+fn display_account(id: &str) -> &str {
+    id.strip_suffix("@sputnik.invalid").unwrap_or(id)
+}
+
 pub fn render(app: &App, u: &mut Ui, g: &S) {
     let view = &mut u.team;
     g.set_team_open(view.open);
 
     let state = &app.team;
     let email = state.email.as_str();
-    g.set_team_email(ss(email));
+    g.set_team_email(ss(display_account(email)));
     g.set_team_busy(state.busy);
     g.set_team_status(ss(&state.status));
     if !view.open {
@@ -200,7 +204,7 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
             .map(|(id, v)| {
                 opt(
                     id,
-                    id,
+                    display_account(id),
                     role(s(v)),
                     id == email || s(v) == "owner" || my != "owner" && s(v) == "admin",
                 )
@@ -218,7 +222,7 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
         people
             .iter()
             .filter(|(_, r)| ws::can_edit(s(r)))
-            .map(|(id, _)| opt(id, id, "", false))
+            .map(|(id, _)| opt(id, display_account(id), "", false))
             .collect(),
     ));
     let tasks: Vec<_> = a(&doc["tasks"])
@@ -260,7 +264,7 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
                     who: ss(if owner.is_empty() {
                         t!("Назначить")
                     } else {
-                        owner
+                        display_account(owner)
                     }),
                     due: ss(text(&x["due"])),
                     done: x["finished"].is_object(),
@@ -319,7 +323,7 @@ pub fn wire(g: &S) {
                     return;
                 }
                 "new" => {
-                    if !app.team.busy && !app.team.email.is_empty() {
+                    if crate::data::d1::enabled() || (!app.team.busy && !app.team.email.is_empty()) {
                         u.menu = Some(super::menu::Menu {
                             kind: "spaces".into(),
                             sub: "new-team".into(),

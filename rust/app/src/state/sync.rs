@@ -184,6 +184,7 @@ impl App {
             Err(e) if e.later() => {
                 if e.need_login() {
                     self.flags.need_login = true;
+                    if crate::data::d1::enabled() { self.team.disconnect(); }
                 }
                 self.flags.offline = matches!(e, Fail::Net(_));
                 self.outbox.backoff();
@@ -315,6 +316,7 @@ impl App {
             Err(e) => {
                 if e.need_login() {
                     self.flags.need_login = true;
+                    if crate::data::d1::enabled() { self.team.disconnect(); }
                 }
                 self.flags.offline = matches!(e, Fail::Net(_));
                 self.flags.error = Some(if self.flags.offline { t!("Нет связи с сервером").into() } else { e.to_string() });
@@ -432,17 +434,29 @@ impl App {
     // ---------- вход ----------
 
     pub fn login(&mut self) {
+        self.authenticate(None);
+    }
+
+    pub fn authenticate(&mut self, credentials: Option<(String, String, bool)>) {
         if self.flags.logging_in { return; }
         crate::data::google::begin_login();
         self.flags.logging_in = true;
-        self.flags.login_stage = "Жду ответа в браузере…".into();
+        self.flags.login_stage = if credentials.is_some() { "Проверяю данные…" } else { "Жду ответа в браузере…" }.into();
         self.flags.error = None;
-        run(|| std::panic::catch_unwind(crate::data::google::login)
+        run(move || std::panic::catch_unwind(move || match credentials {
+            Some((name, password, register)) => crate::data::d1::password(name, password, register),
+            None => crate::data::google::login(),
+        })
             .unwrap_or_else(|_| Err("Не удалось завершить вход. Повтори попытку.".into())), |app, r| {
             app.flags.logging_in = false;
             match r {
                 Ok(()) => {
                     app.flags.need_login = false;
+                    if crate::data::d1::enabled() {
+                        app.team.disconnect();
+                        app.team.restore();
+                        app.team_sync();
+                    }
                     if crate::data::store::drive_linked(){
                         app.notes=crate::notes::Notes::load();
                         app.notes.watch();

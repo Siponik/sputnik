@@ -1,0 +1,60 @@
+import { G } from "theme.slint";
+import { S } from "store.slint";
+import { Button, Field, Icon, IconBtn } from "kit.slint";
+
+export component AuthScreen inherits Rectangle {
+    background: G.ground;
+    property <bool> register;
+    TouchArea {
+        height: 52px;
+        pointer-event(e) => { if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) { S.win-drag(); } }
+        double-clicked => { S.win-max(); }
+    }
+    HorizontalLayout {
+        x: parent.width - 126px; y: 10px; height: 32px; width: 110px; spacing: 6px;
+        IconBtn { icon: "min"; tip: @tr("Свернуть"); clicked => { S.win-min(); } }
+        IconBtn { icon: S.win-maxed ? "restore" : "max"; tip: @tr("Развернуть"); clicked => { S.win-max(); } }
+        IconBtn { icon: "close"; tip: @tr("Закрыть"); clicked => { S.win-close(); } }
+    }
+    Rectangle {
+        width: 394px; height: form.preferred-height;
+        x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+        border-width: 1px; border-color: G.line; border-radius: 16px; background: G.node;
+        form := VerticalLayout {
+            padding: 26px; spacing: 12px;
+            HorizontalLayout {
+                alignment: center; spacing: 12px; height: 42px;
+                Image { source: @image-url("../../assets/icon/sputnik.png"); width: 42px; height: 42px; }
+                Text { text: @tr("Спутник"); color: G.ink; font-size: 24px; font-weight: 600; vertical-alignment: center; }
+            }
+            if S.d1 && !S.logging-in: VerticalLayout {
+                spacing: 10px;
+                name := Field { placeholder: @tr("Логин"); accepted => { password.grab(); } }
+                password := Field {
+                    password: true;
+                    placeholder: root.register ? @tr("Пароль от 10 символов") : @tr("Пароль");
+                    accepted => { S.password-login(name.text, self.text, root.register); self.clear(); }
+                }
+                Button {
+                    text: root.register ? @tr("Создать аккаунт") : @tr("Войти"); primary: true;
+                    clicked => { S.password-login(name.text, password.text, root.register); password.clear(); }
+                }
+                if S.first-login: Button {
+                    text: root.register ? @tr("Уже есть аккаунт") : @tr("Зарегистрироваться");
+                    clicked => { root.register = !root.register; password.clear(); name.grab(); }
+                }
+                Rectangle { height: 1px; background: G.line; }
+            }
+            if !S.logging-in: Button { text: @tr("Войти через Google"); primary: !S.d1; clicked => { S.login(); } }
+            if S.d1 && S.first-login && !S.logging-in: Button {
+                text: @tr("Импорт задач и календарей из Google");
+                clicked => { S.import-login(); }
+            }
+            if S.logging-in: Text { text: S.login-stage; color: G.ink; font-size: 14px; wrap: word-wrap; horizontal-alignment: center; }
+            if S.logging-in: Button { text: @tr("Отмена"); clicked => { S.cancel-login(); } }
+            if S.error != "" && !S.logging-in: Text {
+                text: S.error; color: G.red; font-size: 13px; wrap: word-wrap; max-height: 84px; overflow: elide;
+            }
+        }
+    }
+}

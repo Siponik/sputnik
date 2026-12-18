@@ -17,6 +17,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const AUTH_URL: &str = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
+pub const APP_SIGN_IN_AGAIN: &str = "Войди в Спутник заново";
 pub const SIGN_IN_AGAIN: &str = "Войдите в Google заново";
 const BUILT_IN_SECRET: Option<&str> = option_env!("SPUTNIK_GOOGLE_CLIENT");
 
@@ -78,7 +79,12 @@ fn read_secret() -> Result<Secret, String> {
 
 /// Вход: свой rust\token.json, иначе токен прежнего приложения (только чтение).
 fn load_token() -> Option<Token> {
-    if super::import::reading() || super::store::drive_linked(){
+    if let Some(key) = super::store::notes_account() {
+        let (account, refresh) = super::session::Session::Drive.load()?;
+        if account != key { return None; }
+        return Some(Token { access_token:String::new(), refresh_token:Some(refresh), expires_at:0, scope:None });
+    }
+    if super::import::reading() || super::store::legacy_notes(){
         return [config_dir().join("rust/token.json"),config_dir().join("token.json")].iter().find_map(|p|serde_json::from_str(&std::fs::read_to_string(p).ok()?).ok())
     }
     if FORGOT.load(std::sync::atomic::Ordering::Relaxed) {
@@ -135,7 +141,7 @@ pub fn cancel_login() {
 
 /// Выйти из Google в этом приложении.
 pub fn sign_out() {
-    if super::d1::enabled(){return super::d1::logout()}
+    if super::d1::enabled(){cancel_login(); return super::d1::logout()}
     drop_token();
 }
 
@@ -173,6 +179,35 @@ fn error_text(e: ureq::Error) -> String {
 /// Вход через браузер. Ждёт до 5 минут.
 pub fn login() -> Result<(), String> {
     if super::d1::enabled(){return super::d1::login()}
+    let t = authorize(&scopes::requested(), false)?;
+    store_token(&t);
+    *TOKEN.lock().unwrap() = Some(t);
+    Ok(())
+}
+
+pub fn connect_drive() -> Result<(), String> {
+    use super::{session::Session::Drive, store};
+    let profile = store::read("identity.json").filter(Value::is_string).ok_or("Сначала войди в Спутник")?;
+    let t = authorize("openid email https://www.googleapis.com/auth/drive.file", true)?;
+    let user: Value = agent().get("https://www.googleapis.com/oauth2/v2/userinfo")
+        .set("Authorization", &format!("Bearer {}", t.access_token))
+        .call().map_err(error_text)?.into_json().map_err(|e| e.to_string())?;
+    let key = format!("{:x}", Sha256::digest(user["id"].as_str().filter(|s| !s.is_empty()).ok_or("Нет профиля Drive")?));
+    if store::notes_account().is_some_and(|id| id != key) || (store::legacy_notes() && profile != key) {
+        return Err("Эта папка заметок уже связана с другим аккаунтом Drive".into());
+    }
+    let refresh = t.refresh_token.as_deref().ok_or("Google не дал постоянный доступ к Drive")?;
+    if cancelled() { return Err("Подключение отменено".into()); }
+    Drive.save(&key, refresh);
+    if cfg!(windows) && !Drive.load().is_some_and(|(id, token)| id == key && token == refresh) {
+        return Err("Не удалось сохранить доступ к Drive".into());
+    }
+    store::write_json("notes-account.json", &serde_json::json!({"profile":profile,"drive":key})).map_err(|e|e.to_string())?;
+    *TOKEN.lock().unwrap() = Some(t);
+    Ok(())
+}
+
+fn authorize(scope: &str, drive: bool) -> Result<Token, String> {
     let secret = read_secret()?;
     let verifier = random_b64(32);
     let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
@@ -184,7 +219,7 @@ pub fn login() -> Result<(), String> {
         .append_pair("client_id", &secret.client_id)
         .append_pair("redirect_uri", &redirect)
         .append_pair("response_type", "code")
-        .append_pair("scope", &scopes::requested())
+        .append_pair("scope", scope)
         .append_pair("code_challenge", &challenge)
         .append_pair("code_challenge_method", "S256")
         .append_pair("access_type", "offline")
@@ -205,7 +240,11 @@ pub fn login() -> Result<(), String> {
         .map_err(error_text)?
         .into_json()
         .map_err(|e| e.to_string())?;
-    if let Some(g) = tr.scope.as_deref() {
+    if drive {
+        if !tr.scope.as_deref().is_some_and(|s| s.split_whitespace().any(|v| v == "https://www.googleapis.com/auth/drive.file")) {
+            return Err("Google не дал доступ к файлам Спутника".into());
+        }
+    } else if let Some(g) = tr.scope.as_deref() {
         let lack = scopes::missing(g);
         if !lack.is_empty() {
             drop_token();
@@ -218,9 +257,7 @@ pub fn login() -> Result<(), String> {
         expires_at: now() + tr.expires_in.unwrap_or(3600),
         scope: tr.scope,
     };
-    store_token(&t);
-    *TOKEN.lock().unwrap() = Some(t);
-    Ok(())
+    Ok(t)
 }
 
 fn wait_for_code(listener: &TcpListener, state: &str) -> Result<String, String> {
@@ -276,7 +313,16 @@ fn wait_for_code(listener: &TcpListener, state: &str) -> Result<String, String> 
     }
 }
 
+thread_local! {
+    static IMPORT_TOKEN: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+
 fn access_token(force: bool) -> Result<String, String> {
+    if super::import::reading() {
+        if let Some(token) = IMPORT_TOKEN.with(|t| t.borrow().clone()) {
+            return Ok(token);
+        }
+    }
     let mut g = TOKEN.lock().unwrap();
     if g.is_none() {
         *g = load_token();
@@ -342,7 +388,7 @@ impl Fail {
         }
     }
     pub fn need_login(&self) -> bool {
-        matches!(self, Fail::Auth(m) if m.starts_with(SIGN_IN_AGAIN))
+        matches!(self, Fail::Auth(m) if m.starts_with(SIGN_IN_AGAIN) || m == APP_SIGN_IN_AGAIN)
     }
     pub fn status(&self) -> u16 {
         if let Fail::Status(c, _) = self { *c } else { 0 }
@@ -379,7 +425,8 @@ pub fn with_drive<T>(job:impl FnOnce()->T)->Result<T,Fail>{
     let info=api("GET","https://www.googleapis.com/oauth2/v2/userinfo",None)?;
     let subject=info["id"].as_str().filter(|s|!s.is_empty()).ok_or_else(||Fail::Auth("Не удалось проверить аккаунт Drive".into()))?;
     let key=format!("{:x}",Sha256::digest(subject));
-    if super::store::read("identity.json")!=Some(Value::String(key)){
+    let expected = super::store::notes_account().map(Value::String).or_else(|| super::store::read("identity.json"));
+    if expected != Some(Value::String(key)){
         return Err(Fail::Auth("Аккаунт Drive не совпадает с профилем Спутника".into()))
     }
     struct Reset;
@@ -443,6 +490,15 @@ pub fn api_bytes(method: &str, url: &str, body: Option<(Vec<u8>, &str)>) -> Resu
 
 /// Dedicated identity-only authorization. Never forward the normal desktop token.
 pub fn cloud_identity() -> Result<Value, String> {
+    identity(false)
+}
+
+// The access token is confined to the login thread and never sent to Sputnik.
+pub fn import_identity() -> Result<Value, String> {
+    identity(true)
+}
+
+fn identity(import: bool) -> Result<Value, String> {
     let secret = read_secret()?;
     let verifier = random_b64(32);
     let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
@@ -456,7 +512,7 @@ pub fn cloud_identity() -> Result<Value, String> {
         .append_pair("client_id", &secret.client_id)
         .append_pair("redirect_uri", &redirect)
         .append_pair("response_type", "code")
-        .append_pair("scope", "openid email")
+        .append_pair("scope", if import { "openid email https://www.googleapis.com/auth/tasks.readonly https://www.googleapis.com/auth/calendar.readonly" } else { "openid email" })
         .append_pair("code_challenge", &challenge)
         .append_pair("code_challenge_method", "S256")
         .append_pair("nonce", &nonce)
@@ -469,5 +525,9 @@ pub fn cloud_identity() -> Result<Value, String> {
         ("code", &code), ("client_id", &secret.client_id), ("client_secret", &secret.client_secret),
         ("redirect_uri", &redirect), ("grant_type", "authorization_code"), ("code_verifier", &verifier)
     ]).map_err(error_text)?.into_json().map_err(|e|e.to_string())?;
+    if import {
+        let access = tokens["access_token"].as_str().ok_or("Google не дал доступ к импорту")?;
+        IMPORT_TOKEN.with(|t| *t.borrow_mut() = Some(access.to_owned()));
+    }
     Ok(serde_json::json!({"client":secret.client_id,"proof":proof,"token":tokens["id_token"]}))
 }

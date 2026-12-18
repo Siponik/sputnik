@@ -73,10 +73,10 @@ export component ProfileDialog inherits Form {
 }
 
 export component NewSpaceDialog inherits Form {
-    title: S.space-form == "new-team" ? @tr("Новое общее пространство") : @tr("Новое пространство"); action: S.space-form == "new-team" && S.team-email == "" ? @tr("Войти через Google") : @tr("Создать");
+    title: S.space-form == "new-team" ? @tr("Новое общее пространство") : @tr("Новое пространство"); action: !S.d1 && S.space-form == "new-team" && S.team-email == "" ? @tr("Войти через Google") : @tr("Создать");
     property <string> symbol: S.suggested-icon;
     submit => {
-        if S.space-form == "new-team" && S.team-email == "" {
+        if !S.d1 && S.space-form == "new-team" && S.team-email == "" {
             S.team("login","","");
         } else {
             root.error = S.space-submit(title-field.text, root.symbol);
@@ -88,7 +88,7 @@ export component NewSpaceDialog inherits Form {
         Button { text: @tr("Общее"); primary: S.space-form == "new-team"; clicked => { root.error = ""; S.menu-pick("sub:new-team"); } }
     }
     if S.space-form == "new-team": Text {
-        text: S.team-email != "" ? @tr("Владелец · ") + S.team-email : S.team-status != "" ? S.team-status : @tr("Подтверди аккаунт через Google. Доступ к файлам не нужен.");
+        text: S.team-email != "" ? @tr("Владелец · ") + S.team-email : S.team-status != "" ? S.team-status : S.d1 ? @tr("Открываю профиль…") : @tr("Подтверди аккаунт через Google. Доступ к файлам не нужен.");
         color: G.muted; font-size: 12px; wrap: word-wrap;
     }
     HorizontalLayout {

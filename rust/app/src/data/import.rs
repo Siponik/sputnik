@@ -44,10 +44,11 @@ fn pages(url: String) -> R<Vec<Value>> {
         }
     }
 }
-fn collect_inner(email: &str) -> R<Vec<Value>> {
+fn collect_inner(email: &str, legacy: bool) -> R<Vec<Value>> {
     progress("Вход выполнен · проверяю старый профиль…");
     let old = store::config_dir().join("rust");
     let read = |name: &str| -> R<Option<Value>> {
+        if !legacy { return Ok(None); }
         let path = old.join(name);
         if !path.exists() {
             return Ok(None);
@@ -118,10 +119,10 @@ fn collect_inner(email: &str) -> R<Vec<Value>> {
     }
     Ok(rows)
 }
-pub fn collect(email: &str) -> R<Vec<Value>> {
+pub fn collect(email: &str, legacy: bool) -> R<Vec<Value>> {
     DEADLINE.set(Some(Instant::now() + Duration::from_secs(600)));
     READING.set(true);
-    let r = collect_inner(email);
+    let r = collect_inner(email, legacy);
     READING.set(false);
     DEADLINE.set(None);
     r

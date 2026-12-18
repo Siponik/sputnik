@@ -23,8 +23,7 @@ pub struct Session {
     deferred: std::collections::HashMap<String, Value>,
 }
 impl Session {
-    pub fn restore(&mut self) {
-        let Some((email, token)) = Team.load() else { return };
+    fn attach(&mut self, email: String, token: String) {
         match cache(&email, None) {
             Ok(saved) => {
                 self.email = email;
@@ -35,6 +34,23 @@ impl Session {
         }
     }
 
+    pub fn restore(&mut self) {
+        if crate::data::d1::enabled() {
+            Team.clear();
+            if let Some((email, token)) = crate::data::d1::session() {
+                if email.is_empty() {
+                    // Older Windows credentials stored just the subject hash.
+                    self.token = format!("app:{token}");
+                } else {
+                    self.attach(email, format!("app:{token}"));
+                }
+            }
+            return;
+        }
+        let Some((email, token)) = Team.load() else { return };
+        self.attach(email, token);
+    }
+
     pub fn disconnect(&mut self) {
         Team.clear();
         let token = std::mem::take(&mut self.token);
@@ -42,7 +58,7 @@ impl Session {
             generation: self.generation + 1,
             ..Self::default()
         };
-        if !token.is_empty() {
+        if !token.is_empty() && !crate::data::d1::enabled() {
             std::thread::spawn(move || {
                 let _ = remote("logout", json!({}), &token);
             });
@@ -132,7 +148,19 @@ fn exchange(mut saved: Value, token: &str) -> Result<Sync, String> {
     Ok(Sync::Updated(saved))
 }
 impl App {
+    fn team_expired(&mut self) {
+        self.team.disconnect();
+        if crate::data::d1::enabled() {
+            crate::data::d1::logout();
+            self.flags.need_login = true;
+        }
+    }
+
     pub fn team_login(&mut self) {
+        if crate::data::d1::enabled() {
+            self.team_sync();
+            return;
+        }
         if self.flags.demo {
             self.team.status = t!("Сначала войди в аккаунт Спутника").into();
             return;
@@ -211,7 +239,7 @@ impl App {
                 app.team.busy = false;
                 match result {
                     Ok(r) if r["status"] == 401 => {
-                        app.team.disconnect();
+                        app.team_expired();
                         app.team.status = t!("Войди в облако повторно").into();
                     }
                     Ok(r) if r["revoked"] == true => {
@@ -310,10 +338,28 @@ impl App {
     }
 
     pub fn team_sync(&mut self) {
+        if self.flags.need_login { return; }
         if self.team.busy || self.team.token.is_empty() || self.team.conflict.is_some() {
             return;
         }
         let token = self.team.token.clone();
+        if self.team.email.is_empty() {
+            let generation = self.team.generation;
+            self.team.busy = true;
+            run(move || crate::cloud::personal("me", json!({}), token.trim_start_matches("app:")), move |app, result| {
+                if app.team.generation != generation { return; }
+                app.team.busy = false;
+                match result {
+                    Ok(r) if r["status"] == 401 => app.team_expired(),
+                    Ok(r) if !s(&r["email"]).is_empty() => {
+                        app.team.attach(text(&r["email"]), app.team.token.clone());
+                        if !app.team.email.is_empty() { app.team_sync(); }
+                    }
+                    _ => app.team.status = t!("Не удалось открыть профиль. Повтори попытку.").into(),
+                }
+            });
+            return;
+        }
         let mut saved = self.team.cache.clone();
         let sending = !a(&saved["data"]["queue"]).is_empty();
         if sending
@@ -346,7 +392,7 @@ impl App {
                 app.team.busy = false;
                 match r {
                     Ok(Sync::Expired) => {
-                        app.team.disconnect();
+                        app.team_expired();
                         app.team.status = t!("Войди в облако повторно").into();
                     }
                     Ok(Sync::Conflict(r)) => {

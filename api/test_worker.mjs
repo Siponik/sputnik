@@ -6,7 +6,8 @@ import worker from './worker.mjs'
 import personalWorker from './personal-worker.mjs'
 const sql=new DatabaseSync(':memory:')
 sql.exec(readFileSync(new URL('./migrations/0002_workspace.sql',import.meta.url),'utf8'))
-const DB={
+sql.exec(readFileSync(new URL('./migrations/0004_workspace_invites.sql',import.meta.url),'utf8'))
+const database=sql=>({
  prepare(text){
   const stmt=sql.prepare(text)
   return {bind(...args){return {first:()=>stmt.get(...args)??null,all:()=>({results:stmt.all(...args)}),run:()=>stmt.run(...args)}}}
@@ -16,7 +17,8 @@ const DB={
    try{const r=stmts.map(s=>s.all());sql.exec('COMMIT');return r}
    catch(e){sql.exec('ROLLBACK');throw e}
  }
-}
+})
+const DB=database(sql)
 const uuid=()=>crypto.randomUUID(),id=uuid(),task=uuid()
 const owner='a@example.com',guest='b@example.com'
 for(const email of [owner,guest]){
@@ -72,7 +74,6 @@ test('personal D1 import, replay, stale writes, account isolation and cascades',
 })
 
 test('space codes are private, role-bound, single use and independent of Google data', async()=>{
-  sql.exec(readFileSync(new URL('./migrations/0004_workspace_invites.sql',import.meta.url),'utf8'))
   const project=uuid(),event=uuid()
   const send=(email,data,path)=>post(email,{project,...data},path)
   assert.equal((await send(owner,{type:'create',inviteOnly:true,title:'Code',rev:0})).code,200)
@@ -102,4 +103,53 @@ test('space codes are private, role-bound, single use and independent of Google 
   assert.equal((await send(guest,{code},'join')).code,400)
   assert.equal((await send(guest,{code:await issue('editor')},'join')).project,project)
   assert.equal((await send(guest,{type:'removeEvent',event,rev:5})).doc.events.length,0)
+})
+
+test('one Sputnik session authorizes personal and shared data and logout revokes both',async()=>{
+ const personalDb=new DatabaseSync(':memory:')
+ for(const migration of ['0002_workspace','0003_personal','0005_password']){
+   personalDb.exec(readFileSync(new URL('./migrations/'+migration+'.sql',import.meta.url),'utf8'))
+ }
+ const accounts={DB:database(personalDb)}
+ const call=async (path, body, token='', team=false)=>{
+   const request=new Request('https://test/'+path,{method:'POST',headers:{
+     'Content-Type':'application/json',Authorization:'Bearer '+(team?'app:':'')+token
+   },body:JSON.stringify(body)})
+   const ACCOUNTS={fetch:(url,init)=>personalWorker.fetch(new Request(url,init),accounts)}
+   const r=await (team?worker:personalWorker).fetch(request,team?{DB,ACCOUNTS}:accounts)
+   return {code:r.status,...await r.json()}
+ }
+ const account={username:'Example_1',password:uuid()}
+ assert.equal((await call('register',{...account,username:owner})).code,400)
+ const login=await call('register',account)
+ assert.equal(login.code,200)
+ assert.equal(personalDb.prepare('SELECT verifier FROM password_accounts').get().verifier.includes(account.password),false)
+ assert.equal((await post(login.token,{},'sync')).code,401)
+ assert.equal((await call('sync',{},'invented',true)).code,401)
+ assert.equal(login.email,'example_1@sputnik.invalid')
+ assert.equal((await call('register',{...account,username:'example_1'})).code,409)
+ assert.equal((await call('password',{...account,password:uuid()})).code,401)
+ assert.equal((await call('personal',{op:'read'},login.token)).code,200)
+ const project=uuid()
+ const created=await call('apply',{type:'create',rev:0,request:uuid(),project,title:'Team',inviteOnly:true},login.token,true)
+ assert.equal(created.code,200)
+ assert.equal(created.doc.people[login.email],'owner')
+ const member=await call('register',{username:'second',password:uuid()})
+ assert.deepEqual((await call('sync',{},member.token,true)).allowed,[])
+ const invite=await call('invite',{project,role:'editor'},login.token,true)
+ assert.match(invite.code,/^[a-f0-9]{32}$/)
+ assert.equal((await call('join',{code:invite.code},member.token,true)).project,project)
+ const joined=await call('sync',{},member.token,true)
+ assert.equal(joined.docs[0].people[member.email],'editor')
+ assert.equal((await call('logout',{},login.token)).code,200)
+ assert.equal((await call('sync',{},login.token,true)).code,401)
+ assert.equal((await call('personal',{op:'read'},login.token)).code,401)
+ const again=await call('password',account)
+ assert.equal(again.subject,login.subject)
+ assert.deepEqual((await call('sync',{},again.token,true)).allowed,[project])
+ personalDb.prepare('UPDATE cloud_sessions SET expires=0').run()
+ assert.equal((await call('sync',{},again.token,true)).code,401)
+ personalDb.prepare('UPDATE login_attempts SET attempts=10 WHERE bucket=?').run('name:example_1')
+ assert.equal((await call('password',account)).code,429)
+ personalDb.close()
 })

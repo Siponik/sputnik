@@ -394,7 +394,7 @@ export component SettingsPage inherits Rectangle {
             }
             if S.set-tab == 3: Sec {
                 main: true; num: "01"; title: @tr("СИНХРОНИЗАЦИЯ");
-                HorizontalLayout { alignment: start; spacing: 6px; Button { text: @tr("Общие пространства"); primary: true; clicked => { S.team("open","",""); } } Button { text: @tr("Старая версия ↗"); clicked => { S.cloud-open(); } } }
+                HorizontalLayout { alignment: start; spacing: 6px; Button { text: @tr("Общие пространства"); primary: true; clicked => { S.team("open","",""); } } if !S.d1: Button { text: @tr("Старая версия ↗"); clicked => { S.cloud-open(); } } }
                 Text { text: S.sync-info; color: G.ink; font-size: 13px; wrap: word-wrap; }
                 if S.pending-info != "": Text { text: S.pending-info; color: G.dim; font-size: 12px; wrap: word-wrap; }
                 HorizontalLayout { spacing: 8px; alignment: start;
@@ -419,6 +419,8 @@ export component SettingsPage inherits Rectangle {
                 main: true; num: "01"; title: @tr("ЗНАНИЯ · ПАПКА ЗАМЕТОК");
                 Text { text: @tr("Папка с Markdown-файлами (можно ту же, что у Obsidian). Заметки лежат в ней обычными файлами — Спутник их не трогает, только читает и дополняет."); color: #A3A5AE; font-size: 13px; wrap: word-wrap; }
                 Field { width: 100%; mono: true; font-size: 12px; text: S.notes-root; edited(t) => { root.typed-root = t; } accepted(t) => { root.typed-root = ""; S.notes-root-set(t); } }
+                if S.d1: Button { text: @tr("Подключить Google Drive для заметок"); clicked => { S.drive-connect(); } }
+                if S.d1: Text { text: S.notes-sync-info; color: G.muted; font-size: 13px; wrap: word-wrap; }
                 Note { text: @tr("РАЗДЕЛ «ЗНАНИЯ» — ПЯТАЯ ВКЛАДКА В ШАПКЕ. ТАМ ЖЕ ПОИСК, СВЯЗИ И ГРАФ"); }
             }
             if S.set-tab == 4: Sec {
@@ -450,7 +452,7 @@ export component SettingsPage inherits Rectangle {
             }
             if S.set-tab == 3: Sec {
                 num: "02"; title: @tr("ОБНОВЛЕНИЯ"); aside: @tr("СТОИТ {}", S.version);
-                Text { text: S.d1 ? @tr("Спутник {} · D1. Данные профиля хранятся в базе Спутника. Задачи и календари хранятся в D1. Знания остаются на Drive после импорта.", S.version) : @tr("Спутник {} — Rust + Slint. Данные в Google Tasks и Календаре, свой слой — на этом компьютере и в скрытой папке приложения на Google Drive. Своего сервера нет.", S.version); color: G.ink; font-size: 13px; wrap: word-wrap; }
+                Text { text: S.d1 ? @tr("Спутник {} · D1. Данные профиля хранятся в базе Спутника. Задачи и календари хранятся в D1. Google Drive для заметок подключается в разделе «Знания».", S.version) : @tr("Спутник {} — Rust + Slint. Данные в Google Tasks и Календаре, свой слой — на этом компьютере и в скрытой папке приложения на Google Drive. Своего сервера нет.", S.version); color: G.ink; font-size: 13px; wrap: word-wrap; }
                 Text { text: @tr("Канал обновлений"); color: G.muted; font-size: 12px; }
                 HorizontalLayout { alignment: start; spacing: 8px;
                     TChip { o: { id: "main", label: @tr("Основной"), hint: "", hue: #00000000, on: S.upd-channel != "beta" }; clicked => { S.upd-channel-set("main"); } }

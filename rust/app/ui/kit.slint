@@ -225,6 +225,7 @@ export component Link inherits Text {
 
 // Поле ввода в стиле G (без системной рамки).
 export component Field inherits Rectangle {
+    in property <bool> password;
     in property <string> placeholder;
     in-out property <string> text <=> ti.text;
     in property <length> font-size: 14px;
@@ -260,6 +261,7 @@ export component Field inherits Rectangle {
         height: parent.height;
     }
     ti := TextInput {
+        input-type: root.password ? InputType.password : InputType.text;
         x: bare ? 0 : 10px;
         width: parent.width - (bare ? 0 : 20px);
         height: parent.height;

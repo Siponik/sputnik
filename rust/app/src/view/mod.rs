@@ -314,6 +314,9 @@ fn render(app: &App) {
         let Ok(mut u) = u.try_borrow_mut() else { return };
         let g = w.global::<S>();
         shell(app, &u, &g);
+        if app.flags.need_login {
+            return;
+        }
         if u.tab != 2 {
             g.set_board_card_grabbed(false);
             if u.task.is_none(){u.flow=Default::default();g.set_flow_tab(ss(""));}
@@ -361,6 +364,10 @@ fn shell(app: &App, u: &Ui, g: &S) {
     g.set_now_label(ss(format!("{} {} · {}", sputnik_core::i18n::wd(chrono::Datelike::weekday(&now_l).num_days_from_monday() as usize).to_uppercase(), now_l.format("%d.%m"), now_l.format("%H:%M"))));
     g.set_d1(crate::data::d1::enabled());
     g.set_signed_in(!f.need_login);
+    if f.need_login {
+        g.set_first_login(!crate::data::store::own("identity.json").exists()
+            || crate::data::store::own("verify-pending.json").exists());
+    }
     g.set_logging_in(f.logging_in);
     g.set_login_stage(ss(f.login_stage.clone()));
     g.set_busy(f.syncing);

@@ -5,6 +5,7 @@ mod windows;
 #[derive(Clone, Copy)]
 pub enum Session {
     Personal,
+    Drive,
     Team,
 }
 
@@ -12,6 +13,7 @@ impl Session {
     #[cfg(windows)]
     fn name(self) -> &'static str {
         match self {
+            Self::Drive => "Siponik.Sputnik/notes-drive",
             Self::Personal => "Siponik.Sputnik/personal-beta",
             Self::Team if super::d1::enabled() => "Siponik.Sputnik/team-beta/d1",
             Self::Team => "Siponik.Sputnik/team-beta/google",
@@ -22,7 +24,10 @@ impl Session {
         #[cfg(windows)]
         {
             // Bound offline restoration to the server's seven-day session.
-            let expires = chrono::Utc::now().timestamp() + 7 * 86400;
+            let expires = match self {
+                Self::Drive => i64::MAX, // OAuth refresh token, revoked by Google.
+                _ => chrono::Utc::now().timestamp() + 7 * 86400,
+            };
             let bytes = serde_json::to_vec(&(account, token, expires)).unwrap();
             if !windows::save(self.name(), bytes) {
                 self.clear();
