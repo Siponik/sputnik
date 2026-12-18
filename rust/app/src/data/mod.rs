@@ -6,3 +6,4 @@ pub mod bot;
 pub mod google;
 pub mod scopes;
 pub mod store;
+pub mod session;

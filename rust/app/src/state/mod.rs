@@ -141,7 +141,10 @@ impl App {
         };
         let hour = app.layer["settings"]["remindHour"]["v"].as_str().map(String::from);
         rem::set_default_time(hour.as_deref());
-        app.flags.need_login = !crate::data::google::signed_in();
+        if !demo::on() {
+            app.flags.need_login = !crate::data::google::signed_in();
+            app.team.restore();
+        }
         if demo::on() {
             demo::fill(&mut app);
         } else if restore_shared {

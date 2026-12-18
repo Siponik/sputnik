@@ -650,6 +650,7 @@ impl App {
         ];
         if !self.flags.demo {
             self.notes.watch();
+            self.team_sync();
         }
         let u = self.update_timers();
         self.timers.repeat.extend(u);

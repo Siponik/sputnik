@@ -141,7 +141,7 @@ pub fn sign_out() {
 
 /// Есть ли действующий вход со всеми доступами.
 pub fn signed_in() -> bool {
-    if super::d1::enabled(){return false}
+    if super::d1::enabled(){return super::d1::restore()}
     load_token()
         .filter(|t| t.refresh_token.is_some())
         .map(|t| t.scope.as_deref().map_or(true, |g| scopes::missing(g).is_empty()))

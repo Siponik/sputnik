@@ -3,7 +3,7 @@
 use super::*;
 use crate::{
     cloud::{local, remote},
-    data::{google, store},
+    data::{google, session::Session::Team, store},
 };
 use rusqlite::Connection;
 use sputnik_core::workspace as ws;
@@ -23,7 +23,20 @@ pub struct Session {
     deferred: std::collections::HashMap<String, Value>,
 }
 impl Session {
+    pub fn restore(&mut self) {
+        let Some((email, token)) = Team.load() else { return };
+        match cache(&email, None) {
+            Ok(saved) => {
+                self.email = email;
+                self.token = token;
+                self.cache = saved;
+            }
+            Err(e) => self.status = e,
+        }
+    }
+
     pub fn disconnect(&mut self) {
+        Team.clear();
         let token = std::mem::take(&mut self.token);
         *self = Self {
             generation: self.generation + 1,
@@ -150,6 +163,7 @@ impl App {
                 app.team.busy = false;
                 match r {
                     Ok((email, token, saved)) => {
+                        Team.save(&email, &token);
                         app.team.email = email;
                         app.team.token = token;
                         app.team.cache = saved;

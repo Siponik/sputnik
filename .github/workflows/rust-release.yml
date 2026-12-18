@@ -107,6 +107,9 @@ jobs:
             throw 'GOOGLE_CLIENT_JSON must contain the installed OAuth client ID and secret for a Google Desktop app.'
           }
           cargo build --release --locked -p sputnik
+      - name: Проверка сохранения входа между процессами Windows
+        working-directory: rust
+        run: cargo run --release --locked -p sputnik --example session_check
       - name: Подпись
         shell: bash
         env:

@@ -1,0 +1,4 @@
+{
+  "ru": "В Windows Спутник запоминает вход в личный профиль и общие пространства. Пока сессия действует, обновление и перезапуск не требуют повторного входа.",
+  "en": "On Windows, Sputnik now remembers your personal and shared workspace sessions across restarts and updates while they remain valid."
+}

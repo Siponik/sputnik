@@ -3,6 +3,7 @@
 use super::{
     api::R,
     google::{self, Fail},
+    session::Session::Personal,
     store,
 };
 use crate::{cloud::personal as remote, state::team::uid};
@@ -39,7 +40,16 @@ fn fail(s: &str) -> Fail {
 }
 fn with<T>(f: impl FnOnce(&mut Db) -> R<T>) -> R<T> {
     let mut guard = DB.lock().unwrap();
-    f(guard.as_mut().ok_or_else(auth)?)
+    let db = guard.as_mut().ok_or_else(auth)?;
+    // Startup can flush queued changes before the first full refresh. Hydrate
+    // the revision and the records before any patch, merge or deletion.
+    if db.rev == 0 {
+        db.pull()?;
+        if db.rev == 0 {
+            return Err(fail("Нет данных подтверждённого профиля D1"));
+        }
+    }
+    f(db)
 }
 fn row(kind: &str, parent: &str, id: &str, body: Value) -> Value {
     json!({"kind":kind,"parent":parent,"id":id,"body":body})
@@ -48,6 +58,7 @@ impl Db {
     fn request(&self, data: Value) -> R<Value> {
         let reply = remote("personal", data, &self.token).map_err(Fail::Net)?;
         if reply["status"] == 401 {
+            Personal.clear();
             return Err(auth());
         }
         if let Some(msg) = reply["error"].as_str() {
@@ -213,10 +224,23 @@ pub fn login() -> Result<(), String> {
     if store::own("verify-pending.json").exists() {
         std::fs::remove_file(store::own("verify-pending.json")).map_err(|e| e.to_string())?;
     }
+    Personal.save(&key, &db.token);
     *DB.lock().unwrap() = Some(db);
     Ok(())
 }
+pub fn restore() -> bool {
+    if store::own("verify-pending.json").exists() {
+        return false;
+    }
+    let Some((account, token)) = Personal.load() else { return false };
+    if store::read("identity.json") != Some(json!(account)) {
+        return false;
+    }
+    *DB.lock().unwrap() = Some(Db { token, ..Default::default() });
+    true
+}
 pub fn logout() {
+    Personal.clear();
     if let Some(db) = DB.lock().unwrap().take() {
         std::thread::spawn(move || {
             let _ = remote("logout", json!({}), &db.token);
@@ -224,7 +248,7 @@ pub fn logout() {
     }
 }
 pub fn refresh() -> R<()> {
-    with(|db| db.pull())
+    DB.lock().unwrap().as_mut().ok_or_else(auth)?.pull()
 }
 pub fn list(kind: &str, parent: &str) -> R<Vec<Value>> {
     with(|db| {
