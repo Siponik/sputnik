@@ -18,7 +18,10 @@ pub fn request_import(on: bool) {
 pub fn enabled() -> bool {
     static MODE: OnceLock<bool> = OnceLock::new();
     *MODE.get_or_init(|| {
-        option_env!("SPUTNIK_D1").is_some() || std::env::args_os().any(|a| a == "--d1")
+        let beta = option_env!("SPUTNIK_CHANNEL") == Some("beta");
+        option_env!("SPUTNIK_D1").is_some()
+            || std::env::args_os().any(|a| a == "--d1")
+            || (beta && !std::env::args_os().any(|a| a == "--google"))
     })
 }
 

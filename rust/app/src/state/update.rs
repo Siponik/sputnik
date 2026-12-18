@@ -234,12 +234,20 @@ fn swap_executable(exe: &[u8]) -> Result<PathBuf, String> {
 }
 
 impl App {
+    pub fn update_channel(&self) -> &'static str {
+        match self.setting("updateChannel").as_str() {
+            Some("beta") => "beta",
+            None if option_env!("SPUTNIK_CHANNEL") == Some("beta") => "beta",
+            _ => "main",
+        }
+    }
+
     pub fn update_check(&mut self, manual: bool) {
-        if crate::data::d1::enabled(){return;}
+        if crate::data::d1::enabled() && option_env!("SPUTNIK_CHANNEL") != Some("beta") {return;}
         if self.flags.demo || self.update.busy() {
             return;
         }
-        let channel = self.setting("updateChannel").as_str().filter(|x| *x == "beta").unwrap_or("main").to_string();
+        let channel = self.update_channel().to_string();
         let feed = if channel == "beta" { BETA_FEED } else { MAIN_FEED };
         self.update.request_id = self.update.request_id.wrapping_add(1);
         let request_id = self.update.request_id;
@@ -249,7 +257,7 @@ impl App {
             move || -> Result<Value, String> { agent().get(feed).timeout(Duration::from_secs(60)).call().map_err(|e| e.to_string())?.into_json::<Value>().map_err(|e| e.to_string()) },
             move |app, r| {
                 if app.update.request_id != request_id { return; }
-                let active_channel = app.setting("updateChannel").as_str().filter(|x| *x == "beta").unwrap_or("main");
+                let active_channel = app.update_channel();
                 if active_channel != channel {
                     app.update.phase = Phase::Idle;
                     return;
@@ -369,7 +377,7 @@ impl App {
     }
 
     pub fn update_timers(&mut self) -> Vec<slint::Timer> {
-        if crate::data::d1::enabled(){return vec![];}
+        if crate::data::d1::enabled() && option_env!("SPUTNIK_CHANNEL") != Some("beta") {return vec![];}
         cleanup();
         let once = slint::Timer::default();
         once.start(slint::TimerMode::SingleShot, Duration::from_secs(8), || {

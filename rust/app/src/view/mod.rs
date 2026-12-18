@@ -398,7 +398,7 @@ fn shell(app: &App, u: &Ui, g: &S) {
         Some(t) => t!("Проверено в {}.", t),
         None => t!("Проверяется само через 30 секунд после запуска и раз в 6 часов.").into(),
     }));
-    g.set_upd_channel(ss(if app.setting("updateChannel").as_str() == Some("beta") { "beta" } else { "main" }));
+    g.set_upd_channel(ss(app.update_channel()));
     g.set_upd_rows(model(upd_rows(app)));
     match &app.toast {
         Some(t) => {

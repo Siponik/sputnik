@@ -13,7 +13,7 @@ slint::include_modules!();
 fn main() {
     // Ярлык в «Пуске» и id приложения для Windows (src/startmenu.rs): ярлык — в фоне, окно не ждёт.
     startmenu::set_app_id();
-    if !data::d1::enabled(){std::thread::spawn(startmenu::ensure_link);}
+    if !data::d1::enabled() || option_env!("SPUTNIK_CHANNEL") == Some("beta") {std::thread::spawn(startmenu::ensure_link);}
     let app = state::App::load();
     let w = view::start(app);
     // «Знания» ↔ Drive: первая сверка сразу, дальше раз в 2 минуты
