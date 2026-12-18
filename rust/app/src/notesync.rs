@@ -311,13 +311,17 @@ pub fn sync_now(app: &mut App) {
     if app.flags.demo || app.flags.need_login || app.notes_sync.busy {
         return;
     }
+    if crate::data::d1::enabled() && !crate::data::store::drive_linked() {
+        app.notes_sync.text="Локальные заметки · Drive не подключён".into();
+        return;
+    }
     let Some(root) = app.notes.root.clone() else { return };
     app.notes_sync.busy = true;
     app.notes_sync.text = t!("сверяю…").into();
     let team_ids:std::collections::BTreeSet<_>=app.shared.sphere_items().iter().filter(|sp|sp["lost"]!=true)
         .flat_map(|sp|sputnik_core::j::o(sp).iter().filter(|(_,v)|**v==true).filter_map(|(k,_)|k.strip_prefix("doc-").map(String::from))).collect();
     crate::state::run(move || {
-        let d=run(root);
+        let d=match crate::data::google::with_drive(||run(root)){Ok(d)=>d,Err(e)=>return (Err(e),BTreeMap::new())};
         let mut team=BTreeMap::new();
         for id in team_ids.into_iter().filter(|id| !d.ids.values().any(|i|i==id)).take(100){
             if id.is_empty() || id.len()>255 || !id.bytes().all(|b|b.is_ascii_alphanumeric()||b==b'-'||b==b'_'){continue}
@@ -326,8 +330,17 @@ pub fn sync_now(app: &mut App) {
                 if let Some(name)=meta["name"].as_str().filter(|_|meta["trashed"]==false){ team.insert(id,name.to_owned()); }
             }
         }
-        (d,team)
-    }, |app, (mut d,team)| {
+        (Ok(d),team)
+    }, |app, (result,team)| {
+        let mut d=match result {
+            Ok(d)=>d,
+            Err(e)=>{
+                app.notes_sync.busy=false;
+                app.notes_sync.ok=false;
+                app.notes_sync.text=e.to_string();
+                return
+            }
+        };
         d.ids.retain(|p,_|d.base.contains_key(p));
         if app.notes.root.as_ref().is_some_and(|r|r.to_string_lossy()==d.folder){
             app.notes_sync.ids=d.ids;

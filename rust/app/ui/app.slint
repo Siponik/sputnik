@@ -401,7 +401,7 @@ export component AppWindow inherits Window {
                                 spacing: 12px;
                                 Rectangle { width: 44px; height: 44px; border-radius: 22px; border-width: 1px; border-color: #6E7079;
                                     Text { text: @tr("ПРИВЕТ"); font-family: G.mono; font-size: 7.5px; color: #8A8C96; horizontal-alignment: center; vertical-alignment: center; } }
-                                Text { text: S.d1 ? @tr("Спутник · D1. Первый вход создаёт профиль в облачной базе Спутника. Если уже пользуешься Спутником, перенеси данные при первом входе. Оригиналы останутся в Google. Общие сферы Google не переносятся.") : @tr("Привет! Я Спутник. Работаю поверх твоих Google Задач и Календаря. Своего сервера нет: всё остаётся в твоём аккаунте."); wrap: word-wrap; color: G.ink; font-size: 13.5px; }
+                                Text { text: S.d1 ? @tr("Спутник · D1. Первый вход создаёт профиль в облачной базе Спутника. Если уже пользуешься Спутником, перенеси данные при первом входе. Оригиналы останутся в Google. Знания остаются на Drive. Общие сферы Google не переносятся.") : @tr("Привет! Я Спутник. Работаю поверх твоих Google Задач и Календаря. Своего сервера нет: всё остаётся в твоём аккаунте."); wrap: word-wrap; color: G.ink; font-size: 13.5px; }
                             }
                             for a in [[@tr("Задачи"), @tr("читать и менять списки и задачи")], [@tr("Календарь"), @tr("показывать события и создавать новые")], [@tr("Контакты"), @tr("дни рождения, только чтение")], [@tr("Скрытая папка Drive"), @tr("слой Спутника для второго компьютера")]]: Rectangle {
                                 height: S.d1 ? 0px : 50px; visible: !S.d1;
@@ -411,7 +411,7 @@ export component AppWindow inherits Window {
                                 Text { x: 24px; y: 24px; text: a[1]; font-size: 12px; color: #A3A5AE; }
                                 Rectangle { y: parent.height - 1px; height: 1px; background: G.line-soft; }
                             }
-                            if S.d1 && !S.logging-in: Button { text: @tr("Войти и перенести данные из Google"); primary: true; height: 38px; clicked => { S.import-login(); } }
+                            if S.d1 && !S.logging-in: Button { text: @tr("Войти и перенести задачи и календари"); primary: true; height: 38px; clicked => { S.import-login(); } }
                             Text { text: S.error; color: G.red; font-size: 13px; wrap: word-wrap; visible: S.error != ""; }
                             Rectangle {
                                 height: S.logging-in ? 54px : 38px; border-radius: 6px;

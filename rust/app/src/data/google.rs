@@ -78,7 +78,7 @@ fn read_secret() -> Result<Secret, String> {
 
 /// Вход: свой rust\token.json, иначе токен прежнего приложения (только чтение).
 fn load_token() -> Option<Token> {
-    if super::import::reading(){
+    if super::import::reading() || super::store::drive_linked(){
         return [config_dir().join("rust/token.json"),config_dir().join("token.json")].iter().find_map(|p|serde_json::from_str(&std::fs::read_to_string(p).ok()?).ok())
     }
     if FORGOT.load(std::sync::atomic::Ordering::Relaxed) {
@@ -370,8 +370,34 @@ pub fn api_raw(method: &str, url: &str, body: Option<(Vec<u8>, &str)>) -> Result
 }
 
 /// То же, ответ — байтами как есть (скачать файл с Drive).
+thread_local! {static DRIVE_SYNC: std::cell::Cell<bool> = const {std::cell::Cell::new(false)};}
+
+/// Run the existing notes sync only for the same Google subject as the D1 profile.
+pub fn with_drive<T>(job:impl FnOnce()->T)->Result<T,Fail>{
+    if !super::d1::enabled(){return Ok(job())}
+    if !super::store::drive_linked(){return Err(Fail::Auth("Drive не подключён".into()))}
+    let info=api("GET","https://www.googleapis.com/oauth2/v2/userinfo",None)?;
+    let subject=info["id"].as_str().filter(|s|!s.is_empty()).ok_or_else(||Fail::Auth("Не удалось проверить аккаунт Drive".into()))?;
+    let key=format!("{:x}",Sha256::digest(subject));
+    if super::store::read("identity.json")!=Some(Value::String(key)){
+        return Err(Fail::Auth("Аккаунт Drive не совпадает с профилем Спутника".into()))
+    }
+    struct Reset;
+    impl Drop for Reset {fn drop(&mut self){DRIVE_SYNC.set(false);}}
+    DRIVE_SYNC.set(true);
+    let _reset=Reset;
+    Ok(job())
+}
+
 pub fn api_bytes(method: &str, url: &str, body: Option<(Vec<u8>, &str)>) -> Result<Vec<u8>, Fail> {
-    if super::d1::enabled() && !(super::import::reading() && method=="GET"){return Err(Fail::Status(403,"Google отключён в профиле D1".into()))}
+    if super::d1::enabled() {
+        let import = super::import::reading() && method=="GET" &&
+            (url.starts_with("https://tasks.googleapis.com/tasks/v1/") || url.starts_with("https://www.googleapis.com/calendar/v3/"));
+        let identity=method=="GET" && url=="https://www.googleapis.com/oauth2/v2/userinfo" && super::store::drive_linked();
+        let drive = DRIVE_SYNC.get() && (url.starts_with("https://www.googleapis.com/drive/v3/") ||
+            url.starts_with("https://www.googleapis.com/upload/drive/v3/"));
+        if !(import || identity || drive){return Err(Fail::Status(403,"Запрос к Google отключён в профиле D1".into()))}
+    }
     let u = url::Url::parse(url).map_err(|e| Fail::Status(400, e.to_string()))?;
     if u.scheme() != "https" || !u.host_str().is_some_and(|h| h.ends_with(".googleapis.com")) {
         return Err(Fail::Status(400, "Разрешены только запросы к googleapis.com".into()));

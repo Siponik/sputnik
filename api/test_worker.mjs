@@ -54,8 +54,10 @@ test('personal D1 import, replay, stale writes, account isolation and cascades',
  const read=email=>post(email,{op:'read'},'personal')
  const write=(rev,rows,request=uuid())=>post(owner,{op:'commit',rev,rows,request},'personal')
  const row=(kind,id,parent='',body={id})=>({kind,id,parent,body})
- const rows=[row('list','l'),row('task','t','l'),row('calendar','c'),row('event','e','c'),row('layer','main','',{spaces:{a:{name:'Работа'}},settings:{nickname:{v:'Аня'}}}),row('note','n.md')]
+ const rows=[row('list','l'),row('task','t','l'),row('calendar','c'),row('event','e','c'),row('layer','main','',{spaces:{a:{name:'Работа'}},settings:{nickname:{v:'Аня'}}})]
  const key=uuid()
+ assert.equal((await write(0,[...rows,row('note','n.md')])).code,400)
+ assert.deepEqual((await read(owner)).rows,[])
  assert.equal((await read('invalid')).code,401)
  assert.equal((await write(0,[rows[1]])).code,400)
  assert.equal((await write(0,rows,key)).rev,1)

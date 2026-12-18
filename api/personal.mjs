@@ -3,7 +3,7 @@
 const json=(value,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store'}})
 const conflict=()=>json({error:'Данные изменились. Обнови Спутник и повтори действие.'},409)
 const valid=(s,max=1024)=>typeof s==='string' && s.length<=max && !s.includes('\0')
-const kinds=['list','task','calendar','event','layer','note']
+const kinds=['list','task','calendar','event','layer']
 export async function personal(db,q,hash,a,now){
   const login=await q('SELECT subject FROM personal_sessions WHERE digest=?',hash).first()
   if(!login)return json({},401)
@@ -24,6 +24,7 @@ export async function personal(db,q,hash,a,now){
   const seen=new Set()
   const puts=[]
   for(const {kind,parent,id,body} of a.rows){
+    if(kind==='note')return json({error:'Знания остаются на Drive. Обнови Спутник и повтори вход.'},400)
     const key=JSON.stringify([kind,parent,id])
     if(!kinds.includes(kind)||!valid(id)||!id||!valid(parent)||seen.has(key)||
        Boolean(parent)!==['task','event'].includes(kind))return json({},400)

@@ -2,12 +2,10 @@
 use super::google::{cancelled, progress};
 use super::{
     api::{self, enc, R},
-    d1,
     google::{api as get, Fail},
     store,
 };
 use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
 use sputnik_core::j::{a, s};
 use std::{
     cell::Cell,
@@ -26,25 +24,6 @@ pub fn checkpoint() -> R<()> {
     Ok(())
 }
 
-fn cached_note(index: &Value, path: &str, md5: &str) -> Option<Vec<u8>> {
-    let saved = &index["files"][path];
-    if md5.is_empty()
-        || saved["m"] != md5
-        || path.contains(['\\', ':'])
-        || path.split('/').any(|p| matches!(p, "" | "." | ".."))
-    {
-        return None;
-    }
-    let root = std::path::Path::new(index["root"].as_str()?)
-        .canonicalize()
-        .ok()?;
-    let file = root.join(path).canonicalize().ok()?;
-    if !file.starts_with(root) {
-        return None;
-    }
-    let data = std::fs::read(file).ok()?;
-    (saved["h"] == format!("{:x}", Sha256::digest(&data))).then_some(data)
-}
 thread_local! {static READING:Cell<bool>=const{Cell::new(false)};}
 pub fn reading() -> bool {
     READING.get()
@@ -64,18 +43,6 @@ fn pages(url: String) -> R<Vec<Value>> {
             return Ok(result);
         }
     }
-}
-fn folder(parent: &str, name: &str) -> R<Option<String>> {
-    let q=enc(&format!("'{parent}' in parents and name='{name}' and mimeType='application/vnd.google-apps.folder' and trashed=false"));
-    let v = get(
-        "GET",
-        &format!("https://www.googleapis.com/drive/v3/files?q={q}&fields=files(id)"),
-        None,
-    )?;
-    if a(&v["files"]).len() > 1 {
-        return Err(error("Есть несколько одноимённых папок знаний"));
-    }
-    Ok(v["files"][0]["id"].as_str().map(String::from))
 }
 fn collect_inner(email: &str) -> R<Vec<Value>> {
     progress("Вход выполнен · проверяю старый профиль…");
@@ -132,44 +99,9 @@ fn collect_inner(email: &str) -> R<Vec<Value>> {
         add("calendar", "", c.clone());
         for e in pages(format!("https://www.googleapis.com/calendar/v3/calendars/{}/events?maxResults=2500&singleEvents=false",enc(&id)))?{add("event",&id,e)}
     }
-    progress("Проверяю папку знаний на Drive…");
-    if let Some(top) = folder("root", "Спутник")? {
-        if let Some(root) = folder(&top, "Знания")? {
-            let files: Vec<_> = api::notes_tree(&root)?
-                .0
-                .into_iter()
-                .filter(|f| sputnik_core::notesync::wanted(&f.0))
-                .collect();
-            let index = read("notes-sync.json").ok().flatten().unwrap_or_default();
-            let mut size = 0u64;
-            for (i, (path, id, md5, bytes)) in files.iter().enumerate() {
-                checkpoint()?;
-                progress(format!(
-                    "Переношу знания · файл {} из {}",
-                    i + 1,
-                    files.len()
-                ));
-                size = size.saturating_add(*bytes);
-                if *bytes > 1_350_000 || size > 9_000_000 {
-                    return Err(error(
-                        "Файлы превышают лимит импорта D1. Оригиналы на Drive сохранены",
-                    ));
-                }
-                let data = match cached_note(&index, path, md5) {
-                    Some(data) => data,
-                    None => api::download(id)?,
-                };
-                add("note", "", d1::note_body(path, &data)?);
-            }
-        }
-    }
-    progress("Проверяю настройки и связи…");
-    let local = read("layer.json")?.unwrap_or_else(sputnik_core::layer::empty_layer);
-    let remote = match api::find_layer()? {
-        Some(id) => api::pull_layer(&id)?,
-        None => Value::Null,
-    };
-    let mut layer = sputnik_core::layer::merge(&local, &remote).merged;
+    // Knowledge stays on Drive. Import only the local Sputnik metadata.
+    progress("Проверяю локальные настройки и связи…");
+    let mut layer = read("layer.json")?.unwrap_or_else(sputnik_core::layer::empty_layer);
     if let Some(settings) = layer["settings"].as_object_mut() {
         settings.remove("tgbot");
     }

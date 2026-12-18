@@ -443,6 +443,10 @@ impl App {
             match r {
                 Ok(()) => {
                     app.flags.need_login = false;
+                    if crate::data::store::drive_linked(){
+                        app.notes=crate::notes::Notes::load();
+                        app.notes.watch();
+                    }
                     app.refresh();
                 }
                 Err(e) => app.flags.error = Some(format!("{} — {}",app.flags.login_stage,e)),

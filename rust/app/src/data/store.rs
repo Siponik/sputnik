@@ -12,8 +12,19 @@ pub fn config_dir() -> PathBuf {
     base.join("com.siponik.sputnik")
 }
 
+/// Only a verified import can reconnect the previous local knowledge folder.
+pub fn drive_linked() -> bool {
+    if !super::d1::enabled() { return false; }
+    let dir = config_dir().join("d1");
+    let Some(key) = read_json(dir.join("identity.json")).filter(Value::is_string) else {return false};
+    read_json(dir.join("drive-link.json")) == Some(key)
+}
+
 /// Файл в своей подпапке rust\.
 pub fn own(name: &str) -> PathBuf {
+    if matches!(name, "notes" | "notes.json" | "notes-sync.json") && drive_linked() {
+        return config_dir().join("rust").join(name);
+    }
     config_dir().join(if super::d1::enabled() {"d1"} else {"rust"}).join(name)
 }
 

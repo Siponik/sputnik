@@ -6,7 +6,6 @@ use super::{
     store,
 };
 use crate::{cloud::personal as remote, state::team::uid};
-use base64::{engine::general_purpose::STANDARD, Engine};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::sync::{Mutex, OnceLock};
@@ -204,6 +203,10 @@ pub fn login() -> Result<(), String> {
     if !path.exists() {
         store::write_json("identity.json", &json!(key)).map_err(|e| e.to_string())?;
     }
+    if importing {
+        // collect() already checked that the legacy profile belongs to this user.
+        store::write_json("drive-link.json", &json!(key)).map_err(|e|e.to_string())?;
+    }
     if store::own("verify-pending.json").exists() {
         std::fs::remove_file(store::own("verify-pending.json")).map_err(|e| e.to_string())?;
     }
@@ -297,34 +300,6 @@ pub fn push(data: &Value) -> R<String> {
         Ok("main".into())
     })
 }
-pub fn note(path: &str, bytes: &[u8]) -> R<(String, String)> {
-    let data = note_body(path, bytes)?;
-    let hash = data["hash"].as_str().unwrap().to_string();
-    save("note", "", path, &data, false)?;
-    Ok((path.into(), hash))
-}
-pub(super) fn note_body(path: &str, bytes: &[u8]) -> R<Value> {
-    if path.is_empty()
-        || path.contains(['\\', ':', '\0'])
-        || path.split('/').any(|p| matches!(p, "" | "." | ".."))
-    {
-        return Err(fail("Недопустимый путь заметки"));
-    }
-    Ok(
-        json!({"id":path,"hash":format!("{:x}",Sha256::digest(bytes)),"data":STANDARD.encode(bytes),"size":bytes.len()}),
-    )
-}
-pub fn download(path: &str) -> R<Vec<u8>> {
-    let n = get("note", "", path)?;
-    let b = STANDARD
-        .decode(n["data"].as_str().unwrap_or(""))
-        .map_err(|_| fail("Файл повреждён"))?;
-    if note_body(path, &b)?["hash"] != n["hash"] {
-        return Err(fail("Не совпала сумма файла"));
-    }
-    Ok(b)
-}
-
 /// Seed the inbox, calendar and their membership in one D1 transaction.
 pub fn seed_space(id: &str, title: &str, layer: &Value) -> R<(Value, Value)> {
     with(|db| {
