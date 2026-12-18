@@ -14,6 +14,8 @@ pub struct Session {
     generation: u64,
     pub email: String,
     pub status: String,
+    pub invite: Option<(String, String, String)>,
+    pub focus: Option<String>,
     pub busy: bool,
     pub saving: bool,
     pub cache: Value,
@@ -49,7 +51,11 @@ pub fn uid() -> String {
     )
 }
 fn cache(email: &str, next: Option<&Value>) -> Result<Value, String> {
-    let db = Connection::open(store::own("workspaces.sqlite3")).map_err(|e| e.to_string())?;
+    let path = store::own("workspaces.sqlite3");
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    let db = Connection::open(path).map_err(|e| e.to_string())?;
     let mut result = local(&db, email, next).map_err(|e| e.to_string())?;
     if let Some(msg) = result["error"].as_str() {
         return Err(msg.into());
@@ -114,7 +120,7 @@ fn exchange(mut saved: Value, token: &str) -> Result<Sync, String> {
 }
 impl App {
     pub fn team_login(&mut self) {
-        if self.flags.demo || self.flags.need_login {
+        if self.flags.demo {
             self.team.status = t!("Сначала войди в аккаунт Спутника").into();
             return;
         }
@@ -124,6 +130,7 @@ impl App {
         self.team.disconnect();
         let gen = self.team.generation;
         self.team.busy = true;
+        google::begin_login();
         self.team.status = t!("Вход через Google").into();
         run(
             move || -> Result<_, String> {
@@ -154,11 +161,72 @@ impl App {
         );
     }
 
+    pub fn team_invitation(&mut self, project: &str, action: &str, value: &str) {
+        if self.team.busy || self.team.token.is_empty() || self.team.conflict.is_some() {
+            return;
+        }
+        if !a(&self.team.data()["queue"]).is_empty() {
+            self.team.status = t!("Сначала синхронизируй изменения").into();
+            return;
+        }
+        let token = self.team.token.clone();
+        let gen = self.team.generation;
+        let endpoint = match action {
+            "join" => "join",
+            "invite" => "invite",
+            "revoke" => "revoke",
+            _ => return,
+        };
+        let joining = endpoint == "join";
+        let project = project.to_owned();
+        let role = value.to_owned();
+        let body = if joining {
+            json!({"code":value})
+        } else {
+            json!({"project":project,"role":value})
+        };
+        self.team.busy = true;
+        self.team.invite = None;
+        self.team.status = t!("Подключаюсь…").into();
+        run(
+            move || remote(endpoint, body, &token),
+            move |app, result| {
+                if app.team.generation != gen {
+                    return;
+                }
+                app.team.busy = false;
+                match result {
+                    Ok(r) if r["status"] == 401 => {
+                        app.team.disconnect();
+                        app.team.status = t!("Войди в облако повторно").into();
+                    }
+                    Ok(r) if r["revoked"] == true => {
+                        app.team.status = t!("Все неиспользованные коды отозваны").into();
+                    }
+                    Ok(r) if joining && r["project"].is_string() => {
+                        app.team.focus = Some(text(&r["project"]));
+                        app.team_sync();
+                    }
+                    Ok(r) if !joining && r["code"].is_string() => {
+                        app.team.invite = Some((project, role, text(&r["code"])));
+                        app.team.status = t!("Код действует 24 часа до первого входа").into();
+                    }
+                    Ok(r) => {
+                        app.team.status = r["error"].as_str().unwrap_or(t!("Проверь код")).into()
+                    }
+                    Err(_) => app.team.status = t!("Не удалось подключиться к серверу").into(),
+                }
+            },
+        );
+    }
+
     pub fn team_save(&mut self, mut cmd: Value) {
         if self.team.busy || self.team.email.is_empty() {
             return;
         }
         let mut next = self.team.cache.clone();
+        let cmd_kind = text(&cmd["type"]);
+        let created_id = text(&cmd["project"]);
         let resolve = cmd["type"] == "accept";
         let export = cmd["type"] == "export";
         if resolve {
@@ -181,6 +249,7 @@ impl App {
                 return;
             }
         }
+        let created = (cmd_kind == "create").then_some(created_id);
         let prior = self.team.data().clone();
         let email = self.team.email.clone();
         let gen = self.team.generation;
@@ -211,6 +280,9 @@ impl App {
                             let _ = open::that(store::own(&file).parent().unwrap());
                         }
                         if let Some(saved) = saved {
+                            if created.is_some() {
+                                app.team.focus = created;
+                            }
                             app.team.cache = saved;
                             app.team.deferred.clear();
                             app.team.conflict = None;
@@ -224,17 +296,15 @@ impl App {
     }
 
     pub fn team_sync(&mut self) {
-        if self.team.busy
-            || self.team.token.is_empty()
-            || self.team.conflict.is_some()
-            || self.flags.need_login
-        {
+        if self.team.busy || self.team.token.is_empty() || self.team.conflict.is_some() {
             return;
         }
         let token = self.team.token.clone();
         let mut saved = self.team.cache.clone();
         let sending = !a(&saved["data"]["queue"]).is_empty();
-        if sending && !ws::select_pending(&mut saved["data"], |id| self.team.deferred.contains_key(id)) {
+        if sending
+            && !ws::select_pending(&mut saved["data"], |id| self.team.deferred.contains_key(id))
+        {
             let first = s(&saved["data"]["queue"][0]["project"]);
             self.team.conflict = self.team.deferred.get(first).cloned();
             self.team.status = t!("Конфликт версий или отказ сервера").into();

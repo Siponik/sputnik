@@ -143,6 +143,7 @@ export component AppWindow inherits Window {
                 if (e.text == Key.Escape) { S.flow("close","",""); return accept; }
                 return reject;
             }
+            if (S.space-form == "new-team") { if (e.text == Key.Escape) { S.menu-close(); return accept; } return reject; }
             if (S.team-open) { if (e.text == Key.Escape) { S.team("close","",""); return accept; } return reject; }
             if (S.rel-open) { if (e.text == Key.Escape) { S.rel-action("close",""); return accept; } return reject; }
             if (S.space-open) { if (e.text == Key.Escape) { S.space-cancel(); return accept; } return reject; }
@@ -414,6 +415,7 @@ export component AppWindow inherits Window {
                                 Text { x: 24px; y: 24px; text: a[1]; font-size: 12px; color: #A3A5AE; }
                                 Rectangle { y: parent.height - 1px; height: 1px; background: G.line-soft; }
                             }
+                            if S.d1 && !S.logging-in: Button { text: @tr("Общие пространства · вход по коду"); height: 38px; clicked => { S.team("open","",""); } }
                             if S.d1 && !S.logging-in: Button { text: @tr("Войти и перенести задачи и календари"); primary: true; height: 38px; clicked => { S.import-login(); } }
                             Text { text: S.error; color: G.red; font-size: 13px; wrap: word-wrap; visible: S.error != ""; }
                             Rectangle {
@@ -552,7 +554,7 @@ export component AppWindow inherits Window {
         if S.list-create-visible: ListCreateDialog { }
         if S.menu-open && S.space-form == "": CtxMenu { }
         if S.space-form == "profile": ProfileDialog { }
-        if S.space-form == "new": NewSpaceDialog { }
+        if S.space-form == "new" || S.space-form == "new-team": NewSpaceDialog { }
         if S.dp-open && S.dp-drop == "": Rectangle {
             TouchArea { clicked => { S.dp-dismiss(); } }   // клик мимо — сохранить выбранное
             // окно выбора даты раскрывается, как выпадающий список

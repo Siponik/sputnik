@@ -34,7 +34,22 @@ export function apply(original,a,user,now) {
         for(const item of [...d.tasks,...d.templates])for(const step of item.steps)
           if(step.assignee===email&&!step.finished)step.assignee=''
       }
-      requireThat(Object.keys(d.people).length<=10,'До 10 участников в пилотной сфере')
+      requireThat(Object.keys(d.people).length<=10,'До 10 участников в пространстве')
+      break
+    }
+    case 'event': {
+      const id=key(a.event), date=a.date
+      requireThat(typeof date==='string' && /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+        Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0,10)===date,'Неверная дата')
+      d.events??=[]
+      requireThat(!d.events.some(e=>e.id===id))
+      d.events.push({id,date,title:line(a.title)})
+      break
+    }
+    case 'removeEvent': {
+      const id=key(a.event)
+      requireThat(d.events?.some(e=>e.id===id))
+      d.events=d.events.filter(e=>e.id!==id)
       break
     }
     case 'list':

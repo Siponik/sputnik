@@ -73,9 +73,24 @@ export component ProfileDialog inherits Form {
 }
 
 export component NewSpaceDialog inherits Form {
-    title: @tr("Новое пространство"); action: @tr("Создать");
+    title: S.space-form == "new-team" ? @tr("Новое общее пространство") : @tr("Новое пространство"); action: S.space-form == "new-team" && S.team-email == "" ? @tr("Войти через Google") : @tr("Создать");
     property <string> symbol: S.suggested-icon;
-    submit => { root.error = S.space-submit(title-field.text, root.symbol); }
+    submit => {
+        if S.space-form == "new-team" && S.team-email == "" {
+            S.team("login","","");
+        } else {
+            root.error = S.space-submit(title-field.text, root.symbol);
+        }
+    }
+    if !S.team-open: HorizontalLayout {
+        height: 34px; spacing: 8px;
+        Button { text: @tr("Личное"); primary: S.space-form == "new"; clicked => { root.error = ""; S.menu-pick("sub:new"); } }
+        Button { text: @tr("Общее"); primary: S.space-form == "new-team"; clicked => { root.error = ""; S.menu-pick("sub:new-team"); } }
+    }
+    if S.space-form == "new-team": Text {
+        text: S.team-email != "" ? @tr("Владелец · ") + S.team-email : S.team-status != "" ? S.team-status : @tr("Подтверди аккаунт через Google. Доступ к файлам не нужен.");
+        color: G.muted; font-size: 12px; wrap: word-wrap;
+    }
     HorizontalLayout {
         height: 40px; spacing: 12px;
         Rectangle {
@@ -108,7 +123,7 @@ export component NewSpaceDialog inherits Form {
         }
     }
     Text {
-        text: S.d1 ? @tr("Спутник создаст список задач и календарь. Добавить существующие данные можно в меню «Настроить состав».") : @tr("Добавить данные можно в меню «Настроить состав».");
+        text: S.space-form == "new-team" ? @tr("Создадим пустую доску и календарь. Для приглашения открой «Участники». Знания останутся личными.") : S.d1 ? @tr("Спутник создаст список задач и календарь. Добавить существующие данные можно в меню «Настроить состав».") : @tr("Добавить данные можно в меню «Настроить состав».");
         color: G.muted; font-size: 12px; wrap: word-wrap;
     }
 }

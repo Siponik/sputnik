@@ -45,7 +45,7 @@ pub fn items(app: &App, m: &Menu) -> (String, Vec<MItem>) {
     if m.kind == "profile" {
         return (t!("Мой профиль").into(), rows);
     }
-    if matches!(m.sub.as_str(), "space-icon" | "new") {
+    if matches!(m.sub.as_str(), "space-icon" | "new" | "new-team") {
         for &(key, label) in ICONS {
             rows.push(MItem {
                 on: key == icon_for(app, &app.active_space),
@@ -102,6 +102,17 @@ pub fn items(app: &App, m: &Menu) -> (String, Vec<MItem>) {
             ..it(&format!("switch:{id}"), name, icon_for(app, id), "")
         });
     }
+    for (i, (id, doc)) in o(&app.team.data()["docs"]).iter().enumerate() {
+        rows.push(MItem {
+            sep: i == 0,
+            ..it(
+                &format!("team:{id}"),
+                s(&doc["title"]),
+                doc["icon"].as_str().unwrap_or("share"),
+                t!("Общее"),
+            )
+        });
+    }
     if app.layer["spaces"][&app.active_space]["name"].is_string() {
         rows.push(MItem {
             sep: true,
@@ -114,13 +125,23 @@ pub fn items(app: &App, m: &Menu) -> (String, Vec<MItem>) {
         sep: true,
         ..it("sub:new", t!("Новое пространство"), "plus", "")
     });
-    rows.push(it("cloud", t!("Облачные сферы"), "share", "↗"));
+    rows.push(it("cloud", t!("Общие пространства"), "share", "↗"));
     (t!("Пространства").into(), rows)
 }
 
 pub fn pick(app: &mut App, u: &mut Ui, m: Menu, id: &str) {
     if id == "settings" {
         u.set_open = true;
+        return;
+    }
+    if let Some(project) = id.strip_prefix("team:") {
+        app.team.focus = None;
+        u.team = super::team::View {
+            project: project.into(),
+            open: true,
+            ..Default::default()
+        };
+        app.team_sync();
         return;
     }
     if id == "cloud" {
@@ -208,9 +229,21 @@ pub fn submit(app: &mut App, u: &mut Ui, name: &str, icon: &str) -> &'static str
             app.set_setting("avatar", json!(icon));
         }
         u.menu = None;
-    } else if m.kind == "spaces" && m.sub == "new" {
+    } else if m.kind == "spaces" && matches!(m.sub.as_str(), "new" | "new-team") {
         if name.is_empty() || name.chars().count() > 40 || name.chars().any(char::is_control) {
             return t!("Введи название до 40 символов");
+        }
+        if m.sub == "new-team" {
+            if app.team.email.is_empty() || app.team.busy || app.team.conflict.is_some() {
+                return t!("Дождись синхронизации и повтори");
+            }
+            if !ICONS.iter().any(|pair| pair.0 == icon) {
+                return t!("Выбери значок");
+            }
+            app.team_save(json!({"type":"create","project":crate::state::team::uid(),"title":name,"inviteOnly":true,"icon":icon}));
+            u.menu = None;
+            u.team.open = true;
+            return "";
         }
         if app
             .space_names()

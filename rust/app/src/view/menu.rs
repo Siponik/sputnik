@@ -135,10 +135,10 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     g.set_space_icon(ss(super::spaces::icon_for(app, &app.active_space)));
     let form = match u.menu.as_ref() {
         Some(m) if m.kind == "profile" => "profile",
-        Some(m) if m.kind == "spaces" && m.sub == "new" => "new",
+        Some(m) if m.kind == "spaces" && matches!(m.sub.as_str(), "new" | "new-team") => m.sub.as_str(),
         _ => "",
     };
-    if form == "new" { g.set_suggested_icon(ss(super::spaces::suggested_icon(app))); }
+    if form.starts_with("new") { g.set_suggested_icon(ss(super::spaces::suggested_icon(app))); }
     g.set_space_form(ss(form));
     g.set_space_naming(u.menu.as_ref().is_some_and(|m| m.kind == "spaces" && m.sub == "rename"));
     g.set_menu_open(u.menu.is_some());

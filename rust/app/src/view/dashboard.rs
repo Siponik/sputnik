@@ -325,12 +325,14 @@ pub fn wire(g: &S) {
                 }
                 "cloud" => {
                     if let Ok([project, list, task]) = serde_json::from_str::<[String; 3]>(key) {
+                        app.team.focus = None;
                         u.team = team::View {
                             open: true,
                             project,
                             list,
                             task,
                             members: false,
+                            calendar: false,
                         };
                     }
                 }

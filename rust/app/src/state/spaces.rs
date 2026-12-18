@@ -18,8 +18,10 @@ impl App {
         let mut v = vec![
             (String::new(), t!("Все пространства").to_string()),
             ("personal".into(), t!("Личное").into()),
-            ("shared".into(), t!("Общие сферы").into()),
         ];
+        if !crate::data::d1::enabled() {
+            v.push(("shared".into(), t!("Общие сферы").into()));
+        }
         for (id, row) in o(&self.layer["spaces"]) {
             if row["name"].is_string() && row["gone"] != true {
                 v.push((id.clone(), text(&row["name"])));

@@ -8,6 +8,7 @@ pub struct View {
     pub list: String,
     pub task: String,
     pub members: bool,
+    pub calendar: bool,
 }
 fn opt(id: &str, title: &str, hint: &str, on: bool) -> Opt {
     Opt {
@@ -89,20 +90,26 @@ fn conflict_version(doc: &Value, id: &str) -> String {
         }
     }
     parts.retain(|v| !v.is_empty());
-    if parts.is_empty() { "—".into() } else { parts.join(" · ") }
+    if parts.is_empty() {
+        "—".into()
+    } else {
+        parts.join(" · ")
+    }
 }
 
 pub fn render(app: &App, u: &mut Ui, g: &S) {
     let view = &mut u.team;
     g.set_team_open(view.open);
-    if !view.open {
-        return;
-    }
+
     let state = &app.team;
     let email = state.email.as_str();
     g.set_team_email(ss(email));
     g.set_team_busy(state.busy);
     g.set_team_status(ss(&state.status));
+    if !view.open {
+        return;
+    }
+
     let queue = a(&state.data()["queue"]);
     g.set_team_pending(queue.len() as i32);
     if let (Some(error), Some(cmd)) = (&state.conflict, queue.first()) {
@@ -111,7 +118,7 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
         let server = &error["doc"];
         let local = &state.data()["docs"][project];
         let count = queue.iter().filter(|c| c["project"] == project).count();
-        g.set_team_conflict(ss(t!("Затронуто правок в этой сфере: {}", count)));
+        g.set_team_conflict(ss(t!("Затронуто правок в этом пространстве: {}", count)));
         g.set_team_local_version(ss(conflict_version(local, id)));
         g.set_team_remote_version(ss(conflict_version(server, id)));
         let record = ws::selected(server, id).unwrap_or(&server["title"]);
@@ -127,6 +134,15 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
         g.set_team_remote_version(ss(""));
     }
     let docs = o(&state.data()["docs"]);
+    if let Some(id) = state.focus.as_ref().filter(|id| docs.contains_key(*id)) {
+        if &view.project != id {
+            view.project = id.clone();
+            view.list.clear();
+            view.task.clear();
+            view.calendar = false;
+            view.members = false;
+        }
+    }
     if !docs.contains_key(&view.project) {
         view.project = docs.keys().next().cloned().unwrap_or_default();
         view.list.clear();
@@ -134,6 +150,24 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
     }
     let doc = &state.data()["docs"][&view.project];
     let my = s(&doc["people"][email]);
+    g.set_team_owner(my == "owner");
+    g.set_team_calendar(view.calendar);
+    let mut events = a(&doc["events"]).iter().collect::<Vec<_>>();
+    events.sort_by_key(|e| s(&e["date"]));
+    g.set_team_events(model(
+        events
+            .into_iter()
+            .map(|e| opt(s(&e["id"]), s(&e["title"]), s(&e["date"]), false))
+            .collect(),
+    ));
+    let invite = state
+        .invite
+        .as_ref()
+        .filter(|(id, _, _)| id == &view.project && my == "owner");
+    g.set_team_code(ss(invite
+        .map(|(_, _, code)| code.as_str())
+        .unwrap_or_default()));
+    g.set_team_code_role(ss(invite.map(|(_, key, _)| role(key)).unwrap_or_default()));
     g.set_team_manage(ws::manage(my));
     g.set_team_edit(ws::can_edit(my));
     g.set_team_members(view.members);
@@ -284,7 +318,43 @@ pub fn wire(g: &S) {
                     app.team_sync();
                     return;
                 }
+                "new" => {
+                    if !app.team.busy && !app.team.email.is_empty() {
+                        u.menu = Some(super::menu::Menu {
+                            kind: "spaces".into(),
+                            sub: "new-team".into(),
+                            ..Default::default()
+                        });
+                    }
+                    return;
+                }
+                "invite" | "join" | "revoke" => {
+                    app.team_invitation(&view.project, action, value);
+                    return;
+                }
+                "copy-code" => {
+                    if let Some((id, _, code)) = &app.team.invite {
+                        if id == &view.project {
+                            app.team.status = if arboard::Clipboard::new()
+                                .and_then(|mut c| c.set_text(code.clone()))
+                                .is_ok()
+                            {
+                                t!("Код скопирован").into()
+                            } else {
+                                t!("Не удалось скопировать код").into()
+                            };
+                        }
+                    }
+                    return;
+                }
+                "calendar" => {
+                    view.calendar = true;
+                    view.members = false;
+                    return;
+                }
                 "space" => {
+                    view.calendar = false;
+                    app.team.focus = None;
                     view.project = value.into();
                     view.list.clear();
                     view.task.clear();
@@ -292,17 +362,20 @@ pub fn wire(g: &S) {
                     return;
                 }
                 "select" => {
+                    view.calendar = false;
                     view.task = value.into();
                     view.members = false;
                     return;
                 }
                 "pick" => {
+                    view.calendar = false;
                     view.list = value.into();
                     view.task.clear();
                     view.members = false;
                     return;
                 }
                 "people" => {
+                    view.calendar = false;
                     view.members = !view.members;
                     return;
                 }
@@ -322,9 +395,13 @@ pub fn wire(g: &S) {
             let mut command = json!({"type":action,"project":view.project,"task":view.task});
             match action {
                 "accept" | "export" | "done" => {}
-                "create" => {
-                    command["project"] = json!(uid());
+                "event" => {
+                    command["date"] = json!(extra.trim());
+                    command["event"] = json!(uid());
                     command["title"] = json!(value);
+                }
+                "removeEvent" => {
+                    command["event"] = json!(value);
                 }
                 "list" => {
                     command["kind"] = json!(extra.as_str());

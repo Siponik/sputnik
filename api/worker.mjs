@@ -49,6 +49,50 @@ async function handle(req,db,personalMode) {
     const rows=changed.length?await db.batch(changed.map(r=>query('SELECT body FROM workspaces WHERE id=? AND EXISTS (SELECT 1 FROM workspace_access WHERE workspace=? AND email=?)',r.id,r.id,user))):[]
     return json({allowed:results.map(r=>r.id),docs:rows.flatMap(r=>r.results.map(x=>JSON.parse(x.body)))})
   }
+  if(path==='/revoke'){
+    const id=key(a.project)
+    const row=await query('SELECT owner FROM workspaces WHERE id=?',id).first()
+    requireThat(row?.owner===user)
+    await query('DELETE FROM workspace_invites WHERE workspace=?',id).run()
+    return json({revoked:true})
+  }
+  if(path==='/invite'){
+    const id=key(a.project)
+    const row=await query('SELECT owner FROM workspaces WHERE id=?',id).first()
+    requireThat(row?.owner===user && ['editor','viewer'].includes(a.role))
+    const code=crypto.randomUUID().replaceAll('-','')
+    const expires=now+86400000
+    await db.batch([query('DELETE FROM workspace_invites WHERE expires<=?',now),
+      query('INSERT INTO workspace_invites VALUES(?,?,?,?)',await digest(code),id,a.role,expires)])
+    return json({code,expires})
+  }
+  if(path==='/join'){
+    const code=String(a.code||'').trim().toLowerCase().replaceAll('-','')
+    const invalid='Код неверный, уже использован или истёк'
+    requireThat(/^[a-f0-9]{32}$/.test(code),invalid)
+    const hash=await digest(code)
+    const row=await query(`SELECT w.id,w.owner,w.body,i.role FROM workspace_invites i
+      JOIN workspaces w ON w.id=i.workspace WHERE i.digest=? AND i.expires>?`,hash,now).first()
+    requireThat(row,invalid)
+    const prev=JSON.parse(row.body)
+    requireThat(!Object.hasOwn(prev.people,user),'Ты уже в этом пространстве')
+    const doc=apply(prev,{type:'member',email:user,role:row.role},row.owner,now)
+    const body=JSON.stringify(doc)
+    requireThat(new TextEncoder().encode(body).length<1500000,'Достигнут лимит объёма пространства')
+    // Claim and access change are one transaction. A concurrent write loses
+    // the unique revision race. A consumed code fails the NOT NULL constraint.
+    try {
+      await db.batch([
+        query('INSERT INTO receipts VALUES((SELECT workspace FROM workspace_invites WHERE digest=? AND expires>?),?,?,?,?)',hash,now,'join:'+hash,doc.rev,user,now),
+        query('UPDATE workspaces SET body=?,rev=? WHERE id=? AND rev=?',body,doc.rev,row.id,prev.rev),
+        query('INSERT INTO workspace_access VALUES(?,?)',user,row.id),
+        query('DELETE FROM workspace_invites WHERE digest=?',hash)])
+    } catch(e) {
+      if(/UNIQUE|NOT NULL/.test(String(e)))return json({error:'Пространство изменилось или код использован. Обнови данные.'},409)
+      throw e
+    }
+    return json({project:row.id,title:doc.title})
+  }
   if(path!=='/apply')return json({},404)
   const id=key(a.project), rid=key(a.request)
   const row=await query('SELECT body FROM workspaces WHERE id=? AND EXISTS (SELECT 1 FROM workspace_access WHERE workspace=? AND email=?)',id,id,user).first()
@@ -58,11 +102,18 @@ async function handle(req,db,personalMode) {
   if(!prev){
     requireThat(a.type==='create')
     const {n}=await query('SELECT count(*) n FROM workspaces WHERE owner=?',user).first()
-    requireThat(n<10,'Лимит пилотных сфер')
+    requireThat(n<10,'Лимит пространств')
+  }
+  if(prev?.inviteOnly && a.type==='member') {
+    requireThat(typeof a.email==='string' && Object.hasOwn(prev.people,a.email.trim().toLowerCase()),'Пригласи участника по коду')
   }
   const doc=prev?apply(prev,a,user,now):create(id,a.title,user)
+  if(!prev && a.inviteOnly===true){
+    doc.inviteOnly=true
+    if(['folder','star','read','fire','focus','calendar','board','orbit'].includes(a.icon))doc.icon=a.icon
+  }
   const body=JSON.stringify(doc)
-  requireThat(new TextEncoder().encode(body).length<1500000,'Достигнут лимит объёма пилотной сферы')
+  requireThat(new TextEncoder().encode(body).length<1500000,'Достигнут лимит объёма пространства')
   // An overlapping writer causes a unique revision violation, rolling the entire batch back.
   const statements=[prev?query('UPDATE workspaces SET body=?,rev=? WHERE id=? AND rev=?',body,doc.rev,id,a.rev):
     query('INSERT INTO workspaces VALUES(?,?,1,?)',id,user,body)]

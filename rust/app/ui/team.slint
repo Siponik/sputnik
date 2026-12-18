@@ -53,10 +53,46 @@ component People inherits VerticalLayout {
         if p.on || !S.team-manage: Heading { text: p.hint; }
         if !p.on && S.team-manage: Pick { width: 200px; choices: S.team-roles; label: p.hint; selected(role) => { S.team("member",p.id,role); } }
     }
-    if S.team-manage: HorizontalLayout {
-        height: 32px; spacing: 6px;
-        email := Field { placeholder: @tr("Email участника"); font-size: 13px; }
-        Pick { width: 200px; choices: S.team-roles; label: @tr("Выдать роль"); selected(role) => { if (role != "remove") { S.team("member",email.text,role); } } }
+    if S.team-owner: VerticalLayout {
+        spacing: 8px;
+        Heading { text: @tr("Одноразовый код на 24 часа"); }
+        Text { text: @tr("Передай код лично. Первый, кто его введёт, получит доступ ко всем доскам и календарю пространства. Участники видят адреса друг друга."); color: G.muted; font-size: 12px; wrap: word-wrap; }
+        HorizontalLayout {
+            height: 32px; spacing: 6px;
+            GBtn { text: @tr("Для просмотра"); clicked => { S.team("invite","viewer",""); } }
+            GBtn { kind: "acc"; text: @tr("Для правок"); clicked => { S.team("invite","editor",""); } }
+        }
+        GBtn { text: @tr("Отозвать все неиспользованные коды"); clicked => { S.team("revoke","",""); } }
+        if S.team-code != "": VerticalLayout {
+            spacing: 6px;
+            Text { text: S.team-code; font-family: G.mono; font-size: 13px; wrap: char-wrap; color: G.accent; }
+            GBtn { text: @tr("Скопировать код") + " · " + S.team-code-role; clicked => { S.team("copy-code","",""); } }
+        }
+    }
+}
+
+component Agenda inherits VerticalLayout {
+    spacing: 8px; alignment: start;
+    Heading { text: @tr("Календарь пространства"); }
+    if S.team-edit: VerticalLayout {
+        spacing: 6px;
+        subject := Field { placeholder: @tr("Событие на весь день"); }
+        HorizontalLayout {
+            height: 34px; spacing: 6px;
+            date-field := Field { placeholder: @tr("ГГГГ-ММ-ДД"); }
+            GBtn { kind: "acc"; text: @tr("Добавить"); clicked => {
+                if subject.text != "" && date-field.text != "" {
+                    S.team("event",subject.text,date-field.text);
+                }
+            } }
+        }
+    }
+    if S.team-events.length == 0: Heading { text: @tr("Пока нет событий"); }
+    for e in S.team-events: HorizontalLayout {
+        spacing: 8px;
+        Text { text: e.hint; color: G.accent; font-size: 12px; width: 84px; vertical-alignment: center; }
+        Text { text: e.label; color: G.ink; font-size: 13px; wrap: word-wrap; horizontal-stretch: 1; vertical-alignment: center; }
+        if S.team-edit: IconBtn { icon: "trash"; tip: @tr("Удалить событие"); clicked => { S.team("removeEvent",e.id,""); } }
     }
 }
 
@@ -105,7 +141,7 @@ export component TeamDialog inherits Overlay {
         background: G.node; border-width: 1px; border-color: G.line; border-radius: 10px;
         TouchArea {}
         HorizontalLayout { x: 18px; y: 14px; width: parent.width - 36px; height: 32px; spacing: 8px;
-            Text { text: @tr("Облачные сферы"); font-size: 17px; font-weight: 600; color: G.ink; vertical-alignment: center; }
+            Text { text: @tr("Общие пространства"); font-size: 17px; font-weight: 600; color: G.ink; vertical-alignment: center; }
             Text { text: S.team-email; color: G.muted; font-size: 12px; overflow: elide; horizontal-stretch: 1; vertical-alignment: center; }
             if S.team-email != "": GBtn { text: @tr("Обновить"); clicked => { S.team("sync","",""); } }
             if S.team-email != "": GBtn { text: @tr("Экспорт"); clicked => { S.team("export","",""); } }
@@ -114,7 +150,7 @@ export component TeamDialog inherits Overlay {
         }
         if S.team-email == "": VerticalLayout {
             width: 440px; height: 180px; spacing: 14px; alignment: center;
-            Text { text: @tr("Войди через Google для работы с командой. Личные списки останутся в Google Tasks."); color: G.ink; font-size: 15px; wrap: word-wrap; }
+            Text { text: @tr("Google нужен только для входа. Создай пространство или введи код от владельца. Задачи и календарь хранятся в Спутнике. Личные данные и знания остаются закрытыми."); color: G.ink; font-size: 15px; wrap: word-wrap; }
             HorizontalLayout { height: 32px; alignment: center;
                 GBtn { kind: "acc"; text: @tr("Вход через Google"); clicked => { S.team("login","",""); } }
             }
@@ -125,7 +161,7 @@ export component TeamDialog inherits Overlay {
                 VerticalLayout {
                     alignment: start; spacing: 12px; padding-right: 14px;
                     Text { text: S.team-conflict; color: G.gold; font-size: 17px; font-weight: 600; }
-                    Text { text: @tr("Все правки этой сферы из очереди останутся только в копии"); color: G.ink; font-size: 14px; wrap: word-wrap; }
+                    Text { text: @tr("Все правки этого пространства из очереди останутся только в копии"); color: G.ink; font-size: 14px; wrap: word-wrap; }
                     for label[i] in [@tr("На устройстве"), @tr("На сервере")]: Rectangle {
                         background: G.bg; border-radius: 8px;
                         VerticalLayout {
@@ -148,9 +184,15 @@ export component TeamDialog inherits Overlay {
             x: 16px; width: parent.width - 32px; y: 62px; height: parent.height - 114px; spacing: 14px;
             ScrollView { width: 204px;
                 VerticalLayout { spacing: 6px; padding-right: 10px; alignment: start;
-                    Add { cmd: "create"; label: @tr("Новая сфера"); }
+                    GBtn { kind: "acc"; text: @tr("Создать пространство"); clicked => { S.team("new","",""); } }
+                    code := Field { placeholder: @tr("Код приглашения"); font-size: 12px;
+                        accepted(v) => { if v != "" { S.team("join",v,""); } }
+                    }
+                    GBtn { text: @tr("Войти по коду"); clicked => { if code.text != "" { S.team("join",code.text,""); } } }
+                    Heading { text: @tr("Пространства"); }
                     Nav { cmd: "space"; rows: S.team-spaces; }
                     if S.team-spaces.length > 0: GBtn { text: @tr("Участники"); clicked => { S.team("people","",""); } }
+                    if S.team-spaces.length > 0: GBtn { text: @tr("Календарь"); clicked => { S.team("calendar","",""); } }
                     if S.team-lists.length > 0: Heading { text: @tr("Списки"); }
                     Nav { cmd: "pick"; rows: S.team-lists; }
                     if S.team-edit: Add { cmd: "list"; label: @tr("Новая доска"); arg: "board"; }
@@ -165,7 +207,12 @@ export component TeamDialog inherits Overlay {
             ScrollView { horizontal-stretch: 1;
                 VerticalLayout { padding-right: 10px; alignment: start;
                     if S.team-members: People {}
-                    if !S.team-members && S.team-task != "": Work {}
+                    if S.team-calendar: Agenda {}
+                    if !S.team-members && !S.team-calendar && S.team-task != "": Work {}
+                    if !S.team-members && !S.team-calendar && S.team-task == "": Text {
+                        text: S.team-spaces.length == 0 ? @tr("Создай пространство или введи код приглашения слева.") : @tr("Выбери задачу, календарь или участников.");
+                        color: G.muted; font-size: 14px; wrap: word-wrap;
+                    }
                 }
             }
         }

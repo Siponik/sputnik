@@ -32,7 +32,7 @@ pub fn prepare(
         return Err(fail());
     }
     let title = s(&cmd["title"]).trim();
-    if matches!(kind, "create" | "task" | "list" | "process")
+    if matches!(kind, "create" | "task" | "list" | "process" | "event")
         && (title.is_empty() || title.encode_utf16().count() > 160)
     {
         return Err(fail());
@@ -40,6 +40,22 @@ pub fn prepare(
     match kind {
         "create" if old.is_null() => {
             doc = json!({"id":project,"title":title,"people":{(user):"owner"},"templates":[],"tasks":[],"lists":[{"id":project,"title":"Основная доска","kind":"board"}]})
+        }
+        "event" => {
+            let date = s(&cmd["date"]);
+            if date.len() != 10 || chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d")
+                .map(|d| d.to_string()).as_deref() != Ok(date)
+                || a(&old["events"]).iter().any(|e| e["id"] == cmd["event"]) {
+                return Err(t!("Укажи дату в формате ГГГГ-ММ-ДД").into());
+            }
+            if doc["events"].is_null() { doc["events"] = json!([]); }
+            doc["events"].as_array_mut().ok_or_else(fail)?
+                .push(json!({"id":cmd["event"],"date":date,"title":title}));
+        }
+        "removeEvent" => {
+            let events = doc["events"].as_array_mut().ok_or_else(fail)?;
+            let index = events.iter().position(|e|e["id"]==cmd["event"]).ok_or_else(fail)?;
+            events.remove(index);
         }
         "member" => {
             let email = s(&cmd["email"]);
@@ -178,7 +194,7 @@ pub fn prepare(
     }
     doc["rev"] = json!(rev + 1);
     if doc.to_string().len() >= 1_500_000 || cmd.to_string().len() >= 64000 {
-        return Err(t!("Превышен размер данных сферы").into());
+        return Err(t!("Превышен размер данных пространства").into());
     }
     Ok((doc, cmd))
 }
