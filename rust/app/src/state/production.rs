@@ -197,6 +197,45 @@ impl App {
     }
 
     pub fn flow_move(&mut self, board: &str, id: &str, index: usize, pos: usize) {
+        self.flow_transition(board, id, index, pos, false);
+    }
+
+    pub fn pipe_review(&mut self, board: &str, id: &str, expected: &str, action: &str, comment: &str) {
+        let Some(src) = self.list_of_task(id).filter(|l| l.starts_with("sh:") && self.compatible(board,l)) else { return };
+        let Some(task) = self.task(&src,id) else { return };
+        let track = self.track(board,&src);
+        let shape = self.board(&track);
+        let cols = a(&shape["cols"]);
+        let i = self.stage_index(&track,&src,task,cols);
+        let Some(col) = cols.get(i) else { return };
+        if shape["view"] != "pipe" || col["id"] != expected { return; }
+        let meta = self.lt(id);
+        let production = if src == track { meta } else { &meta["placements"][&track] };
+        let current = rules::review(meta,&track,expected,&production["stageLog"]);
+        let Some(target) = rules::review_target(meta,current,&self.shared.me,action,comment,i,cols.len()) else {
+            self.say(t!("Проверьте роли, этап и комментарий"));
+            return;
+        };
+        let mut history = a(&meta["pipeReviews"]).to_vec();
+        let mut event = json!({"track":track, "action":action, "stage":cols[target]["id"],
+            "name": if action == "accept" {&col["name"]} else {&cols[target]["name"]},
+            "by":self.shared.me, "who":meta["who"], "watcher":meta["watcher"], "comment":comment.trim()});
+        if target != i {
+            self.flow_transition(board,id,target,999,true);
+            let Some(task) = self.task(&src,id) else { return };
+            if self.stage_index(&track,&src,task,cols) != target { return; }
+        }
+        // A rollback may restore the previous stage’s assignee.
+        if action == "back" {
+            event["who"] = self.lt(id)["who"].clone();
+        }
+        event["at"] = json!(now_ms());
+        history.push(event);
+        let last = history.len().saturating_sub(40);
+        self.set_task(id,json!({"pipeReviews":&history[last..]}));
+    }
+
+    fn flow_transition(&mut self, board: &str, id: &str, index: usize, pos: usize, reviewing: bool) {
         let Some(src) = self.list_of_task(id).filter(|l| self.compatible(board, l)) else {
             return;
         };
@@ -217,13 +256,26 @@ impl App {
         let Some(col) = cols.get(index) else { return };
         let stage = s(&col["id"]);
         let old = self.stage_index(&track, &src, &task, cols);
+        if pipeline && index != old && !reviewing {
+            let meta = self.lt(id);
+            let production = if src == track { meta } else { &meta["placements"][&track] };
+            let current = rules::review(meta,&track,s(&cols[old]["id"]),&production["stageLog"]);
+            if current["action"] == "request" {
+                self.say(t!("Этап на ревью у смотрителя"));
+                return;
+            }
+        }
         if index > old && self.blocked(&src, id) {
             self.say(t!("Сначала завершите зависимости"));
             return;
         }
         if track == src {
             if index != old {
-                self.set_stage(&src, &task, stage);
+                if reviewing {
+                    self.apply_stage(&src, &task, stage);
+                } else {
+                    self.set_stage(&src, &task, stage);
+                }
             }
         } else {
             let mut patch = json!({"status":stage,"position":pos});

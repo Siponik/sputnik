@@ -5716,3 +5716,51 @@ msgstr "Checklist · {}"
 
 msgid "Переходов пока нет"
 msgstr "No stage changes yet"
+
+msgid "+ Прикрепить"
+msgstr "+ Attach"
+
+msgid "+ Добавить"
+msgstr "+ Add"
+
+msgid "На доработку"
+msgstr "Request changes"
+
+msgid "Дальше →"
+msgstr "Next →"
+
+msgid "Что исправить?"
+msgstr "What needs changing?"
+
+msgid "отправил этап «{}» на ревью"
+msgstr "requested review of “{}”"
+
+msgid "принял этап «{}»"
+msgstr "approved “{}”"
+
+msgid "вернул этап «{}» на доработку · {}"
+msgstr "requested changes to “{}” · {}"
+
+msgid "Проверьте роли, этап и комментарий"
+msgstr "Check the roles, stage and comment"
+
+msgid "Этап на ревью у смотрителя"
+msgstr "The stage is awaiting review"
+
+msgid "{} дн на этапе"
+msgstr "{} days in stage"
+
+msgid "{} на ревью"
+msgstr "{} awaiting review"
+
+msgid "Принято · {}"
+msgstr "Approved · {}"
+
+msgid "{} на доработку"
+msgstr "Changes requested · {}"
+
+msgid "Изменить критерии"
+msgstr "Edit criteria"
+
+msgid "Откатить"
+msgstr "Roll back"

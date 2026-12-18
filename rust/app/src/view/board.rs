@@ -1,6 +1,6 @@
 //! Модели «Доски»: колонка списков по сферам, доска в одном из четырёх видов.
 use super::*;
-use crate::{ArchRow, Card, Column, StkItem, Opt, PipeBlock, PipeRow, PipeSeg, SideRow, Sub};
+use crate::{ArchRow, Card, Column, StkItem, Opt, PipeBlock, PipeRow, SideRow, Sub};
 use sputnik_core::{stickers as stk, templates as tpl, t};
 
 pub fn view_of(app: &App, list: &str) -> String {
@@ -297,23 +297,24 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
                     if only_slow && !slow { continue; }
                     let p = if u.pipe_by=="process" {text(&shape["name"])} else if u.pipe_by=="source" {app.list_name(source)} else {text(&l["project"])};
                     let prio = n(&l["priority"]).unwrap_or(2.0) as i32;
-                    let mut meta = vec![];
-                    if source!=id {meta.push(format!("↗ {}",app.list_name(source)));}
-                    if !p.is_empty() { meta.push(p.clone()) }
-                    let due_plan=s(&l["plan"][s(&c["id"])]);
-                    if !due_plan.is_empty(){meta.insert(0,due_plan.into());}
-                    meta.push(if days >= 0 { t!("{} {} дн", text(&c["name"]).to_lowercase(), days) } else { text(&c["name"]).to_lowercase() });
-                    if prio == 1 { meta.push("!!!".into()) }
-                    let board_labels = a(&b["labels"]);
-                    let task_labels: Vec<String> = a(&l["labels"]).iter().filter_map(|label_id| board_labels.iter().find(|label| label["id"] == *label_id).map(|label| text(&label["name"]))).collect();
-                    meta.push(if task_labels.is_empty() { t!("Без меток").to_string() } else { task_labels.join(" · ") });
-                    let assigned = s(&l["who"]);
-                    meta.push(if assigned.is_empty() { t!("Без исполнителя").to_string() } else if assigned == app.shared.me { t!("я").to_string() } else { sputnik_core::sharedcore::name_of(&json!(assigned)) });
+                    let review = sputnik_core::production::review(l,&track,s(&c["id"]),&production["stageLog"]);
+                    let pending = review["action"] == "request";
+                    let feedback = text(&review["comment"]);
+                    let paired = source.starts_with("sh:") && !s(&l["who"]).is_empty()
+                        && !s(&l["watcher"]).is_empty() && l["who"] != l["watcher"];
+                    let meta = if pending { t!("На ревью").to_string() }
+                        else if !feedback.is_empty() { format!("↺ {feedback}") }
+                        else if slow { t!("{} дн на этапе",days) }
+                        else { text(&l["plan"][s(&c["id"])]) };
                     let preview = thumb(&l["preview"]);
-                    rows.push(PipeRow { slow, who: people::person(app, source, s(&l["who"]), t!("Без исполнителя")), watcher: people::person(app, source, s(&l["watcher"]), ""), route: ss(""), steps:strings(stages.iter().map(|x|text(&x["name"])).collect()),
+                    rows.push(PipeRow {
+                        initial: ss(s(&t["title"]).chars().take(1).collect::<String>().to_uppercase()), stage_id: ss(text(&c["id"])), pending, feedback:ss(feedback),
+                        can_request: paired && l["who"] == app.shared.me && !pending,
+                        reviewer: paired && l["watcher"] == app.shared.me,
+                        slow, who: people::person(app, source, s(&l["who"]), t!("Без исполнителя")), watcher: people::person(app, source, s(&l["watcher"]), ""), route: ss(""), steps:strings(stages.iter().map(|x|text(&x["name"])).collect()),
                         list_id: ss(source), id: ss(s(&t["id"])), title: ss(text(&t["title"])), stage: ci as i32,
                         stage_name: ss(text(&c["name"])), project: ss(p), due: ss(if late { due.replace(&t!("просрочено · {}", ""), "") } else { due }), overdue: late && !App::is_done(t),
-                        prio, done: App::is_done(t) || ci+1==stages.len(), meta: ss(meta.join(" · ")),
+                        prio, done: App::is_done(t) || ci+1==stages.len(), meta: ss(meta),
                         next_name: ss(stages.get(ci+1).map(|x|text(&x["name"])).unwrap_or_default()), group: ss(""), group_info: ss(""), first: false,
                         has_thumb: preview.is_some(), thumb: preview.unwrap_or_default(),
                         size: ss(if l["preview"]["w"].is_number() { format!("{} × {}", l["preview"]["w"], l["preview"]["h"]) } else { String::new() }),
@@ -360,7 +361,6 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
                 let tid = s(&t["id"]).to_string();
                 let l = app.lt(&tid);
                 super::dialogs::task_people(app, source, l, g, true);
-                g.set_pipe_folder(!s(&l["folder"]).is_empty());
                 g.set_pipe_connections(model(super::flow::connections(app,source,t)));
                 g.set_pipe_note(ss(text(&t["notes"])));
                 super::notes::sync_task_note(g, true, &format!("{id}|{tid}"), &text(&t["notes"]));
@@ -377,8 +377,6 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
                 g.set_pipe_prio(n(&l["priority"]).unwrap_or(2.0) as i32);
                 let ci = rows.iter().find(|r| r.id.as_str() == tid).map(|r| r.stage as usize).unwrap_or(0);
                 pipe_detail(app, &id, t, &cols, ci, g, &track);
-                let names:Vec<_>=cols.iter().map(|c|text(&c.0["name"])).collect();
-                g.set_pipe_prev(ss(if ci > 0 { t!("{} назад к {}", names[ci], names[ci - 1]) } else { String::new() }));
             }
             g.set_pipe(model(rows));
         }
@@ -513,60 +511,37 @@ fn pipe_detail(app: &App, list: &str, t: &Value, cols: &[(Value, Vec<Value>)], c
     let spans = sl::spans(log, now);
     let ids: Vec<String> = cols.iter().map(|c| text(&c.0["id"])).collect();
     let name_of = |id: &str| cols.iter().find(|c| s(&c.0["id"]) == id).map(|c| text(&c.0["name"])).unwrap_or_else(|| id.to_string());
-    g.set_pipe_history(model(a(log).iter().rev().map(|event| {
+    let mut history: Vec<_> = a(log).iter().chain(a(&app.lt(tid)["pipeReviews"]).iter()
+        .filter(|event| event["track"] == track)).collect();
+    history.sort_by_key(|event| std::cmp::Reverse(n(&event["at"]).unwrap_or_default() as i64));
+    g.set_pipe_history(model(history.into_iter().map(|event| {
         let stamp = n(&event["at"]).and_then(|ms| chrono::DateTime::from_timestamp_millis(ms as i64))
             .map(|dt| dt.with_timezone(&chrono::Local).format("%d.%m %H:%M").to_string())
             .unwrap_or_default();
-        Opt { label: ss(name_of(s(&event["stage"]))), hint: ss(stamp), ..Default::default() }
+        let name = s(&event["name"]);
+        let mut label = match s(&event["action"]) {
+            "request" => t!("{} на ревью",name),
+            "accept" => t!("Принято · {}",name),
+            "fix" | "back" => t!("{} на доработку",name),
+            _ => format!("→ {}",name_of(s(&event["stage"]))),
+        };
+        if !s(&event["by"]).is_empty() {
+            label.push_str(&format!(" · {}",people::person(app,list,s(&event["by"]),"").label));
+        }
+        Opt { label: ss(label), hint: ss(stamp), id:ss(text(&event["comment"])), ..Default::default() }
     }).collect()));
     let dm = |d: &str| if d.len() >= 10 { format!("{}.{}", &d[8..10], &d[5..7]) } else { String::new() };
     let mut blocks = vec![];
     for (i, sid) in ids.iter().enumerate() {
-        // Критерии проверки прошлого, текущего и следующего этапов.
-        if i + 1 == ids.len() || (i + 1 < ci) || i > ci + 1 { continue; }
-        let state = if i < ci { 0 } else if i == ci { 1 } else { 2 };
+        if i != ci || i + 1 == ids.len() { continue; }
+        let state = 1;
         let mine: Vec<Sub> = a(&app.lt(tid)["quality"][sid.as_str()]).iter().map(|x| Sub {id:ss(""),title:ss(text(&x["title"])),done:x["done"]==true}).collect();
         let done_n = mine.iter().filter(|x| x.done).count() as i32;
         let total = mine.len() as i32;
-        let sp: Vec<&Value> = spans.iter().filter(|x| s(&x["stage"]) == sid.as_str()).collect();
-        let days: i64 = sp.iter().map(|x| x["days"].as_i64().unwrap_or(0)).sum();
-        let info = match state {
-            0 if total == 0 => t!("{} дн", days),
-            1 if total == 0 => t!("Сейчас").to_string(),
-            2 if total == 0 => String::new(),
-            0 => {
-                let mut v = vec![t!("{} из {}", done_n, total)];
-                if days > 0 { v.push(t!("{} дн", days)); }
-                if let (Some(a0), Some(b0)) = (sp.first(), sp.last()) { v.push(format!("{}–{}", dm(s(&a0["from"])), dm(s(&b0["to"])))); }
-                v.join(" · ")
-            }
-            1 => t!("СЕЙЧАС · {} ИЗ {}", done_n, total),
-            _ => if total > 0 { t!("заготовлено {}", total) } else { t!("можно накидать заранее").into() },
-        };
+        let info = t!("Изменить критерии");
         blocks.push(PipeBlock { stage_id: ss(sid.clone()), name: ss(name_of(sid)), state, info: ss(info), done_n, total, subs: model(mine) });
     }
-    blocks.sort_by_key(|b| b.state != 1);
     g.set_pipe_blocks(model(blocks));
-    // полоска времени
-    let total = sl::total_days(log, now);
-    let left = sputnik_core::dates::parse_ymd(&day10(&t["due"])).zip(sputnik_core::dates::parse_ymd(&today_s())).map(|(d, n0)| (d - n0).num_days()).filter(|x| *x > 0).unwrap_or(0);
-    let full = (total + left).max(1) as f32;
-    let mut segs = vec![];
-    let mut cap = vec![];
-    for x in &spans {
-        let cur = x["cur"] == true;
-        let d = x["days"].as_i64().unwrap_or(0);
-        let nm = name_of(s(&x["stage"]));
-        segs.push(PipeSeg { w: d as f32 / full, kind: if cur { 1 } else { 0 }, tip: ss(t!("{} · {} ДН · {} → {}", nm.to_uppercase(), d, dm(s(&x["from"])), dm(s(&x["to"])))) });
-        cap.push(format!("{} {}{}", nm.to_uppercase(), d, if cur { t!(" ИДЁТ") } else { "" }));
-    }
-    if left > 0 {
-        segs.push(PipeSeg { w: left as f32 / full, kind: 2, tip: ss(t!("ДО СРОКА {} ДН", left)) });
-        cap.push(t!("ДО СРОКА {}", left));
-    }
-    g.set_pipe_segs(model(segs));
-    g.set_pipe_total(ss(if total > 0 { t!("{} дн всего", total) } else { String::new() }));
-    g.set_pipe_caption(ss(cap.join(" · ")));
     // подсказки на чипах этапов: пройденный — «СКЕТЧ · 2 ДН · 10.11 → 12.11»
     g.set_pipe_tips(strings(ids.iter().map(|sid| {
         let sp: Vec<&Value> = spans.iter().filter(|x| s(&x["stage"]) == sid.as_str()).collect();

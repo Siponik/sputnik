@@ -523,6 +523,11 @@ pub fn wire(g: &S) {
             }
         })
     });
+    g.on_pipe_review(|id, stage, action, comment| act(|app, u| {
+        if u.pipe_open == id.as_str() {
+            app.pipe_review(&u.board, &id, &stage, &action, &comment);
+        }
+    }));
     g.on_pipe_check(|id, stage, index| act(|app, u| {
         if u.pipe_open != id.as_str() || index < 0 { return; }
         let Some((_, _, shape, current)) = context(app, &u.board, &id) else { return };
@@ -658,9 +663,8 @@ pub fn wire(g: &S) {
                         app.set_task(&id, json!({"folder":v,"versions":versions}));
                     }
                 }
-                "folder" | "pipe-folder" => {
-                    let target = if cmd == "pipe-folder" { k } else { id.as_str() };
-                    let path = s(&app.lt(target)["folder"]);
+                "folder" => {
+                    let path = s(&app.lt(&id)["folder"]);
                     let local = std::path::Path::new(path);
                     if path.starts_with("https://")
                         || (local.is_absolute()

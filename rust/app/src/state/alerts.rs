@@ -50,6 +50,21 @@ impl App {
                     .map(|p| text(&p["name"])).unwrap_or_else(|| core::name_of(&rec["f"]["by"]));
                 let fields: Vec<&str> = o(&rec["ft"]).iter().filter(|(_, stamp)| stamp.as_f64().unwrap_or(0.0) > core::last_time(old))
                     .map(|(name, _)| name.as_str()).collect();
+                if fields.contains(&"$pipeReviews") {
+                    if let Some(event) = rec["f"]["$pipeReviews"].as_array().and_then(|v| v.last()) {
+                        let name = s(&event["name"]);
+                        let action = match s(&event["action"]) {
+                            "request" if event["watcher"] == me => Some(t!("отправил этап «{}» на ревью", name)),
+                            "accept" if event["who"] == me => Some(t!("принял этап «{}»", name)),
+                            "fix" | "back" if event["who"] == me => Some(t!("вернул этап «{}» на доработку · {}", name, s(&event["comment"]))),
+                            _ => None,
+                        };
+                        if let Some(action) = action {
+                            found.push((format!("review:{cal}:{key}:{at:.0}"), core::list_id(s(&rec["f"]["list"])), key.clone(), text(&rec["f"]["title"]), format!("{who} {action}")));
+                            continue;
+                        }
+                    }
+                }
                 let action = if fields.contains(&"$who") && s(&rec["f"]["$who"]) == me {
                     t!("назначил вас исполнителем")
                 } else if fields.contains(&"$watcher") && s(&rec["f"]["$watcher"]) == me {

@@ -925,6 +925,23 @@ pub fn wire(w: &AppWindow) {
     g.on_t_close(|| act(|_, u| u.task = None));
     g.on_alert_pick(|id| act(|app, u| {
         if let Some((list, task)) = app.read_alert(&id) {
+            if id.starts_with("review:") && app.task(&list, &task).is_some() {
+                if let Some(event) = a(&app.lt(&task)["pipeReviews"]).last() {
+                    let track = s(&event["track"]);
+                    if app.space_lists().any(|l| l["id"] == track) && app.board(track)["view"] == "pipe" {
+                        u.tab = 2;
+                        u.arch = false;
+                        u.sph = None;
+                        u.task = None;
+                        u.board = track.to_owned();
+                        u.pipe_open = task;
+                        u.pipe_gallery = false;
+                        u.slow_list.clear();
+                        clear_board_filters(u);
+                        return;
+                    }
+                }
+            }
             if app.task(&list, &task).is_some() { u.task = Some((list, task)); }
         }
     }));

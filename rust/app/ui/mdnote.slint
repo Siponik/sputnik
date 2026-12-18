@@ -12,6 +12,7 @@ export component MdNote inherits Rectangle {
     in property <[bool]> links;
     // какая заметка открыта (список|задача): смена — правка заканчивается, свой журнал Ctrl+Z
     in property <string> key;
+    in property <bool> compact;
     in property <float> zoom: 0.93;
     in property <string> hint: @tr("Заметка… **жирный**, - список, - [ ] дело, [[ — ссылка на «Знания»");
     out property <bool> focused: root.edit-i >= 0;
@@ -30,7 +31,7 @@ export component MdNote inherits Rectangle {
     }
     sv := ScrollView {
         x: 0; y: 0; width: parent.width; height: parent.height;
-        content-height: max(body.preferred-height + 40px, self.height);
+        content-height: max(body.preferred-height + (root.compact ? 4px : 40px), self.height);
         // клик под текстом — правка последней строки (если она не пустая — новая строка)
         TouchArea {
             y: body.preferred-height; height: max(40px, sv.height - body.preferred-height);

@@ -1070,7 +1070,24 @@ impl App {
         self.after_outbox();
     }
 
+    fn waiting_for_review(&mut self, list: &str, task: &Value) -> bool {
+        let meta = self.lt(s(&task["id"]));
+        if !meta["pipeReviews"].is_array() { return false; }
+        let shape = self.board(list);
+        let stage = self.col_of(task, a(&shape["cols"]));
+        if sputnik_core::production::review(meta, list, &stage, &meta["stageLog"])["action"] != "request" {
+            return false;
+        }
+        self.say(t!("Этап на ревью у смотрителя"));
+        true
+    }
+
     pub fn toggle_done(&mut self, list: &str, t: &Value) {
+        if self.waiting_for_review(list, t) { return; }
+        self.apply_done(list, t);
+    }
+
+    fn apply_done(&mut self, list: &str, t: &Value) {
         if !Self::is_done(t) && self.blocked(list,s(&t["id"])) {self.say(t!("Сначала завершите зависимости"));return;}
         let done = !Self::is_done(t);
         if !done {
@@ -1102,7 +1119,8 @@ impl App {
     pub fn done_undo(&mut self, list: &str, t: &Value) {
         if !Self::is_done(t) && self.blocked(list,s(&t["id"])) {self.say(t!("Сначала завершите зависимости"));return;}
         let was = Self::is_done(t);
-        self.toggle_done(list, t);
+        if self.waiting_for_review(list, t) { return; }
+        self.apply_done(list, t);
         if !was {
             let (l, id) = (list.to_string(), text(&t["id"]));
             self.say_act(t!("Готово · «{}»", s(&t["title"])), t!("Отменить"), Some(Box::new(move |a: &mut App| {
@@ -1115,6 +1133,11 @@ impl App {
 
     /// Перенос по колонкам: «готово» — выполнить, из «готово» — вернуть.
     pub fn set_stage(&mut self, list: &str, t: &Value, col: &str) {
+        if self.waiting_for_review(list, t) { return; }
+        self.apply_stage(list, t, col);
+    }
+
+    fn apply_stage(&mut self, list: &str, t: &Value, col: &str) {
         let id = text(&t["id"]);
         if self.blocked(list,&id) {
             let shape=self.board(list);
@@ -1124,12 +1147,12 @@ impl App {
         }
         if col == "done" {
             if !Self::is_done(t) {
-                self.toggle_done(list, t);
+                self.apply_done(list, t);
             }
             return;
         }
         if Self::is_done(t) {
-            self.toggle_done(list, t);
+            self.apply_done(list, t);
         }
         let mut stage_at = o(&self.lt(&id)["stageAt"]).clone();
         stage_at.insert(col.into(), num(now_ms()));
