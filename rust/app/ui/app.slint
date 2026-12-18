@@ -72,6 +72,12 @@ export component AppWindow inherits Window {
     // (через changed, а не привязку: иначе ширина шапки и ширина окна зависят друг от друга по кругу)
     property <bool> hd-compact: false;
     property <bool> hd-tight: false;
+    // Считаем уведомление просмотренным и при фоновом ответе поверх карточки.
+    property <bool> updates-in-settings: S.set-open && S.set-tab == 3;
+    property <bool> duplicate-update: root.updates-in-settings && S.upd-open;
+    changed duplicate-update => {
+        if root.duplicate-update { S.upd-later(); }
+    }
     changed width => {
         self.hd-compact = self.width < 1440px;
         self.hd-tight = self.width < 1240px;
@@ -557,7 +563,7 @@ export component AppWindow inherits Window {
         }
         // окно обновления (G_Status, слева): открывается само, когда вышла новая версия, и по чипу «Версия»;
         // внутри — «Что нового», потом полоса скачивания, при ошибке — причина и «Повторить»
-        if S.upd-open: Pop {
+        if S.upd-open && !root.updates-in-settings: Pop {
             x: max(16px, parent.width - 1104px);
             y: 60px;
             width: 540px;

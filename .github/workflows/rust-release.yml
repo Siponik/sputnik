@@ -125,8 +125,7 @@ jobs:
         run: |
           if [ "$SPUTNIK_CHANNEL" = "beta" ]; then pattern='rust-beta-[0-9]*'; else pattern='rust-[0-9]*'; fi
           prev=$(git tag --list "$pattern" --sort=-v:refname | head -1)
-          range=${prev:+$prev..}HEAD
-          git log $range --no-merges --format='- %s' -- rust | grep -v '^- Merge' | head -8 > notes.txt || true
+          node tools/release-notes.cjs "$prev"
           cat notes.txt
       - name: Релиз
         shell: bash
@@ -141,10 +140,12 @@ jobs:
             const fs = require("fs");
             const v = process.env.SPUTNIK_VERSION;
             const tag = process.env.SPUTNIK_RELEASE_TAG;
+            const notesI18n = JSON.parse(fs.readFileSync("notes.json", "utf8"));
             fs.writeFileSync("latest.json", JSON.stringify({
               version: v,
               channel: process.env.SPUTNIK_CHANNEL,
-              notes: fs.readFileSync("notes.txt", "utf8").trim(),
+              notes: notesI18n.ru,
+              notesI18n,
               date: new Date().toISOString().slice(0, 10),
               url: `https://github.com/${process.env.GITHUB_REPOSITORY}/releases/download/${tag}/sputnik.exe`,
               signature: fs.readFileSync("out/sputnik.exe.sig", "utf8").trim(),

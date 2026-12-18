@@ -30,3 +30,23 @@ fn items_empty_and_marks() {
     assert_eq!(un::items("\n  \n- \n", 5), Vec::<String>::new());
     assert_eq!(un::items("• один\n* два\nтри", 5), vec!["один", "два", "три"]);
 }
+
+#[test]
+fn language_switch_uses_cached_translations() {
+    use sputnik_core::i18n::Lang;
+    let feed = serde_json::json!({
+        "notes": "legacy",
+        "notesI18n": {"ru": "Описание", "en": "Release notes"}
+    });
+    let cached = un::from_feed(&feed);
+    assert_eq!(un::localized(&cached, Lang::Ru), "Описание");
+    assert_eq!(un::localized(&cached, Lang::En), "Release notes");
+}
+
+#[test]
+fn legacy_and_empty_feeds() {
+    use sputnik_core::i18n::Lang;
+    let legacy = serde_json::json!({"notes": "Описание", "notesI18n": {"ru": " "}});
+    assert_eq!(un::localized(&un::from_feed(&legacy), Lang::Ru), "Описание");
+    assert!(un::from_feed(&serde_json::json!({})).is_null());
+}

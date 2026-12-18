@@ -56,7 +56,7 @@ impl Phase {
 #[derive(Clone, Default)]
 pub struct Update {
     pub version: String,
-    pub notes: String,
+    pub notes: Value,
     pub url: String,
     pub sig: String,
     /// `url` — сжатый .gz (распаковать после проверки подписи).
@@ -71,7 +71,7 @@ pub struct Update {
     pub err: (String, String),
     /// Окно обновления открыто.
     pub open: bool,
-    /// Для какой версии окно уже открывалось само в этом запуске.
+    /// Версия, которую уже показали в настройках или в окне за этот запуск.
     pub popped: String,
     pub cancel: Arc<AtomicBool>,
     pub checked: Option<String>,
@@ -82,6 +82,14 @@ pub struct Update {
 }
 
 impl Update {
+    // В настройках результат уже виден. Не повторяем его и при следующем опросе.
+    fn notify_version(&mut self, version: String, manual: bool) {
+        if manual || self.popped != version {
+            self.open = !manual;
+            self.popped = version;
+        }
+    }
+
     pub fn busy(&self) -> bool {
         matches!(self.phase, Phase::Checking | Phase::Downloading | Phase::Installing)
     }
@@ -244,6 +252,9 @@ impl App {
 
     pub fn update_check(&mut self, manual: bool) {
         if crate::data::d1::enabled() && option_env!("SPUTNIK_CHANNEL") != Some("beta") {return;}
+        if manual {
+            self.update.open = false;
+        }
         if self.flags.demo || self.update.busy() {
             return;
         }
@@ -263,9 +274,11 @@ impl App {
                     return;
                 }
                 app.update.phase = if was == Phase::Failed { Phase::Failed } else { Phase::Idle };
-                app.update.checked = Some(chrono::Local::now().format("%H:%M").to_string());
                 match r {
-                    Ok(v) => app.update_feed(&v, manual),
+                    Ok(v) => {
+                        app.update.checked = Some(chrono::Local::now().format("%H:%M").to_string());
+                        app.update_feed(&v, manual);
+                    }
                     Err(e) if manual => {
                         let (what, _) = up::explain(&e);
                         app.say(t!("Не проверилось: {}", what.trim_end_matches('.')));
@@ -278,9 +291,9 @@ impl App {
 
     fn update_feed(&mut self, v: &Value, manual: bool) {
         let ver = v["version"].as_str().unwrap_or("").to_string();
-        let notes = v["notes"].as_str().unwrap_or("").to_string();
+        let notes = sputnik_core::updnotes::from_feed(v);
         // запоминаем «Что нового» каждой увиденной версии — карточка «Обновления» показывает списком
-        if !ver.is_empty() && !notes.trim().is_empty() {
+        if !ver.is_empty() && !notes.is_null() {
             let date = v["date"].as_str().map(String::from).unwrap_or_else(|| chrono::Local::now().format("%Y-%m-%d").to_string());
             self.update.history[&ver] = serde_json::json!({"date": date, "notes": notes});
             // держим 8 свежих версий
@@ -301,13 +314,8 @@ impl App {
                 self.update.url = url;
                 self.update.sig = sig;
                 self.update.gz = gz;
-                // окно открывается само: раз на версию за запуск (и всегда по «Проверить»)
-                if manual || self.update.popped != ver {
-                    self.update.popped = ver;
-                    self.update.open = true;
-                }
+                self.update.notify_version(ver, manual);
             }
-            _ if manual => self.say(t!("Стоит последняя версия {}", version())),
             _ => {}
         }
     }
@@ -393,6 +401,19 @@ impl App {
 
 #[cfg(test)]
 mod t {
+    #[test]
+    fn settings_check_counts_as_seen() {
+        let mut update = super::Update::default();
+        update.notify_version("1.0".into(), true);
+        assert!(!update.open);
+        update.notify_version("1.0".into(), false);
+        assert!(!update.open);
+        update.notify_version("1.1".into(), false);
+        assert!(update.open);
+        update.notify_version("1.1".into(), true);
+        assert!(!update.open);
+    }
+
     #[test]
     fn order() {
         assert!(super::newer("0.1.12", "0.1.9"));

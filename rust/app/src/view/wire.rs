@@ -1545,13 +1545,13 @@ pub fn wire(w: &AppWindow) {
         app.update.request_id = app.update.request_id.wrapping_add(1);
         app.update.phase = crate::state::update::Phase::Idle;
         app.update.version.clear();
-        app.update.notes.clear();
+        app.update.notes = serde_json::Value::Null;
         app.update.url.clear();
         app.update.sig.clear();
         app.update.gz = false;
         app.update.checked = None;
         app.update.popped.clear();
-        app.update_check(false);
+        app.update_check(true);
     }));
     g.on_upd_install(|| act(|app, _| app.update_install()));
     g.on_upd_later(|| act(|app, _| app.update.open = false));

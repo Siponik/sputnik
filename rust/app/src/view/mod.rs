@@ -381,7 +381,7 @@ fn shell(app: &App, u: &Ui, g: &S) {
     g.set_status_ok(app.outbox.ops.is_empty());
     g.set_version(crate::state::update::version().into());
     g.set_upd_version(ss(app.update.version.clone()));
-    g.set_upd_notes(ss(app.update.notes.clone()));
+    g.set_upd_notes(ss(update_text(&app.update.notes)));
     let upd = &app.update;
     g.set_upd_busy(upd.phase == crate::state::update::Phase::Checking);
     g.set_upd_phase(upd.phase.code());
@@ -422,6 +422,10 @@ fn shell(app: &App, u: &Ui, g: &S) {
 
 // ---------- помощники ----------
 
+fn update_text(notes: &serde_json::Value) -> &str {
+    sputnik_core::updnotes::localized(notes, sputnik_core::i18n::lang())
+}
+
 /// «Что нового» по версиям для карточки «Обновления» (#203): ждущее обновление первым,
 /// затем текущая и до двух прошлых из истории (updnotes.json). id "h" — заголовок, "i" — пункт.
 fn upd_rows(app: &App) -> Vec<Opt> {
@@ -437,7 +441,7 @@ fn upd_rows(app: &App) -> Vec<Opt> {
     // ждущее обновление
     if !app.update.version.is_empty() {
         let date = s(&app.update.history[&app.update.version]["date"]);
-        block(&mut rows, t!("Вышла {}", head(&app.update.version, &date)), &app.update.notes);
+        block(&mut rows, t!("Вышла {}", head(&app.update.version, &date)), update_text(&app.update.notes));
     }
     // текущая и прошлые версии, свежие сверху
     let pend = app.update.version.clone();
@@ -448,7 +452,7 @@ fn upd_rows(app: &App) -> Vec<Opt> {
     for v in vers.into_iter().take(3) {
         let e = &app.update.history[&v];
         let h = head(&v, &s(&e["date"]));
-        block(&mut rows, if v == cur { t!("{} · стоит сейчас", h) } else { h }, &s(&e["notes"]));
+        block(&mut rows, if v == cur { t!("{} · стоит сейчас", h) } else { h }, update_text(&e["notes"]));
     }
     rows
 }
