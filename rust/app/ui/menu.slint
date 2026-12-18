@@ -1,6 +1,6 @@
 // Меню по правому клику: у курсора, не выходит за окно. Пункты и подменю строит Rust.
 import { G } from "theme.slint";
-import { Icon, ScrollView, Pop } from "kit.slint";
+import { Button, Icon, ScrollView, Pop } from "kit.slint";
 import { S } from "store.slint";
 
 export component CtxMenu inherits Rectangle {
@@ -33,6 +33,17 @@ export component CtxMenu inherits Rectangle {
                     Text { x: 12px; text: S.menu-title.to-uppercase(); font-family: G.mono; font-size: 10px; font-weight: 600; letter-spacing: 1.4px; color: #fff; vertical-alignment: center; height: parent.height; overflow: elide; width: parent.width - 40px; }
                     Text { x: parent.width - 24px; text: "···"; font-size: 13px; color: #ffffffd0; vertical-alignment: center; height: parent.height; }
                 } }
+            if S.space-naming: HorizontalLayout {
+                height: 36px; spacing: 6px; padding-left: 8px;
+                Rectangle { horizontal-stretch: 1; clip: true;
+                    if name.text == "": Text { text: @tr("Введи текст"); color: G.dim; vertical-alignment: center; }
+                    name := TextInput { single-line: true; color: G.ink; vertical-alignment: center;
+                        accepted => { S.menu-pick("name:" + self.text); }
+                    }
+                    init => { name.focus(); }
+                }
+                Button { text: @tr("Далее"); clicked => { S.menu-pick("name:" + name.text); } }
+            }
             for m in S.menu-items: VerticalLayout {
                 if m.sep: Rectangle { height: 9px; Rectangle { y: 4px; height: 1px; background: G.line; } }
                 Rectangle {

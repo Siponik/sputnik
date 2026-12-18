@@ -97,6 +97,7 @@ export global S {
     in-out property <bool> win-maxed;
     callback win-resize(int);              // 0 угол · 1 право · 2 низ · 3 лево
     callback login();
+    callback import-login();
     callback cancel-login();
     callback refresh();
     callback toast-act();
@@ -642,6 +643,9 @@ export global S {
     callback tp-dup();
     callback tp-reset();
     // меню по правому клику (G_ListMenu): строит Rust, рисует CtxMenu
+    in property <bool> d1;
+    in property <string> space-name;
+    in property <bool> space-naming;
     in property <bool> menu-open;
     in property <length> menu-x;
     in property <length> menu-y;

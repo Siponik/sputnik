@@ -415,7 +415,7 @@ fn day(app: &App) -> Sections {
         }
     }
     let picks = today::day_picks(app, &today);
-    let spaces = app.spheres();
+    let spaces = app.space_spheres();
     let mut groups = std::collections::BTreeMap::new();
     let mut done = 0;
     for (l, x) in app.today_items() {
@@ -467,7 +467,7 @@ fn day(app: &App) -> Sections {
         rows.append(&mut tasks);
     }
     if !app.shared.me.is_empty() {
-        for l in app.board_lists() {
+        for l in app.space_boards() {
             let id = s(&l["id"]);
             for x in app.tasks_of(id).iter().filter(|x| {
                 App::top(x)
@@ -480,7 +480,7 @@ fn day(app: &App) -> Sections {
             }
         }
     }
-    if !app.team.email.is_empty() {
+    if app.active_space.is_empty() && !app.team.email.is_empty() {
         for (project, doc) in o(&app.team.data()["docs"]) {
             for task in a(&doc["tasks"]) {
                 let Some(i) = sputnik_core::workspace::active(task) else {

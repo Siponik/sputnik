@@ -1,0 +1,113 @@
+//! Single-use read-only Google export. Never substitute the partial UI cache.
+use super::{
+    api::{self, enc, R},
+    d1,
+    google::{api as get, Fail},
+    store,
+};
+use serde_json::{json, Value};
+use sputnik_core::j::{a, s};
+use std::cell::Cell;
+thread_local! {static READING:Cell<bool>=const{Cell::new(false)};}
+pub fn reading() -> bool {
+    READING.get()
+}
+fn error(msg: &str) -> Fail {
+    Fail::Status(400, msg.into())
+}
+fn pages(url: String) -> R<Vec<Value>> {
+    let mut result = vec![];
+    let mut page = url.clone();
+    loop {
+        let v = get("GET", &page, None)?;
+        result.extend_from_slice(a(&v["items"]));
+        if let Some(next) = v["nextPageToken"].as_str() {
+            page = format!("{url}&pageToken={}", enc(next));
+        } else {
+            return Ok(result);
+        }
+    }
+}
+fn folder(parent: &str, name: &str) -> R<Option<String>> {
+    let q=enc(&format!("'{parent}' in parents and name='{name}' and mimeType='application/vnd.google-apps.folder' and trashed=false"));
+    let v = get(
+        "GET",
+        &format!("https://www.googleapis.com/drive/v3/files?q={q}&fields=files(id)"),
+        None,
+    )?;
+    if a(&v["files"]).len() > 1 {
+        return Err(error("Есть несколько одноимённых папок знаний"));
+    }
+    Ok(v["files"][0]["id"].as_str().map(String::from))
+}
+fn collect_inner(email: &str) -> R<Vec<Value>> {
+    let old = store::config_dir().join("rust");
+    let read = |name: &str| -> R<Option<Value>> {
+        let path = old.join(name);
+        if !path.exists() {
+            return Ok(None);
+        }
+        let bytes =
+            std::fs::read(path).map_err(|_| error("Не удалось прочитать старый профиль"))?;
+        serde_json::from_slice(&bytes)
+            .map(Some)
+            .map_err(|_| error("Повреждён файл старого профиля"))
+    };
+    if read("outbox.json")?.is_some_and(|x| !x.as_array().is_some_and(Vec::is_empty)) {
+        return Err(error("Сначала отправь очередь старого профиля"));
+    }
+    if email.is_empty() || api::my_email()? != email {
+        return Err(error("Для импорта войди в тот же аккаунт Google"));
+    }
+    let mut rows = vec![];
+    let mut add = |kind: &str, parent: &str, body: Value| {
+        rows.push(json!({"kind":kind,"parent":parent,"id":body["id"],"body":body}));
+    };
+    for l in pages("https://tasks.googleapis.com/tasks/v1/users/@me/lists?maxResults=100".into())? {
+        let id = s(&l["id"]).to_owned();
+        add("list", "", l);
+        for task in pages(format!("https://tasks.googleapis.com/tasks/v1/lists/{}/tasks?maxResults=100&showCompleted=true&showHidden=true&showDeleted=false",enc(&id)))?{add("task",&id,task)}
+    }
+    for c in pages("https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=250&showHidden=true".into())?{
+ if c["accessRole"]!="owner" || s(&c["description"]).contains("sputnik-sphere") || s(&c["summary"]).starts_with("Спутник · "){continue}
+ let id=s(&c["id"]).to_owned();
+ add("calendar","",c);
+ for e in pages(format!("https://www.googleapis.com/calendar/v3/calendars/{}/events?maxResults=2500&singleEvents=false",enc(&id)))?{add("event",&id,e)}
+ }
+    if let Some(top) = folder("root", "Спутник")? {
+        if let Some(root) = folder(&top, "Знания")? {
+            for (path, id, _, _) in api::notes_tree(&root)?.0 {
+                if sputnik_core::notesync::wanted(&path) {
+                    add("note", "", d1::note_body(&path, &api::download(&id)?)?)
+                }
+            }
+        }
+    }
+    let local = read("layer.json")?.unwrap_or_else(sputnik_core::layer::empty_layer);
+    let remote = match api::find_layer()? {
+        Some(id) => api::pull_layer(&id)?,
+        None => Value::Null,
+    };
+    let mut layer = sputnik_core::layer::merge(&local, &remote).merged;
+    if let Some(settings) = layer["settings"].as_object_mut() {
+        settings.remove("tgbot");
+    }
+    rows.push(json!({"kind":"layer","parent":"","id":"main","body":layer}));
+    if rows.len() > 50000
+        || serde_json::to_vec(&rows)
+            .map_err(|_| error("Ошибка экспорта"))?
+            .len()
+            > 11999000
+    {
+        return Err(error(
+            "Экспорт превышает размер одной транзакции. Перенос не начат",
+        ));
+    }
+    Ok(rows)
+}
+pub fn collect(email: &str) -> R<Vec<Value>> {
+    READING.set(true);
+    let r = collect_inner(email);
+    READING.set(false);
+    r
+}

@@ -95,6 +95,7 @@ fn send(op: &Value, sh: Option<&mut super::shared::Shared>) -> Result<Value, Fai
             }
             match sh {
                 Some(sh) => sh.create_task(list, &op["body"], parent, &Json::new()),
+                None if crate::data::d1::enabled()=>crate::data::d1::task(list,&op["body"],parent,s(&op["tmp"])),
                 None => api::create_task(list, &op["body"], parent),
             }
         }
@@ -193,7 +194,7 @@ impl App {
                 let name = format!("rejected-{}-{}.json", now_ms() as i64, u);
                 self.put(&name, json!({"status": e.status(), "operations": rejected}));
                 self.save_outbox();
-                self.say(t!("Google отклонил правку. Файл восстановления — {}", name));
+                self.say(t!("Сервер отклонил правку. Файл восстановления — {}", name));
                 self.flush(true);
                 self.refresh();
             }
@@ -292,7 +293,7 @@ impl App {
         let layer_id = self.layer_id.clone();
         self.shared_job(Box::new(move |sh| {
             let got = fetch_all(&cals_layer, layer_id);
-            let shared = sh.pull_all().map_err(|e| e.to_string());
+            let shared = if crate::data::d1::enabled(){Ok(vec![])}else{sh.pull_all().map_err(|e| e.to_string())};
             Box::new(move |app: &mut App| app.apply_refresh(got, shared))
         }));
     }
@@ -306,7 +307,7 @@ impl App {
                     self.flags.need_login = true;
                 }
                 self.flags.offline = matches!(e, Fail::Net(_));
-                self.flags.error = Some(if self.flags.offline { t!("Нет связи с Google").into() } else { e.to_string() });
+                self.flags.error = Some(if self.flags.offline { t!("Нет связи с сервером").into() } else { e.to_string() });
                 crate::data::store::log("refresh", &e.to_string());
                 return;
             }
@@ -695,6 +696,7 @@ fn events_in(cals: &[Value], from: &str, to: &str) -> Vec<Value> {
 
 /// Всё из Google параллельно (каждый список — свой поток).
 fn fetch_all(cals_layer: &Value, layer_id: Option<String>) -> Result<Fetched, Fail> {
+    if crate::data::d1::enabled(){crate::data::d1::refresh()?;}
     std::thread::scope(|sc| {
         let layer_h = sc.spawn(move || -> Result<(Option<String>, Value), Fail> {
             let id = match layer_id {

@@ -68,7 +68,7 @@ fn parse_secret(text: &str) -> Option<Secret> {
 }
 
 fn read_secret() -> Result<Secret, String> {
-    [own("client_secret.json"), config_dir().join("client_secret.json")]
+    [own("client_secret.json"),config_dir().join("rust/client_secret.json"), config_dir().join("client_secret.json")]
         .iter()
         .find_map(|p| std::fs::read_to_string(p).ok().and_then(|t| parse_secret(&t)))
         .or_else(|| BUILT_IN_SECRET.and_then(parse_secret))
@@ -77,6 +77,9 @@ fn read_secret() -> Result<Secret, String> {
 
 /// Вход: свой rust\token.json, иначе токен прежнего приложения (только чтение).
 fn load_token() -> Option<Token> {
+    if super::import::reading(){
+        return [config_dir().join("rust/token.json"),config_dir().join("token.json")].iter().find_map(|p|serde_json::from_str(&std::fs::read_to_string(p).ok()?).ok())
+    }
     if FORGOT.load(std::sync::atomic::Ordering::Relaxed) {
         return serde_json::from_str(&std::fs::read_to_string(own("token.json")).ok()?).ok();
     }
@@ -86,6 +89,7 @@ fn load_token() -> Option<Token> {
 }
 
 fn store_token(t: &Token) {
+    if super::d1::enabled(){return}
     let p = own("token.json");
     if let Some(d) = p.parent() {
         let _ = std::fs::create_dir_all(d);
@@ -113,11 +117,13 @@ pub fn cancel_login() {
 
 /// Выйти из Google в этом приложении.
 pub fn sign_out() {
+    if super::d1::enabled(){return super::d1::logout()}
     drop_token();
 }
 
 /// Есть ли действующий вход со всеми доступами.
 pub fn signed_in() -> bool {
+    if super::d1::enabled(){return false}
     load_token()
         .filter(|t| t.refresh_token.is_some())
         .map(|t| t.scope.as_deref().map_or(true, |g| scopes::missing(g).is_empty()))
@@ -148,6 +154,7 @@ fn error_text(e: ureq::Error) -> String {
 
 /// Вход через браузер. Ждёт до 5 минут.
 pub fn login() -> Result<(), String> {
+    if super::d1::enabled(){return super::d1::login()}
     CANCEL.store(false, std::sync::atomic::Ordering::Relaxed);
     let secret = read_secret()?;
     let verifier = random_b64(32);
@@ -347,6 +354,7 @@ pub fn api_raw(method: &str, url: &str, body: Option<(Vec<u8>, &str)>) -> Result
 
 /// То же, ответ — байтами как есть (скачать файл с Drive).
 pub fn api_bytes(method: &str, url: &str, body: Option<(Vec<u8>, &str)>) -> Result<Vec<u8>, Fail> {
+    if super::d1::enabled() && !(super::import::reading() && method=="GET"){return Err(Fail::Status(403,"Google отключён в профиле D1".into()))}
     let u = url::Url::parse(url).map_err(|e| Fail::Status(400, e.to_string()))?;
     if u.scheme() != "https" || !u.host_str().is_some_and(|h| h.ends_with(".googleapis.com")) {
         return Err(Fail::Status(400, "Разрешены только запросы к googleapis.com".into()));

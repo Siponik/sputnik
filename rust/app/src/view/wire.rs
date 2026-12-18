@@ -4,7 +4,7 @@ use super::*;
 use sputnik_core::{create as cr, habits as hb, route, search, today as td, when};
 
 // Постоянные условия источников хранятся в данных списка и не сбрасываются.
-fn clear_board_filters(u: &mut Ui) {
+pub(super) fn clear_board_filters(u: &mut Ui) {
     if !u.slow_list.is_empty() {
         u.slow_list.clear();
         u.pipe_open.clear();
@@ -216,7 +216,8 @@ pub fn wire(w: &AppWindow) {
         });
         out as i32
     });
-    g.on_login(|| act(|app, _| app.login()));
+    g.on_login(|| act(|app, _| {crate::data::d1::request_import(false); app.login();}));
+    g.on_import_login(|| act(|app, _| {crate::data::d1::request_import(true); app.login();}));
     g.on_cancel_login(|| act(|app, _| {
         crate::data::google::cancel_login();
         app.flags.logging_in = false;
@@ -292,7 +293,7 @@ pub fn wire(w: &AppWindow) {
     }));
     g.on_pick_list(|id| act(|app, u| {
         u.arch = false; u.sph = None;
-        let ls: Vec<_> = app.browsable_lists().collect();
+        let ls: Vec<_> = app.space_lists().collect();
         let id = str_(&id);
         let i = ls.iter().position(|l| l["id"] == u.board.as_str()).unwrap_or(0);
         let next = match id.as_str() {
@@ -1962,6 +1963,7 @@ pub(super) fn new_note_with(app: &mut App, u: &mut Ui, title: &str, body: &str) 
     let path = crate::notes::free_name(name.trim(), |p| root.join(p).exists());
     match app.notes.save(&path, body) {
         Ok(()) => {
+            app.place_new(format!("n:{path}"),&app.active_space.clone());
             open_note_tab(app, u, &path);
         }
         Err(e) => app.say(t!("Заметка не создалась: {}", e)),
@@ -2036,12 +2038,14 @@ fn submit(app: &mut App, c: &Create) -> bool {
                 return false;
             };
             let cal = cal_of(app, c);
+            if cal.is_empty(){app.say(t!("Выбери календарь в составе пространства"));return false;}
             app.create_birthday(&title, day, cr::bday_year(&c.year), &mins, &cal, c.gift.unwrap_or(7), None);
             true
         }
         1 => {
             let day = text(&x["day"]);
             let cal = cal_of(app, c);
+            if cal.is_empty(){app.say(t!("Выбери календарь в составе пространства"));return false;}
             let rec = if x["repeat"].is_object() { cr::recurrence_of(&x["repeat"]) } else { Value::Null };
             let (dest, _) = dest_of(app, c);
             let labels: Vec<String> = c.labels.iter().filter(|id| a(&app.board(&dest)["labels"]).iter().any(|l| s(&l["id"]) == id.as_str())).cloned().collect();
@@ -2127,7 +2131,7 @@ pub fn find(app: &App, q: &str, notes_first: bool) -> Vec<(Found, Box<dyn Fn(&mu
     }
     let nq = search::norm(q);
     // порядок групп по макету G_Search: задачи, заметки, разделы; head — заголовок с числом у первой в группе
-    for f in search::find_tasks(q, &app.board_lists(), &app.tasks, 8) {
+    for f in search::find_tasks(q, &app.space_boards(), &app.tasks, 8) {
         let t0 = f.parent.clone().unwrap_or(f.task.clone());
         let (l, id) = (text(&f.list["id"]), text(&t0["id"]));
         let due = super::due_text(&f.task, &app.lt(s(&f.task["id"]))["slot"]).0;
@@ -2139,6 +2143,7 @@ pub fn find(app: &App, q: &str, notes_first: bool) -> Vec<(Found, Box<dyn Fn(&mu
     let gs = super::graph::groups(app);
     let mut notes: Vec<(Found, Box<dyn Fn(&mut App, &mut Ui)>)> = vec![];
     let mut found_notes = app.notes.search(q);
+    found_notes.retain(|n|app.space_note(&n.path));
     let qn = search::norm(q);
     found_notes.sort_by_key(|n| (!search::norm(&n.title).starts_with(&qn), !search::norm(&n.title).contains(&qn), n.title.to_lowercase()));
     for n0 in found_notes.into_iter().take(if notes_first { 8 } else { 4 }) {
@@ -2160,7 +2165,7 @@ pub fn find(app: &App, q: &str, notes_first: bool) -> Vec<(Found, Box<dyn Fn(&mu
             out.push((Found { kind: ss("раздел"), title: ss(*name), sub: ss(""), list_id: ss(""), id: ss(""), head: ss(""), mark: mark(name, q), hue: color("accent"), due: ss(""), smark: Default::default() }, Box::new(move |_, u| if i == 5 { u.set_open = true } else { u.tab = i as i32 })));
         }
     }
-    for l in app.board_lists() {
+    for l in app.space_boards() {
         if search::norm(s(&l["title"])).contains(&nq) {
             let id = text(&l["id"]);
             out.push((Found { kind: ss("раздел"), title: ss(t!("Доска · {}", text(&l["title"]))), sub: ss(""), list_id: ss(id.clone()), id: ss(""), head: ss(""), mark: mark(&t!("Доска · {}", text(&l["title"])), q), hue: super::list_hue(app, &id), due: ss(""), smark: Default::default() },
@@ -2205,12 +2210,13 @@ fn around(body: &str, q: &str) -> String {
 pub fn add_on_day(app: &mut App, day: &str, slot: Option<(String, String)>, title: &str, ev: bool, sphere:&str) {
     if ev {
         let cal = cal_of(app, &Create::default());
+        if cal.is_empty(){app.say(t!("Выбери календарь в составе пространства"));return;}
         let mins = default_mins(app, 1);
         app.create_event(title, day, slot, "", &mins, &cal, "", Value::Null, "", &[], sphere);
     } else {
-        let r = route::route(title, &app.board_lists(), &app.layer, &app.tasks, None, crate::state::now_ms());
+        let r = route::route(title, &app.space_boards(), &app.layer, &app.tasks, None, crate::state::now_ms());
         let accepts=|id:&str| sphere.is_empty() || app.sphere_of(id).as_deref().unwrap_or(":none")==sphere;
-        let Some(dest)=r.iter().map(|x|text(&x["listId"])).find(|id|accepts(id)).or_else(||app.board_lists().iter().map(|l|text(&l["id"])).find(|id|accepts(id))) else {app.say(t!("Сначала создай список в этой сфере"));return};
+        let Some(dest)=r.iter().map(|x|text(&x["listId"])).find(|id|accepts(id)).or_else(||app.space_boards().iter().map(|l|text(&l["id"])).find(|id|accepts(id))) else {app.say(t!("Сначала создай список в этой сфере"));return};
         let mut patch = json!({});
         if let Some((st, en)) = slot {
             patch["slot"] = json!({"s": st, "e": en});

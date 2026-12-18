@@ -27,6 +27,7 @@ pub fn day_items(app: &App, u: &Ui, day: &str) -> Vec<Item> {
     let tdy = today_s();
     let mut out = vec![];
     for e in app.events_on(day) {
+        if !super::relations::in_space(app,&e){continue}
         let bd = App::is_birthday(&e);
         if (bd && !on(u, "bdays")) || (!bd && !on(u, "events")) {
             continue;
@@ -124,7 +125,7 @@ pub(super) fn short_up(d: &str) -> String {
 }
 
 fn render_sphere_filter(app: &App, u: &mut Ui, g: &S) {
-    let spheres = app.spheres();
+    let spheres = app.space_spheres();
     if !u.cal_sphere.is_empty() && u.cal_sphere != NO_SPHERE
         && !spheres.iter().any(|sp| sp["id"] == u.cal_sphere.as_str())
     {

@@ -79,7 +79,7 @@ pub fn opt(id: impl Into<String>, label: impl Into<String>, on: bool) -> Opt {
 }
 
 pub fn list_opts(app: &App, cur: &str) -> Vec<Opt> {
-    app.board_lists().iter().map(|l| {
+    app.space_boards().iter().map(|l| {
         let id = s(&l["id"]);
         let sp = app.sphere_of(id).and_then(|x| app.spheres().into_iter().find(|y| y["id"] == x.as_str())).map(|x| text(&x["name"])).unwrap_or_default();
         Opt { id: ss(id), label: ss(text(&l["title"])), hint: ss(sp), hue: list_hue(app, id), on: id == cur }
@@ -239,7 +239,7 @@ pub fn dest_of(app: &App, c: &Create) -> (String, String) {
     if let Some(d) = &c.dest {
         return (d.clone(), t!("выбрано").into());
     }
-    let lists = app.board_lists();
+    let lists = app.space_boards();
     let cur = c.cur.as_deref().filter(|k| lists.iter().any(|l| l["id"] == *k));
     // пустая строка — сразу текущий список (на других разделах — последняя открытая доска)
     if c.text.trim().is_empty() {
@@ -256,7 +256,8 @@ pub fn dest_of(app: &App, c: &Create) -> (String, String) {
 }
 
 pub fn cal_of(app: &App, c: &Create) -> String {
-    c.cal.clone().unwrap_or_else(|| app.calendars.iter().find(|x| t(&x["primary"])).map(|x| text(&x["id"])).unwrap_or_else(|| "primary".into()))
+    let cals=app.writable_cals();
+    c.cal.clone().filter(|id|cals.iter().any(|c|c["id"]==*id)).or_else(||cals.iter().find(|x| t(&x["primary"])).or_else(||cals.first()).map(|x|text(&x["id"]))).unwrap_or_default()
 }
 
 pub fn default_mins(app: &App, kind: i32) -> Vec<i64> {

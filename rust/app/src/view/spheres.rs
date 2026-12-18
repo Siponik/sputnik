@@ -33,7 +33,7 @@ fn letter(view: &str) -> &'static str {
 
 /// Списки сферы (без архивных), что видны на доске.
 fn lists_of<'a>(app: &'a App, id: &str) -> Vec<&'a Value> {
-    app.browsable_lists().filter(|list| app.list_sphere(list).as_deref() == Some(id)).collect()
+    app.space_lists().filter(|list| app.list_sphere(list).as_deref() == Some(id)).collect()
 }
 
 fn list_row(app: &App, list: &Value) -> SphList {
@@ -106,7 +106,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     let open = u.sph.is_some();
     g.set_sph_open(open);
     if !open { return }
-    let sps = app.spheres();
+    let sps = app.space_spheres();
     let eid = u.sph.as_deref().unwrap_or_default();
     let rec = sps.iter().find(|x| x["id"] == eid).cloned().unwrap_or(Value::Null);
     if rec.is_null() {
@@ -186,7 +186,7 @@ pub fn render_list_create(app: &App, u: &Ui, g: &S) {
     }).collect()));
     g.set_list_create_sphere(ss(sphere));
     let mut options = vec![Opt { label: ss(t!("Без сферы")), ..Default::default() }];
-    options.extend(app.spheres().into_iter().filter(|item| item["lost"] != true).map(|item| Opt {
+    options.extend(app.space_spheres().into_iter().filter(|item| item["lost"] != true).map(|item| Opt {
         id: ss(text(&item["id"])), label: ss(text(&item["name"])), ..Default::default()
     }));
     g.set_list_create_spheres(model(options));
@@ -201,7 +201,7 @@ pub fn render_list_create(app: &App, u: &Ui, g: &S) {
 
 /// Пункты меню сферы (тот же вид, что меню списка).
 pub fn menu_items(app: &App, id: &str) -> (String, Vec<MItem>) {
-    let name = app.spheres().iter().find(|x| x["id"] == id).map(|x| text(&x["name"])).unwrap_or_default();
+    let name = app.space_spheres().iter().find(|x| x["id"] == id).map(|x| text(&x["name"])).unwrap_or_default();
     let shared = sputnik_core::sharedcore::cal_of_sphere(id).is_some();
     let it = |id: &str, label: &str, icon: &str, key: &str| MItem { id: ss(id), label: ss(label), icon: ss(icon), key: ss(key), ..Default::default() };
     (name, vec![
@@ -214,7 +214,7 @@ pub fn menu_items(app: &App, id: &str) -> (String, Vec<MItem>) {
 }
 
 pub fn ask_delete(app: &App, u: &mut Ui, id: String) {
-    let name = app.spheres().iter().chain(sph::archived_spheres(&app.layer).iter()).find(|x| x["id"] == id.as_str()).map(|x| text(&x["name"])).unwrap_or_default();
+    let name = app.space_spheres().iter().chain(sph::archived_spheres(&app.layer).iter()).find(|x| x["id"] == id.as_str()).map(|x| text(&x["name"])).unwrap_or_default();
     let (question, action) = if let Some(cal) = sputnik_core::sharedcore::cal_of_sphere(&id) {
         if app.shared.is_owner(cal) && !app.shared.is_lost(cal) {
             (t!("Удалить общую сферу «{}» для всех участников? Общие списки и задачи будут удалены.", name), t!("Удалить"))

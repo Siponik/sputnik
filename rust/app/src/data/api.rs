@@ -1,4 +1,5 @@
 //! Тонкий клиент Google Tasks, Calendar и Drive (слой в appDataFolder). Всё блокирующее — только из фоновых потоков.
+use super::d1;
 use super::google::{api, api_raw, Fail};
 use serde_json::{json, Value};
 
@@ -19,6 +20,7 @@ fn items(v: &Value) -> Vec<Value> {
 }
 
 pub fn lists() -> R<Vec<Value>> {
+    if d1::enabled() && !super::import::reading(){return d1::list("list","");}
     Ok(items(&api("GET", &format!("{TASKS}/users/@me/lists?maxResults=100"), None)?))
 }
 
@@ -41,6 +43,7 @@ fn pages(list: &str, filter: &str) -> R<Vec<Value>> {
 
 /// Задачи списка: открытые и выполненные за последние done_days дней (для «Готово» и архива).
 pub fn tasks(list: &str, done_days: i64) -> R<Vec<Value>> {
+    if d1::enabled() && !super::import::reading(){return d1::list("task",list);}
     let since = (chrono::Utc::now() - chrono::Duration::days(done_days)).format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string();
     let mut all = pages(list, "showCompleted=false")?;
     all.extend(pages(list, &format!("showCompleted=true&showHidden=true&completedMin={}", enc(&since)))?);
@@ -50,22 +53,28 @@ pub fn tasks(list: &str, done_days: i64) -> R<Vec<Value>> {
 }
 
 pub fn create_list(title: &str) -> R<Value> {
+    if d1::enabled() && !super::import::reading(){return d1::save("list","",&crate::state::team::uid(),&json!({"title":title}),false);}
     api("POST", &format!("{TASKS}/users/@me/lists"), Some(&json!({ "title": title })))
 }
 pub fn rename_list(id: &str, title: &str) -> R<Value> {
+    if d1::enabled() && !super::import::reading(){return d1::save("list","",id,&json!({"title":title}),true);}
     api("PATCH", &format!("{TASKS}/users/@me/lists/{}", enc(id)), Some(&json!({ "title": title })))
 }
 pub fn delete_list(id: &str) -> R<()> {
+    if d1::enabled() && !super::import::reading(){return d1::delete("list","",id);}
     api("DELETE", &format!("{TASKS}/users/@me/lists/{}", enc(id)), None).map(|_| ())
 }
 pub fn create_task(list: &str, body: &Value, parent: Option<&str>) -> R<Value> {
+    if d1::enabled() && !super::import::reading(){return d1::task(list,body,parent,&crate::state::team::uid());}
     let q = parent.map(|p| format!("?parent={}", enc(p))).unwrap_or_default();
     api("POST", &format!("{TASKS}/lists/{}/tasks{q}", enc(list)), Some(body))
 }
 pub fn patch_task(list: &str, id: &str, body: &Value) -> R<Value> {
+    if d1::enabled() && !super::import::reading(){return d1::save("task",list,id,body,true);}
     api("PATCH", &format!("{TASKS}/lists/{}/tasks/{}", enc(list), enc(id)), Some(body))
 }
 pub fn delete_task(list: &str, id: &str) -> R<()> {
+    if d1::enabled() && !super::import::reading(){return d1::delete("task",list,id);}
     match api("DELETE", &format!("{TASKS}/lists/{}/tasks/{}", enc(list), enc(id)), None) {
         Err(Fail::Status(404, _)) | Err(Fail::Status(410, _)) => Ok(()),
         r => r.map(|_| ()),
@@ -75,11 +84,13 @@ pub fn delete_task(list: &str, id: &str) -> R<()> {
 // ---------- Календарь ----------
 
 pub fn calendars() -> R<Vec<Value>> {
+    if d1::enabled() && !super::import::reading(){return d1::list("calendar","");}
     Ok(items(&api("GET", &format!("{CAL}/users/me/calendarList?maxResults=250"), None)?))
 }
 
 /// События календаря за [from, to) (ISO UTC), повторы развёрнуты.
 pub fn events(cal: &str, from: &str, to: &str) -> R<Vec<Value>> {
+    if d1::enabled() && !super::import::reading(){return d1::list("event",cal);}
     let mut out = vec![];
     let mut page: Option<String> = None;
     loop {
@@ -97,21 +108,26 @@ pub fn events(cal: &str, from: &str, to: &str) -> R<Vec<Value>> {
 }
 
 pub fn create_event(cal: &str, body: &Value) -> R<Value> {
+    if d1::enabled() && !super::import::reading(){return d1::save("event",cal,&crate::state::team::uid(),body,false);}
     api("POST", &format!("{CAL}/calendars/{}/events", enc(cal)), Some(body))
 }
 pub fn patch_event(cal: &str, id: &str, body: &Value) -> R<Value> {
+    if d1::enabled() && !super::import::reading(){return d1::save("event",cal,id,body,true);}
     api("PATCH", &format!("{CAL}/calendars/{}/events/{}", enc(cal), enc(id)), Some(body))
 }
 pub fn put_event(cal: &str, id: &str, body: &Value) -> R<Value> {
+    if d1::enabled() && !super::import::reading(){return d1::save("event",cal,id,body,false);}
     api("PUT", &format!("{CAL}/calendars/{}/events/{}", enc(cal), enc(id)), Some(body))
 }
 pub fn delete_event(cal: &str, id: &str) -> R<()> {
+    if d1::enabled() && !super::import::reading(){return d1::delete("event",cal,id);}
     match api("DELETE", &format!("{CAL}/calendars/{}/events/{}", enc(cal), enc(id)), None) {
         Err(Fail::Status(404, _)) | Err(Fail::Status(410, _)) => Ok(()),
         r => r.map(|_| ()),
     }
 }
 pub fn get_event(cal: &str, id: &str) -> R<Value> {
+    if d1::enabled() && !super::import::reading(){return d1::get("event",cal,id);}
     api("GET", &format!("{CAL}/calendars/{}/events/{}", enc(cal), enc(id)), None)
 }
 /// Все служебные записи календаря общей сферы (не развёрнутые, с удалёнными — для слияния).
@@ -166,17 +182,20 @@ pub fn my_email() -> R<String> {
 // ---------- Слой на Drive (appDataFolder) ----------
 
 pub fn find_layer() -> R<Option<String>> {
+    if d1::enabled() && !super::import::reading(){return Ok(Some("main".into()));}
     let q = enc(&format!("name='{LAYER_FILE}' and trashed=false"));
     let v = api("GET", &format!("{DRIVE}/files?spaces=appDataFolder&q={q}&fields=files(id,modifiedTime)&orderBy=modifiedTime%20desc&pageSize=10"), None)?;
     Ok(v["files"].as_array().and_then(|f| f.first()).and_then(|f| f["id"].as_str()).map(String::from))
 }
 
 pub fn pull_layer(id: &str) -> R<Value> {
+    if d1::enabled() && !super::import::reading(){return d1::layer();}
     api("GET", &format!("{DRIVE}/files/{}?alt=media", enc(id)), None)
 }
 
 /// Записать слой; возвращает id файла (создаёт, если его ещё нет).
 pub fn push_layer(id: Option<&str>, data: &Value) -> R<String> {
+    if d1::enabled() && !super::import::reading(){return d1::push(data);}
     let id = match id {
         Some(i) => i.to_string(),
         None => {
@@ -199,6 +218,7 @@ fn q_name(s: &str) -> String {
 
 /// Папка с таким именем внутри parent (или в корне Drive); нет — создать.
 pub fn ensure_folder(parent: Option<&str>, name: &str) -> R<String> {
+    if d1::enabled() && !super::import::reading(){return Ok(match parent {None=>String::new(),Some("")=>String::from("/"),Some(p)=>format!("{p}{name}/")});}
     let p = parent.unwrap_or("root");
     let q = enc(&format!("name='{}' and mimeType='{FOLDER}' and '{}' in parents and trashed=false", q_name(name), q_name(p)));
     let v = api("GET", &format!("{DRIVE}/files?q={q}&fields=files(id)&pageSize=10"), None)?;
@@ -211,6 +231,15 @@ pub fn ensure_folder(parent: Option<&str>, name: &str) -> R<String> {
 
 /// Все файлы под папкой: путь → (id, md5, размер); папки — путь → id (корень — "").
 pub fn notes_tree(root: &str) -> R<(Vec<(String, String, String, u64)>, Vec<(String, String)>)> {
+    if d1::enabled() && !super::import::reading(){return {
+        let mut files=vec![];
+        for n in d1::list("note","")?{
+            let path=n["id"].as_str().unwrap_or_default();
+            d1::note_body(path,&[])?;
+            files.push((path.to_owned(),path.to_owned(),n["hash"].as_str().unwrap_or_default().into(),n["size"].as_u64().unwrap_or(0)));
+        }
+        Ok((files,vec![(String::new(),root.into())]))
+    };}
     let mut files = vec![];
     let mut dirs = vec![(String::new(), root.to_string())];
     let mut i = 0;
@@ -244,6 +273,7 @@ pub fn notes_tree(root: &str) -> R<(Vec<(String, String, String, u64)>, Vec<(Str
 
 /// Новый файл в папке; ответ — (id, md5).
 pub fn upload_new(parent: &str, name: &str, bytes: Vec<u8>) -> R<(String, String)> {
+    if d1::enabled() && !super::import::reading(){return d1::note(&format!("{}{name}",parent.trim_start_matches('/')),&bytes);}
     let f = api("POST", &format!("{DRIVE}/files?fields=id"), Some(&json!({ "name": name, "parents": [parent] })))?;
     let id = f["id"].as_str().unwrap_or("").to_string();
     upload_to(&id, bytes)
@@ -251,21 +281,25 @@ pub fn upload_new(parent: &str, name: &str, bytes: Vec<u8>) -> R<(String, String
 
 /// Новая версия файла; ответ — (id, md5).
 pub fn upload_to(id: &str, bytes: Vec<u8>) -> R<(String, String)> {
+    if d1::enabled() && !super::import::reading(){return d1::note(id,&bytes);}
     let v = api_raw("PATCH", &format!("{UPLOAD}/files/{}?uploadType=media&fields=id,md5Checksum", enc(id)), Some((bytes, "application/octet-stream")))?;
     Ok((id.to_string(), v["md5Checksum"].as_str().unwrap_or("").to_string()))
 }
 
 pub fn download(id: &str) -> R<Vec<u8>> {
+    if d1::enabled() && !super::import::reading(){return d1::download(id);}
     crate::data::google::api_bytes("GET", &format!("{DRIVE}/files/{}?alt=media", enc(id)), None)
 }
 
 /// В корзину Drive (не насовсем).
 pub fn trash(id: &str) -> R<()> {
+    if d1::enabled() && !super::import::reading(){return d1::delete("note","",id);}
     api("PATCH", &format!("{DRIVE}/files/{}", enc(id)), Some(&json!({ "trashed": true }))).map(|_| ())
 }
 
 /// Сколько занято и всего на Drive (байты; всего 0 — без ограничения).
 pub fn quota() -> R<(u64, u64)> {
+    if d1::enabled() && !super::import::reading(){return Ok((d1::list("note","")?.iter().filter_map(|x|x["size"].as_u64()).sum(),0));}
     let v = api("GET", &format!("{DRIVE}/about?fields=storageQuota"), None)?;
     let n = |k: &str| v["storageQuota"][k].as_str().and_then(|x| x.parse().ok()).unwrap_or(0);
     Ok((n("usage"), n("limit")))
@@ -273,6 +307,7 @@ pub fn quota() -> R<(u64, u64)> {
 
 /// Only compensate a freshly created list if Google still reports it empty.
 pub fn rollback_empty_list(id: &str) -> bool {
+    if d1::enabled() && !super::import::reading(){return d1::list("task",id).is_ok_and(|v|v.is_empty()) && delete_list(id).is_ok();}
     let url = format!("{TASKS}/lists/{}/tasks?maxResults=1&showCompleted=true&showHidden=true", enc(id));
     api("GET", &url, None).is_ok_and(|v| v["kind"] == "tasks#tasks" && items(&v).is_empty())
         && delete_list(id).is_ok()

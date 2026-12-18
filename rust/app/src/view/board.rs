@@ -104,8 +104,8 @@ fn t_(v: &Value) -> bool {
 }
 
 pub fn side(app: &App, cur: &str) -> Vec<SideRow> {
-    let mut groups = app.spheres();
-    let lists: Vec<_> = app.browsable_lists().map(|list| (list, app.list_sphere(list).unwrap_or_default())).collect();
+    let mut groups = app.space_spheres();
+    let lists: Vec<_> = app.space_lists().map(|list| (list, app.list_sphere(list).unwrap_or_default())).collect();
     if lists.iter().any(|(_, sphere)| sphere.is_empty()) {
         let name = if groups.is_empty() { "" } else { t!("Без сферы") };
         groups.push(json!({"id": "", "name": name}));
@@ -128,7 +128,7 @@ pub fn side(app: &App, cur: &str) -> Vec<SideRow> {
 
 pub fn render(app: &App, u: &mut Ui, g: &S) {
     let started = std::time::Instant::now();
-    let lists: Vec<_> = app.browsable_lists().collect();
+    let lists: Vec<_> = app.space_lists().collect();
     if u.board.is_empty() || !lists.iter().any(|l| l["id"] == u.board.as_str()) {
         u.board = lists.first().map(|l| text(&l["id"])).unwrap_or_default();
     }
@@ -478,7 +478,7 @@ fn archive(app: &App, u: &Ui, g: &S) {
     let (yday, week) = (ymd(-1), ymd(-(chrono::Datelike::weekday(&d0).num_days_from_monday() as i64)));
     let q = u.arch_q.to_lowercase().replace('ё', "е");
     let mut all: Vec<(String, Value)> = vec![];
-    for l in app.board_lists() {
+    for l in app.space_boards() {
         let lid = text(&l["id"]);
         if !u.arch_sphere.is_empty() && app.sphere_of(&lid).unwrap_or_default() != u.arch_sphere { continue }
         for t in app.archived(&lid) {
@@ -503,7 +503,7 @@ fn archive(app: &App, u: &Ui, g: &S) {
         if alst > 0 { format!(" · {}", super::spheres::plural(alst, "СПИСОК", "СПИСКА", "СПИСКОВ")) } else { String::new() })));
     g.set_arch_tn(rows.len() as i32);
     let mut sp = vec![Opt { id: ss(""), label: ss(t!("Все списки")), hint: ss(""), hue: color(""), on: u.arch_sphere.is_empty() }];
-    sp.extend(app.spheres().iter().map(|x| Opt { id: ss(text(&x["id"])), label: ss(text(&x["name"])), hint: ss(""), hue: color(&sputnik_core::spheres::sphere_color(x)), on: u.arch_sphere == s(&x["id"]) }));
+    sp.extend(app.space_spheres().iter().map(|x| Opt { id: ss(text(&x["id"])), label: ss(text(&x["name"])), hint: ss(""), hue: color(&sputnik_core::spheres::sphere_color(x)), on: u.arch_sphere == s(&x["id"]) }));
     g.set_arch_spheres(model(if u.arch_tab == 0 { sp } else { vec![] }));
     g.set_arch_rows(model(rows));
 }

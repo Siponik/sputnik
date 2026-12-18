@@ -136,7 +136,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
             srows.push(SrcRow { title: ss(app.list_name(l)), right: ss(format!("{left} / {}", its.len())), done: false, accent: false, fold: false, hue: list_hue(app, l) });
             wires.push(Wire { y1: y + 42.0 + j as f32 * 28.0, y2: 20.0 + HUB, hue: list_hue(app, l), dashed: false });
         }
-        let empty = app.board_lists().iter().filter(|l| !order.iter().any(|o| o == s(&l["id"]))).count();
+        let empty = app.space_boards().iter().filter(|l| !order.iter().any(|o| o == s(&l["id"]))).count();
         if empty > 0 {
             srows.push(SrcRow { title: ss(t!("Ещё {} · сегодня пусто", super::spheres::plural(empty, "список", "списка", "списков"))), right: ss(""), done: false, accent: false, fold: true, hue: Color::default() });
         }
@@ -226,7 +226,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     }
 
     // встречи
-    let evs: Vec<Chip> = app.events_on(&tdy).iter().map(|e| event_chip(app,e)).collect();
+    let evs: Vec<Chip> = app.events_on(&tdy).iter().filter(|e|super::relations::in_space(app,e)).map(|e| event_chip(app,e)).collect();
     g.set_today_events(model(evs));
 
     // привычки
@@ -255,7 +255,7 @@ pub fn understood(app: &App, line: &str) -> (Vec<String>, String) {
     let tdy = today_s();
     let p = route::parse_line(line, hb::now().date(), &json!({}));
     let und: Vec<String> = td::understood(&p, &tdy).iter().map(|x| text(&x["text"])).collect();
-    let r = route::route(line, &app.board_lists(), &app.layer, &app.tasks, None, crate::state::now_ms());
+    let r = route::route(line, &app.space_boards(), &app.layer, &app.tasks, None, crate::state::now_ms());
     let dest = r.first().map(|x| app.list_name(s(&x["listId"]))).unwrap_or_default();
     (und, dest)
 }

@@ -43,3 +43,27 @@ test('isolated workspace, no duplicate writes, incremental sync and revocation',
  assert.equal((await post(owner,{...member,rev:3,role:'remove'})).doc.rev,4)
  assert.deepEqual((await post(guest,{},'sync')).allowed,[])
 })
+
+test('personal D1 import, replay, stale writes, account isolation and cascades',async()=>{
+ sql.exec(readFileSync(new URL('./migrations/0003_personal.sql',import.meta.url),'utf8'))
+ for(const email of [owner,guest]){
+  const digest=Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(email))).toString('hex')
+  sql.prepare('INSERT INTO personal_sessions VALUES(?,?)').run(digest,'subject-'+email)
+ }
+ const read=email=>post(email,{op:'read'},'personal')
+ const write=(rev,rows,request=uuid())=>post(owner,{op:'commit',rev,rows,request},'personal')
+ const row=(kind,id,parent='',body={id})=>({kind,id,parent,body})
+ const rows=[row('list','l'),row('task','t','l'),row('calendar','c'),row('event','e','c'),row('layer','main','',{spaces:{a:{name:'Работа'}},settings:{nickname:{v:'Аня'}}}),row('note','n.md')]
+ const key=uuid()
+ assert.equal((await read('invalid')).code,401)
+ assert.equal((await write(0,[rows[1]])).code,400)
+ assert.equal((await write(0,rows,key)).rev,1)
+ assert.equal((await write(0,rows,key)).replay,true)
+ assert.deepEqual((await read(owner)).rows,rows)
+ assert.deepEqual((await read(guest)).rows,[])
+ assert.equal((await write(0,[row('list','l','',null)])).code,409)
+ assert.equal((await write(1,[row('list','l','',null)])).rev,2)
+ assert.deepEqual((await read(owner)).rows,rows.slice(2))
+ assert.equal((await write(2,[row('calendar','c','',null)])).rev,3)
+ assert.deepEqual((await read(owner)).rows,rows.slice(4))
+})

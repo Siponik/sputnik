@@ -44,8 +44,14 @@ pub fn launch() -> Result<(),String>{
 }
 
 pub(crate) fn remote(path:&str,body:Value,token:&str)->Result<Value,String>{
+    request(SERVICE,path,body,token)
+}
+pub(crate) fn personal(path:&str,body:Value,token:&str)->Result<Value,String>{
+    request("https://sputnik-personal-beta.siponikdev.workers.dev",path,body,token)
+}
+fn request(service:&str,path:&str,body:Value,token:&str)->Result<Value,String>{
     let agent=ureq::AgentBuilder::new().user_agent("Sputnik-beta/2").timeout(Duration::from_secs(15)).redirects(0).build();
-    let r=agent.post(&format!("{SERVICE}/{path}")).set("Authorization",&format!("Bearer {token}")).send_json(body);
+    let r=agent.post(&format!("{service}/{path}")).set("Authorization",&format!("Bearer {token}")).send_json(body);
     match r {
         Ok(r)=>r.into_json().map_err(|e|e.to_string()),
         Err(ureq::Error::Status(code,r))=>{

@@ -1,3 +1,4 @@
+import {personal} from './personal.mjs'
 import {apply,create,key,requireThat} from './model.mjs'
 const json=(value,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store'}})
 const digest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),n=>n.toString(16).padStart(2,'0')).join('')
@@ -8,7 +9,7 @@ async function handle(req,db) {
   const query=(sql,...params)=>db.prepare(sql).bind(...params)
   const now=Date.now()
   const raw=await req.text()
-  if(raw.length>64000)return json({},413)
+  if(raw.length>(path==='/personal'?12000000:64000))return json({},413)
   const a=JSON.parse(raw)
   if(path==='/login'){
     // Dedicated OpenID flow. No Tasks, Calendar, Drive or refresh tokens.
@@ -23,14 +24,17 @@ async function handle(req,db) {
        !claims.email || payload.nonce!==await digest(a.proof))return json({},401)
     const email=claims.email.toLowerCase(), token=crypto.randomUUID()+crypto.randomUUID()
     await db.batch([query('DELETE FROM cloud_sessions WHERE expires<?',now),
-      query('INSERT INTO cloud_sessions VALUES(?,?,?)',await digest(token),email,now+7*86400000)])
-    return json({token,email})
+      query('INSERT INTO cloud_sessions VALUES(?,?,?)',await digest(token),email,now+7*86400000),
+      query('INSERT OR IGNORE INTO personal_accounts VALUES(?,?)',claims.sub,now),
+      query('INSERT INTO personal_sessions VALUES(?,?)',await digest(token),claims.sub)])
+    return json({token,email,subject:claims.sub})
   }
   const auth=req.headers.get('Authorization')
   if(!auth?.startsWith('Bearer '))return json({},401)
   const hash=await digest(auth.slice(7))
   const session=await query('SELECT email FROM cloud_sessions WHERE digest=? AND expires>?',hash,now).first()
   if(!session)return json({},401)
+  if(path==='/personal')return personal(db,query,hash,a,now)
   const user=session.email
   if(path==='/logout'){
     await query('DELETE FROM cloud_sessions WHERE digest=?',hash).run()

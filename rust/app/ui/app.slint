@@ -233,9 +233,11 @@ export component AppWindow inherits Window {
                     padding-right: 20px;
                     spacing: 14px;
                     // знак — буква «С» из орбиты со спутником (как в трекере, Brand.svelte)
-                    HorizontalLayout {
-                        horizontal-stretch: 0;
-                        Rectangle { width: 22px;
+                    brand := Rectangle {
+                        width: root.hd-tight ? 40px : 148px;
+                        border-radius: 6px;
+                        background: switcher.has-hover ? G.node-hover : transparent;
+                        Rectangle { x: 2px; width: 22px;
                         Rectangle {
                             width: 22px; height: 22px; y: (parent.height - 22px) / 2;
                             Path {
@@ -248,6 +250,9 @@ export component AppWindow inherits Window {
                             Rectangle { x: 15.9px - 2.8px; y: 6.9px - 2.8px; width: 5.6px; height: 5.6px; border-radius: 2.8px; background: G.ink; border-width: 1px; border-color: G.bg; }
                         }
                         }
+                        if !root.hd-tight: Text { x: 29px; width: 101px; text: S.space-name; font-size: 12px; color: G.ink; overflow: elide; vertical-alignment: center; }
+                        Text { x: parent.width - 16px; width: 14px; text: "⌄"; color: G.muted; vertical-alignment: center; }
+                        switcher := TouchArea { enabled: S.signed-in; mouse-cursor: pointer; clicked => { S.menu-ctx("spaces", "", brand.absolute-position.x, brand.absolute-position.y + brand.height); } }
                     }
                     HorizontalLayout {
                         horizontal-stretch: 0;
@@ -396,21 +401,22 @@ export component AppWindow inherits Window {
                                 spacing: 12px;
                                 Rectangle { width: 44px; height: 44px; border-radius: 22px; border-width: 1px; border-color: #6E7079;
                                     Text { text: @tr("ПРИВЕТ"); font-family: G.mono; font-size: 7.5px; color: #8A8C96; horizontal-alignment: center; vertical-alignment: center; } }
-                                Text { text: @tr("Привет! Я Спутник. Работаю поверх твоих Google Задач и Календаря. Своего сервера нет: всё остаётся в твоём аккаунте."); wrap: word-wrap; color: G.ink; font-size: 13.5px; }
+                                Text { text: S.d1 ? @tr("Спутник · D1. Первый вход создаёт профиль. Если уже пользуешься Спутником, перенеси данные при первом входе. Оригиналы останутся в Google.") : @tr("Привет! Я Спутник. Работаю поверх твоих Google Задач и Календаря. Своего сервера нет: всё остаётся в твоём аккаунте."); wrap: word-wrap; color: G.ink; font-size: 13.5px; }
                             }
                             for a in [[@tr("Задачи"), @tr("читать и менять списки и задачи")], [@tr("Календарь"), @tr("показывать события и создавать новые")], [@tr("Контакты"), @tr("дни рождения, только чтение")], [@tr("Скрытая папка Drive"), @tr("слой Спутника для второго компьютера")]]: Rectangle {
-                                height: 50px;
+                                height: S.d1 ? 0px : 50px; visible: !S.d1;
                                 Rectangle { x: 0; y: 8px; width: 14px; height: 14px; border-radius: 3px; background: #3D3E45; border-width: 1px; border-color: #7C7E88;
                                     Icon { name: "check"; width: 10px; x: 2px; y: 2px; c: G.ink; stroke-width: 2.2px; } }
                                 Text { x: 24px; y: 4px; text: a[0]; font-size: 13.5px; font-weight: 600; color: G.ink; }
                                 Text { x: 24px; y: 24px; text: a[1]; font-size: 12px; color: #A3A5AE; }
                                 Rectangle { y: parent.height - 1px; height: 1px; background: G.line-soft; }
                             }
+                            if S.d1 && !S.logging-in: Button { text: @tr("Войти и перенести данные из Google"); primary: true; height: 38px; clicked => { S.import-login(); } }
                             Text { text: S.error; color: G.red; font-size: 13px; wrap: word-wrap; visible: S.error != ""; }
                             Rectangle {
                                 height: 38px; border-radius: 6px;
                                 background: S.logging-in ? G.node-hover : (la.has-hover ? G.accent-ink : G.accent);
-                                Text { text: S.logging-in ? @tr("Жду ответа в браузере…") : @tr("Продолжить в Google"); font-size: 13.5px; font-weight: 600; color: S.logging-in ? G.ink : G.on-accent; horizontal-alignment: center; vertical-alignment: center; }
+                                Text { text: S.logging-in ? @tr("Жду ответа в браузере…") : S.d1 ? @tr("Войти через Google без переноса") : @tr("Продолжить в Google"); font-size: 13.5px; font-weight: 600; color: S.logging-in ? G.ink : G.on-accent; horizontal-alignment: center; vertical-alignment: center; }
                                 la := TouchArea { clicked => { if (!S.logging-in) { S.login(); } } mouse-cursor: pointer; }
                             }
                             if S.logging-in: Rectangle {

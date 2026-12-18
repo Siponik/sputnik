@@ -184,3 +184,9 @@ pub fn wire(g: &S) {
         })
     });
 }
+
+pub fn in_space(app:&App,event:&Value)->bool {
+    let sp=sphere(app,event);
+    if sp.is_empty(){app.in_space(&format!("c:{}",s(&event["calId"])))}
+    else {app.in_space(&format!("s:{sp}"))}
+}

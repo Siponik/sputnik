@@ -6,6 +6,7 @@ pub mod demo;
 pub mod update;
 pub mod shared;
 mod alerts;
+mod spaces;
 pub mod sync;
 mod production;
 mod space_create;
@@ -52,6 +53,7 @@ pub struct Flags {
 }
 
 pub struct App {
+    pub active_space:String,
     pub lists: Vec<Value>,
     /// listId → [задача Google]
     pub tasks: Value,
@@ -105,6 +107,7 @@ impl App {
         let shared = shared::Shared::load();
         let restore_shared = shared.is_some();
         let mut app = App {
+            active_space:String::new(),
             lists: a(&cache["lists"]).to_vec(),
             tasks: if cache["tasks"].is_object() { cache["tasks"].clone() } else { json!({}) },
             calendars: a(&cache["calendars"]).to_vec(),
@@ -385,7 +388,7 @@ impl App {
     pub fn today_items(&self) -> Vec<(String, Value)> {
         let td = today_ymd();
         let mut out: Vec<(String, Value)> = vec![];
-        for l in self.board_lists() {
+        for l in self.space_boards() {
             let id = text(&l["id"]);
             if self.ll(&id)["quiet"] == true {
                 continue;
@@ -421,7 +424,7 @@ impl App {
     /// Задачи со сроком в этот день (все списки).
     pub fn tasks_on(&self, day: &str) -> Vec<(String, Value)> {
         let mut out = vec![];
-        for l in self.board_lists() {
+        for l in self.space_boards() {
             let id = text(&l["id"]);
             for x in self.tasks_of(&id) {
                 if Self::top(x) && day10(&x["due"]) == day {
@@ -472,6 +475,7 @@ impl App {
     pub fn writable_cals(&self) -> Vec<Value> {
         self.calendars
             .iter()
+            .filter(|c| self.in_space(&format!("c:{}",s(&c["id"]))))
             .filter(|c| (["owner", "writer"].contains(&s(&c["accessRole"])) && self.cal_shown(c)) || c["primary"] == true)
             .cloned()
             .collect()
@@ -898,10 +902,12 @@ impl App {
             self.shared_create_list(&cal, &title, template, sphere, view, then);
             return;
         }
+        let owner=self.active_space.clone();
         run(move || crate::data::api::create_list(&title), move |app, r| match r {
             Ok(l) => {
                 let id = text(&l["id"]);
                 app.lists.push(l);
+                if sphere.is_none(){app.place_new(format!("l:{id}"),&owner);}
                 let mut p = json!({"template": template});
                 if matches!(template.as_str(),"flow-code"|"flow-game"|"flow-ui"|"notes-ideas"|"notes-week") {
                     let preset=tpl::template_of(&p["template"],&app.layer);
@@ -1270,7 +1276,7 @@ impl App {
         if title.trim().is_empty() {
             return None;
         }
-        let ls = self.board_lists();
+        let ls = self.space_boards();
         let dest = match list {
             Some(l) => Some(l.to_string()),
             None => route::route(text_, &ls, &self.layer, &self.tasks, None, now_ms()).first().map(|r| text(&r["listId"]))

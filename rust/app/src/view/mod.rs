@@ -31,6 +31,7 @@ mod settings;
 mod recovery;
 pub mod spheres;
 mod space_dialog;
+mod spaces;
 mod today;
 mod wire;
 
@@ -357,6 +358,7 @@ fn shell(app: &App, u: &Ui, g: &S) {
     g.set_set_open(u.set_open);
     let now_l = chrono::Local::now();
     g.set_now_label(ss(format!("{} {} · {}", sputnik_core::i18n::wd(chrono::Datelike::weekday(&now_l).num_days_from_monday() as usize).to_uppercase(), now_l.format("%d.%m"), now_l.format("%H:%M"))));
+    g.set_d1(crate::data::d1::enabled());
     g.set_signed_in(!f.need_login);
     g.set_logging_in(f.logging_in);
     g.set_busy(f.syncing);

@@ -38,6 +38,7 @@ impl App {
         finish: impl FnOnce(Result<String, String>) + Send + 'static,
     ) {
         let demo = self.flags.demo;
+        let owner=self.active_space.clone();
         // Serialize with refresh, so no intermediate lists are published to the UI.
         self.shared_job(Box::new(move |sh| {
             let result = if demo {
@@ -68,6 +69,7 @@ impl App {
                     let id = shared_id.unwrap_or_else(|| {
                         app.stage_sphere(None, json!({"name":name,"color":color}))
                     });
+                    app.place_new(format!("s:{id}"),&owner);
                     for (row, mut settings) in rows {
                         settings["sphere"] = json!(id);
                         lay::touch(&mut app.layer, "lists", s(&row["id"]), &settings, now_ms());

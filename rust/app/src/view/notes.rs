@@ -17,7 +17,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     let n0 = &app.notes;
     // список по папкам: строка папки — path пустой, title — папка, sub — число заметок
     let mut found: Vec<&crate::notes::Note> = if u.note_q.trim().is_empty() { n0.notes.iter().collect() } else { n0.search(&u.note_q) };
-    let allowed=|p:&str|u.note_space.is_empty()||app.layer["noteLinks"][p]["sphere"]==u.note_space;
+    let allowed=|p:&str|app.space_note(p) && (u.note_space.is_empty()||app.layer["noteLinks"][p]["sphere"]==u.note_space);
     found.retain(|x|allowed(&x.path));
     found.sort_by(|a, b| (folder(&a.path), a.title.to_lowercase()).cmp(&(folder(&b.path), b.title.to_lowercase())));
     // заметки и канвасы вместе, по папкам; у канваса sub = "canvas"
@@ -120,7 +120,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     g.set_note_dirty(u.note_dirty);
     g.set_note_graph(u.note_graph);
     // вкладки открытых заметок и канвасов
-    g.set_note_tabs(model(u.note_tabs.iter().map(|p| {
+    g.set_note_tabs(model(u.note_tabs.iter().filter(|p|allowed(p)).map(|p| {
         let title = n0.notes.iter().find(|x| &x.path == p).map(|x| x.title.clone())
             .unwrap_or_else(|| p.rsplit('/').next().unwrap_or(p).trim_end_matches(".canvas").trim_end_matches(".md").to_string());
         NoteRow { path: ss(p.clone()), title: ss(title), sub: ss(if super::canvas::is_canvas(p) { "canvas" } else { "" }), cur: *p == u.note_path }

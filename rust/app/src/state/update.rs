@@ -235,6 +235,7 @@ fn swap_executable(exe: &[u8]) -> Result<PathBuf, String> {
 
 impl App {
     pub fn update_check(&mut self, manual: bool) {
+        if crate::data::d1::enabled(){return;}
         if self.flags.demo || self.update.busy() {
             return;
         }
@@ -368,6 +369,7 @@ impl App {
     }
 
     pub fn update_timers(&mut self) -> Vec<slint::Timer> {
+        if crate::data::d1::enabled(){return vec![];}
         cleanup();
         let once = slint::Timer::default();
         once.start(slint::TimerMode::SingleShot, Duration::from_secs(8), || {

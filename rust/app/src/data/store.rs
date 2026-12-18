@@ -14,7 +14,7 @@ pub fn config_dir() -> PathBuf {
 
 /// Файл в своей подпапке rust\.
 pub fn own(name: &str) -> PathBuf {
-    config_dir().join("rust").join(name)
+    config_dir().join(if super::d1::enabled() {"d1"} else {"rust"}).join(name)
 }
 
 fn read_json(p: PathBuf) -> Option<Value> {
@@ -42,6 +42,7 @@ pub fn read_layer() -> Value {
             return v;
         }
     }
+    if super::d1::enabled(){return serde_json::json!({})}
     [config_dir().join("flutter").join("layer.json"), config_dir().join("layer.json")]
         .into_iter()
         .find_map(|p| read_json(p).filter(Value::is_object))
