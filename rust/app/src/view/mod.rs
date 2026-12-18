@@ -2,6 +2,7 @@
 //! Слои: data (сеть, файлы) → state (App, действия) → view (модели Slint) → ui/*.slint (разметка).
 //! Окно ничего не считает: после любого действия render() заново кладёт модели только активного раздела.
 pub(crate) mod board;
+mod people;
 mod flow;
 mod calendar;
 mod relations;

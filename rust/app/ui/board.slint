@@ -1,3 +1,4 @@
+import { TaskAvatars } from "kit.slint";
 import { StickerFace } from "sticker-face.slint";
 // «Доска»: слева списки по сферам, справа доска выбранного списка в одном из четырёх видов:
 // канбан (колонки, перетаскивание), конвейер (строка = ассет, дорожка этапов), стикеры (метки), список.
@@ -429,7 +430,6 @@ component Kanban inherits Rectangle {
                             spacing: 8px;
                             for c[k] in col.cards: Rectangle {
                                 visible: !col.done || k < 2 || root.open-done == col.id;
-                                property <bool> assigned: c.who != "" && c.who != @tr("Без исполнителя");
                                 property <length> meta-y: ct.preferred-height + 22px;
                                 property <length> chips-y: meta-y + (c.has-date ? 26px : 0px) + (c.tag != "" ? 23px : 0px);
                                 property <int> chip-count: min(c.chips.length, self.width < 230px ? 2 : 3);
@@ -517,7 +517,13 @@ component Kanban inherits Rectangle {
                                         }
                                     }
                                     Rectangle { horizontal-stretch: 1; }
-                                    if assigned: Text { text: "●  " + c.who; font-size: 13px; color: G.accent-ink; overflow: elide; vertical-alignment: center; }
+                                    if c.who.id != "" || c.watcher.id != "": TaskAvatars {
+                                        who: c.who; watcher: c.watcher;
+                                        Tip {
+                                            on: ca.has-hover && ca.mouse-y > ca.height - 36px && ca.mouse-x >= self.absolute-position.x - ca.absolute-position.x && ca.mouse-x <= self.absolute-position.x - ca.absolute-position.x + parent.width;
+                                            text: (c.who.id != "" ? @tr("Исполнитель") + " · " + c.who.label : "") + (c.watcher.id != "" ? (c.who.id != "" ? "   " : "") + @tr("Смотритель") + " · " + c.watcher.label : "");
+                                        }
+                                    }
                                     if !c.done && ci < S.columns.length - 1: Rectangle {
                                         width: 20px;
                                         Icon { name: "next"; width: 16px; y: 2px; c: na.has-hover ? G.accent : #CED0D8; }
@@ -716,7 +722,7 @@ component Stickers inherits Rectangle {
                     z: me ? 10 : 0;
                     animate x, y { duration: me || G.motion == 2 ? 0ms : G.motion == 1 ? G.fast : 320ms; easing: ease-in-out; }
                     face := StickerFace {
-                        hue: it.hue; title: it.card.title; labels: it.card.labels; who: it.card.who; due: it.card.due;
+                        hue: it.hue; title: it.card.title; labels: it.card.labels; who: it.card.who.label; assignee: it.card.who; watcher: it.card.watcher; due: it.card.due;
                         done: it.card.done; pinned: it.card.pin; selected: it.card.sel; overdue: it.card.overdue;
                         moving: me; hovered: sa.has-hover;
                         title-hot: sa.has-hover && !root.dragging && sa.mouse-y >= 14px && sa.mouse-y <= 24px + face.title-height && sa.mouse-x <= self.width - 14px;
@@ -839,7 +845,8 @@ component ListView inherits Rectangle {
                             Text { text: c.title; font-size: 13.5px; color: G.ink; vertical-alignment: center; overflow: elide; }
                             if c.tag != "": Text { text: c.tag.to-lowercase(); font-size: 12px; color: #8A8C96; vertical-alignment: center; overflow: elide; }
                             if c.labels != "": Text { text: c.labels; font-size: 11px; color: c.label-hue; vertical-alignment: center; overflow: elide; }
-                            Text { text: "● " + c.who; font-size: 11px; color: c.who == @tr("Без исполнителя") ? #62646E : G.accent; vertical-alignment: center; overflow: elide; }
+                            if c.who.id != "" || c.watcher.id != "": TaskAvatars { who: c.who; watcher: c.watcher; }
+                            Text { text: c.who.label; font-size: 11px; color: c.who.id == "" ? #62646E : G.accent; vertical-alignment: center; overflow: elide; }
                             Rectangle { horizontal-stretch: 1; }
                             if c.prio == 1: Text { text: "!!"; font-family: G.mono; font-size: 12px; font-weight: 600; color: G.accent; vertical-alignment: center; width: 60px; }
                             if c.sub-total > 0: Rectangle {

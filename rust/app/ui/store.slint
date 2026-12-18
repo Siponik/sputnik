@@ -8,11 +8,11 @@ export struct TeamStep { title:string, who:string, due:string, done:bool, change
 export struct DashRow { section:string, kind:string, key:string, title:string, hint:string, percent:int, hidden:bool, fold:bool }
 export struct DashBlock { heading: DashRow, entries: [DashRow], lane: int, port: int }
 export struct Opt { id: string, label: string, hint: string, hue: color, on: bool }
-export struct Card { chips: [Opt], pipeline: bool, has-date: bool, tracks: [Opt], extra-tracks: int, list-id: string, id: string, title: string, hue: color, due: string, overdue: bool, prio: int, subs: string, note: bool, done: bool, who: string, pin: bool, sub-done: int, sub-total: int, tag: string, labels: string, label-hue: color, sel: bool }
+export struct Card { chips: [Opt], pipeline: bool, has-date: bool, tracks: [Opt], extra-tracks: int, list-id: string, id: string, title: string, hue: color, due: string, overdue: bool, prio: int, subs: string, note: bool, done: bool, who: Opt, watcher: Opt, pin: bool, sub-done: int, sub-total: int, tag: string, labels: string, label-hue: color, sel: bool }
 // стикер, разложенный по месту: x/y/h считает Rust, Slint только едет к ним (перелёт при смене раскладки)
 export struct StkItem { card: Card, lane: string, hue: color, x: length, y: length, h: length }
 export struct Column { id: string, name: string, count: int, limit: int, over: bool, done: bool, hue: color, cards: [Card] }
-export struct PipeRow { route: string, steps: [string], slow: bool, list-id: string, id: string, title: string, stage: int, stage-name: string, project: string, due: string, overdue: bool, prio: int, done: bool, meta: string, next-name: string, group: string, group-info: string, first: bool, thumb: image, has-thumb: bool, size: string }
+export struct PipeRow { who: Opt, watcher: Opt, route: string, steps: [string], slow: bool, list-id: string, id: string, title: string, stage: int, stage-name: string, project: string, due: string, overdue: bool, prio: int, done: bool, meta: string, next-name: string, group: string, group-info: string, first: bool, thumb: image, has-thumb: bool, size: string }
 export struct SideRow { id: string, name: string, count: int, header: bool, hue: color, active: bool, view: string }
 export struct SrcRow { title: string, right: string, done: bool, accent: bool, fold: bool, hue: color }
 export struct SrcNode { title: string, label: string, hue: color, y: float, h: float, rows: [SrcRow], dashed: bool }
@@ -255,8 +255,8 @@ export global S {
     in property <string> pipe-note;
     in property <string> pipe-client;
     in property <string> pipe-due;
-    in property <string> pipe-who;
-    in property <string> pipe-watcher;
+    in property <Opt> pipe-who;
+    in property <Opt> pipe-watcher;
     in property <[Opt]> pipe-assignees;
     in property <[Opt]> pipe-watchers;
     in property <[Opt]> pipe-history;
@@ -484,8 +484,8 @@ export global S {
     callback w-remind(string, string, string); // список, задача, минуты
     in property <int> t-prio;
     in property <bool> t-shared;
-    in property <string> t-who;
-    in property <string> t-watcher;
+    in property <Opt> t-who;
+    in property <Opt> t-watcher;
     in property <[Opt]> t-assignees;
     in property <[Opt]> t-watchers;
     callback t-person-set(string, string);

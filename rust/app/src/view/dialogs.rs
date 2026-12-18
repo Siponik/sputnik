@@ -555,30 +555,25 @@ pub(super) fn task_people(app: &App, list: &str, l: &Value, g: &S, pipe: bool) {
     let people = sputnik_core::sharedcore::list_key(list)
         .and_then(|key| app.shared.cal_of_list(Some(key)))
         .map(|cal| app.shared.people(&cal)).unwrap_or_default();
-    let person_name = |key: &str, empty: &str| {
-        if key.is_empty() { empty.to_string() }
-        else if key == app.shared.me { t!("Я").to_string() }
-        else { people.iter().find(|p| s(&p["email"]) == key)
-            .map(|p| text(&p["name"])).unwrap_or_else(|| sputnik_core::sharedcore::name_of(&json!(key))) }
-    };
+    let person = |key: &str, empty: &str| super::people::person(app, list, key, empty);
     let who = s(&l["who"]);
     let watcher = s(&l["watcher"]);
     let options = |selected: &str, empty: &str| {
         let mut rows = vec![Opt { id: ss(""), label: ss(empty), hint: ss(""), hue: color(""), on: selected.is_empty() }];
         rows.extend(people.iter().filter(|p| p["joined"] == true || s(&p["email"]) == selected).map(|p| {
             let email = s(&p["email"]);
-            Opt { id: ss(email), label: ss(person_name(email, empty)), hint: ss(""), hue: color(s(&p["color"])), on: email == selected }
+            Opt { on: email == selected, ..person(email, empty) }
         }));
         rows
     };
     if pipe {
-        g.set_pipe_who(ss(person_name(who, t!("Без исполнителя"))));
-        g.set_pipe_watcher(ss(person_name(watcher, t!("Не выбран"))));
+        g.set_pipe_who(person(who, t!("Без исполнителя")));
+        g.set_pipe_watcher(person(watcher, t!("Не выбран")));
         g.set_pipe_assignees(model(options(who, t!("Без исполнителя"))));
         g.set_pipe_watchers(model(options(watcher, t!("Не выбран"))));
     } else {
-        g.set_t_who(ss(person_name(who, t!("Без исполнителя"))));
-        g.set_t_watcher(ss(person_name(watcher, t!("Не выбран"))));
+        g.set_t_who(person(who, t!("Без исполнителя")));
+        g.set_t_watcher(person(watcher, t!("Не выбран")));
         g.set_t_assignees(model(options(who, t!("Без исполнителя"))));
         g.set_t_watchers(model(options(watcher, t!("Не выбран"))));
     }

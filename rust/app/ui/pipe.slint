@@ -1,3 +1,4 @@
+import { TaskAvatars } from "kit.slint";
 // Конвейер: строка — ассет, дорожка этапов; клик по этапу переносит, «→» — следующий.
 import { Connections } from "flow.slint";
 import { G } from "theme.slint";
@@ -101,7 +102,8 @@ component PipeLine inherits Rectangle {
         Text { text: @tr("На доску"); color: G.accent-ink; font-size: 11px; horizontal-alignment: center; vertical-alignment: center; }
         more := TouchArea { mouse-cursor: pointer; clicked => { S.flow("boards",r.id,""); } }
     }
-    Text { x: 78px; y: 38px; width: root.info-end - self.x - (root.narrow ? 78px : 0px); text: (r.slow && !r.done ? "⚠ " : "") + r.meta;
+    faces := TaskAvatars { x: 78px; y: 36px; who: r.who; watcher: r.watcher; }
+    Text { x: 78px + faces.width + (faces.width > 0px ? 6px : 0px); y: 38px; width: root.info-end - self.x - (root.narrow ? 78px : 0px); text: (r.slow && !r.done ? "⚠ " : "") + r.meta;
         font-size: 12px; color: r.slow && !r.done ? G.gold : G.muted; overflow: elide; }
     ScrollView {
         x: root.stacked ? 14px : 334px; y: root.stacked ? 64px : 19px;
@@ -253,7 +255,7 @@ component PipeLine inherits Rectangle {
                     }
                     for k in r.list-id.starts-with("sh:") ? ["who","watcher"] : []: PropertyPicker {
                         key: k == "who" ? @tr("Исполнитель") : @tr("Смотритель"); icon: k == "who" ? "share" : "eye";
-                        val: k == "who" ? S.pipe-who : S.pipe-watcher; color-choices: true;
+                        person: k == "who" ? S.pipe-who : S.pipe-watcher; val: self.person.label; people: true;
                         choices: k == "who" ? S.pipe-assignees : S.pipe-watchers;
                         open: root.picker == k; toggle => { root.picker = self.open ? "" : k; }
                         picked(v) => { S.pipe-person(r.list-id,r.id,k,v); root.picker = ""; }

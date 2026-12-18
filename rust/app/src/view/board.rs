@@ -59,10 +59,6 @@ fn card(app: &App, list: &str, t: &Value, sel: &str) -> Card {
     let selected: Vec<&Value> = a(&l["labels"]).iter().filter_map(|id| a(&definitions["labels"]).iter().find(|x| x["id"] == *id)).collect();
     let (due, late) = due_text(t, &l["slot"]);
     let subs = app.subtasks(list, id);
-    let who = if (app.flags.demo || list.starts_with("sh:")) && t_(&l["who"]) {
-        let w = s(&l["who"]);
-        if w == app.shared.me { t!("я").to_string() } else { sputnik_core::sharedcore::name_of(&l["who"]) }
-    } else { t!("Без исполнителя").to_string() };
     let linked = if a(&l["group"]).is_empty() { vec![] } else { app.task_tracks(list,id) };
     let tracks = linked.iter().take(3).filter_map(|(board,key)| {
         let task = app.task(board,key)?;
@@ -88,7 +84,7 @@ fn card(app: &App, list: &str, t: &Value, sel: &str) -> Card {
         subs: ss(if subs.is_empty() { String::new() } else { format!("{}/{}", subs.iter().filter(|x| App::is_done(x)).count(), subs.len()) }),
         note: !s(&t["notes"]).trim().is_empty(),
         done: App::is_done(t),
-        who: ss(who),
+        who: people::person(app, list, s(&l["who"]), t!("Без исполнителя")), watcher: people::person(app, list, s(&l["watcher"]), ""),
         pin: t_(&l["pin"]),
         sub_done: subs.iter().filter(|x| App::is_done(x)).count() as i32,
         sub_total: subs.len() as i32,
@@ -314,7 +310,7 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
                     let assigned = s(&l["who"]);
                     meta.push(if assigned.is_empty() { t!("Без исполнителя").to_string() } else if assigned == app.shared.me { t!("я").to_string() } else { sputnik_core::sharedcore::name_of(&json!(assigned)) });
                     let preview = thumb(&l["preview"]);
-                    rows.push(PipeRow { slow, route: ss(""), steps:strings(stages.iter().map(|x|text(&x["name"])).collect()),
+                    rows.push(PipeRow { slow, who: people::person(app, source, s(&l["who"]), t!("Без исполнителя")), watcher: people::person(app, source, s(&l["watcher"]), ""), route: ss(""), steps:strings(stages.iter().map(|x|text(&x["name"])).collect()),
                         list_id: ss(source), id: ss(s(&t["id"])), title: ss(text(&t["title"])), stage: ci as i32,
                         stage_name: ss(text(&c["name"])), project: ss(p), due: ss(if late { due.replace(&t!("просрочено · {}", ""), "") } else { due }), overdue: late && !App::is_done(t),
                         prio, done: App::is_done(t) || ci+1==stages.len(), meta: ss(meta.join(" · ")),

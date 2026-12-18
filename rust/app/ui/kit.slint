@@ -670,10 +670,41 @@ export component LabelHint inherits Rectangle {
     }
 }
 
+component Avatar inherits Rectangle {
+    in property <Opt> person;
+    width: 20px; height: 20px; border-radius: self.height / 2;
+    background: person.hue.mix(#16181f, 0.75);
+    border-width: 1px; border-color: person.hue.mix(#16181f, 0.35);
+    Text {
+        text: root.person.hint; font-size: parent.height * 0.46; font-weight: 700;
+        color: root.person.hue.mix(#ffffff, 0.60); horizontal-alignment: center;
+        vertical-alignment: center; overflow: clip;
+    }
+}
+
+export component TaskAvatars inherits Rectangle {
+    in property <Opt> who;
+    in property <Opt> watcher;
+    in property <length> size: 20px;
+    property <bool> both: who.id != "" && watcher.id != "" && watcher.id != who.id;
+    width: (both ? size + 4px : 0px) + (watcher.id != "" ? size + 6px : who.id != "" ? size : 0px);
+    height: size;
+    if both || (who.id != "" && watcher.id == ""): Avatar { x: 0px; person: root.who; width: root.size; height: root.size; }
+    if watcher.id != "": Avatar {
+        x: parent.width - root.size - 6px; person: root.watcher; width: root.size; height: root.size;
+        Rectangle {
+            x: parent.width - 8px; y: parent.height - 11px;
+            width: 14px; height: 12px; border-radius: 6px; background: #17191f;
+            Icon { name: "eye"; width: 12px; height: 12px; x: 1px; c: #ffffff; }
+        }
+    }
+}
+
 export component PropertyChoices inherits ScrollView {
     in property <[Opt]> choices;
     in property <color> highlight: G.accent;
     in property <bool> color-choices;
+    in property <bool> people;
     callback picked(string);
     clip: true;
     content-height: root.choices.length * 30px;
@@ -682,8 +713,9 @@ export component PropertyChoices inherits ScrollView {
         for option in root.choices: Rectangle {
             height: 30px; border-radius: 6px;
             background: option.on ? root.highlight.transparentize(0.86) : (pa.has-hover ? G.node-hover : transparent);
-            if root.color-choices: Rectangle { x: 8px; y: 10px; width: 9px; height: 9px; border-radius: 5px; background: option.hue; }
-            LabelHint { x: 27px; width: parent.width - 54px; height: parent.height; label: option.label; hint: option.hint; label-color: option.on ? root.highlight.mix(#FFFFFF, 0.6) : G.ink; }
+            if root.people && option.id != "": Avatar { x: 5px; y: 5px; person: option; }
+            if root.color-choices && !root.people: Rectangle { x: 8px; y: 10px; width: 9px; height: 9px; border-radius: 5px; background: option.hue; }
+            LabelHint { x: root.people ? 32px : 27px; width: parent.width - self.x - 27px; height: parent.height; label: option.label; hint: root.people ? "" : option.hint; label-color: option.on ? root.highlight.mix(#FFFFFF, 0.6) : G.ink; }
             if option.on: Icon { x: parent.width - 22px; y: 8px; width: 14px; height: 14px; name: "check"; c: root.highlight; }
             pa := TouchArea { clicked => { root.picked(option.id); } mouse-cursor: pointer; }
         }
@@ -691,6 +723,7 @@ export component PropertyChoices inherits ScrollView {
 }
 
 export component PropertyPicker inherits Rectangle {
+    in property <Opt> person;
     in property <string> key;
     in property <string> val;
     in property <string> icon;
@@ -699,6 +732,7 @@ export component PropertyPicker inherits Rectangle {
     in property <color> value-dot;
     in property <color> highlight: G.accent;
     in property <bool> color-choices;
+    in property <bool> people;
     callback toggle();
     callback picked(string);
     property <length> options-h: min(6, choices.length) * 30px;
@@ -711,13 +745,14 @@ export component PropertyPicker inherits Rectangle {
         Icon { x: 10px; y: 8px; width: 15px; height: 15px; name: root.icon; c: G.muted; }
         Text { x: 33px; width: 92px; text: root.key; font-size: 12.5px; color: G.muted; vertical-alignment: center; height: parent.height; }
         if root.value-dot != transparent: Rectangle { x: 133px; y: 12px; width: 8px; height: 8px; border-radius: 4px; background: root.value-dot; }
-        Text { x: root.value-dot == transparent ? 133px : 147px; width: parent.width - self.x - 28px; text: root.val == "" ? "—" : root.val; font-size: 12.5px; font-weight: root.val == "" ? 400 : 600; color: root.val == "" ? G.dim : G.ink; vertical-alignment: center; height: parent.height; overflow: elide; }
+        if root.person.id != "": Avatar { x: 133px; y: 6px; person: root.person; }
+        Text { x: root.person.id != "" ? 159px : root.value-dot == transparent ? 133px : 147px; width: parent.width - self.x - 28px; text: root.val == "" ? "—" : root.val; font-size: 12.5px; font-weight: root.val == "" ? 400 : 600; color: root.val == "" ? G.dim : G.ink; vertical-alignment: center; height: parent.height; overflow: elide; }
         Chev { x: parent.width - 20px; y: 13px; up: root.open; c: G.muted; }
         header-touch := TouchArea { clicked => { root.toggle(); } mouse-cursor: pointer; }
     }
     if open: PropertyChoices {
         y: 35px; x: 8px; width: parent.width - 16px; height: root.options-h;
-        choices: root.choices; highlight: root.highlight; color-choices: root.color-choices;
+        choices: root.choices; highlight: root.highlight; color-choices: root.color-choices; people: root.people;
         picked(id) => { root.picked(id); }
     }
 }
