@@ -39,27 +39,13 @@ pub(super) fn icon_for(app: &App, id: &str) -> &'static str {
 pub fn items(app: &App, m: &Menu) -> (String, Vec<MItem>) {
     let names = app.space_names();
     let mut rows = vec![];
-    let nick = app
-        .setting("nickname")
-        .as_str()
-        .unwrap_or(t!("Мой профиль"));
-    let icon = app.setting("avatar").as_str().unwrap_or("🛰");
-    if matches!(m.sub.as_str(), "new" | "rename" | "nick" | "icon") {
-        let title = match m.sub.as_str() {
-            "nick" => t!("Новый ник"),
-            "icon" => t!("Значок профиля"),
-            "rename" => t!("Новое название"),
-            _ => t!("Новое пространство"),
-        };
-        return (title.into(), rows);
+    if m.sub == "rename" {
+        return (t!("Новое название").into(), rows);
     }
     if m.kind == "profile" {
-        rows.push(it("sub:nick", t!("Изменить ник"), "edit", ""));
-        rows.push(it("sub:icon", t!("Сменить значок"), "star", ""));
-        rows.push(it("settings", t!("Настройки"), "settings", ""));
-        return (format!("{icon}  {nick}"), rows);
+        return (t!("Мой профиль").into(), rows);
     }
-    if m.sub == "space-icon" {
+    if matches!(m.sub.as_str(), "space-icon" | "new") {
         for &(key, label) in ICONS {
             rows.push(MItem {
                 on: key == icon_for(app, &app.active_space),
@@ -132,32 +118,13 @@ pub fn items(app: &App, m: &Menu) -> (String, Vec<MItem>) {
     (t!("Пространства").into(), rows)
 }
 
-pub fn pick(app: &mut App, u: &mut Ui, mut m: Menu, id: &str) {
+pub fn pick(app: &mut App, u: &mut Ui, m: Menu, id: &str) {
     if id == "settings" {
         u.set_open = true;
         return;
     }
     if id == "cloud" {
         u.team.open = true;
-        return;
-    }
-    if matches!(m.sub.as_str(), "nick" | "icon") {
-        let name = id.strip_prefix("name:").unwrap_or_default().trim();
-        let icon = m.sub == "icon";
-        if name.is_empty()
-            || name.chars().count() > if icon { 8 } else { 32 }
-            || name.chars().any(char::is_control)
-        {
-            app.say(if icon {
-                t!("Введи значок до 8 символов")
-            } else {
-                t!("Введи ник до 32 символов")
-            });
-        } else {
-            app.set_setting(if icon { "avatar" } else { "nickname" }, json!(name));
-            m.sub = "profile".into();
-        }
-        u.menu = Some(m);
         return;
     }
     if let Some(key) = id.strip_prefix("symbol:") {
@@ -194,30 +161,16 @@ pub fn pick(app: &mut App, u: &mut Ui, mut m: Menu, id: &str) {
             u.menu = Some(m);
             return;
         }
-        if m.sub == "new" {
-            let names = app.space_names();
-            let icon = ICONS
-                .iter()
-                .find(|pair| names.iter().all(|(id, _)| icon_for(app, id) != pair.0))
-                .unwrap_or(&ICONS[names.len() % ICONS.len()])
-                .0;
-            app.active_space = crate::state::team::uid();
-            app.touch(
-                "spaces",
-                &app.active_space.clone(),
-                json!({"name":name,"icon":icon}),
-            );
-            app.seed_space(name.into());
-            m.sub = "edit".into();
-            u.menu = Some(m);
-        } else {
-            app.touch("spaces", &app.active_space.clone(), json!({"name":name}));
-        }
+        app.touch("spaces", &app.active_space.clone(), json!({"name":name}));
     } else if let Some(next) = id.strip_prefix("switch:") {
         app.active_space = next.into();
     } else {
         return;
     }
+    after_switch(app, u);
+}
+
+fn after_switch(app: &mut App, u: &mut Ui) {
     if !u.note_path.is_empty() && !app.space_note(&u.note_path) {
         super::wire::open_note_tab(app, u, "");
     }
@@ -227,4 +180,61 @@ pub fn pick(app: &mut App, u: &mut Ui, mut m: Menu, id: &str) {
     u.note_space.clear();
     u.board_sel.clear();
     super::wire::clear_board_filters(u);
+}
+
+pub fn suggested_icon(app: &App) -> &'static str {
+    let names = app.space_names();
+    ICONS
+        .iter()
+        .find(|pair| names.iter().all(|(id, _)| icon_for(app, id) != pair.0))
+        .unwrap_or(&ICONS[names.len() % ICONS.len()])
+        .0
+}
+
+pub fn submit(app: &mut App, u: &mut Ui, name: &str, icon: &str) -> &'static str {
+    let Some(m) = u.menu.as_ref() else { return "" };
+    let (name, icon) = (name.trim(), icon.trim());
+    if m.kind == "profile" {
+        if name.is_empty() || name.chars().count() > 32 || name.chars().any(char::is_control) {
+            return t!("Введи ник до 32 символов");
+        }
+        if icon.chars().count() > 8 || icon.chars().any(char::is_control) {
+            return t!("Введи значок до 8 символов");
+        }
+        if app.setting("nickname") != name {
+            app.set_setting("nickname", json!(name));
+        }
+        if s(app.setting("avatar")) != icon {
+            app.set_setting("avatar", json!(icon));
+        }
+        u.menu = None;
+    } else if m.kind == "spaces" && m.sub == "new" {
+        if name.is_empty() || name.chars().count() > 40 || name.chars().any(char::is_control) {
+            return t!("Введи название до 40 символов");
+        }
+        if app
+            .space_names()
+            .iter()
+            .any(|(_, n)| n.to_lowercase() == name.to_lowercase())
+        {
+            return t!("Пространство с таким названием уже есть");
+        }
+        if !ICONS.iter().any(|pair| pair.0 == icon) {
+            return t!("Выбери значок");
+        }
+        super::wire::save_draft(app, u);
+        if u.note_dirty {
+            return t!("Сначала сохрани открытую заметку");
+        }
+        app.active_space = crate::state::team::uid();
+        app.touch(
+            "spaces",
+            &app.active_space.clone(),
+            json!({"name":name,"icon":icon}),
+        );
+        app.seed_space(name.into());
+        u.menu = None;
+        after_switch(app, u);
+    }
+    ""
 }

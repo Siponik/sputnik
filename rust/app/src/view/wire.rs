@@ -1066,6 +1066,11 @@ pub fn wire(w: &AppWindow) {
     g.on_tp_reset(|| act(|app, u| super::tpl::reset(app, u)));
     g.on_ls_close(|| act(|_, u| super::listset::close(u)));
     g.on_ls_save(|| act(super::listset::save));
+    g.on_space_submit(|name, icon| {
+        let mut error = "";
+        act(|app, u| error = super::spaces::submit(app, u, &name, &icon));
+        ss(error)
+    });
     g.on_menu_ctx(|k, id, x, y| act(|_, u| {
         u.menu = Some(super::menu::Menu { kind: str_(&k), id: str_(&id), x, y, sub: String::new() })
     }));

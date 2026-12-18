@@ -648,6 +648,9 @@ export global S {
     in property <string> profile-name;
     in property <string> profile-icon;
     in property <string> space-icon: "sputnik";
+    in property <string> space-form;
+    in property <string> suggested-icon;
+    callback space-submit(string, string) -> string;
     in property <bool> space-naming;
     in property <bool> menu-open;
     in property <length> menu-x;

@@ -17,6 +17,7 @@ import { CreateDialog, ListCreateDialog, SearchDialog, Confirm } from "dialogs.s
 import { HabitEditDialog } from "habitedit.slint";
 import { DatePicker } from "datetime.slint";
 import { ListSettings } from "listset.slint";
+import { ProfileDialog, NewSpaceDialog } from "space-forms.slint";
 import { CtxMenu } from "menu.slint";
 import { Templates } from "templates.slint";
 import { TaskDialog } from "taskwin.slint";
@@ -549,7 +550,9 @@ export component AppWindow inherits Window {
         if S.rel-open: Relations {}
         if S.space-open: SpaceDialog { }
         if S.list-create-visible: ListCreateDialog { }
-        if S.menu-open: CtxMenu { }
+        if S.menu-open && S.space-form == "": CtxMenu { }
+        if S.space-form == "profile": ProfileDialog { }
+        if S.space-form == "new": NewSpaceDialog { }
         if S.dp-open && S.dp-drop == "": Rectangle {
             TouchArea { clicked => { S.dp-dismiss(); } }   // клик мимо — сохранить выбранное
             // окно выбора даты раскрывается, как выпадающий список

@@ -133,7 +133,14 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     g.set_profile_name(ss(app.setting("nickname").as_str().unwrap_or(t!("Мой профиль"))));
     g.set_profile_icon(ss(text(app.setting("avatar"))));
     g.set_space_icon(ss(super::spaces::icon_for(app, &app.active_space)));
-    g.set_space_naming(u.menu.as_ref().is_some_and(|m|matches!(m.kind.as_str(),"spaces"|"profile") && matches!(m.sub.as_str(),"new"|"rename"|"nick"|"icon")));
+    let form = match u.menu.as_ref() {
+        Some(m) if m.kind == "profile" => "profile",
+        Some(m) if m.kind == "spaces" && m.sub == "new" => "new",
+        _ => "",
+    };
+    if form == "new" { g.set_suggested_icon(ss(super::spaces::suggested_icon(app))); }
+    g.set_space_form(ss(form));
+    g.set_space_naming(u.menu.as_ref().is_some_and(|m| m.kind == "spaces" && m.sub == "rename"));
     g.set_menu_open(u.menu.is_some());
     let Some(m) = &u.menu else { return };
     let (title, v) = items(app, u, m);

@@ -1,0 +1,114 @@
+import { G } from "theme.slint";
+import { S } from "store.slint";
+import { Overlay, Field, Button, Icon, IconBtn, Sat, Tip } from "kit.slint";
+
+component Form inherits Overlay {
+    in property <string> title;
+    in property <string> action;
+    in-out property <string> error;
+    in property <bool> profile;
+    callback submit();
+    close => { S.menu-close(); }
+    panel := Rectangle {
+        width: min(root.profile ? 410px : 442px, parent.width - 24px);
+        height: content.preferred-height;
+        x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+        border-radius: 14px; background: G.node; border-width: 1px; border-color: G.line-strong;
+        TouchArea { }
+        content := VerticalLayout {
+            padding: 20px; spacing: 14px;
+            HorizontalLayout {
+                height: 28px;
+                Text { text: root.title; color: G.ink; font-size: 19px; font-weight: 600; vertical-alignment: center; }
+                IconBtn { icon: "close"; tip: @tr("Закрыть"); clicked => { root.close(); } }
+            }
+            @children
+            if root.error != "": Text { text: root.error; color: G.red; font-size: 12px; wrap: word-wrap; }
+            HorizontalLayout {
+                height: 34px; spacing: 8px;
+                if root.profile: IconBtn { icon: "settings"; y: 3px; tip: @tr("Настройки"); clicked => { S.menu-pick("settings"); } }
+                Rectangle { horizontal-stretch: 1; }
+                Button { text: @tr("Отмена"); clicked => { root.close(); } }
+                Button { text: root.action; primary: true; clicked => { root.submit(); } }
+            }
+        }
+    }
+}
+
+export component ProfileDialog inherits Form {
+    profile: true; title: @tr("Мой профиль"); action: @tr("Сохранить");
+    submit => { root.error = S.space-submit(nick.text, avatar.text); }
+    HorizontalLayout {
+        spacing: 14px; height: 58px;
+        Rectangle {
+            width: 58px; border-radius: 29px; background: G.accent-wash; clip: true;
+            if avatar.text == "": Sat { width: 58px; height: 58px; }
+            if avatar.text != "": Text { text: avatar.text; color: G.ink; font-size: 26px; horizontal-alignment: center; vertical-alignment: center; overflow: elide; }
+        }
+        VerticalLayout {
+            spacing: 5px;
+            Text { text: @tr("Ник"); color: G.muted; font-size: 12px; }
+            nick := Field {
+                init => { self.text = S.profile-name; self.grab(); }
+                placeholder: @tr("До 32 символов");
+                edited(t) => { root.error = ""; }
+                accepted(t) => { root.submit(); } escape => { root.close(); }
+            }
+        }
+    }
+    VerticalLayout {
+        spacing: 6px;
+        Text { text: @tr("Значок профиля"); color: G.muted; font-size: 12px; }
+        HorizontalLayout {
+            spacing: 8px;
+            avatar := Field {
+                init => { self.text = S.profile-icon; }
+                placeholder: @tr("Эмодзи или инициалы");
+                edited(t) => { root.error = ""; }
+                accepted(t) => { root.submit(); } escape => { root.close(); }
+            }
+            Button { text: @tr("Сбросить"); clicked => { avatar.clear(); root.error = ""; } }
+        }
+    }
+}
+
+export component NewSpaceDialog inherits Form {
+    title: @tr("Новое пространство"); action: @tr("Создать");
+    property <string> symbol: S.suggested-icon;
+    submit => { root.error = S.space-submit(title-field.text, root.symbol); }
+    HorizontalLayout {
+        height: 40px; spacing: 12px;
+        Rectangle {
+            width: 40px; border-radius: 12px; background: G.accent;
+            Icon { name: root.symbol; width: 28px; x: 6px; y: 6px; c: G.on-accent; stroke-width: 2.2px; }
+        }
+        title-field := Field {
+            y: 3px; placeholder: @tr("Название пространства"); horizontal-stretch: 1;
+            init => { self.grab(); } edited(t) => { root.error = ""; }
+            accepted(t) => { root.submit(); } escape => { root.close(); }
+        }
+    }
+    VerticalLayout {
+        spacing: 8px;
+        Text { text: @tr("Значок пространства"); color: G.muted; font-size: 12px; }
+        HorizontalLayout {
+            height: 40px; spacing: 6px;
+            for item in S.menu-items: Rectangle {
+                property <bool> selected: item.icon == root.symbol;
+                border-radius: 9px; border-width: 1px; border-color: selected ? G.accent : G.line;
+                background: selected ? G.accent-wash : hit.has-hover ? G.node-hover : G.bg;
+                Icon { name: item.icon; width: 22px; x: (parent.width - self.width) / 2; y: 9px; c: selected ? G.accent : G.ink; }
+                Tip { on: hit.has-hover; text: item.label; }
+                hit := TouchArea {
+                    mouse-cursor: pointer; accessible-role: button; accessible-label: item.label;
+                    accessible-action-default => { self.clicked(); }
+                    clicked => { root.symbol = item.icon; }
+                }
+            }
+        }
+    }
+    Text {
+        text: S.d1 ? @tr("Спутник создаст список задач и календарь. Добавить существующие данные можно в меню «Настроить состав».") : @tr("Добавить данные можно в меню «Настроить состав».");
+        color: G.muted; font-size: 12px; wrap: word-wrap;
+    }
+}
