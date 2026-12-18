@@ -143,16 +143,25 @@ pub fn login() -> Result<(), String> {
     }
     let importing = IMPORT.load(std::sync::atomic::Ordering::Relaxed)
         || std::env::args_os().any(|a| a == "--import-google");
-    if store::read("verify-pending.json")
+    let pending = store::read("verify-pending.json");
+    if pending.is_none() && store::own("verify-pending.json").exists() {
+        return Err("Не удалось прочитать данные незавершённой сверки".into());
+    }
+    if pending.as_ref()
         .is_some_and(|p| p["account"] != key || p["import"] != importing)
     {
         return Err("Повтори тот же способ входа для завершения сверки.".into());
     }
-    if importing && db.rev > 0 && !store::own("verify-pending.json").exists() {
+    if importing && db.rev > 0 && pending.is_none() {
         return Err("В D1 уже есть данные. Выбери вход без переноса.".into());
     }
-    if db.rev == 0 || store::own("verify-pending.json").exists() {
-        let rows = if importing {
+    if db.rev == 0 || pending.is_some() {
+        // Older builds stored only the account and mode. For those retries
+        // reconstruct the export read-only. Never replay a committed batch.
+        let saved = pending.as_ref().and_then(|p| p.get("rows"));
+        let expected = if let (1.., Some(rows)) = (db.rev, saved) {
+            rows.as_array().ok_or("Повреждён снимок для сверки")?.clone()
+        } else if importing {
             super::import::collect(reply["email"].as_str().ok_or("Нет адреса")?)
                 .map_err(|e| e.to_string())?
         } else {
@@ -174,26 +183,20 @@ pub fn login() -> Result<(), String> {
         if google::cancelled() {
             return Err("Перенос отменён до записи".into());
         }
-        let mut expected = rows.clone();
         if db.rev == 0 {
-            google::progress(format!("Сохраняю в D1 · {} записей", rows.len()));
+            google::progress(format!("Сохраняю в D1 · {} записей", expected.len()));
             store::write_json(
                 "verify-pending.json",
-                &json!({"import":importing,"account":key}),
+                &json!({"import":importing,"account":key,"rows":expected}),
             )
             .map_err(|e| e.to_string())?;
-            db.commit(rows, &uid()).map_err(|e| e.to_string())?;
+            db.commit(expected.clone(), &uid()).map_err(|e| e.to_string())?;
             google::progress("Сверяю данные после переноса…");
             db.pull().map_err(|e| e.to_string())?;
         }
-        let sort = |rows: &mut Vec<Value>| {
-            rows.sort_by_cached_key(|r| json!([r["kind"], r["parent"], r["id"]]).to_string())
-        };
-        sort(&mut expected);
-        sort(&mut db.rows);
-        if db.rows != expected {
-            return Err("Сверка D1 не прошла. Исходные данные сохранены".into());
-        }
+        google::progress("Сверяю записи D1…");
+        sputnik_core::import_verify::verify(&expected, &db.rows)
+            .map_err(|why| format!("Сверка D1 · {why}. Оригиналы сохранены"))?;
         store::write_json(
             "verified.json",
             &json!({"records":db.rows.len(),"rev":db.rev}),
