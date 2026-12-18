@@ -3,6 +3,39 @@ use super::*;
 use crate::MItem;
 use serde_json::json;
 
+const ICONS: &[(&str, &str)] = &[
+    ("folder", "Папка"),
+    ("star", "Звезда"),
+    ("read", "Книга"),
+    ("fire", "Огонь"),
+    ("focus", "Фокус"),
+    ("calendar", "Календарь"),
+    ("board", "Доска"),
+    ("orbit", "Орбита"),
+];
+
+pub(super) fn icon_for(app: &App, id: &str) -> &'static str {
+    match id {
+        "" => "sputnik",
+        "personal" => "client",
+        "shared" => "share",
+        _ => ICONS
+            .iter()
+            .find(|(key, _)| app.layer["spaces"][id]["icon"] == *key)
+            .map(|pair| pair.0)
+            .unwrap_or_else(|| {
+                // Older spaces have no stored icon. Ignore newly created spaces
+                // when assigning defaults so they don't shift existing icons.
+                let index = o(&app.layer["spaces"])
+                    .iter()
+                    .filter(|(_, row)| row["icon"].is_null())
+                    .position(|(key, _)| key == id)
+                    .unwrap_or_default();
+                ICONS[index % ICONS.len()].0
+            }),
+    }
+}
+
 pub fn items(app: &App, m: &Menu) -> (String, Vec<MItem>) {
     let names = app.space_names();
     let mut rows = vec![];
@@ -25,6 +58,20 @@ pub fn items(app: &App, m: &Menu) -> (String, Vec<MItem>) {
         rows.push(it("sub:icon", t!("Сменить значок"), "star", ""));
         rows.push(it("settings", t!("Настройки"), "settings", ""));
         return (format!("{icon}  {nick}"), rows);
+    }
+    if m.sub == "space-icon" {
+        for &(key, label) in ICONS {
+            rows.push(MItem {
+                on: key == icon_for(app, &app.active_space),
+                ..it(
+                    &format!("symbol:{key}"),
+                    sputnik_core::i18n::tr(label),
+                    key,
+                    "",
+                )
+            });
+        }
+        return (t!("Значок пространства").into(), rows);
     }
     if m.sub == "edit" {
         rows.push(it("done", t!("Готово"), "check", ""));
@@ -66,8 +113,7 @@ pub fn items(app: &App, m: &Menu) -> (String, Vec<MItem>) {
         rows.push(MItem {
             on: *id == app.active_space,
             sep: i == 1,
-            hue: color(["#A590FA", "#679EF2", "#60BC9E", "#E29D69", "#E27CAE"][i % 5]),
-            ..it(&format!("switch:{id}"), name, "", "")
+            ..it(&format!("switch:{id}"), name, icon_for(app, id), "")
         });
     }
     if app.layer["spaces"][&app.active_space]["name"].is_string() {
@@ -75,6 +121,7 @@ pub fn items(app: &App, m: &Menu) -> (String, Vec<MItem>) {
             sep: true,
             ..it("sub:edit", t!("Настроить состав"), "settings", "")
         });
+        rows.push(it("sub:space-icon", t!("Сменить значок"), "star", ""));
         rows.push(it("sub:rename", t!("Переименовать"), "edit", ""));
     }
     rows.push(MItem {
@@ -113,6 +160,15 @@ pub fn pick(app: &mut App, u: &mut Ui, mut m: Menu, id: &str) {
         u.menu = Some(m);
         return;
     }
+    if let Some(key) = id.strip_prefix("symbol:") {
+        if m.sub == "space-icon"
+            && app.layer["spaces"][&app.active_space]["name"].is_string()
+            && ICONS.iter().any(|pair| pair.0 == key)
+        {
+            app.touch("spaces", &app.active_space.clone(), json!({"icon":key}));
+        }
+        return;
+    }
     super::wire::save_draft(app, u);
     if u.note_dirty {
         return;
@@ -139,13 +195,23 @@ pub fn pick(app: &mut App, u: &mut Ui, mut m: Menu, id: &str) {
             return;
         }
         if m.sub == "new" {
+            let names = app.space_names();
+            let icon = ICONS
+                .iter()
+                .find(|pair| names.iter().all(|(id, _)| icon_for(app, id) != pair.0))
+                .unwrap_or(&ICONS[names.len() % ICONS.len()])
+                .0;
             app.active_space = crate::state::team::uid();
-        }
-        app.touch("spaces", &app.active_space.clone(), json!({"name":name}));
-        if m.sub == "new" {
+            app.touch(
+                "spaces",
+                &app.active_space.clone(),
+                json!({"name":name,"icon":icon}),
+            );
             app.seed_space(name.into());
             m.sub = "edit".into();
             u.menu = Some(m);
+        } else {
+            app.touch("spaces", &app.active_space.clone(), json!({"name":name}));
         }
     } else if let Some(next) = id.strip_prefix("switch:") {
         app.active_space = next.into();
