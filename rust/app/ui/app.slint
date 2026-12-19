@@ -293,7 +293,7 @@ export component AppWindow inherits Window {
                         st := Text {
                             x: S.search-open && G.motion == 0 ? -18px : 0px;
                             animate x { duration: G.motion == 0 ? 180ms : 0ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
-                            text: S.busy ? @tr("СИНХРОНИЗАЦИЯ…") : S.now-label;
+                            text: S.busy ? @tr("СИНХРОНИЗАЦИЯ…") : S.team-readonly ? @tr("ТОЛЬКО ПРОСМОТР") : S.now-label;
                             font-family: G.mono; font-size: 11px; letter-spacing: 1.4px;
                             color: S.offline ? G.red : S.error != "" ? G.gold : #8A8C96;
                             horizontal-alignment: center; vertical-alignment: center;

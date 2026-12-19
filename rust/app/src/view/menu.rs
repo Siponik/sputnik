@@ -132,7 +132,7 @@ fn note_pick(app: &mut App, u: &mut Ui, m: &Menu, id: &str) {
 pub fn render(app: &App, u: &Ui, g: &S) {
     g.set_profile_name(ss(app.setting("nickname").as_str().unwrap_or(t!("Мой профиль"))));
     g.set_profile_icon(ss(text(app.setting("avatar"))));
-    g.set_space_icon(ss(super::spaces::icon_for(app, &app.active_space)));
+    g.set_space_icon(ss(if app.team.current.is_empty() { super::spaces::icon_for(app, &app.active_space) } else { app.current_doc()["icon"].as_str().unwrap_or("share") }));
     let form = match u.menu.as_ref() {
         Some(m) if m.kind == "profile" => "profile",
         Some(m) if m.kind == "spaces" && matches!(m.sub.as_str(), "new" | "new-team") => m.sub.as_str(),

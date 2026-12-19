@@ -45,3 +45,19 @@ test('handoff, return, optional steps, history, completion',()=>{
  assert.equal(d.tasks[0].history.length,6)
  assert.throws(()=>run({type:'done'}))
 })
+
+test('native board uses workspace roles and cannot replace membership or send private settings',()=>{
+ const d=initial()
+ d.people.guest='viewer'
+ d.people.artist='editor'
+ const key='sh:'+id
+ const surface={lists:[{id:key,title:'Work'}],tasks:{[key]:[{id:task,title:'Draft'}]},events:[],layer:{lists:{[key]:{view:'pipe'}}}}
+ const cmd={type:'surface',surface}
+ assert.throws(()=>apply(d,cmd,'guest',3))
+ const saved=apply(d,cmd,'artist',3)
+ assert.deepEqual(saved.surface,surface)
+ assert.deepEqual(saved.people,d.people)
+ assert.equal(saved.rev,d.rev+1)
+ assert.throws(()=>apply(d,{...cmd,surface:{...surface,people:{artist:'owner'}}},'artist',3))
+ assert.throws(()=>apply(d,{...cmd,surface:{...surface,layer:{settings:{private:true}}}},'artist',3))
+})

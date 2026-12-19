@@ -68,7 +68,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     let data = &draft.data;
     let id = draft.id.as_str();
     let cur = s(&data["sphere"]);
-    let fixed = id.starts_with("sh:");
+    let fixed = !app.native && id.starts_with("sh:");
     let mut spheres = vec![Opt { label: ss(t!("Без сферы")), on: cur.is_empty(), ..Default::default() }];
     spheres.extend(app.spheres().iter().filter(|x| x["lost"] != true || x["id"] == cur).map(|x| Opt {
         id: ss(text(&x["id"])), label: ss(text(&x["name"])),
@@ -123,7 +123,7 @@ pub fn set(app: &App, u: &mut Ui, key: &str, value: &str) {
     let data = &mut draft.data;
     match key {
         "name" => data["name"] = json!(value),
-        "sphere" if !draft.id.starts_with("sh:") => data["sphere"] = json!(value),
+        "sphere" if app.native || !draft.id.starts_with("sh:") => data["sphere"] = json!(value),
         "sort" if ["own", "due", "prio"].contains(&value) => data["sort"] = json!(value),
         "view" if ["kanban", "pipe", "stickers", "list"].contains(&value) => data["view"] = json!(value),
         "colw" => if let Ok(width) = value.parse::<f64>() { data["colw"] = json!(width.clamp(200.0, 360.0)); },

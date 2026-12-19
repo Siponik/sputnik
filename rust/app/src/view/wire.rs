@@ -245,7 +245,7 @@ pub fn wire(w: &AppWindow) {
     }));
     g.on_refresh(|| act(|app, _| { app.refresh(); crate::notesync::sync_now(app); }));
     g.on_toast_act(|| {
-        crate::state::with(|app| app.toast_act());
+        act(|app, _| app.toast_act());
     });
     g.on_confirm_yes(|v| act(|app, u| {
         u.answer = v.to_string();
@@ -575,6 +575,16 @@ pub fn wire(w: &AppWindow) {
         let sphere = (!sphere.is_empty()).then_some(sphere);
         u.list_create_sphere = None;
         let shape=sputnik_core::templates::template_of(&json!(template.as_str()),&app.layer);
+        if app.native {
+            let mut fields = json!({"template":template.as_str(),"view":shape["view"],"sphere":sphere});
+            if matches!(template.as_str(),"flow-code"|"flow-game"|"flow-ui"|"notes-ideas"|"notes-week") {
+                extend(fields.as_object_mut().unwrap(),o(&sputnik_core::templates::own_patch(&shape)));
+            }
+            u.board = app.native_list(title,fields);
+            u.sph = None;
+            u.arch = false;
+            return;
+        }
         app.create_list(title, &template, sphere, Some(text(&shape["view"])), Some(Box::new(|app: &mut App, id: String| {
             app.say(t!("Список создан"));
             ui_now(|u| { u.board = id; u.sph = None; u.arch = false; });
@@ -1106,7 +1116,7 @@ pub fn wire(w: &AppWindow) {
     g.on_ls_save(|| act(super::listset::save));
     g.on_space_submit(|name, icon| {
         let mut error = "";
-        act(|app, u| error = super::spaces::submit(app, u, &name, &icon));
+        crate::state::with(|app| UI.with(|u| error = super::spaces::submit(app, &mut u.borrow_mut(), &name, &icon)));
         ss(error)
     });
     g.on_menu_ctx(|k, id, x, y| act(|_, u| {
@@ -1114,16 +1124,22 @@ pub fn wire(w: &AppWindow) {
     }));
     g.on_note_mention_link(|p| act(|app, u| super::notefile::link_mention(app, u, &p)));
     g.on_menu_close(|| act(|_, u| u.menu = None));
-    g.on_menu_pick(|id| act(|app, u| super::menu::pick(app, u, &id)));
+    g.on_menu_pick(|id| {
+        if id.starts_with("switch:") {
+            crate::state::with(|app| UI.with(|u| super::menu::pick(app, &mut u.borrow_mut(), &id)));
+        } else { act(|app, u| super::menu::pick(app, u, &id)); }
+    });
     let list_settings_window = w.as_weak();
     g.on_ls_set(move |k, v| {
         // Пока правки в черновике, нет причин пересчитывать доску и список сфер.
         crate::state::bg::with_quiet(|app| UI.with(|ui| {
             let Ok(mut u) = ui.try_borrow_mut() else { return };
+            app.with_board(true, |app| {
             super::listset::set(app, &mut u, &k, &v);
             if let Some(window) = list_settings_window.upgrade() {
                 super::listset::render(app, &u, &window.global::<S>());
             }
+            });
         }));
     });
     g.on_t_due_set(|t| act(|app, u| {

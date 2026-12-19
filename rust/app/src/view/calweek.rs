@@ -141,7 +141,7 @@ pub struct Draft {
 
 /// Посчитать без изменений (наведение спрашивает, куда встанет рамка).
 fn peek<R>(f: impl FnOnce(&App, &Ui) -> R) -> Option<R> {
-    crate::state::with(|app| super::UI.with(|u| u.try_borrow().ok().map(|u| f(app, &u)))).flatten()
+    crate::state::with(|app| super::UI.with(|u| u.try_borrow().ok().map(|u| app.with_board(false, |app| f(app, &u))))).flatten()
 }
 
 /// Черновик из протяжки мышью: от y0 до y1 (в любую сторону), шаг 15 мин; короткая протяжка (клик) — час.

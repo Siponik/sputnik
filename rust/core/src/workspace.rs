@@ -39,7 +39,10 @@ pub fn prepare(
     }
     match kind {
         "create" if old.is_null() => {
-            doc = json!({"id":project,"title":title,"people":{(user):"owner"},"templates":[],"tasks":[],"lists":[{"id":project,"title":"Основная доска","kind":"board"}]})
+            doc = json!({"id":project,"title":title,"people":{(user):"owner"},"templates":[],"tasks":[],"inviteOnly":cmd["inviteOnly"],"icon":cmd["icon"],"lists":[{"id":project,"title":"Основная доска","kind":"board"}]})
+        }
+        "surface" if cmd["surface"]["lists"].is_array() && cmd["surface"]["tasks"].is_object() => {
+            doc["surface"] = cmd["surface"].clone();
         }
         "event" => {
             let date = s(&cmd["date"]);
@@ -193,7 +196,7 @@ pub fn prepare(
         }
     }
     doc["rev"] = json!(rev + 1);
-    if doc.to_string().len() >= 1_500_000 || cmd.to_string().len() >= 64000 {
+    if doc.to_string().len() >= 1_500_000 || cmd.to_string().len() >= if cmd["type"]=="surface" {1_500_000} else {64000} {
         return Err(t!("Превышен размер данных пространства").into());
     }
     Ok((doc, cmd))
@@ -238,4 +241,66 @@ pub fn select_pending(data: &mut Value, blocked: impl Fn(&str) -> bool) -> bool 
     };
     queue[..=i].rotate_right(1);
     true
+}
+
+/// Adapt the original workspace document lazily. Reading a board never migrates it.
+pub fn surface(doc: &Value) -> Value {
+    if doc["surface"].is_object() {
+        return doc["surface"].clone();
+    }
+    let mut layer = crate::layer::empty_layer();
+    let mut lists = vec![];
+    let mut tasks = json!({});
+    for list in a(&doc["lists"]) {
+        let id = crate::sharedcore::list_id(s(&list["id"]));
+        let template = match s(&list["kind"]) {
+            "pipeline" => "asset3d",
+            "stickers" => "personal",
+            "list" => "study",
+            _ => "work",
+        };
+        lists.push(json!({"id":id,"title":list["title"]}));
+        layer["lists"][&id] = json!({"template":template});
+        tasks[&id] = json!([]);
+    }
+    for task in a(&doc["tasks"]) {
+        let source = crate::sharedcore::list_id(s(&task["source"]));
+        let id = s(&task["id"]);
+        let mut row = json!({"id":id,"title":task["title"],"status":if task["done"]==true {"completed"} else {"needsAction"}});
+        let mut meta = json!({"placements":{}});
+        for (key,col) in o(&task["places"]) {
+            let board = crate::sharedcore::list_id(key);
+            let shape = crate::templates::board_of(&board,&layer);
+            let status = &shape["cols"][col.as_u64().unwrap_or(0) as usize]["id"];
+            if board == source { meta["status"] = status.clone(); }
+            else { meta["placements"][board] = json!({"pin":true,"status":status}); }
+        }
+        if let Some(i) = active(task) {
+            let step = &task["steps"][i];
+            meta["who"] = step["assignee"].clone();
+            if !s(&step["due"]).is_empty() { row["due"] = json!(crate::dates::ymd_to_due(s(&step["due"]))); }
+        }
+        if !a(&task["steps"]).is_empty() {
+            row["notes"] = json!(a(&task["steps"]).iter().map(|step|
+                format!("{} {}", if step["finished"].is_null() {"☐"} else {"✓"}, s(&step["title"])))
+                .collect::<Vec<_>>().join("\n"));
+        }
+        if let Some(rows) = tasks[&source].as_array_mut() { rows.push(row); }
+        layer["tasks"][id] = meta;
+    }
+    let events: Vec<_> = a(&doc["events"]).iter().filter_map(|e| {
+        let day = crate::dates::parse_ymd(s(&e["date"]))?;
+        let end = crate::dates::ymd(crate::dates::add_days(day,1));
+        Some(json!({"id":e["id"],"calId":doc["id"],"summary":e["title"],"start":{"date":e["date"]},"end":{"date":end}}))
+    }).collect();
+    json!({"lists":lists,"tasks":tasks,"events":events,"layer":board_layer(&layer)})
+}
+
+/// Explicitly exclude account settings, private notes, habits and credentials.
+pub fn board_layer(layer: &Value) -> Value {
+    let mut out = json!({});
+    for section in ["lists","tasks","spheres","templates","templatesEdit","cals"] {
+        out[section] = layer[section].clone();
+    }
+    out
 }

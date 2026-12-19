@@ -119,11 +119,13 @@ fn send(op: &Value, sh: Option<&mut super::shared::Shared>) -> Result<Value, Fai
 impl App {
     /// После любой новой операции: записать очередь и начать отправку.
     pub fn after_outbox(&mut self) {
+        if self.native { return; }
         self.save_outbox();
         self.flush(false);
     }
 
     pub fn flush(&mut self, force: bool) {
+        if self.native { return; }
         if self.outbox.busy.is_some() || self.outbox.ops.is_empty() || self.flags.need_login || self.flags.demo {
             if self.flags.demo {
                 self.demo_ack();
@@ -292,6 +294,7 @@ impl App {
     /// Забрать всё из Google: списки, задачи, календари, события, «Входящие», слой, общие сферы.
     /// Идёт в очереди общих сфер — так их копия не перетирается.
     pub fn refresh(&mut self) {
+        if self.native { self.team_sync(); return; }
         if self.flags.syncing || self.flags.need_login || self.flags.demo {
             if self.flags.demo {
                 self.flags.synced_at = Some(now_ms());
@@ -405,6 +408,7 @@ impl App {
 
     /// Слой ↔ Drive (через 4 с после правки).
     pub fn sync_layer(&mut self) {
+        if self.native { return; }
         if self.flags.demo {
             return;
         }
@@ -481,6 +485,7 @@ impl App {
 
     /// Календарь листают за пределы загруженного — догрузить события.
     pub fn ensure_events(&mut self, from: &str, to: &str) {
+        if self.native { return; }
         if self.flags.need_login || (!self.ev_from.is_empty() && from >= self.ev_from.as_str() && to <= self.ev_to.as_str()) {
             return;
         }
@@ -505,6 +510,7 @@ impl App {
     // ---------- бот ----------
 
     pub fn bot_sync(&mut self) {
+        if self.native { return; }
         let key = self.bot_key();
         if key.is_empty() || self.flags.demo {
             return;
@@ -659,7 +665,8 @@ impl App {
             mk(120, |a| a.refresh()),
             mk(30, |a| a.flush(false)),
             mk(60, |a| a.tick_notify()),
-            mk(90, |a| a.team_sync()),
+            mk(15, |a| if !a.team.current.is_empty() { a.team_sync() }),
+            mk(90, |a| if a.team.current.is_empty() { a.team_sync() }),
             mk(3600, |a| a.gift_tasks()),
         ];
         if !self.flags.demo {

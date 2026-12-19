@@ -6,11 +6,11 @@ use std::sync::mpsc;
 
 thread_local! {
     static APP: RefCell<Option<App>> = const { RefCell::new(None) };
-    static RENDER: RefCell<Option<Box<dyn Fn(&App)>>> = const { RefCell::new(None) };
+    static RENDER: RefCell<Option<Box<dyn Fn(&mut App)>>> = const { RefCell::new(None) };
 }
 
 /// Поставить состояние (один раз при запуске, в потоке окна).
-pub fn install(app: App, render: impl Fn(&App) + 'static) {
+pub fn install(app: App, render: impl Fn(&mut App) + 'static) {
     APP.with(|a| *a.borrow_mut() = Some(app));
     RENDER.with(|r| *r.borrow_mut() = Some(Box::new(render)));
 }
@@ -34,8 +34,8 @@ pub fn peek<R>(f: impl FnOnce(&App) -> R) -> Option<R> {
 
 pub fn render() {
     APP.with(|a| {
-        if let Ok(g) = a.try_borrow() {
-            if let Some(app) = g.as_ref() {
+        if let Ok(mut g) = a.try_borrow_mut() {
+            if let Some(app) = g.as_mut() {
                 RENDER.with(|r| {
                     if let Some(f) = r.borrow().as_ref() {
                         f(app);

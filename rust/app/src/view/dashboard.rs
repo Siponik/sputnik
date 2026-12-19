@@ -324,16 +324,8 @@ pub fn wire(g: &S) {
                     }
                 }
                 "cloud" => {
-                    if let Ok([project, list, task]) = serde_json::from_str::<[String; 3]>(key) {
-                        app.team.focus = None;
-                        u.team = team::View {
-                            open: true,
-                            project,
-                            list,
-                            task,
-                            members: false,
-                            calendar: false,
-                        };
+                    if let Ok([project, _, _]) = serde_json::from_str::<[String; 3]>(key) {
+                        app.team.focus = Some(project);
                     }
                 }
                 "event" => relations::open_event(app, u, key),
@@ -482,8 +474,9 @@ fn day(app: &App) -> Sections {
             }
         }
     }
-    if app.active_space.is_empty() && !app.team.email.is_empty() {
+    if !app.native && app.active_space.is_empty() && !app.team.email.is_empty() {
         for (project, doc) in o(&app.team.data()["docs"]) {
+            if doc["surface"].is_object() { continue; }
             for task in a(&doc["tasks"]) {
                 let Some(i) = sputnik_core::workspace::active(task) else {
                     continue;

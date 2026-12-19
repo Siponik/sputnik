@@ -13,7 +13,7 @@ impl App {
         let (Some(b), Some(l)) = (self.list(board), self.list(source)) else {
             return false;
         };
-        if board.starts_with("sh:")
+        if !self.native && board.starts_with("sh:")
             && (b["shared"].as_str().is_none() || b["shared"] != l["shared"])
         {
             return false;
@@ -27,7 +27,7 @@ impl App {
             }
         }
         let sphere = self.list_sphere(b);
-        sphere == self.list_sphere(l) && (!board.starts_with("sh:") || sphere.is_some())
+        sphere == self.list_sphere(l) && (self.native || !board.starts_with("sh:") || sphere.is_some())
     }
 
     pub fn projects_task(&self, board: &str, source: &str, task: &Value, shape: &Value) -> bool {

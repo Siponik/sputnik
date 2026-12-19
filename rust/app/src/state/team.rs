@@ -16,6 +16,7 @@ pub struct Session {
     pub status: String,
     pub invite: Option<(String, String, String)>,
     pub focus: Option<String>,
+    pub current: String,
     pub busy: bool,
     pub saving: bool,
     pub cache: Value,
@@ -262,6 +263,18 @@ impl App {
         );
     }
 
+    pub(super) fn save_surface(&mut self, project: &str, surface: Value) -> Result<(),String> {
+        if self.team.saving || self.team.conflict.is_some() {
+            return Err(t!("Сначала заверши синхронизацию пространства").into());
+        }
+        let mut next = self.team.cache.clone();
+        let cmd = json!({"type":"surface","project":project,"request":uid(),"surface":surface});
+        ws::enqueue(&mut next["data"],cmd,&self.team.email,now_ms() as i64)?;
+        self.team.cache = cache(&self.team.email,Some(&next))?;
+        self.team_sync();
+        Ok(())
+    }
+
     pub fn team_save(&mut self, mut cmd: Value) {
         if self.team.busy || self.team.email.is_empty() {
             return;
@@ -375,21 +388,18 @@ impl App {
         let gen = self.team.generation;
         self.team.busy = true;
         self.team.status = t!("Синхронизация").into();
+        let version = saved["version"].clone();
         run(
-            move || {
-                let result = exchange(saved.clone(), &token)?;
-                if let Sync::Updated(ref v) = result {
-                    if v != &saved {
-                        return cache(&email, Some(v)).map(Sync::Updated);
-                    }
-                }
-                Ok(result)
-            },
+            move || exchange(saved, &token),
             move |app, r| {
-                if gen != app.team.generation {
+                if gen != app.team.generation { return; }
+                app.team.busy = false;
+                // A local edit may have landed during the request. Replay with
+                // the same receipt instead of replacing the newer SQLite queue.
+                if app.team.cache["version"] != version {
+                    app.team_sync();
                     return;
                 }
-                app.team.busy = false;
                 match r {
                     Ok(Sync::Expired) => {
                         app.team_expired();
@@ -401,6 +411,12 @@ impl App {
                         app.team_sync();
                     }
                     Ok(Sync::Updated(saved)) => {
+                        let saved = if saved == app.team.cache { saved } else {
+                            match cache(&email, Some(&saved)) {
+                                Ok(v) => v,
+                                Err(e) => { app.team.status=e; return; }
+                            }
+                        };
                         let me = &app.team.email;
                         let old = &app.team.data()["docs"];
                         let mut notices = vec![];

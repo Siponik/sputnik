@@ -112,3 +112,20 @@ fn conflicts_do_not_hold_back_other_projects() {
         {"project":"p","rev":1}, {"project":"p","rev":2}, {"project":"r","rev":3}
     ]));
 }
+
+#[test]
+fn existing_project_opens_in_regular_board_and_calendar() {
+    let doc=json!({"id":"p","rev":1,"people":{"me":"owner"},"lists":[{"id":"l","title":"Art","kind":"pipeline"}],
+        "tasks":[{"id":"t","source":"l","title":"Model","places":{"l":1},"steps":[{"title":"Stage","assignee":"me","due":"2026-12-19"}]}],
+        "events":[{"id":"e","date":"2026-12-31","title":"Review"}]});
+    let mut board=surface(&doc);
+    assert_eq!(board["tasks"]["sh:l"][0]["title"],"Model");
+    assert_eq!(board["layer"]["tasks"]["t"]["who"],"me");
+    assert_eq!(board["layer"]["lists"]["sh:l"]["template"],"asset3d");
+    assert_eq!(board["events"][0]["end"]["date"],"2027-01-01");
+    board["layer"]["settings"]=json!({"secret":"private"});
+    board["layer"]=board_layer(&board["layer"]);
+    assert!(!board.to_string().contains("private"));
+    let (saved,_)=prepare(&doc,json!({"type":"surface","project":"p","request":"r","surface":board}),"me",3).unwrap();
+    assert_eq!(surface(&saved),board);
+}

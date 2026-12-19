@@ -296,6 +296,8 @@ pub fn wire(g: &S) {
             match action {
                 "open" => {
                     view.open = true;
+                    view.project = app.team.current.clone();
+                    view.members = !view.project.is_empty();
                     return;
                 }
                 "close" => {
@@ -323,6 +325,7 @@ pub fn wire(g: &S) {
                     return;
                 }
                 "new" => {
+                    view.open = false;
                     if crate::data::d1::enabled() || (!app.team.busy && !app.team.email.is_empty()) {
                         u.menu = Some(super::menu::Menu {
                             kind: "spaces".into(),
@@ -357,12 +360,8 @@ pub fn wire(g: &S) {
                     return;
                 }
                 "space" => {
-                    view.calendar = false;
-                    app.team.focus = None;
-                    view.project = value.into();
-                    view.list.clear();
-                    view.task.clear();
-                    view.members = false;
+                    app.team.focus = Some(value.into());
+                    app.team_sync();
                     return;
                 }
                 "select" => {

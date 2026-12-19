@@ -97,13 +97,14 @@ pub fn items(app: &App, m: &Menu) -> (String, Vec<MItem>) {
     }
     for (i, (id, name)) in names.iter().enumerate() {
         rows.push(MItem {
-            on: *id == app.active_space,
+            on: app.team.current.is_empty() && *id == app.active_space,
             sep: i == 1,
             ..it(&format!("switch:{id}"), name, icon_for(app, id), "")
         });
     }
     for (i, (id, doc)) in o(&app.team.data()["docs"]).iter().enumerate() {
         rows.push(MItem {
+            on: *id == app.team.current,
             sep: i == 0,
             ..it(
                 &format!("team:{id}"),
@@ -113,7 +114,9 @@ pub fn items(app: &App, m: &Menu) -> (String, Vec<MItem>) {
             )
         });
     }
-    if app.layer["spaces"][&app.active_space]["name"].is_string() {
+    if !app.team.current.is_empty() {
+        rows.push(it("members", t!("Участники и приглашения"), "share", ""));
+    } else if app.layer["spaces"][&app.active_space]["name"].is_string() {
         rows.push(MItem {
             sep: true,
             ..it("sub:edit", t!("Настроить состав"), "settings", "")
@@ -125,7 +128,7 @@ pub fn items(app: &App, m: &Menu) -> (String, Vec<MItem>) {
         sep: true,
         ..it("sub:new", t!("Новое пространство"), "plus", "")
     });
-    rows.push(it("cloud", t!("Общие пространства"), "share", "↗"));
+    rows.push(it("cloud", t!("Войти по коду"), "share", ""));
     (t!("Пространства").into(), rows)
 }
 
@@ -135,17 +138,14 @@ pub fn pick(app: &mut App, u: &mut Ui, m: Menu, id: &str) {
         return;
     }
     if let Some(project) = id.strip_prefix("team:") {
-        app.team.focus = None;
-        u.team = super::team::View {
-            project: project.into(),
-            open: true,
-            ..Default::default()
-        };
+        super::wire::save_draft(app,u);
+        if u.note_dirty { return; }
+        app.team.focus = Some(project.into());
         app.team_sync();
         return;
     }
-    if id == "cloud" {
-        u.team.open = true;
+    if matches!(id,"cloud"|"members") {
+        u.team = super::team::View { open:true, members:id=="members", project:app.team.current.clone(), ..Default::default() };
         return;
     }
     if let Some(key) = id.strip_prefix("symbol:") {
@@ -184,6 +184,9 @@ pub fn pick(app: &mut App, u: &mut Ui, m: Menu, id: &str) {
         }
         app.touch("spaces", &app.active_space.clone(), json!({"name":name}));
     } else if let Some(next) = id.strip_prefix("switch:") {
+        if !app.team.current.is_empty() { reset_board(app,u); }
+        app.team.current.clear();
+        app.team.focus = None;
         app.active_space = next.into();
     } else {
         return;
@@ -242,7 +245,7 @@ pub fn submit(app: &mut App, u: &mut Ui, name: &str, icon: &str) -> &'static str
             }
             app.team_save(json!({"type":"create","project":crate::state::team::uid(),"title":name,"inviteOnly":true,"icon":icon}));
             u.menu = None;
-            u.team.open = true;
+            u.team.open = false;
             return "";
         }
         if app
@@ -259,6 +262,7 @@ pub fn submit(app: &mut App, u: &mut Ui, name: &str, icon: &str) -> &'static str
         if u.note_dirty {
             return t!("Сначала сохрани открытую заметку");
         }
+        app.team.current.clear();
         app.active_space = crate::state::team::uid();
         app.touch(
             "spaces",
@@ -270,4 +274,46 @@ pub fn submit(app: &mut App, u: &mut Ui, name: &str, icon: &str) -> &'static str
         after_switch(app, u);
     }
     ""
+}
+
+fn reset_board(app: &mut App, u: &mut Ui) {
+    app.toast = None;
+    u.board.clear();
+    u.board_sel.clear();
+    u.task = None;
+    u.flow = Default::default();
+    u.create = None;
+    u.confirm = None;
+    u.menu = None;
+    u.ls = None;
+    u.search = None;
+    u.dp = None;
+    u.relation = None;
+    u.space_dialog = None;
+    u.list_create_sphere = None;
+    u.cal_off.clear();
+    u.cal_sphere.clear();
+    u.cal_draft = None;
+    u.sph = None;
+    u.arch = false;
+    u.sphere_filter = 0;
+    u.set_open = false;
+    u.tab = 2;
+    u.team = Default::default();
+    super::wire::clear_board_filters(u);
+}
+
+// Creation and invitation acceptance finish asynchronously. Switch only when
+// the authorized document is actually present in the local cache.
+pub fn prepare(app: &mut App, u: &mut Ui) {
+    if app.flags.need_login { return; }
+    if app.team.focus.as_ref().is_some_and(|id| app.team.data()["docs"][id].is_object()) {
+        let id = app.team.focus.take().unwrap();
+        reset_board(app,u);
+        app.team.current = id;
+    } else if !app.team.current.is_empty() && !app.current_doc().is_object() {
+        reset_board(app,u);
+        app.team.current.clear();
+        app.say(t!("Пространство больше недоступно"));
+    }
 }

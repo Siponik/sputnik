@@ -232,7 +232,14 @@ pub(crate) fn md_row(r: crate::notes::LineRow) -> crate::MdRow {
 }
 
 pub fn act(f: impl FnOnce(&mut App, &mut Ui)) {
-    crate::state::with(|app| UI.with(|u| f(app, &mut u.borrow_mut())));
+    crate::state::with(|app| UI.with(|u| {
+        let mut u = u.borrow_mut();
+        if u.tab <= 2 && !u.set_open {
+            app.with_board(true, |app| f(app, &mut u));
+        } else {
+            f(app, &mut u);
+        }
+    }));
 }
 
 pub fn start(app: App) -> AppWindow {
@@ -308,7 +315,17 @@ pub fn start(app: App) -> AppWindow {
     w
 }
 
-fn render(app: &App) {
+fn render(app: &mut App) {
+    let board = UI.with(|ui| {
+        let Ok(mut u) = ui.try_borrow_mut() else { return false; };
+        spaces::prepare(app, &mut u);
+        u.tab <= 2 && !u.set_open
+    });
+    if board { app.with_board(false, |app| render_page(app)); }
+    else { render_page(app); }
+}
+
+fn render_page(app: &App) {
     let Some(w) = WIN.with(|x| x.borrow().as_ref().and_then(|w| w.upgrade())) else { return };
     UI.with(|u| {
         let Ok(mut u) = u.try_borrow_mut() else { return };
@@ -379,7 +396,9 @@ fn shell(app: &App, u: &Ui, g: &S) {
         _ => if app.outbox.ops.is_empty() { t!("не синхронизировано").into() } else { t!("в очереди {}", app.outbox.ops.len()) },
     };
     let status = if !app.outbox.ops.is_empty() && f.synced_at.is_some() { t!("{} · ждут {}", status, app.outbox.ops.len()) } else { status };
-    g.set_status(status.into());
+    g.set_team_name(ss(text(&app.current_doc()["title"])));
+    g.set_team_readonly(app.native && !sputnik_core::workspace::can_edit(s(&app.current_doc()["people"][&app.team.email])));
+    g.set_status(if app.native { ss(&app.team.status) } else { status.into() });
     g.set_inbox_count(app.inbox_items().len() as i32);
     g.set_alert_unread(app.alerts.iter().filter(|x| x["read"] != true).count() as i32);
     g.set_alerts(model(app.alerts.iter().map(|x| AlertRow {

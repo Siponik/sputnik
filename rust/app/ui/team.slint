@@ -33,17 +33,6 @@ component Nav inherits VerticalLayout {
         a := TouchArea { mouse-cursor: pointer; clicked => { S.team(root.cmd,r.id,""); } }
     }
 }
-component Add inherits HorizontalLayout {
-    in property <string> cmd;
-    in property <string> label;
-    in property <string> arg;
-    height: 32px; spacing: 4px;
-    field := Field { font-size: 12px; placeholder: root.label;
-        accepted(v) => { if (!S.team-busy && v != "") { S.team(root.cmd,v,root.arg); self.clear(); } }
-    }
-    IconBtn { icon: "plus"; tip: root.label; clicked => { if (!S.team-busy && field.text != "") { S.team(root.cmd,field.text,root.arg); field.clear(); } } }
-}
-
 component People inherits VerticalLayout {
     alignment: start; spacing: 10px;
     Heading { text: @tr("Участники · {} / 10",S.team-people.length); }
@@ -71,78 +60,15 @@ component People inherits VerticalLayout {
     }
 }
 
-component Agenda inherits VerticalLayout {
-    spacing: 8px; alignment: start;
-    Heading { text: @tr("Календарь пространства"); }
-    if S.team-edit: VerticalLayout {
-        spacing: 6px;
-        subject := Field { placeholder: @tr("Событие на весь день"); }
-        HorizontalLayout {
-            height: 34px; spacing: 6px;
-            date-field := Field { placeholder: @tr("ГГГГ-ММ-ДД"); }
-            GBtn { kind: "acc"; text: @tr("Добавить"); clicked => {
-                if subject.text != "" && date-field.text != "" {
-                    S.team("event",subject.text,date-field.text);
-                }
-            } }
-        }
-    }
-    if S.team-events.length == 0: Heading { text: @tr("Пока нет событий"); }
-    for e in S.team-events: HorizontalLayout {
-        spacing: 8px;
-        Text { text: e.hint; color: G.accent; font-size: 12px; width: 84px; vertical-alignment: center; }
-        Text { text: e.label; color: G.ink; font-size: 13px; wrap: word-wrap; horizontal-stretch: 1; vertical-alignment: center; }
-        if S.team-edit: IconBtn { icon: "trash"; tip: @tr("Удалить событие"); clicked => { S.team("removeEvent",e.id,""); } }
-    }
-}
-
-component Work inherits VerticalLayout {
-    spacing: 9px; alignment: start;
-    Text { text: S.team-title; font-size: 17px; color: G.ink; font-weight: 600; wrap: word-wrap; }
-    if S.team-edit && S.team-steps.length == 0: HorizontalLayout {
-        height: 32px; spacing: 8px;
-        if !S.team-done: Pick { choices: S.team-presets; label: @tr("Назначить процесс"); selected(id) => { S.team("process",id,""); } }
-        GBtn { text: S.team-done ? @tr("Возобновить") : @tr("Завершить"); clicked => { S.team("done","",""); } }
-    }
-    for step[i] in S.team-steps: Rectangle {
-        height: 46px; border-radius: 6px; background: i == S.team-active ? G.accent-wash : G.bg;
-        Text { x: 12px; width: parent.width - 250px; height: parent.height; vertical-alignment: center;
-            text: (i+1) + "  " + step.title + (step.due != "" ? " · " + step.due : ""); font-size: 13px;
-            color: step.done ? G.muted : i == S.team-active ? G.accent : G.ink; overflow: elide; }
-        if step.change: Pick { x: parent.width - 228px; width: 220px; label: step.who; choices: S.team-assignees;
-            selected(email) => { S.team("assign",""+i,email); } }
-        if !step.change: Text { x: parent.width - 228px; width: 216px; text: step.who; font-size: 12px; color: G.muted; vertical-alignment: center; overflow: elide; }
-    }
-    if S.team-mine && S.team-edit: VerticalLayout {
-        spacing: 7px;
-        property <string> key: S.team-task + "/" + S.team-active;
-        changed key => { result.clear(); link.clear(); }
-        result := Field { height: 34px; font-size: 13px; placeholder: @tr("Результат или причина возврата"); }
-        link := Field { height: 34px; font-size: 13px; placeholder: @tr("Ссылка на материалы"); }
-        HorizontalLayout { height: 32px; alignment: start; spacing: 6px;
-            GBtn { kind: "acc"; text: S.team-active + 1 == S.team-steps.length ? @tr("Завершить") : @tr("Передать"); clicked => { S.team("finish",result.text,link.text); } }
-            if S.team-active > 0: GBtn { text: @tr("Вернуть"); clicked => { S.team("return",result.text,link.text); } }
-            if S.team-active >= 0 && S.team-steps[S.team-active].optional: GBtn { text: @tr("Пропустить"); clicked => { S.team("skip",result.text,link.text); } }
-        }
-    }
-    if S.team-history.length > 0: Heading { text: @tr("История передач"); }
-    for h in S.team-history: VerticalLayout {
-        spacing: 3px;
-        Text { text: h.label; wrap: word-wrap; font-size: 12px; color: G.ink; }
-        Text { text: h.hint; wrap: char-wrap; font-size: 12px; color: h.id == "" ? G.muted : G.accent;
-            TouchArea { enabled: h.id != ""; mouse-cursor: pointer; clicked => { S.team("link",h.id,""); } } }
-    }
-}
-
 export component TeamDialog inherits Overlay {
     close => { S.team("close","",""); }
     Rectangle {
-        width: min(1120px, parent.width - 32px); height: min(760px, parent.height - 32px);
+        width: min(570px, parent.width - 32px); height: min(S.team-members || S.team-conflict != "" ? 600px : 442px, parent.height - 32px);
         background: G.node; border-width: 1px; border-color: G.line; border-radius: 10px;
         TouchArea {}
         HorizontalLayout { x: 18px; y: 14px; width: parent.width - 36px; height: 32px; spacing: 8px;
-            Text { text: @tr("Общие пространства"); font-size: 17px; font-weight: 600; color: G.ink; vertical-alignment: center; }
-            Text { text: S.team-email; color: G.muted; font-size: 12px; overflow: elide; horizontal-stretch: 1; vertical-alignment: center; }
+            Text { text: S.team-members ? @tr("Участники") : @tr("Общие пространства"); font-size: 17px; font-weight: 600; color: G.ink; vertical-alignment: center; }
+            Text { text: S.team-members ? S.team-name : ""; color: G.muted; font-size: 12px; overflow: elide; horizontal-stretch: 1; vertical-alignment: center; }
             if S.team-email != "": GBtn { text: @tr("Обновить"); clicked => { S.team("sync","",""); } }
             if S.team-email != "": GBtn { text: @tr("Экспорт"); clicked => { S.team("export","",""); } }
             if !S.d1 && S.team-email != "": GBtn { text: @tr("Выйти"); clicked => { S.team("logout","",""); } }
@@ -185,39 +111,21 @@ export component TeamDialog inherits Overlay {
             }
             GBtn { y: parent.height - 42px; text: @tr("Сохранить копию и принять версию сервера"); clicked => { S.team("accept","",""); } }
         }
-        if S.team-email != "" && S.team-conflict == "": HorizontalLayout {
-            x: 16px; width: parent.width - 32px; y: 62px; height: parent.height - 114px; spacing: 14px;
-            ScrollView { width: 204px;
-                VerticalLayout { spacing: 6px; padding-right: 10px; alignment: start;
-                    GBtn { kind: "acc"; text: @tr("Создать пространство"); clicked => { S.team("new","",""); } }
-                    code := Field { placeholder: @tr("Код приглашения"); font-size: 12px;
-                        accepted(v) => { if v != "" { S.team("join",v,""); } }
+        if S.team-email != "" && S.team-conflict == "": ScrollView {
+            x: 20px; width: parent.width - 40px; y: 62px; height: parent.height - 114px;
+            VerticalLayout {
+                alignment: start; spacing: 12px; padding-right: 10px;
+                if S.team-members: People {}
+                if !S.team-members: VerticalLayout {
+                    alignment: start; spacing: 12px;
+                    HorizontalLayout { spacing: 8px; height: 34px;
+                        code := Field { placeholder: @tr("Код приглашения"); horizontal-stretch: 1;
+                            accepted(v) => { if v != "" && !S.team-busy { S.team("join",v,""); } }
+                        }
+                        GBtn { kind: "acc"; text: @tr("Войти по коду"); clicked => { if code.text != "" { S.team("join",code.text,""); } } }
                     }
-                    GBtn { text: @tr("Войти по коду"); clicked => { if code.text != "" { S.team("join",code.text,""); } } }
-                    Heading { text: @tr("Пространства"); }
-                    Nav { cmd: "space"; rows: S.team-spaces; }
-                    if S.team-spaces.length > 0: GBtn { text: @tr("Участники"); clicked => { S.team("people","",""); } }
-                    if S.team-spaces.length > 0: GBtn { text: @tr("Календарь"); clicked => { S.team("calendar","",""); } }
-                    if S.team-lists.length > 0: Heading { text: @tr("Списки"); }
-                    Nav { cmd: "pick"; rows: S.team-lists; }
-                    if S.team-edit: Add { cmd: "list"; label: @tr("Новая доска"); arg: "board"; }
-                }
-            }
-            ScrollView { width: 230px;
-                VerticalLayout { spacing: 6px; padding-right: 10px; alignment: start;
-                    if S.team-edit: Add { cmd: "task"; label: @tr("Новая задача"); }
-                    Nav { cmd: "select"; rows: S.team-tasks; }
-                }
-            }
-            ScrollView { horizontal-stretch: 1;
-                VerticalLayout { padding-right: 10px; alignment: start;
-                    if S.team-members: People {}
-                    if S.team-calendar: Agenda {}
-                    if !S.team-members && !S.team-calendar && S.team-task != "": Work {}
-                    if !S.team-members && !S.team-calendar && S.team-task == "": Text {
-                        text: S.team-spaces.length == 0 ? @tr("Создай пространство или введи код приглашения слева.") : @tr("Выбери задачу, календарь или участников.");
-                        color: G.muted; font-size: 14px; wrap: word-wrap;
-                    }
+                    if S.team-spaces.length > 0: Nav { cmd: "space"; rows: S.team-spaces; }
+                    GBtn { text: @tr("Создать общее пространство"); clicked => { S.team("new","",""); } }
                 }
             }
         }

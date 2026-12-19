@@ -20,7 +20,34 @@ export function apply(original,a,user,now) {
   const manage=['owner','admin'].includes(role)
   const t=d.tasks.find(x=>x.id===a.task)
   const l=d.lists.find(x=>x.id===a.list)
+  if(d.surface && !['surface','member'].includes(a.type))
+    throw new Error('Обнови Спутник для работы с этой доской')
   switch(a.type){
+    case 'surface': {
+      const board=a.surface
+      const record=x=>x && typeof x==='object' && !Array.isArray(x)
+      requireThat(record(board) && Array.isArray(board.lists) && Array.isArray(board.events)
+        && record(board.tasks) && record(board.layer))
+      const allowed=['tasks','lists','spheres','cals','templates','templatesEdit']
+      requireThat(Object.keys(board).every(k=>['lists','tasks','layer','events'].includes(k))
+        && Object.keys(board.layer).every(k=>allowed.includes(k) && record(board.layer[k])))
+      const lists=new Set(), tasks=new Set()
+      for(const list of board.lists){
+        requireThat(typeof list.id==='string' && /^sh:[a-f0-9-]{36}$/.test(list.id)
+          && !lists.has(list.id) && typeof list.title==='string')
+        lists.add(list.id)
+      }
+      for(const [list,rows] of Object.entries(board.tasks)){
+        requireThat(lists.has(list) && Array.isArray(rows))
+        for(const row of rows){
+          requireThat(typeof row.id==='string' && row.id && !tasks.has(row.id) && typeof row.title==='string')
+          tasks.add(row.id)
+        }
+      }
+      for(const e of board.events)requireThat(e.calId===d.id && typeof e.id==='string' && record(e.start) && record(e.end))
+      d.surface=structuredClone(board)
+      break
+    }
     case 'member': {
       const email=line(a.email,254).toLowerCase()
       requireThat(manage && /^[^@\s]+@[^@\s]+$/.test(email) && email!==user &&

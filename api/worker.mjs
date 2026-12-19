@@ -11,7 +11,7 @@ async function handle(req,db,personalMode,accounts) {
   const query=(sql,...params)=>db.prepare(sql).bind(...params)
   const now=Date.now()
   const raw=await req.text()
-  if(raw.length>(path==='/personal'?12000000:64000))return json({},413)
+  if(raw.length>(path==='/personal'?12000000:path==='/apply'?1500000:64000))return json({},413)
   const a=JSON.parse(raw)
   async function issue(email,subject){
     const token=crypto.randomUUID()+crypto.randomUUID()

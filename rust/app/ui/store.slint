@@ -831,6 +831,8 @@ export global S {
     callback recovery(int);
     callback cloud-open();
     callback team(string,string,string);
+    in property <string> team-name;
+    in property <bool> team-readonly;
     in property <bool> team-owner;
     in property <bool> team-calendar;
     in property <[Opt]> team-events;

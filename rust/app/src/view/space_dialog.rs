@@ -113,6 +113,20 @@ pub fn wire(g: &S) {
             d.busy = true;
             d.error.clear();
             let lists = d.plan.selected();
+            if app.native {
+                let id = app.save_sphere(None,json!({"name":name,"color":"clay"}));
+                for list in lists {
+                    let mut fields = list.settings;
+                    fields["sphere"] = json!(id);
+                    app.native_list(&list.title,fields);
+                }
+                u.space_dialog = None;
+                u.tab = 2;
+                u.arch = false;
+                u.sphere_page = 0;
+                u.sph = Some(id);
+                return;
+            }
             app.create_space(name.into(), d.team, lists, |result| {
                 super::wire::ui_now(|u| match result {
                     Ok(id) => {

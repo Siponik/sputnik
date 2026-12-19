@@ -11,6 +11,7 @@ pub mod sync;
 mod production;
 mod space_create;
 pub mod team;
+mod native;
 
 use serde_json::{json, Value};
 use sputnik_core::dates::{add_days, parse_ymd, ymd, ymd_to_due};
@@ -54,6 +55,7 @@ pub struct Flags {
 }
 
 pub struct App {
+    pub native: bool,
     pub active_space:String,
     pub lists: Vec<Value>,
     /// listId → [задача Google]
@@ -108,6 +110,7 @@ impl App {
         let shared = shared::Shared::load();
         let restore_shared = shared.is_some();
         let mut app = App {
+            native: false,
             active_space:String::new(),
             lists: a(&cache["lists"]).to_vec(),
             tasks: if cache["tasks"].is_object() { cache["tasks"].clone() } else { json!({}) },
@@ -158,7 +161,7 @@ impl App {
 
     /// Запись файла фоном (в демо — никуда).
     fn put(&self, name: &str, v: Value) {
-        if !self.flags.demo {
+        if !self.native && !self.flags.demo {
             self.writer.write(name, v);
         }
     }
@@ -227,13 +230,14 @@ impl App {
 
     pub fn touch(&mut self, section: &str, key: &str, patch: Value) {
         lay::touch(&mut self.layer, section, key, &patch, now_ms());
-        if section == "tasks" || section == "lists" {
+        if !self.native && (section == "tasks" || section == "lists") {
             self.push_shared(section, key);
         }
         self.save_layer();
     }
 
     pub fn save_layer(&mut self) {
+        if self.native { return; }
         self.layer_dirty = true;
         self.put("layer.json", self.layer.clone());
         let t = slint::Timer::default();
@@ -725,6 +729,14 @@ impl App {
                 body["end"]["timeZone"] = json!("Europe/Moscow");
             }
         }
+        if self.native {
+            let mut event = body;
+            event["calId"] = json!(self.team.current);
+            event["id"] = json!(team::uid());
+            self.events.push(event);
+            self.say(t!("Событие добавлено"));
+            return;
+        }
         let cal = cal.to_string();
         let c2 = cal.clone();
         run(move || crate::data::api::create_event(&c2, &body), move |app, r| match r {
@@ -753,6 +765,14 @@ impl App {
         let next = ymd(add_days(parse_ymd(day).unwrap_or_else(|| hb::now().date()), 1));
         let body = json!({"summary": format!("🎂 {name}"), "start": {"date": day}, "end": {"date": next}, "recurrence": ["RRULE:FREQ=YEARLY"],
             "transparency": "transparent", "extendedProperties": {"private": pv}, "reminders": {"useDefault": false}});
+        if self.native {
+            let mut event = body;
+            event["calId"] = json!(self.team.current);
+            event["id"] = json!(team::uid());
+            self.events.push(event);
+            self.say(t!("Событие добавлено"));
+            return;
+        }
         let cal = cal.to_string();
         let c2 = cal.clone();
         run(move || crate::data::api::create_event(&c2, &body), move |app, r| match r {
@@ -885,7 +905,7 @@ impl App {
 
     pub fn spheres(&self) -> Vec<Value> {
         let mut v = sph::spheres_from(&self.layer);
-        v.extend(self.shared.sphere_items());
+        if !self.native { v.extend(self.shared.sphere_items()); }
         v
     }
 
@@ -906,6 +926,12 @@ impl App {
     }
 
     pub fn create_list(&mut self, title: &str, template: &str, sphere: Option<String>, view: Option<String>, then: Option<Box<dyn FnOnce(&mut App, String) + Send>>) {
+        if self.native {
+            let mut fields = json!({"template":template,"sphere":sphere});
+            if let Some(view) = view { fields["view"] = json!(view); }
+            self.native_list(title,fields);
+            return;
+        }
         let title = title.to_string();
         let template = template.to_string();
         let cal = sphere.as_deref().and_then(|x| sputnik_core::sharedcore::cal_of_sphere(x).map(String::from));
@@ -946,6 +972,7 @@ impl App {
         }
         let was = l["title"].clone();
         l["title"] = json!(title);
+        if self.native { return; }
         if id.starts_with("sh:") {
             self.shared_rename_list(id, title);
             return;
@@ -977,6 +1004,7 @@ impl App {
             }
             Err(e) => app.say(t!("Не удалось удалить список: {}", e)),
         };
+        if self.native { done(self, Ok(())); return; }
         if i2.starts_with("sh:") {
             self.shared_job(Box::new(move |sh| {
                 let r = sh.delete_list(&i2).map_err(|e| e.to_string());
@@ -1048,6 +1076,7 @@ impl App {
     // ---------- задачи ----------
 
     fn tmp_id(&mut self) -> String {
+        if self.native { return team::uid(); }
         self.seq += 1;
         format!("tmp-{}-{}", now_ms() as i64, self.seq)
     }
