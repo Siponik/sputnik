@@ -1,7 +1,7 @@
 // Настройки: Вид, Что показывать, Напоминания, Синхронизация, Клавиши, Знания.
 // Открываются окном поверх раздела (SettingsWin): ⚙, Ctrl+, или «Настройки» в поиске; цифры 1–6 — разделы (клавиши — app.slint).
 import { G } from "theme.slint";
-import { Node, Mono, Button, Pill, Check, Field, IconBtn, Link, Icon, ScrollView, Overlay, UpdBar, UpdFail } from "kit.slint";
+import { CSeg, Node, Mono, Button, Pill, Check, Field, IconBtn, Link, Icon, ScrollView, Overlay, UpdBar, UpdFail } from "kit.slint";
 import { S, Opt } from "store.slint";
 
 component Sw inherits Rectangle {
@@ -281,6 +281,14 @@ export component SettingsPage inherits Rectangle {
                 SRow { label: @tr("АНИМАЦИИ"); OSeg { items: S.set-anim; picked(id) => { S.anim-set(id); } }
                     Text { text: @tr("Провода рисуются при открытии экрана"); font-size: 12.5px; color: #A3A5AE; vertical-alignment: center; }
                 }
+                SRow { label: @tr("ПЛОТНОСТЬ");
+                    CSeg {
+                        width: 210px;
+                        items: [@tr("Обычная"), @tr("Компактная")];
+                        current: S.compact-ui ? 1 : 0;
+                        picked(i) => { S.set-toggle("compactUi", i == 1 ? "on" : "off"); }
+                    }
+                }
                 SRow { label: @tr("ЯЗЫК"); OSeg { items: S.set-lang; picked(id) => { S.lang-set(id); } } }
                 SRow { label: @tr("ПРИ ЗАПУСКЕ"); OSeg { items: S.set-start; picked(id) => { S.set-toggle("start", id); } } }
                 // порядок разделов в шапке: перетаскиваются, номер — клавиша.
@@ -410,7 +418,7 @@ export component SettingsPage inherits Rectangle {
                     spacing: 8px;
                     alignment: start;
                     Button { text: @tr("Синхронизировать сейчас"); primary: true; clicked => { S.refresh(); } }
-                    Button { text: S.d1 ? @tr("Выйти из Спутника") : @tr("Выйти из Google"); clicked => { S.sign-out(); } }
+                    Button { danger: true; text: S.d1 ? @tr("Выйти из Спутника") : @tr("Выйти из Google"); clicked => { S.sign-out(); } }
                 }
                 Note { text: S.backup-info.to-uppercase(); }
                 HorizontalLayout { alignment: start; Button { text: @tr("Открыть папку с копиями"); clicked => { S.open-backups(); } } }

@@ -1,7 +1,7 @@
 // «Привычки» по макетам G_Habits и G_HabitsMonth: панель-нода сверху, ряд «Сегодня», карточки 3 в ряд,
 // справа — панель выбранной привычки; «Месяц» — таблица привычка × день с меню дня.
 import { G } from "theme.slint";
-import { Sat, Mono, Brackets, Button, Field, DashBox, CSeg, Icon, ScrollView, Pop } from "kit.slint";
+import { Empty, Sat, Mono, Brackets, Button, Field, DashBox, CSeg, Icon, ScrollView, Pop } from "kit.slint";
 import { S, HabitCard, Opt } from "store.slint";
 
 component Circ inherits Sat {
@@ -231,20 +231,11 @@ component Toolbar inherits Rectangle {
         }
     }
     CSeg {
-        x: parent.width - 140px - 9px - self.width; y: 8px;
+        x: parent.width - 12px - self.width; y: 8px;
         width: 134px;
         items: [@tr("СЕГОДНЯ"), @tr("МЕСЯЦ")];
         current: month ? 1 : 0;
         picked(i) => { S.habit-mode-set(i == 1 ? "month" : "today"); }
-    }
-    Rectangle {
-        x: parent.width - self.width - 12px; y: 8px;
-        width: 102px; height: 30px;
-        border-radius: 6px;
-        background: na.has-hover ? G.accent-ink : G.accent;
-        animate background { duration: G.motion == 2 ? 0ms : G.fast; }
-        Text { text: @tr("＋ Привычка"); font-size: 13px; font-weight: 500; color: G.on-accent; horizontal-alignment: center; vertical-alignment: center; }
-        na := TouchArea { clicked => { S.habit-new(); } mouse-cursor: pointer; }
     }
 }
 
@@ -355,7 +346,7 @@ component MonthTable inherits Rectangle {
 
 export component HabitsPage inherits Rectangle {
     property <length> mx: 8px;
-    property <length> pw: 380px;
+    property <length> pw: S.hp-id == "" ? 0px : 380px;
     property <length> aw: self.width - 2 * root.mx - root.pw - 8px;
     // узкое окно (масштаб 125–150 %) — карточки в 2 колонки, а не сплющенные 3
     property <int> cols: root.aw < 720px ? 2 : 3;
@@ -364,18 +355,19 @@ export component HabitsPage inherits Rectangle {
     Toolbar { x: root.mx; y: 8px; width: parent.width - 2 * root.mx; month: S.habit-mode == "month"; }
 
     if S.habit-mode != "month": Rectangle {
-        // ряд «Сегодня»: чипы прокручиваются внутри, не уезжая под кнопку «Отметить все»
+        // Отводим место по фактической ширине кнопок, включая перевод.
         HorizontalLayout {
-            x: root.mx; y: 64px; width: root.aw; height: 30px;
+            x: root.mx; y: 64px; width: root.aw; height: 40px;
             spacing: 10px;
-            padding-right: 118px;
-            alignment: start;
-            Text { text: @tr("СЕГОДНЯ"); font-family: G.mono; font-size: 10px; letter-spacing: 1.4px; color: G.gold; vertical-alignment: center; }
+            padding-right: batch-actions.width + 10px;
+            Text { height: 30px; text: @tr("СЕГОДНЯ"); font-family: G.mono; font-size: 10px; letter-spacing: 1.4px; color: G.gold; vertical-alignment: center; }
             ScrollView {
                 horizontal-stretch: 1;
-                viewport-width: hc.preferred-width;
+                height: 40px;
+                content-height: 40px;
+                content-width: hc.preferred-width;
                 hc := HorizontalLayout {
-                    spacing: 10px;
+                    height: 28px; spacing: 10px;
                     for h in S.habits: Rectangle {
                         visible: !h.off;
                         width: h.off ? 0 : ht.preferred-width + 26px;
@@ -390,19 +382,21 @@ export component HabitsPage inherits Rectangle {
                 }
             }
         }
-        Rectangle {
-            x: root.mx + root.aw - self.width; y: 64px; width: 108px; height: 30px;
-            border-radius: 6px; border-width: 1px; border-color: #6E7079;
-            background: aa.has-hover ? G.node-hover : transparent;
-            animate background { duration: G.motion == 2 ? 0ms : G.fast; }
-            Text { text: @tr("Отметить все"); font-size: 13px; color: G.ink; horizontal-alignment: center; vertical-alignment: center; }
-            aa := TouchArea { clicked => { S.habit-all(); } mouse-cursor: pointer; }
+        batch-actions := HorizontalLayout {
+            x: root.mx + root.aw - self.preferred-width; y: 64px; height: 30px;
+            width: self.preferred-width; spacing: 8px;
+            if S.habit-can-revert: Button { compact: true; text: @tr("Отменить"); clicked => { S.habit-revert(); } }
+            if S.habit-ready > 0: Button {
+                compact: true; text: @tr("Отметить разовые ({})", S.habit-ready);
+                clicked => { S.habit-all(); }
+            }
         }
         ScrollView {
             x: root.mx - 8px; y: 108px; width: root.aw + 16px; height: parent.height - 108px;
             Rectangle {
                 x: 0; y: 0; width: root.aw + 16px;
-                height: 10px + ceil(S.habits.length / root.cols) * 222px + 140px;
+                property <length> bottom: S.habits.length == 0 ? 132px : 8px + ceil(S.habits.length / root.cols) * 222px;
+                height: bottom + (S.habit-tip != "" ? 146px : 60px);
                 for h[i] in S.habits: Card {
                     x: 8px + mod(i, root.cols) * (root.cw + 18px);
                     y: 8px + floor(i / root.cols) * 222px;
@@ -416,16 +410,19 @@ export component HabitsPage inherits Rectangle {
                     y: 8px + floor(i / root.cols) * 222px;
                     width: root.cw; height: 206px;
                 }
-                if S.habits.length == 0: Text { x: 8px; y: 20px; text: @tr("Привычек пока нет — нажми «＋ Привычка» или напиши строкой ниже: «вода 8 стаканов», «зарядка по будням утром»"); color: G.muted; font-size: 13px; wrap: word-wrap; width: root.aw; }
+                if S.habits.length == 0: Empty {
+                    x: 8px; y: 8px; width: root.aw; height: 114px; pose: "hi";
+                    text: S.habit-filtered ? @tr("В этом фильтре нет привычек. Выбери «Все».") : @tr("Введи первую привычку ниже или открой «Создать» для настройки расписания.");
+                }
                 // совет енота
                 if S.habit-tip != "": DashBox {
-                    x: 8px; y: 8px + ceil(S.habits.length / root.cols) * 222px + 10px; width: root.cw * 2 + 18px; height: 72px;
+                    x: 8px; y: parent.bottom + 10px; width: min(root.aw, 720px); height: 72px;
                     c: #8A7430;
                     Circ { x: 12px; y: 14px; width: 44px; height: 44px; border-radius: 22px; text: "УРА"; }
                     Text { x: 70px; width: parent.width - 84px; text: S.habit-tip; font-size: 13px; color: G.ink; wrap: word-wrap; vertical-alignment: center; height: parent.height; }
                 }
                 Field {
-                    x: 8px; y: 8px + ceil(S.habits.length / root.cols) * 222px + (S.habit-tip != "" ? 96px : 10px); width: root.cw * 2 + 18px;
+                    x: S.habits.length == 0 ? (parent.width - self.width) / 2 : 8px; y: parent.bottom + (S.habit-tip != "" ? 96px : 10px); width: min(root.aw, 720px);
                     placeholder: @tr("＋ Новая привычка · «чтение 20 минут вечером» · Enter");
                     accepted(t) => { if (t != "") { S.habit-add(t); self.clear(); } }
                 }

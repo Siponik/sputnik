@@ -1,26 +1,17 @@
 // Сферы (G_Spheres, п.40): обзор сфер, правка выбранной справа; вкладка архива «Сферы и списки» (G_Archive, п.41).
 import { Dashboard } from "dashboard.slint";
 import { G } from "theme.slint";
-import { Tip, Field, ScrollView, Icon, IconBtn, Sat, GSeg } from "kit.slint";
+import { Button, Tip, Field, ScrollView, Icon, IconBtn, Sat, GSeg } from "kit.slint";
 import { S, SphList, SphCard } from "store.slint";
 
-// Кнопка макета: acc — оранжевая, sec — с рамкой, ghost — без рамки; sm — 28px.
-export component GBtn inherits Rectangle {
-    in property <string> text;
+// Совместимость с вариантами кнопок в макетах сфер.
+export component GBtn inherits Button {
     in property <string> kind: "sec";
     in property <bool> sm;
-    in property <color> ink: G.ink;
-    callback clicked;
-    height: sm ? 28px : 32px;
-    width: bt.preferred-width + 24px;
-    border-radius: 6px;
-    background: kind == "acc" ? (ba.has-hover ? G.accent-ink : G.accent) : (ba.has-hover ? G.node-hover : transparent);
-    animate background { duration: G.motion == 2 ? 0ms : G.fast; }
-    border-width: kind == "sec" ? 1px : 0;
-    border-color: G.line-strong;
-    bt := Text { text: root.text; font-size: sm ? 12.5px : 13px; font-weight: kind == "acc" ? 600 : 500;
-        color: kind == "acc" ? #1C1D21 : kind == "ghost" && root.ink == G.ink ? G.muted : root.ink; horizontal-alignment: center; vertical-alignment: center; }
-    ba := TouchArea { clicked => { root.clicked(); } mouse-cursor: pointer; }
+    compact: sm || S.compact-ui;
+    primary: kind == "acc";
+    ghost: kind == "ghost";
+    ink: self.ghost ? G.muted : G.ink;
 }
 
 // Буква вида списка в квадратике: К / С / Л.

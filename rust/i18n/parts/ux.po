@@ -1,0 +1,95 @@
+msgid "{} {}"
+msgstr "{} {}"
+
+msgid "В этом фильтре нет привычек. Выбери «Все»."
+msgstr "No habits match this filter. Select All."
+
+msgid "Введи первую привычку ниже или открой «Создать» для настройки расписания."
+msgstr "Enter your first habit below or use Create to set a schedule."
+
+msgid "Выбери список слева или создай новый. Сферы объединяют списки, а в списках хранятся задачи."
+msgstr "Select a list or create one. Spheres group lists, and lists hold tasks."
+
+msgid "Задача, заметка, раздел или команда…"
+msgstr "Task, note, section or command…"
+
+msgid "Запланируй день — введи дело и время в строке выше"
+msgstr "Plan your day — enter a task and time above"
+
+msgid "Компактная"
+msgstr "Compact"
+
+msgid "Найти заметку · Ctrl F"
+msgstr "Find a note · Ctrl F"
+
+msgid "Новая заметка"
+msgstr "New note"
+
+msgid "Обычная"
+msgstr "Standard"
+
+msgid "Открой список заметок · Ctrl F"
+msgstr "Show notes · Ctrl F"
+
+msgid "Открыть папку…"
+msgstr "Open folder…"
+
+msgid "Отметить разовые ({})"
+msgstr "Mark single actions ({})"
+
+msgid "ПЛОТНОСТЬ"
+msgstr "DENSITY"
+
+msgid "Перенести на сегодня"
+msgstr "Move to today"
+
+msgid "Показать заметки"
+msgstr "Show notes"
+
+msgid "Показать план дня"
+msgstr "Show day panel"
+
+msgid "Показать связи"
+msgstr "Show links"
+
+msgid "Попробуй другой запрос"
+msgstr "Try another search"
+
+msgid "Потяни, чтобы изменить ширину панели"
+msgstr "Drag to resize the panel"
+
+msgid "Сегодня · T"
+msgstr "Today · T"
+
+msgid "Скрыть заметки"
+msgstr "Hide notes"
+
+msgid "Скрыть план дня"
+msgstr "Hide day panel"
+
+msgid "Скрыть связи"
+msgstr "Hide links"
+
+msgid "Создай первую заметку или открой папку с Markdown-файлами."
+msgstr "Create your first note or open a folder of Markdown files."
+
+msgid "Создать день рождения"
+msgstr "Create birthday"
+
+msgid "Создать задачу"
+msgstr "Create task"
+
+msgid "Создать задачу, событие или привычку · Ctrl N"
+msgstr "Create a task, event or habit · Ctrl N"
+
+msgid "Создать заметку"
+msgstr "Create note"
+
+msgid "Создать привычку"
+msgstr "Create habit"
+
+msgid "Создать событие"
+msgstr "Create event"
+
+msgid "Название новой заметки"
+msgstr "New note title"

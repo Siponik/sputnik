@@ -3,7 +3,7 @@
 // справа «03 · Вывод» — «Дальше» и «Итог дня». Координаты проводов считает Rust (view/today.rs).
 import { Dashboard } from "dashboard.slint";
 import { G } from "theme.slint";
-import { Tip, Mono, Brackets, Button, Field, Empty, Icon, ScrollView, Wire, Chev } from "kit.slint";
+import { IconBtn, Tip, Mono, Brackets, Button, Field, Empty, Icon, ScrollView, Wire, Chev } from "kit.slint";
 import { S, TaskRow, SrcNode, Wire } from "store.slint";
 
 component SecLabel inherits HorizontalLayout {
@@ -109,13 +109,17 @@ component DayRow inherits Rectangle {
             overflow: elide;
             horizontal-stretch: 1;
         }
+        if item.overdue && !item.done: IconBtn {
+            y: 6px; icon: "today"; tip: @tr("Перенести на сегодня");
+            clicked => { S.card-menu(item.list-id, item.id, "today"); }
+        }
         if !item.done: Rectangle {
             width: 22px; height: 24px; y: 8px;
             Icon { name: "star"; width: 17px; height: 17px; c: item.featured || star.has-hover ? G.accent : G.dim; }
             star := TouchArea { mouse-cursor: pointer; clicked => { S.today-star(item.id); } }
             Tip { text: item.featured ? @tr("Убрать из главных") : @tr("В три главные задачи дня"); on: star.has-hover; }
         }
-        if next && root.width > 445px: Text { text: @tr("ДАЛЬШЕ"); font-family: G.mono; font-size: 10px; letter-spacing: 1.4px; color: G.accent; vertical-alignment: center; }
+        if next && root.width > 445px && !item.overdue: Text { text: @tr("ДАЛЬШЕ"); font-family: G.mono; font-size: 10px; letter-spacing: 1.4px; color: G.accent; vertical-alignment: center; }
         if !next: Rectangle { width: 6px; height: 6px; y: 17px; border-radius: 2px; background: item.done ? transparent : item.hue; }
     }
     if item.done: Rectangle { x: 136px; y: 20px; height: 1px; width: min(parent.width - 180px, 120px); background: G.muted; }
@@ -125,8 +129,8 @@ component DayRow inherits Rectangle {
         height: 30px;
         width: 220px;
         spacing: 8px;
-        Button { text: @tr("Открыть"); primary: true; height: 30px; clicked => { S.open-task(item.list-id, item.id); } }
-        Button { text: @tr("На завтра"); height: 30px; clicked => { S.card-menu(item.list-id, item.id, "tomorrow"); } }
+        Button { text: @tr("Открыть"); primary: true; compact: true; clicked => { S.open-task(item.list-id, item.id); } }
+        Button { text: @tr("На завтра"); compact: true; clicked => { S.card-menu(item.list-id, item.id, "tomorrow"); } }
     }
     if !next: Rectangle { x: 10px; width: parent.width - 20px; y: parent.height - 1px; height: 1px; background: G.line-soft; }
 }
@@ -262,7 +266,7 @@ export component TodayPage inherits Rectangle {
             if S.day-rows.length == 0: Empty {
                 x: 0; y: S.rows-top * 1px; width: parent.width; height: 160px;
                 pose: S.done-count > 0 ? "cheer" : "hi";
-                text: S.busy ? @tr("Загружаю задачи…") : S.done-count > 0 ? @tr("Всё на сегодня сделано") : @tr("На сегодня ничего — добавь первое дело сверху");
+                text: S.busy ? @tr("Загружаю задачи…") : S.done-count > 0 ? @tr("Всё на сегодня сделано") : @tr("Запланируй день — введи дело и время в строке выше");
             }
             for t[i] in S.day-rows: DayRow {
                 x: 12px;
@@ -388,7 +392,7 @@ export component TodayPage inherits Rectangle {
             Text { x: 12px; y: 72px; width: parent.width - 24px; text: S.next-meta != "" && S.next-title != "" ? S.next-meta : S.next-why; font-family: G.mono; font-size: 10.5px; letter-spacing: 1px; color: G.muted; overflow: elide; }
             Sock { x: -6px; y: 45px; fill: G.accent; }
         }
-        Rectangle {
+        if S.total-count > 0 || S.today-habits.length > 0: Rectangle {
             x: cv.r0; y: cv.output-y + 150px; width: cv.rail-w; height: 172px;
             border-radius: 8px;
             background: G.node;

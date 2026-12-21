@@ -18,17 +18,50 @@ pub fn st_num(st: &str, today: bool) -> i32 {
     }
 }
 
+/// Отменяем только свои отметки, которые после группового действия никто не менял.
+pub struct BatchMark {
+    pub day: String,
+    pub key: String,
+    pub before: Value,
+    pub after: Value,
+}
+
+impl BatchMark {
+    pub fn reversible(&self, today: &str, log: &Value, habits: &[Value]) -> bool {
+        self.day == today && log[self.key.as_str()] == self.after
+            && habits.iter().any(|h| hb::log_key(&h["id"], today) == self.key)
+    }
+}
+
+#[test]
+fn undo_respects_new_edits_day_and_space() {
+    let day = "2026-03-16";
+    let key = hb::log_key(&json!("h"), day);
+    let after = json!({"done": true, "ts": 100});
+    let mut log = json!({(key.clone()): after.clone()});
+    let mark = BatchMark { day: day.into(), key, before: json!({"done": false}), after };
+    let habits = [json!({"id":"h"})];
+    assert!(mark.reversible(day, &log, &habits));
+    assert!(!mark.reversible(day, &log, &[]));
+    assert!(!mark.reversible("2026-03-17", &log, &habits));
+    log[mark.key.as_str()]["ts"] = json!(101);
+    assert!(!mark.reversible(day, &log, &habits));
+}
+
 pub fn render(app: &App, u: &Ui, g: &S) {
     let log = app.habit_log();
     let tdy = today_s();
     let hs: Vec<Value> = app.space_habits().into_iter().filter(|h| u.habit_part == "all" || hb::part_of(h) == u.habit_part).collect();
+    g.set_habit_filtered(u.habit_part != "all");
+    g.set_habit_ready(hs.iter().filter(|h| hb::batch_ready(h, log, &tdy, &u.habit_part)).count() as i32);
+    let all = app.space_habits();
+    g.set_habit_can_revert(u.habit_batch.iter().any(|mark| mark.reversible(&tdy, log, &all)));
     g.set_habit_mode(ss(u.habit_mode.clone()));
     let mut parts = vec![Opt { id: ss("all"), label: ss(t!("Все")), hint: ss(""), hue: color("accent"), on: u.habit_part == "all" }];
     for p in a(&hb::parts()) {
         parts.push(Opt { id: ss(text(&p["id"])), label: ss(text(&p["name"])), hint: ss(""), hue: color("accent"), on: u.habit_part == s(&p["id"]) });
     }
     g.set_parts(model(parts));
-    let all = app.space_habits();
     let sch: Vec<&Value> = all.iter().filter(|h| hb::scheduled_on(h, log, &tdy)).collect();
     g.set_habit_meta(ss(t!("{} {} · СЕГОДНЯ {} / {}", all.len(), hb::plural(all.len() as i64, ["ПРИВЫЧКА", "ПРИВЫЧКИ", "ПРИВЫЧЕК"]), sch.iter().filter(|h| hb::is_done(log, &h["id"], &tdy)).count(), sch.len())));
     let cards: Vec<HabitCard> = hs.iter().map(|h| {

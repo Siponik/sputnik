@@ -1,58 +1,47 @@
 // Холст: кнопка панели и меню у выделенного (как в Obsidian: удалить, цвет, приблизить, стрелка, править, открыть…).
 import { G } from "theme.slint";
-import { Icon, IconBtn, Mono, Field, Pop, Tip } from "kit.slint";
+import { ActionSurface, Icon, IconBtn, Mono, Field, Pop, Tip } from "kit.slint";
 import { S } from "store.slint";
 
-export component ToolBtn inherits Rectangle {
+export component ToolBtn inherits ActionSurface {
     in property <string> text;
     in property <string> icon;
     in property <string> tip;
     in property <bool> outlined;
     in property <bool> accent;
-    callback clicked;
+    accessible-label: root.tip != "" ? root.tip : root.text;
     width: lb.preferred-width + (icon != "" ? 38px : 24px);
     preferred-width: self.width;
     height: 28px;
     preferred-height: 28px;
-    border-radius: 6px;
-    background: ta.has-hover ? G.node-hover : transparent;
+    border-radius: G.r-btn;
+    background: root.hover ? G.node-hover : transparent;
     border-width: outlined ? 1px : 0;
     border-color: G.line-strong;
     if icon != "": Icon { name: root.icon; x: 10px; width: 13px; y: (parent.height - 13px) / 2; c: root.outlined ? G.ink : G.muted; }
     lb := Text { x: icon != "" ? 28px : 12px; text: root.text; font-size: 13px; color: root.accent ? G.accent : (root.outlined ? G.ink : #C9CBD3); vertical-alignment: center; height: parent.height; }
-    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
-    Tip { text: root.tip; on: ta.has-hover && root.tip != ""; up: true; }
+    Tip { text: root.tip; on: root.hover && root.tip != ""; up: true; }
 }
 
 // Компактная нижняя панель: крупная пиктограмма, название появляется при наведении.
-export component CanvasToolBtn inherits Rectangle {
-    in property <string> icon;
-    in property <string> tip;
-    in property <bool> on;
-    callback clicked;
+export component CanvasToolBtn inherits IconBtn {
     width: 40px; preferred-width: 40px;
     height: 40px; preferred-height: 40px;
-    border-radius: 9px;
-    background: root.on ? G.accent-wash : (hit.has-hover ? G.node-hover : transparent);
+    icon-size: 21px; tip-up: true;
     border-width: root.on ? 1px : 0;
     border-color: G.accent-line;
-    animate background { duration: G.motion == 2 ? 0ms : G.fast; }
-    Icon { name: root.icon; width: 21px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
-        c: root.on ? G.accent-ink : (hit.has-hover ? G.ink : G.muted); }
-    hit := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
-    Tip { width: parent.width; height: parent.height; text: root.tip; on: hit.has-hover; up: true; }
+    animate background { duration: G.fast; }
 }
 
-export component ZoomBtn inherits Rectangle {
+export component ZoomBtn inherits ActionSurface {
     in property <string> text;
     in property <string> tip;
-    callback clicked;
+    accessible-label: root.tip != "" ? root.tip : root.text;
     width: 40px; preferred-width: 40px; height: 40px; preferred-height: 40px;
     border-radius: 9px;
-    background: za.has-hover ? G.node-hover : transparent;
+    background: root.hover ? G.node-hover : transparent;
     Text { width: parent.width; height: parent.height; text: root.text; font-size: 17px; color: G.ink; horizontal-alignment: center; vertical-alignment: center; }
-    za := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
-    Tip { width: parent.width; height: parent.height; text: root.tip; on: za.has-hover; up: true; }
+    Tip { width: parent.width; height: parent.height; text: root.tip; on: root.hover; up: true; }
 }
 
 export component SelMenu inherits Rectangle {
