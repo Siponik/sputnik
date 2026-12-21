@@ -1,7 +1,7 @@
 // Сферы (G_Spheres, п.40): обзор сфер, правка выбранной справа; вкладка архива «Сферы и списки» (G_Archive, п.41).
 import { Dashboard } from "dashboard.slint";
 import { G } from "theme.slint";
-import { Check, Field, ScrollView, Icon, IconBtn, Sat, GSeg } from "kit.slint";
+import { Tip, Field, ScrollView, Icon, IconBtn, Sat, GSeg } from "kit.slint";
 import { S, SphList, SphCard } from "store.slint";
 
 // Кнопка макета: acc — оранжевая, sec — с рамкой, ghost — без рамки; sm — 28px.
@@ -62,13 +62,13 @@ component ListRow inherits Rectangle {
         width: parent.width - (root.detail ? 76px : 34px);
         clicked => { S.pick-list(root.entry.id); } mouse-cursor: pointer;
         pointer-event(e) => {
-            if (e.button == PointerEventButton.right && e.kind == PointerEventKind.down) {
+            if (!S.team-readonly && e.button == PointerEventButton.right && e.kind == PointerEventKind.down) {
                 S.menu-ctx("list", root.entry.id, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
             }
         }
     }
     IconBtn { x: parent.width - 32px; y: (parent.height - 28px) / 2; icon: "more";
-        visible: !root.detail && (open-list.has-hover || self.hover);
+        visible: !S.team-readonly && !root.detail && (open-list.has-hover || self.hover);
         clicked => { S.menu-ctx("list", root.entry.id, self.absolute-position.x, self.absolute-position.y + self.height); } }
 }
 
@@ -80,8 +80,37 @@ component AddListActions inherits HorizontalLayout {
     GBtn { text: @tr("＋ Создать список"); sm: true; kind: "acc"; clicked => { S.list-create-open(root.sphere); } }
 }
 
+component MenuPin inherits Rectangle {
+    in property <bool> pinned;
+    in property <bool> on-color;
+    in property <string> title;
+    callback clicked;
+    width: 28px; height: 28px;
+    property <string> hint: pinned ? @tr("Открепить «{}» от левого меню", title) : @tr("Закрепить «{}» в левом меню", title);
+    Rectangle {
+        x: 1px; y: 2px; width: 26px; height: 24px; border-radius: 6px;
+        background: hit.has-hover ? (root.on-color ? #ffffff22 : G.node-hover) : transparent;
+        Path {
+            x: 4px; y: 3px; width: 18px; height: 18px;
+            viewbox-width: 24; viewbox-height: 24;
+            stroke: root.on-color ? (root.pinned || hit.has-hover ? #fff : #ffffffa8)
+                : root.pinned ? G.accent : hit.has-hover ? G.ink : G.muted;
+            fill: root.pinned ? self.stroke : transparent;
+            stroke-width: 1.35px; stroke-line-join: round; stroke-line-cap: round;
+            commands: "M14 3 L21 10 L19 11 L16 14 L16 17 L14.5 18.5 L5.5 9.5 L7 8 L10 8 L13 5 Z M10 14 L3 21";
+        }
+    }
+    hit := TouchArea {
+        accessible-role: checkbox; accessible-label: root.hint; accessible-checked: root.pinned;
+        accessible-action-default => { root.clicked(); }
+        clicked => { root.clicked(); } mouse-cursor: pointer;
+    }
+    Tip { text: root.hint; on: hit.has-hover; }
+}
+
 component SphNode inherits Rectangle {
     in property <SphCard> card;
+    property <bool> compact: S.sph-compact && S.sph-query == "";
     height: 32px + body.preferred-height;
     border-radius: 8px; border-width: 1px; border-color: G.line; background: G.node; clip: true;
     Rectangle {
@@ -93,7 +122,7 @@ component SphNode inherits Rectangle {
                 TouchArea {
                     clicked => { S.sph-show(root.card.id); } mouse-cursor: pointer;
                     pointer-event(e) => {
-                        if (e.button == PointerEventButton.right && e.kind == PointerEventKind.down) {
+                        if (!S.team-readonly && e.button == PointerEventButton.right && e.kind == PointerEventKind.down) {
                             S.menu-ctx("sphere", root.card.id, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
                         }
                     }
@@ -108,21 +137,53 @@ component SphNode inherits Rectangle {
                     }
                 }
             }
-            Text { text: root.card.aside; font-family: G.mono; font-size: 10px; color: #fff; vertical-alignment: center; }
-            GBtn { text: "···"; kind: "ghost"; ink: #fff; sm: true;
+            if root.card.shared: Text { text: root.card.aside; font-family: G.mono; font-size: 10px; color: #fff; vertical-alignment: center; }
+            VerticalLayout { alignment: center;
+                MenuPin { title: root.card.name; on-color: true; pinned: root.card.in-sidebar;
+                    clicked => { S.sph-visibility(root.card.id, "sidebar", !root.card.in-sidebar); } }
+            }
+            if !S.team-readonly: GBtn { text: "···"; kind: "ghost"; ink: #fff; sm: true;
                 clicked => { S.menu-ctx("sphere", root.card.id, self.absolute-position.x, self.absolute-position.y + self.height); } }
         }
     }
     body := VerticalLayout {
         y: 32px; height: self.preferred-height; padding: 8px; spacing: 3px;
-        HorizontalLayout { height: 26px; padding-left: 3px; spacing: 8px; alignment: start;
+        HorizontalLayout { height: 26px; padding-left: 3px; spacing: 8px;
+            Text { text: @tr("Открыто") + " " + root.card.open-count; color: G.ink;
+                font-size: 12px; vertical-alignment: center; overflow: elide; }
             if root.card.overdue > 0: Text { text: @tr("{} просрочено", root.card.overdue); font-size: 12px; color: G.red; vertical-alignment: center; }
             if root.card.today > 0: Text { text: @tr("{} на сегодня", root.card.today); font-size: 12px; color: G.accent; vertical-alignment: center; }
-            if root.card.overdue == 0 && root.card.today == 0: Text { text: @tr("Срочного нет"); color: G.muted; font-size: 12px; vertical-alignment: center; }
+
+            Rectangle { horizontal-stretch: 1; }
+            Rectangle {
+                width: label.preferred-width + 36px; border-radius: 6px;
+                background: eye.has-hover ? G.line : transparent;
+                property <string> hint: root.card.overview ? @tr("Скрыть обзор сферы") : @tr("Показать обзор сферы");
+                Icon { x: 6px; width: 16px; name: root.card.overview ? "eye" : "eyeoff"; c: label.color; }
+                label := Text { x: 27px; text: @tr("Обзор"); font-size: 12px; vertical-alignment: center;
+                    color: eye.has-hover ? G.ink : root.card.overview ? G.accent : G.muted; }
+                eye := TouchArea {
+                    accessible-role: checkbox; accessible-label: parent.hint; accessible-checked: root.card.overview;
+                    accessible-action-default => { S.sph-visibility(root.card.id, "overview", !root.card.overview); }
+                    clicked => { S.sph-visibility(root.card.id, "overview", !root.card.overview); } mouse-cursor: pointer;
+                }
+                Tip { text: parent.hint; on: eye.has-hover; }
+            }
         }
-        for row in root.card.lists: ListRow { entry: row; }
-        AddListActions { sphere: root.card.id; }
-        if root.card.shared: HorizontalLayout {
+        if root.card.open-count > 0: Rectangle {
+            height: 6px;
+            Rectangle {
+                x: 3px; width: parent.width - 6px; height: 3px; border-radius: 1.5px; background: G.line;
+                late := Rectangle { x: 0; width: parent.width * root.card.overdue / max(1, root.card.open-count); background: G.red; }
+                Rectangle { x: late.width; width: parent.width * root.card.today / max(1, root.card.open-count); background: G.accent; }
+            }
+        }
+        if !root.compact: VerticalLayout {
+            spacing: 3px;
+            for row in root.card.lists: ListRow { entry: row; }
+            if root.card.lists.length == 0 && !S.team-readonly: AddListActions { sphere: root.card.id; }
+        }
+        if !root.compact && root.card.shared: HorizontalLayout {
             spacing: 6px;
             Text { text: root.card.people; color: G.muted; font-size: 12px; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
             if root.card.owner: GBtn { text: @tr("+ Пригласить"); kind: "ghost"; sm: true; clicked => { S.sph-navigate(root.card.id, 3); } }
@@ -137,10 +198,9 @@ component SphEditor inherits Rectangle {
     property <string> draft-name: S.sph-ename;
     property <int> ci: S.sph-ecolor;
     property <string> eid: S.sph-edit;
-    property <int> section: S.sph-page == 3 ? 2 : 0;
-    property <bool> overview: S.sph-overview;
+    property <int> section: S.sph-shared && S.sph-page == 3 ? 1 : 0;
     property <bool> archive-help-open;
-    changed eid => { root.section = S.sph-page == 3 ? 2 : 0; root.overview = S.sph-overview; root.ci = S.sph-ecolor; root.draft-name = S.sph-ename; root.archive-help-open = false; }
+    changed eid => { root.section = S.sph-shared && S.sph-page == 3 ? 1 : 0; root.ci = S.sph-ecolor; root.draft-name = S.sph-ename; root.archive-help-open = false; }
     height: root.available-height;
     border-radius: 8px; background: G.node; border-width: 1px; border-color: G.line; clip: true;
     Rectangle {
@@ -149,19 +209,19 @@ component SphEditor inherits Rectangle {
         Text { x: parent.width - self.width - 12px; text: "ESC"; font-family: G.mono; font-size: 10.5px; letter-spacing: 1.5px; color: #ffffffd0; vertical-alignment: center; height: parent.height;
             TouchArea { clicked => { S.sph-show(S.sph-edit); } mouse-cursor: pointer; } }
     }
-    VerticalLayout {
+    if S.sph-shared: VerticalLayout {
         x: 10px; y: 48px; width: 144px; spacing: 4px; alignment: start;
-        for title[i] in [@tr("Основное"), @tr("Разделы"), @tr("Участники")]: Rectangle {
-            height: i == 2 && !S.sph-shared ? 0px : 34px; clip: true;
+        for title[i] in [@tr("Основное"), @tr("Участники")]: Rectangle {
+            height: 34px; clip: true;
             background: root.section == i ? G.accent-wash : nav.has-hover ? G.node-hover : transparent;
             border-radius: 6px;
             Text { x: 12px; text: title; font-size: 13px; color: root.section == i ? G.accent : G.ink; vertical-alignment: center; }
             nav := TouchArea { mouse-cursor: pointer; clicked => { root.section = i; } }
         }
     }
-    Rectangle { x: 164px; y: 32px; width: 1px; background: G.line; height: parent.height - 32px; }
+    if S.sph-shared: Rectangle { x: 164px; y: 32px; width: 1px; background: G.line; height: parent.height - 32px; }
     ScrollView {
-        x: 165px; width: parent.width - 165px;
+        x: S.sph-shared ? 165px : 0px; width: parent.width - self.x;
         y: 32px; height: parent.height - 32px;
         content-height: ev.preferred-height;
     ev := VerticalLayout {
@@ -169,7 +229,7 @@ component SphEditor inherits Rectangle {
         spacing: 18px;
         if root.section == 0: VerticalLayout { spacing: 8px;
             Label { text: @tr("Название"); }
-            Field { height: 38px; font-size: 14px; text <=> root.draft-name; accepted(t) => { S.sph-save(t, root.ci, root.overview); } escape => { S.sph-show(S.sph-edit); } }
+            Field { height: 38px; font-size: 14px; text <=> root.draft-name; accepted(t) => { S.sph-save(t, root.ci); } escape => { S.sph-show(S.sph-edit); } }
         }
         if root.section == 0: VerticalLayout { spacing: 8px;
             Label { text: @tr("Цвет сферы"); }
@@ -182,12 +242,7 @@ component SphEditor inherits Rectangle {
                 }
             }
         }
-        if root.section == 1: HorizontalLayout {
-            spacing: 10px; alignment: start;
-            Check { done: root.overview; toggled => { root.overview = !root.overview; } }
-            Text { text: @tr("Показывать обзор сферы"); font-size: 13px; color: G.ink; }
-        }
-        if root.section == 2 && S.sph-shared: VerticalLayout { spacing: 8px;
+        if root.section == 1 && S.sph-shared: VerticalLayout { spacing: 8px;
             Label { text: @tr("Вместе с другими"); }
             if S.sph-shared: VerticalLayout {
                 spacing: 4px;
@@ -212,7 +267,7 @@ component SphEditor inherits Rectangle {
         VerticalLayout { spacing: 10px;
             Rectangle { height: 5px; Rectangle { y: 4px; height: 1px; background: G.line; } }
             HorizontalLayout { spacing: 8px; height: 32px;
-                GBtn { text: @tr("Сохранить"); kind: "acc"; clicked => { S.sph-save(root.draft-name, root.ci, root.overview); } }
+                GBtn { text: @tr("Сохранить"); kind: "acc"; clicked => { S.sph-save(root.draft-name, root.ci); } }
                 if root.section == 0 && !S.sph-shared: GBtn { text: @tr("В архив"); clicked => { S.sph-archive("sphere", S.sph-edit, true); } }
                 if root.section == 0 && !S.sph-shared: IconBtn { icon: "info"; tip: @tr("Что будет в архиве"); on: root.archive-help-open;
                     clicked => { root.archive-help-open = !root.archive-help-open; } }
@@ -230,34 +285,76 @@ export component SpheresPage inherits Rectangle {
 
     property <bool> ed: S.sph-edit != "";
     property <bool> joining;
-    property <length> content-top: 64px + (root.joining ? 50px : 0px);
+    property <length> content-top: 138px + (root.joining ? 50px : 0px);
     changed ed => { root.joining = false; }
-    // Обзор сфер
+    // Все сферы
     if !root.ed: Rectangle {
         x: 0; y: 0; width: parent.width - 8px; height: 48px;
         border-radius: 8px; background: G.node; border-width: 1px; border-color: G.line;
         HorizontalLayout {
             padding-left: 12px; padding-right: 10px; spacing: 8px;
-            Text { text: @tr("Сферы"); font-size: 15px; font-weight: 600; color: G.ink; vertical-alignment: center; }
+            Text { text: @tr("Все сферы"); font-size: 15px; font-weight: 600; color: G.ink; vertical-alignment: center; }
+            VerticalLayout { alignment: center;
+                MenuPin { title: @tr("Все сферы"); pinned: S.side-all-spheres;
+                    clicked => { S.set-toggle("sideAllSpheres", ""); } }
+            }
             if root.width >= 838px: Text { text: S.sph-info; font-family: G.mono; font-size: 10px; color: G.muted;
                 vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
-            VerticalLayout { alignment: center;
-                GSeg { items: [@tr("Все"), @tr("Мои"), @tr("Общие")]; current: S.sph-filter-index; picked(i) => { if (S.d1 && i == 2) { S.team("open","",""); } else { S.sph-filter(i); } } }
-            }
             Rectangle { horizontal-stretch: 1; }
-            VerticalLayout { alignment: center;
-                GBtn { sm: true; text: @tr("Войти по коду"); clicked => { if (S.d1) { S.team("open","",""); } else { root.joining = !root.joining; } } }
+            if !S.d1: VerticalLayout { alignment: center;
+                GBtn { sm: true; text: @tr("Войти по коду"); clicked => { root.joining = !root.joining; } }
             }
-            VerticalLayout { alignment: center;
-                GBtn { sm: true; text: @tr("＋ Общая"); clicked => { if (S.d1) { S.team("new","",""); } else { S.sph-new(true); } root.joining = false; } }
+            if !S.d1: VerticalLayout { alignment: center;
+                GBtn { sm: true; text: @tr("＋ Общая"); clicked => { S.sph-new(true); root.joining = false; } }
             }
-            VerticalLayout { alignment: center;
+            if !S.team-readonly: VerticalLayout { alignment: center;
                 GBtn { sm: true; kind: "acc"; text: @tr("＋ Сфера"); clicked => { S.sph-new(false); } }
             }
         }
     }
+    if !root.ed: HorizontalLayout {
+        y: 54px; width: parent.width - 8px; height: 36px; spacing: 10px;
+        if !S.d1: VerticalLayout { alignment: center;
+            GSeg { items: [@tr("Все"), @tr("Мои"), @tr("Общие")]; current: S.sph-filter-index; picked(i) => { S.sph-filter(i); } }
+        }
+        search := Field {
+            horizontal-stretch: 1; font-size: 13px; placeholder: @tr("Найти сферу или список");
+            init => { self.text = S.sph-query; }
+            edited(t) => { S.sph-search(t); }
+            escape => { self.clear(); S.sph-search(""); }
+        }
+        VerticalLayout { alignment: center;
+            if S.sph-query != "": GBtn { sm: true; text: @tr("Сбросить"); clicked => { search.clear(); S.sph-search(""); } }
+            if S.sph-query == "": GSeg {
+                items: [@tr("Подробно"), @tr("Компактно")]; current: S.sph-compact ? 1 : 0;
+                picked(i) => { S.set-toggle("sphereCompact", i == 1 ? "on" : "off"); }
+            }
+        }
+    }
+    if !root.ed: HorizontalLayout {
+        x: 0; y: 96px; height: 34px; width: parent.width - 8px; spacing: 6px; alignment: start;
+        for title[i] in [@tr("Все сферы"), @tr("Просрочено"), @tr("На сегодня"), @tr("Не закреплены")]: Rectangle {
+            property <bool> selected: S.sph-focus == i;
+            property <color> hue: [G.ink, G.red, G.accent, G.violet][i];
+            width: text-label.preferred-width + counter.width + 29px;
+            border-radius: 6px; background: self.selected ? self.hue.mix(G.bg, 0.13) : btn.has-hover ? G.node-hover : transparent;
+            text-label := Text { x: 10px; text: title; font-size: 13px; font-weight: 500;
+                color: parent.selected || btn.has-hover ? G.ink : G.muted; vertical-alignment: center; }
+            counter := Rectangle {
+                x: parent.width - self.width - 9px; width: max(20px, n.preferred-width + 10px); height: 20px; border-radius: 6px;
+                background: parent.hue.mix(G.bg, 0.12);
+                n := Text { text: S.sph-totals[i]; font-family: G.mono; font-size: 11px; font-weight: 600;
+                    color: [G.ink, G.red, G.accent, G.violet][i]; horizontal-alignment: center; vertical-alignment: center; }
+            }
+            btn := TouchArea {
+                mouse-cursor: pointer; accessible-role: button; accessible-label: title + " · " + S.sph-totals[i];
+                clicked => { S.sph-focus-set(i); }
+                accessible-action-default => { S.sph-focus-set(i); }
+            }
+        }
+    }
     if !root.ed && root.joining: Rectangle {
-        x: 0; y: 52px; width: parent.width - 8px; height: 46px; border-radius: 6px; background: G.node;
+        x: 0; y: 132px; width: parent.width - 8px; height: 46px; border-radius: 6px; background: G.node;
         jf := Field { x: 10px; y: 6px; width: parent.width - 116px; height: 32px; placeholder: @tr("Код общей сферы"); font-size: 13px;
             init => { self.grab(); }
             accepted(t) => { if (t != "") { S.sph-join(t); root.joining = false; } }
@@ -293,9 +390,9 @@ export component SpheresPage inherits Rectangle {
                 }
             }
             if S.sph-cards-l.length == 0 && S.sph-cards-r.length == 0: Text {
-                height: 36px; text: @tr("В этой категории пока нет сфер"); font-size: 13px; color: G.muted;
+                height: 36px; text: S.sph-query != "" ? @tr("Ничего не найдено") : @tr("В этой категории пока нет сфер"); font-size: 13px; color: G.muted;
             }
-            if S.sph-arch.length > 0: an := Rectangle {
+            if S.sph-focus == 0 && S.sph-query == "" && S.sph-arch.length > 0: an := Rectangle {
                 property <int> n: S.sph-arch.length;
                 height: 30px + 12px + min(3, self.n) * 36px + 8px;
                 border-radius: 8px; background: G.node; border-width: 1px; border-color: G.line; clip: true;
@@ -319,31 +416,37 @@ export component SpheresPage inherits Rectangle {
         Rectangle {
             x: 0px; y: 0px; height: 48px; width: parent.width - 8px;
             border-radius: 8px; background: G.node; border-width: 1px; border-color: G.line;
-            all := GBtn { x: 10px; y: 10px; sm: true; text: @tr("Все сферы"); clicked => { S.sph-show(""); } }
-            IconBtn { x: parent.width - 38px; y: 10px; icon: "settings"; tip: @tr("Настройки сферы"); clicked => { S.sph-navigate(S.sph-edit, 2); } }
-            add := AddListActions { x: parent.width - self.preferred-width - 48px; y: 10px; width: self.preferred-width; sphere: S.sph-edit; }
-            Text { x: all.x + all.width + 12px; width: add.x - self.x - 12px; height: parent.height;
-                text: S.sph-ename; font-size: 15px; font-weight: 600; color: G.ink; vertical-alignment: center; overflow: elide; }
-        }
-        GSeg {
-            x: 0; y: 60px; items: S.sph-overview ? [@tr("Обзор"), @tr("Доски"), @tr("Календарь")] : [@tr("Доски"), @tr("Календарь")]; current: S.sph-overview ? S.sph-page : 0;
-            picked(i) => {
-                if (i == (S.sph-overview ? 2 : 1)) { S.sphere-calendar(S.sph-edit); }
-                else { S.sph-navigate(S.sph-edit, S.sph-overview ? i : 1); }
+            HorizontalLayout {
+                padding-left: 10px; padding-right: 10px; spacing: 12px;
+                VerticalLayout { alignment: center;
+                    GBtn { sm: true; text: @tr("Все сферы"); clicked => { S.sph-show(""); } }
+                }
+                Text { text: S.sph-ename; font-size: 15px; font-weight: 600; color: G.ink;
+                    horizontal-stretch: 1; vertical-alignment: center; overflow: elide; }
+                if S.sph-overview: VerticalLayout { alignment: center;
+                    GSeg { items: [@tr("Обзор"), @tr("Доски")]; current: S.sph-page;
+                        picked(i) => { if (i != S.sph-page) { S.sph-navigate(S.sph-edit, i); } }
+                    }
+                }
+                if !S.team-readonly: VerticalLayout { alignment: center;
+                    AddListActions { sphere: S.sph-edit; }
+                }
+                if !S.team-readonly: VerticalLayout { alignment: center;
+                    IconBtn { icon: "settings"; tip: @tr("Настройки сферы"); clicked => { S.sph-navigate(S.sph-edit, 2); } }
+                }
             }
         }
-        if S.sph-page == 0: Dashboard { x: 0; y: 101px; height: parent.height - self.y; }
+        if S.sph-page == 0: Dashboard { x: 0; y: 60px; height: parent.height - self.y; }
         if S.sph-page == 1: ScrollView {
-            x: 0; y: 100px; width: parent.width; height: parent.height - self.y;
+            x: 0; y: 60px; width: parent.width; height: parent.height - self.y;
             VerticalLayout {
                 padding-right: 8px; spacing: 6px; alignment: start;
                 Text { text: @tr("Списки в сфере"); height: 28px; color: G.muted; font-size: 13px; vertical-alignment: center; }
                 if S.sph-lists.length == 0: VerticalLayout {
                     spacing: 8px;
                     Text { height: 30px; text: @tr("В этой сфере пока нет списков"); color: G.muted; font-size: 13px; }
-                    AddListActions { sphere: S.sph-edit; }
                 }
-                for list in S.sph-lists: ListRow { entry: list; detail: S.sph-page == 1; }
+                for list in S.sph-lists: ListRow { entry: list; detail: !S.team-readonly; }
 
             }
         }

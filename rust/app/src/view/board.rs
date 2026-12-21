@@ -99,8 +99,8 @@ fn t_(v: &Value) -> bool {
     sputnik_core::j::t(v)
 }
 
-pub fn side(app: &App, cur: &str) -> Vec<SideRow> {
-    let mut groups = app.space_spheres();
+fn side(app: &App, cur: &str, mut groups: Vec<Value>) -> Vec<SideRow> {
+    groups.retain(|group| super::spheres::in_sidebar(app.settings(), s(&group["id"])));
     let lists: Vec<_> = app.space_lists().map(|list| (list, app.list_sphere(list).unwrap_or_default())).collect();
     if lists.iter().any(|(_, sphere)| sphere.is_empty()) {
         let name = if groups.is_empty() { "" } else { t!("Без сферы") };
@@ -130,7 +130,11 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
     }
     let id = u.board.clone();
     g.set_side_list_sphere(ss(u.sph.clone().unwrap_or_else(|| app.sphere_of(&id).unwrap_or_default())));
-    g.set_side(model(side(app, &id)));
+    let groups = app.space_spheres();
+    g.set_side_spheres(groups.len() as i32);
+    let rows = side(app, &id, groups);
+    g.set_side_all_spheres(app.setting("sideAllSpheres") != false);
+    g.set_side(model(rows));
     g.set_arch_open(u.arch);
     if u.arch {
         archive(app, u, g);
@@ -230,7 +234,6 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
     g.set_board_priority_selected_count(u.board_prio_filters.len() as i32);
     g.set_board_due_selected_count((u.board_due_filters.len() + if range_active { 1 } else { 0 }) as i32);
     g.set_board_quick_mine(id.starts_with("sh:") && !app.shared.me.is_empty());
-    g.set_side_spheres(side(app, &id).iter().filter(|r| r.header).count() as i32);
     let view = view_of(app, &id);
     if view != "kanban" {
         g.set_board_card_grabbed(false);

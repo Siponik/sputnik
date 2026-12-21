@@ -5764,3 +5764,61 @@ msgstr "Edit criteria"
 
 msgid "Откатить"
 msgstr "Roll back"
+
+# ---- Сферы и настройка обзора ----
+msgid "Открепить «{}» от левого меню"
+msgstr "Unpin “{}” from the sidebar"
+
+msgid "Закрепить «{}» в левом меню"
+msgstr "Pin “{}” to the sidebar"
+
+msgid "Скрыть обзор сферы"
+msgstr "Hide sphere overview"
+
+msgid "Показать обзор сферы"
+msgstr "Show sphere overview"
+
+msgid "Найти сферу или список"
+msgstr "Find a sphere or list"
+
+msgid "Ничего не найдено"
+msgstr "No matches found"
+
+msgid "Подробно"
+msgstr "Detailed"
+
+msgid "Компактно"
+msgstr "Compact"
+
+msgid "Схема"
+msgstr "Map"
+
+msgid "Все блоки скрыты"
+msgstr "All sections are hidden"
+
+msgid "Выше"
+msgstr "Move up"
+
+msgid "Ниже"
+msgstr "Move down"
+
+msgid "Нет данных"
+msgstr "No data"
+
+msgid "Пустые блоки скрываются автоматически"
+msgstr "Empty sections are hidden automatically"
+
+msgid "Общие пространства"
+msgstr "Shared spaces"
+
+msgid "＋ Пространство"
+msgstr "＋ Space"
+
+msgid "Открытые задачи"
+msgstr "Open tasks"
+
+msgid "Не закреплены"
+msgstr "Unpinned"
+
+msgid "Сроки на 7 дней"
+msgstr "Due in the next 7 days"

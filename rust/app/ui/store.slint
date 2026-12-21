@@ -6,7 +6,9 @@ export struct TaskRow { featured: bool, list-id: string, id: string, title: stri
 export struct Chip { title: string, hue: color, done: bool, kind: int, list-id: string, id: string, time: string }
 export struct TeamStep { title:string, who:string, due:string, done:bool, change:bool, optional:bool }
 export struct DashRow { section:string, kind:string, key:string, title:string, hint:string, percent:int, hidden:bool, fold:bool }
-export struct DashBlock { heading: DashRow, entries: [DashRow], lane: int, port: int }
+export struct DeadlineDay { date: string, label: string, count: int, peak: int }
+export struct ProgressSlice { key: string, title: string, count: int, path: string }
+export struct DashBlock { heading: DashRow, entries: [DashRow], lane: int, port: int, map-up: bool, map-down: bool }
 export struct Opt { id: string, label: string, hint: string, hue: color, on: bool }
 export struct Card { chips: [Opt], pipeline: bool, has-date: bool, tracks: [Opt], extra-tracks: int, list-id: string, id: string, title: string, hue: color, due: string, overdue: bool, prio: int, subs: string, note: bool, done: bool, who: Opt, watcher: Opt, pin: bool, sub-done: int, sub-total: int, tag: string, labels: string, label-hue: color, sel: bool }
 // стикер, разложенный по месту: x/y/h считает Rust, Slint только едет к ним (перелёт при смене раскладки)
@@ -34,7 +36,7 @@ export struct Label { text: string, y: float, small: bool }
 export struct Day { ymd: string, label: string, num: string, today: bool, sel: bool, all: [Chip], blocks: [Block], habits: string, load: float, more: int, in-month: bool, hdots: [int], all-tips: [CalTip], bg: [WkBg], up: string, down: string, up-h: int, down-h: int }
 export struct SphList { id: string, name: string, letter: string, count: int, info: string, overdue: int, today: int }
 export struct SphMember { email: string, name: string, letter: string, hue: color, owner: bool }
-export struct SphCard { id: string, name: string, head: color, aside: string, shared: bool, owner: bool, people: string, members: [string], lists: [SphList], overdue: int, today: int }
+export struct SphCard { open-count: int, overview: bool, in-sidebar: bool, id: string, name: string, head: color, aside: string, shared: bool, owner: bool, people: string, members: [string], lists: [SphList], overdue: int, today: int }
 export struct ArchSph { kind: string, id: string, name: string, meta: string, date: string, head: color, letter: string, group: string, first: bool }
 export struct MItem { id: string, label: string, icon: string, key: string, red: bool, sep: bool, sub: bool, off: bool, on: bool, hue: color }
 export struct EdOut { text: string, a: int, b: int }
@@ -173,6 +175,7 @@ export global S {
     in property <string> board-tip;
     in property <string> board-flow;
     in property <int> side-spheres;
+    in property <bool> side-all-spheres;
     in property <string> side-list-sphere;
     in property <length> board-colw: 300px;     // ширина колонок канбана, 200–360 (п.26)
     callback board-colw-set(length);
@@ -366,13 +369,20 @@ export global S {
     in property <bool> draft-event;
     in property <string> add-time;
     callback cal-edge(bool, int);             // чип «↑ раньше» (true) / «↓ позже»: раскрыть до часа или свернуть
+    in property <[ProgressSlice]> dash-slices;
+    in property <int> dash-open-count;
+    in property <[DeadlineDay]> dash-week;
+    in property <int> dash-undated;
+    in property <string> dash-deadline;
+    in property <[DashRow]> dash-day-tasks;
     in property <[DashBlock]> dash-blocks;
     in property <[DashRow]> dash-summary;
     in property <[DashRow]> dash-rows;
+    in property <bool> dash-list;
+    in property <bool> dash-all-hidden;
     in property <bool> dash-edit;
     in property <bool> dash-today;
     callback dash(string,string);
-    callback sphere-calendar(string);
     in property <bool> rel-open;
     in property <bool> rel-event;
     in property <bool> rel-drive;
@@ -659,6 +669,13 @@ export global S {
     in property <string> sph-info;
     in property <int> sph-filter-index;
     callback sph-filter(int);
+    callback sph-visibility(string, string, bool);
+    in property <string> sph-query;
+    callback sph-search(string);
+    in property <int> sph-focus;
+    in property <[int]> sph-totals;
+    callback sph-focus-set(int);
+    in property <bool> sph-compact;
     in property <[SphCard]> sph-cards-l;
     in property <[SphCard]> sph-cards-r;
     in property <[SphList]> sph-lists;
@@ -667,9 +684,9 @@ export global S {
     in property <[ArchSph]> sph-arch3;
     in property <string> sph-edit;
     in property <int> sph-page;
-    in property <bool> sph-overview;
     in property <[Opt]> sph-stats;
     callback sph-navigate(string, int);
+    in property <bool> sph-overview;
     in property <string> sph-ename;
     in property <int> sph-ecolor;
     in property <[color]> sph-colors;
@@ -683,7 +700,7 @@ export global S {
     in property <int> arch-tn;
     callback sph-show(string);              // открыть экран «Сферы»: "" — без правки, id — правка
     callback sph-close();
-    callback sph-save(string, int, bool);         // название, цвет
+    callback sph-save(string, int);         // название, цвет
     callback sph-new(bool);
     in property <bool> space-open;
     in property <bool> space-team;

@@ -18,13 +18,36 @@ pub fn layout(saved: &Value, keys: &[&str]) -> Vec<Value> {
     }
     result
 }
+/// Column on the wide sphere map. A compact list uses the same saved order.
+pub fn lane(key: &str) -> i32 {
+    match key {
+        "lists" | "events" | "activity" => 0,
+        "progress" | "active" => 1,
+        _ => 2,
+    }
+}
+
+/// Adjacent block in the displayed order, skipping other columns on a wide map.
+pub fn neighbor(rows: &[Value], i: usize, down: bool, map: bool) -> Option<usize> {
+    let column = lane(s(&rows.get(i)?["key"]));
+    let matches = |j: &usize| !map || lane(s(&rows[*j]["key"])) == column;
+    if down {
+        (i + 1..rows.len()).find(matches)
+    } else {
+        (0..i).rev().find(matches)
+    }
+}
+
 pub fn change(rows: &mut [Value], key: &str, action: &str) {
     let Some(i) = rows.iter().position(|v| v["key"] == key) else {
         return;
     };
     match action {
-        "up" if i > 0 => rows.swap(i, i - 1),
-        "down" if i + 1 < rows.len() => rows.swap(i, i + 1),
+        "up" | "down" | "map-up" | "map-down" => {
+            if let Some(j) = neighbor(rows, i, action.ends_with("down"), action.starts_with("map-")) {
+                rows.swap(i, j);
+            }
+        }
         "hidden" | "fold" => rows[i][action] = json!(rows[i][action] != true),
         _ => {}
     }

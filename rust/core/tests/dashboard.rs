@@ -26,3 +26,25 @@ fn custom_order_survives_new_modules() {
     assert_eq!(r[0]["fold"], true);
     assert_eq!(r[2]["hidden"], true);
 }
+
+#[test]
+fn map_reorders_only_the_selected_column_and_keeps_preferences() {
+    let keys = ["late", "lists", "active", "blocked", "due"];
+    let mut rows = layout(&json!([]), &keys);
+    change(&mut rows, "late", "fold");
+    change(&mut rows, "blocked", "hidden");
+    assert_eq!(neighbor(&rows, 0, false, true), None);
+    assert_eq!(neighbor(&rows, 0, true, true), Some(3));
+    assert_eq!(neighbor(&rows, 0, true, false), Some(1));
+    change(&mut rows, "late", "map-down");
+    change(&mut rows, "lists", "map-up");
+    let restored = layout(&json!(rows), &keys);
+    assert_eq!(restored[0]["key"], "blocked");
+    assert_eq!(restored[0]["hidden"], true);
+    assert_eq!(restored[1]["key"], "lists");
+    assert_eq!(restored[2]["key"], "active");
+    assert_eq!(restored[3]["key"], "late");
+    assert_eq!(restored[3]["fold"], true);
+    change(&mut rows, "late", "map-up");
+    assert_eq!(rows[0]["key"], "late");
+}

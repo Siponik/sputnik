@@ -1,6 +1,6 @@
 import { G } from "theme.slint";
 import { S, DashBlock } from "store.slint";
-import { ScrollView, Wire, Brackets, Tip, Chev } from "kit.slint";
+import { ScrollView, Wire, Brackets, Tip, Chev, Check, IconBtn } from "kit.slint";
 
 global Palette {
     public pure function tone(key: string) -> color {
@@ -15,6 +15,139 @@ component Socket inherits Rectangle {
     in property <color> hue;
     width: 10px; height: 10px; border-radius: 3px;
     background: hue; border-width: 1.5px; border-color: G.bg;
+}
+
+component MoveButton inherits Rectangle {
+    in property <bool> up;
+    in property <bool> available;
+    callback clicked;
+    width: 30px; height: 28px; border-radius: 6px;
+    background: hit.has-hover && available ? G.node-hover : transparent;
+    Chev { x: 10px; y: 9px; up: root.up; c: root.available ? G.ink : G.line; }
+    hit := TouchArea {
+        enabled: root.available; mouse-cursor: pointer;
+        accessible-role: button; accessible-label: root.up ? @tr("Выше") : @tr("Ниже");
+        accessible-action-default => { if (root.available) { root.clicked(); } }
+        clicked => { root.clicked(); }
+    }
+    Tip { on: hit.has-hover && root.available; text: root.up ? @tr("Выше") : @tr("Ниже"); }
+}
+
+component BlockEditor inherits Rectangle {
+    in property <DashBlock> block;
+    in property <bool> compact;
+    in property <int> index;
+    property <bool> hidden: block.heading.hidden;
+    height: 72px; border-radius: 8px; border-width: 1px; border-color: G.line;
+    background: toggle.has-hover ? G.node-hover : G.node;
+    toggle := TouchArea {
+        x: 0; y: 0; height: 38px; mouse-cursor: pointer;
+        accessible-role: checkbox; accessible-label: root.block.heading.title; accessible-checked: !root.hidden;
+        accessible-action-default => { S.dash("hidden", root.block.heading.key); }
+        clicked => { S.dash("hidden", root.block.heading.key); }
+    }
+    Check { x: 12px; y: 10px; done: !root.hidden; hue: Palette.tone(root.block.heading.key);
+        toggled => { S.dash("hidden",root.block.heading.key); } }
+    Text { x: 40px; y: 0; width: parent.width - 50px; height: 38px; vertical-alignment: center;
+        text: root.block.heading.title; font-size: 13px; font-weight: 600; overflow: elide;
+        color: root.hidden ? G.muted : G.ink; }
+    Text { x: 40px; y: 38px; height: 28px; width: parent.width - 116px; vertical-alignment: center;
+        text: root.block.heading.hint == "" ? @tr("Нет данных") : root.block.heading.hint;
+        font-family: G.mono; font-size: 11px; color: G.muted; overflow: elide; }
+    MoveButton { x: parent.width - 70px; y: 38px; up: true;
+        available: root.compact ? root.index > 0 : root.block.map-up;
+        clicked => { S.dash(root.compact ? "up" : "map-up", root.block.heading.key); } }
+    MoveButton { x: parent.width - 36px; y: 38px;
+        available: root.compact ? root.index + 1 < S.dash-blocks.length : root.block.map-down;
+        clicked => { S.dash(root.compact ? "down" : "map-down", root.block.heading.key); } }
+}
+
+component TaskProgress inherits Rectangle {
+    height: 144px;
+    pure function tone(key: string) -> color {
+        return key == "active" ? G.blue :
+            key == "review" ? G.violet : G.gold;
+    }
+    plot := Rectangle {
+        width: min(parent.width - 20px, 430px);
+        ring := Rectangle {
+            x: 0; width: min(124px, parent.width * 0.39); height: self.width;
+            for part in S.dash-slices: Path {
+                width: ring.width; height: ring.height;
+                viewbox-width: 100; viewbox-height: 100;
+                stroke: root.tone(part.key); stroke-width: ring.width * 0.11;
+                fill: transparent; commands: part.path;
+            }
+            VerticalLayout {
+                alignment: center; spacing: 1px;
+                Text { text: S.dash-open-count; font-size: 23px; font-weight: 600;
+                    color: G.ink; horizontal-alignment: center; }
+                Text { text: @tr("Открыто"); font-size: 11px; color: G.muted; horizontal-alignment: center; }
+            }
+        }
+        VerticalLayout {
+            x: ring.width + 14px; width: parent.width - self.x - 4px; alignment: center;
+            for part in S.dash-slices: HorizontalLayout {
+                height: 27px; spacing: 7px;
+                Rectangle { y: 10px; width: 7px; height: 7px; border-radius: 4px; background: root.tone(part.key); }
+                Text { text: part.title; color: G.ink; font-size: 12.5px; horizontal-stretch: 1;
+                    overflow: elide; vertical-alignment: center; }
+                Text { text: part.count; font-family: G.mono; font-size: 13px;
+                    color: root.tone(part.key); vertical-alignment: center; }
+            }
+        }
+    }
+}
+
+component DeadlineWeek inherits VerticalLayout {
+    padding-left: 14px; padding-right: 14px; padding-bottom: 12px; spacing: 5px;
+    Rectangle { height: 1px; background: G.line; }
+    HorizontalLayout {
+        height: 25px; spacing: 6px;
+        Text { text: @tr("Сроки на 7 дней"); font-size: 13px; font-weight: 600; color: G.ink; vertical-alignment: center; }
+        Rectangle { horizontal-stretch: 1; }
+        Text { text: @tr("Без срока") + " · " + S.dash-undated; font-size: 12px; color: G.muted; vertical-alignment: center; }
+    }
+    HorizontalLayout {
+        height: 88px; spacing: 4px;
+        for day[i] in S.dash-week: Rectangle {
+            property <bool> selected: S.dash-deadline == day.date;
+            property <color> hue: self.selected || i == 0 ? G.accent : G.blue;
+            horizontal-stretch: 1; border-radius: 6px;
+            background: self.selected ? G.accent-wash : hit.has-hover ? G.node-hover : transparent;
+            bar := Rectangle {
+                height: day.count == 0 ? 2px : max(5px, 42px * day.count / max(1, day.peak));
+                y: 62px - self.height; width: min(28px, parent.width - 6px); border-radius: 3px;
+                background: day.count == 0 ? G.line : parent.hue;
+            }
+            Text { y: bar.y - 20px; height: 18px; text: day.count; font-family: G.mono;
+                font-size: 11px; color: day.count == 0 ? G.dim : G.ink; horizontal-alignment: center; }
+            Text { y: 66px; height: 18px; text: day.label; font-size: 11.5px;
+                color: i == 0 || parent.selected ? G.accent : G.muted; horizontal-alignment: center; }
+            hit := TouchArea {
+                mouse-cursor: pointer; accessible-role: button; accessible-label: day.date + " · " + day.count;
+                clicked => { S.dash("deadline", day.date); }
+                accessible-action-default => { S.dash("deadline", day.date); }
+            }
+            Tip { text: day.date; on: hit.has-hover; }
+        }
+    }
+    if S.dash-deadline != "": VerticalLayout {
+        HorizontalLayout {
+            height: 28px;
+            Text { text: S.dash-deadline; color: G.accent; font-family: G.mono; font-size: 12px; vertical-alignment: center; }
+            Rectangle { horizontal-stretch: 1; }
+            IconBtn { icon: "close"; tip: @tr("Закрыть"); clicked => { S.dash("deadline", S.dash-deadline); } }
+        }
+        if S.dash-day-tasks.length == 0: Text { height: 24px; text: @tr("Нет задач"); color: G.muted; font-size: 12px; }
+        for item in S.dash-day-tasks: Rectangle {
+            height: 32px; border-radius: 5px; background: go.has-hover ? G.node-hover : transparent;
+            Text { x: 5px; width: parent.width - 10px; text: item.title; color: G.ink;
+                font-size: 13px; overflow: elide; vertical-alignment: center; }
+            go := TouchArea { mouse-cursor: pointer; clicked => { S.dash("task", item.key); } }
+            Tip { text: item.title; on: go.has-hover; }
+        }
+    }
 }
 
 component Section inherits Rectangle {
@@ -42,7 +175,11 @@ component Section inherits Rectangle {
             }
             hit := TouchArea { mouse-cursor: pointer; clicked => { S.dash("fold",root.block.heading.key); } }
         }
-        for r[i] in root.active ? root.block.entries : []: Rectangle {
+        if root.active && root.block.heading.key == "progress" && root.block.entries.length > 0: VerticalLayout {
+            TaskProgress {}
+            DeadlineWeek {}
+        }
+        for r[i] in root.active && root.block.heading.key != "progress" ? root.block.entries : []: Rectangle {
             property <bool> stacked: self.width < 345px && r.hint != "";
             height: (self.stacked ? 54px : 40px) + (r.percent >= 0 ? 10px : 0px);
             background: tap.has-hover ? G.node-hover : transparent;
@@ -79,14 +216,15 @@ component Lane inherits VerticalLayout {
     in property <length> gap;
     in property <bool> compact;
     alignment: start;
-    for b in S.dash-blocks: Rectangle {
+    for b[i] in S.dash-blocks: Rectangle {
         property <bool> present: root.compact || b.lane == root.lane;
         property <bool> left-side: root.lane == 0;
         property <length> anchor: (self.left-side ? 19px + b.port * 32px : 59px + b.port * 26px) - self.y;
-        height: self.present ? section.height + 16px : 0px;
+        height: self.present ? (S.dash-edit ? 80px : section.height + 16px) : 0px;
         visible: self.present;
-        section := Section { x: 0; y: 0; width: parent.width; block: b; active: parent.present; middle: root.lane == 1 && !root.compact; }
-        if !root.compact && root.lane != 1: Rectangle {
+        section := Section { x: 0; y: 0; width: parent.width; block: b; visible: !S.dash-edit; active: parent.present; middle: root.lane == 1 && !root.compact; }
+        if S.dash-edit: BlockEditor { x: 0; y: 0; width: parent.width; block: b; compact: root.compact; index: i; }
+        if !S.dash-edit && !root.compact && root.lane != 1: Rectangle {
             x: parent.left-side ? parent.width : -root.gap; width: root.gap;
             y: min(17px,parent.anchor) - 6px; height: abs(parent.anchor - 17px) + 12px;
             property <length> outer: 17px - self.y;
@@ -106,7 +244,7 @@ component Lane inherits VerticalLayout {
 }
 
 export component SphereMap inherits Rectangle {
-    property <bool> compact: self.width < 920px;
+    property <bool> compact: S.dash-list || self.width < 920px;
     property <length> gap: clamp(self.width * 0.05, 42px, 72px);
     property <length> side: self.width * 0.26;
     ScrollView {
@@ -137,7 +275,7 @@ export component SphereMap inherits Rectangle {
                 x: 12px; y: totals.y + totals.height + 10px; width: parent.width - 24px;
                 height: self.preferred-height; lane: 1; compact: root.compact;
             }
-            if S.dash-blocks.length == 0: Text { y: sections.y; height: 28px; text: @tr("Здесь пока нет данных");
+            if S.dash-blocks.length == 0: Text { y: sections.y; height: 28px; text: S.dash-all-hidden ? @tr("Все блоки скрыты") : @tr("Здесь пока нет данных");
                 horizontal-alignment: center; color: G.muted; font-size: 13px; }
         }
         lhs := Lane { x: 12px; y: 10px; width: root.side; lane: 0; gap: root.gap;
