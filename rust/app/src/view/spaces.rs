@@ -297,6 +297,8 @@ fn reset_board(app: &mut App, u: &mut Ui) {
     u.sph = None;
     u.arch = false;
     u.sphere_filter = 0;
+    u.sphere_query.clear();
+    u.sphere_focus = 0;
     u.set_open = false;
     u.tab = 2;
     u.team = Default::default();

@@ -21,7 +21,7 @@ impl App {
         let mut layer = lay::empty_layer();
         extend(layer.as_object_mut().unwrap(),o(&before["layer"]));
         // Personal preferences are available to the renderer but are never exported.
-        for key in ["spaces","settings"] { layer[key] = self.layer[key].clone(); }
+        for key in ["spaces","settings","dashboards"] { layer[key] = self.layer[key].clone(); }
         let mut recs = json!({});
         for list in a(&before["lists"]) {
             if let Some(key) = sc::list_key(s(&list["id"])) { recs[key] = json!({}); }
@@ -57,6 +57,11 @@ impl App {
         let new_tasks = replace(&mut self.tasks,tasks);
         let new_events = replace(&mut self.events,events);
         if edit && !self.flags.need_login {
+            // The projected board is temporary. Keep personal display choices even
+            // for read-only members, without exporting them to the shared document.
+            if keep_display_preferences(&mut self.layer, &edited) {
+                self.save_layer();
+            }
             let after = json!({"lists":new_lists,"tasks":new_tasks,"events":new_events,"layer":ws::board_layer(&edited)});
             if after != before {
                 if !ws::can_edit(&role) {
@@ -76,4 +81,43 @@ impl App {
         self.touch("lists",&id,fields);
         id
     }
+}
+
+fn keep_display_preferences(personal: &mut Value, edited: &Value) -> bool {
+    let mut changed = false;
+    if edited["dashboards"] != personal["dashboards"] {
+        personal["dashboards"] = edited["dashboards"].clone();
+        changed = true;
+    }
+    for (key, value) in o(&edited["settings"]) {
+        if (matches!(key.as_str(), "sideAllSpheres" | "sphereCompact") || key.starts_with("sphereOverview:") || key.starts_with("sphereSidebar:"))
+            && personal["settings"][key] != *value
+        {
+            personal["settings"][key] = value.clone();
+            changed = true;
+        }
+    }
+    changed
+}
+
+#[test]
+fn shared_board_display_preferences_stay_personal() {
+    let mut personal = json!({"settings":{"other":{"v":1}}});
+    let edited = json!({
+        "dashboards":{"space/demo":{"list":true}},
+        "settings":{
+            "sideAllSpheres":{"v":false}, "sphereCompact":{"v":true},
+            "sphereOverview:demo":{"v":true}, "sphereSidebar:demo":{"v":false}, "other":{"v":2}
+        }
+    });
+    assert!(keep_display_preferences(&mut personal, &edited));
+    assert!(!keep_display_preferences(&mut personal, &edited));
+    assert_eq!(personal["settings"]["other"]["v"], 1);
+    for key in ["sideAllSpheres", "sphereCompact", "sphereOverview:demo", "sphereSidebar:demo"] {
+        assert_eq!(personal["settings"][key], edited["settings"][key]);
+    }
+    assert_eq!(personal["dashboards"], edited["dashboards"]);
+    let exported = ws::board_layer(&edited);
+    assert!(exported.get("settings").is_none());
+    assert!(exported.get("dashboards").is_none());
 }

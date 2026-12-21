@@ -625,17 +625,22 @@ pub fn wire(w: &AppWindow) {
     g.on_today_fold(|i| act(|_, u| if i == 0 { u.today_more = !u.today_more } else { u.today_done = !u.today_done }));
     g.on_arch_tab_set(|i| act(|_, u| u.arch_tab = i));
     // ---------- Сферы (п.40) и архив сфер и списков (п.41) ----------
+    g.on_sph_focus_set(|i| act(|_, u| u.sphere_focus = i.clamp(0, 3)));
+    g.on_sph_search(|q| act(|_, u| u.sphere_query = q.to_string()));
     g.on_sph_filter(|filter| act(|_, u| u.sphere_filter = filter.clamp(0, 2)));
-    g.on_sph_navigate(|id, page| act(|_, u| { u.tab = 2; u.arch = false; u.sphere_page = page; u.sph = Some(str_(&id)); }));
-    g.on_sph_show(|id| act(|_, u| { u.tab = 2; u.arch = false; u.sphere_page = 0; u.sph = Some(str_(&id)); }));
+    g.on_sph_visibility(|id, kind, visible| act(|app, _| {
+        super::spheres::set_visibility(app, id.as_str(), kind.as_str(), visible);
+    }));
+    g.on_sph_navigate(|id, page| act(|_, u| { u.dash_edit = false; u.tab = 2; u.arch = false; u.sphere_page = page; u.sph = Some(str_(&id)); }));
+    g.on_sph_show(|id| act(|_, u| { u.dash_edit = false; u.tab = 2; u.arch = false; u.sphere_page = 0; u.sph = Some(str_(&id)); }));
     g.on_sph_close(|| act(|_, u| { u.sph = None; }));
-    g.on_sph_save(|name, ci, overview| act(|app, u| {
+    g.on_sph_save(|name, ci| act(|app, u| {
         let Some(id) = u.sph.clone().filter(|x| !x.is_empty()) else { return };
         let name = name.trim().to_string();
         if name.is_empty() { app.say(t!("Нужно название сферы")); return; }
         let c = sputnik_core::spheres::PICKER.get(ci.max(0) as usize).copied().unwrap_or("clay");
         let keep = ci < 0;  // старый бирюзовый цвет, которого нет в правке: не трогаем
-        let mut fields = json!({"name": name, "hideOverview": !overview});
+        let mut fields = json!({"name": name});
         if !keep { fields["color"] = json!(c); }
         app.save_sphere(Some(&id), fields);
         u.sphere_page = 0;
@@ -770,12 +775,6 @@ pub fn wire(w: &AppWindow) {
     super::dashboard::wire(&g);
     super::knowledge::wire(&g);
     super::relations::wire(&g);
-    g.on_sphere_calendar(|id| act(|_,u| {
-        u.tab=1;
-        u.cal_sphere=id.to_string();
-        u.cal_sel=today_s();
-        u.cal_off.retain(|f| f!="tasks" && f!="events");
-    }));
 
     // ---------- Привычки ----------
     g.on_habit_pick(|id| act(|_, u| u.habit_sel = str_(&id)));
@@ -1444,6 +1443,8 @@ pub fn wire(w: &AppWindow) {
     g.on_set_toggle(|sec, id| act(|app, _| {
         let id = str_(&id);
         match sec.as_str() {
+            "sphereCompact" => app.set_setting("sphereCompact", json!(id == "on")),
+            "sideAllSpheres" => app.set_setting("sideAllSpheres", json!(app.setting("sideAllSpheres") == false)),
             "start" => app.set_setting("start", json!(id)),
             // «Куда слать»: notify — Windows, tgRemind — Telegram
             "flag" if id == "notify" || id == "tgRemind" => {

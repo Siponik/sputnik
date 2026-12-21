@@ -1,5 +1,5 @@
 use super::*;
-use crate::DashRow;
+use crate::{DashRow, DeadlineDay, ProgressSlice};
 use sputnik_core::{calendar as cal, dashboard as dash, sharedcore};
 use std::collections::{HashMap, HashSet};
 type Sections = HashMap<&'static str, Vec<DashRow>>;
@@ -40,7 +40,7 @@ fn catalog(today: bool) -> Vec<(&'static str, &'static str)> {
         ]
     } else {
         vec![
-            ("progress", t!("Прогресс проекта")),
+            ("progress", t!("Открытые задачи")),
             ("events", t!("Ближайшие события")),
             ("late", t!("Просрочено")),
             ("blocked", t!("Заблокировано")),
@@ -65,11 +65,73 @@ fn config(app: &App, u: &Ui) -> (String, Vec<Value>) {
     let rows = dash::layout(&app.layer["dashboards"][&id]["layout"], &keys);
     (id, rows)
 }
-fn project(app: &App, sp: &str) -> Sections {
+fn slice_path(start: usize, count: usize, total: usize) -> String {
+    if count == 0 {
+        return String::new();
+    }
+    // A single SVG arc with coincident endpoints draws nothing.
+    if count == total {
+        return "M 50 8 A 42 42 0 0 1 50 92 A 42 42 0 0 1 50 8".into();
+    }
+    let point = |index: usize| {
+        let angle = std::f64::consts::TAU * index as f64 / total as f64;
+        (50.0 + 42.0 * angle.sin(), 50.0 - 42.0 * angle.cos())
+    };
+    let (x, y) = point(start);
+    let (end_x, end_y) = point(start + count);
+    let large = u8::from(count > total / 2);
+    format!("M {x:.5} {y:.5} A 42 42 0 {large} 1 {end_x:.5} {end_y:.5}")
+}
+
+fn progress_slices(sections: &Sections) -> Vec<ProgressSlice> {
+    // Each open task has one status. Due dates and activity overlap these groups.
+    let count = |key: &str| sections.get(key).map_or(0, Vec::len);
+    let groups = [
+        ("active", t!("Активные задачи"), count("active")),
+        ("review", t!("На проверку"), count("review")),
+        ("blocked", t!("Заблокировано"), count("blocked")),
+    ];
+    let total: usize = groups.iter().map(|g| g.2).sum();
+    if total == 0 {
+        return Vec::new();
+    }
+    let mut start = 0;
+    groups.into_iter().map(|(key, title, count)| {
+        let path = slice_path(start, count, total);
+        start += count;
+        ProgressSlice { key: ss(key), title: ss(title), count: count as i32, path: ss(path) }
+    }).collect()
+}
+
+fn deadline_week(today: chrono::NaiveDate, due: &[DashRow]) -> Vec<DeadlineDay> {
+    use sputnik_core::{dates, i18n};
+    let mut week: Vec<_> = (0..7)
+        .map(|offset| {
+            let day = dates::add_days(today, offset);
+            let date = dates::ymd(day);
+            let count = due.iter().filter(|r| r.hint.as_str() == date).count();
+            DeadlineDay {
+                date: ss(date),
+                label: ss(i18n::wd(dates::dow_mon(day) as usize)),
+                count: count as i32,
+                peak: 0,
+            }
+        })
+        .collect();
+    let peak = week.iter().map(|day| day.count).max().unwrap_or_default();
+    for day in &mut week {
+        day.peak = peak;
+    }
+    week
+}
+
+fn day_tasks(due: &[DashRow], selected: &str) -> Vec<DashRow> {
+    due.iter().filter(|r| r.hint.as_str() == selected).cloned().collect()
+}
+
+fn project(app: &App, sp: &str, today: &str) -> Sections {
     let mut out = Sections::new();
     let mut seen = HashSet::new();
-    let mut done = 0;
-    let today = today_s();
     let mut activity = vec![];
     let shared = sharedcore::cal_of_sphere(sp).and_then(|id| app.shared.stores.get(id));
     for list in app
@@ -114,14 +176,13 @@ fn project(app: &App, sp: &str) -> Sections {
             }
             if App::is_done(x) {
                 closed += 1;
-                done += 1;
                 continue;
             }
             let current = cols.get(index).unwrap_or(&Value::Null);
             let name = s(&current["name"]);
             let due = day10(&x["due"]);
             if !due.is_empty() {
-                out.entry(if due < today { "late" } else { "due" })
+                out.entry(if due.as_str() < today { "late" } else { "due" })
                     .or_default()
                     .push(task(l, x, &due));
             }
@@ -155,18 +216,6 @@ fn project(app: &App, sp: &str) -> Sections {
                 meter(r, closed, count)
             });
     }
-    if !seen.is_empty() {
-        out.entry("progress").or_default().push(meter(
-            row(
-                "boards",
-                "",
-                t!("Завершено"),
-                &format!("{done} / {}", seen.len()),
-            ),
-            done,
-            seen.len(),
-        ));
-    }
     for k in ["late", "due"] {
         if let Some(v) = out.get_mut(k) {
             v.sort_by(|x, y| x.hint.as_str().cmp(y.hint.as_str()))
@@ -187,7 +236,7 @@ fn project(app: &App, sp: &str) -> Sections {
         let start = cal::local_dt(s(&e["start"]["dateTime"]));
         let end = cal::local_dt(s(&e["end"]["dateTime"]));
         if end.or(start).is_some_and(|d| d < now)
-            || (start.is_none() && s(&e["end"]["date"]) <= today.as_str())
+            || (start.is_none() && s(&e["end"]["date"]) <= today)
         {
             continue;
         }
@@ -208,6 +257,39 @@ fn project(app: &App, sp: &str) -> Sections {
     out.insert("events", upcoming);
     out
 }
+
+#[test]
+fn progress_uses_statuses_once_even_with_overlapping_dates() {
+    let mut sections = Sections::new();
+    assert!(progress_slices(&sections).is_empty());
+    sections.insert("active", vec![DashRow::default(); 3]);
+    sections.insert("review", vec![DashRow::default()]);
+    sections.insert("late", vec![DashRow::default(); 2]);
+    sections.insert("due", vec![DashRow::default()]);
+    let slices = progress_slices(&sections);
+    assert_eq!(slices.iter().map(|s| s.count).collect::<Vec<_>>(), [3, 1, 0]);
+    assert!(slices[0].path.as_str().contains("A 42 42 0 1 1"));
+    assert!(slices[2].path.is_empty());
+    assert_eq!(slice_path(0, 1, 4), "M 50.00000 8.00000 A 42 42 0 0 1 92.00000 50.00000");
+    assert_eq!(slice_path(0, 4, 4).matches('A').count(), 2);
+}
+
+#[test]
+fn deadlines_include_today_and_six_days_even_across_years() {
+    let today = sputnik_core::dates::parse_ymd("2026-12-30").unwrap();
+    let due = ["2026-12-30", "2026-12-30", "2027-01-05", "2027-01-06"]
+        .map(|day| row("task", "", "", day));
+    let week = deadline_week(today, &due);
+    assert_eq!(week.len(), 7);
+    assert_eq!(week[0].count, 2);
+    assert_eq!(week[6].date.as_str(), "2027-01-05");
+    assert_eq!(week[6].count, 1);
+    assert!(week.iter().all(|day| day.peak == 2));
+    assert_eq!(day_tasks(&due, week[0].date.as_str()).len(), 2);
+    assert!(day_tasks(&due, week[1].date.as_str()).is_empty());
+    assert!(deadline_week(today, &[]).iter().all(|day| day.peak == 0));
+}
+
 pub fn render(app: &App, u: &Ui, g: &S) {
     g.set_dash_today(u.day_plan);
     g.set_dash_edit(u.dash_edit);
@@ -222,11 +304,32 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     let mut data = if u.tab == 0 {
         day(app)
     } else {
-        project(app, u.sph.as_deref().unwrap_or_default())
+        let today = sputnik_core::habits::now().date();
+        let mut data = project(app, u.sph.as_deref().unwrap_or_default(), &today.to_string());
+        let slices = progress_slices(&data);
+        let open: i32 = slices.iter().map(|s| s.count).sum();
+        let due = data.get("due").map(Vec::as_slice).unwrap_or_default();
+        let dated = due.len() + data.get("late").map_or(0, Vec::len);
+        let week = deadline_week(today, due);
+        let selected = week.iter()
+            .find(|day| day.date.as_str() == u.dash_deadline)
+            .map_or("", |day| day.date.as_str());
+        g.set_dash_day_tasks(model(day_tasks(due, selected)));
+        g.set_dash_deadline(ss(selected));
+        g.set_dash_week(model(week));
+        g.set_dash_undated(open - dated as i32);
+        g.set_dash_open_count(open);
+        g.set_dash_slices(model(slices));
+        if open > 0 {
+            data.insert("progress", vec![row("progress", "", t!("Открытые задачи"), &open.to_string())]);
+        }
+        data
     };
     let names = catalog(u.tab == 0);
     let mut rows = vec![];
-    let layout = config(app, u).1;
+    let (scope, layout) = config(app, u);
+    g.set_dash_list(app.layer["dashboards"][&scope]["list"] == true);
+    g.set_dash_all_hidden(layout.iter().all(|item| item["hidden"] == true));
     // Keep the summary independent of folding and respect hidden sections.
     let mut summary = vec![];
     for key in ["load", "free", "mine"] {
@@ -248,20 +351,16 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     }
     let mut blocks = vec![];
     let mut left_port = 0;
-    for item in layout {
+    for (i, item) in layout.iter().enumerate() {
         let k = s(&item["key"]);
         let mut values = data.remove(k).unwrap_or_default();
         let hidden = item["hidden"] == true;
         // The socket on the right aligns with the matching counter, including
         // when a section is empty, collapsed or moved by the user.
-        let lane = match k {
-            "lists" | "events" | "activity" => 0,
-            "progress" | "active" => 1,
-            _ => 2,
-        };
+        let lane = dash::lane(k);
         let title = names.iter().find(|x| x.0 == k).unwrap().1;
         let port = if lane == 2 { summary.len() as i32 } else { left_port };
-        if u.tab != 0 && !u.dash_edit && !hidden && lane == 2 {
+        if u.tab != 0 && !hidden && lane == 2 {
             summary.push(row("metric", k, title, &values.len().to_string()));
         }
         if !u.dash_edit && (hidden || values.is_empty()) {
@@ -273,11 +372,15 @@ pub fn render(app: &App, u: &Ui, g: &S) {
         for value in &mut values {
             value.section = ss(k);
         }
-        if values.len() > 1 {
+        if u.dash_edit && k == "progress" {
+            if let Some(chart) = values.first() {
+                head.hint = chart.hint.clone();
+            }
+        } else if values.len() > 1 || (u.tab != 0 && u.dash_edit && !values.is_empty()) {
             head.hint = ss(values.len().to_string())
         }
         let show = !head.fold && !u.dash_edit;
-        if u.tab != 0 && !u.dash_edit {
+        if u.tab != 0 {
             if lane == 0 {
                 left_port += 1;
             }
@@ -286,6 +389,8 @@ pub fn render(app: &App, u: &Ui, g: &S) {
                 entries: model(if show { values } else { Vec::new() }),
                 lane,
                 port,
+                map_up: dash::neighbor(&layout, i, false, true).is_some(),
+                map_down: dash::neighbor(&layout, i, true, true).is_some(),
             });
             continue;
         }
@@ -309,7 +414,18 @@ pub fn wire(g: &S) {
                     app.set_setting("dayPlan", json!(u.day_plan));
                 }
                 "edit" => u.dash_edit = !u.dash_edit,
-                "up" | "down" | "hidden" | "fold" | "reset" => {
+                "deadline" if u.tab == 2 => {
+                    if u.dash_deadline == key {
+                        u.dash_deadline.clear();
+                    } else {
+                        u.dash_deadline = key.to_owned();
+                    }
+                }
+                "view" => {
+                    let (scope, _) = config(app, u);
+                    app.touch("dashboards", &scope, json!({"list":key == "list"}));
+                }
+                "up" | "down" | "map-up" | "map-down" | "hidden" | "fold" | "reset" => {
                     let (scope, mut layout) = config(app, u);
                     if action == "reset" {
                         layout.clear()
@@ -329,7 +445,6 @@ pub fn wire(g: &S) {
                     }
                 }
                 "event" => relations::open_event(app, u, key),
-                "boards" => u.sphere_page = 1,
                 "list" => {
                     u.sph = None;
                     u.board = key.into();

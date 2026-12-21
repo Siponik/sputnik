@@ -5764,3 +5764,301 @@ msgstr "Edit criteria"
 
 msgid "Откатить"
 msgstr "Roll back"
+
+# ---- Сферы и настройка обзора ----
+msgid "Открепить «{}» от левого меню"
+msgstr "Unpin “{}” from the sidebar"
+
+msgid "Закрепить «{}» в левом меню"
+msgstr "Pin “{}” to the sidebar"
+
+msgid "Скрыть обзор сферы"
+msgstr "Hide sphere overview"
+
+msgid "Показать обзор сферы"
+msgstr "Show sphere overview"
+
+msgid "Найти сферу или список"
+msgstr "Find a sphere or list"
+
+msgid "Ничего не найдено"
+msgstr "No matches found"
+
+msgid "Подробно"
+msgstr "Detailed"
+
+msgid "Компактно"
+msgstr "Compact"
+
+msgid "Схема"
+msgstr "Map"
+
+msgid "Все блоки скрыты"
+msgstr "All sections are hidden"
+
+msgid "Выше"
+msgstr "Move up"
+
+msgid "Ниже"
+msgstr "Move down"
+
+msgid "Нет данных"
+msgstr "No data"
+
+msgid "Пустые блоки скрываются автоматически"
+msgstr "Empty sections are hidden automatically"
+
+msgid "Общие пространства"
+msgstr "Shared spaces"
+
+msgid "＋ Пространство"
+msgstr "＋ Space"
+
+msgid "Открытые задачи"
+msgstr "Open tasks"
+
+msgid "Не закреплены"
+msgstr "Unpinned"
+
+msgid "Сроки на 7 дней"
+msgstr "Due in the next 7 days"
+
+msgid "Выбрать пространство"
+msgstr "Choose a space"
+
+msgid "ТОЛЬКО ПРОСМОТР"
+msgstr "VIEW ONLY"
+
+msgid "Нет связи с сервером — правки сохранены здесь и уйдут сами, когда связь вернётся"
+msgstr "Server unavailable. Changes are saved here and will sync automatically when you reconnect."
+
+msgid "Участники и приглашения"
+msgstr "Members and invitations"
+
+msgid "Мой профиль"
+msgstr "My profile"
+
+msgid "Введи текст"
+msgstr "Enter text"
+
+msgid "Далее"
+msgstr "Next"
+
+msgid "Старая версия ↗"
+msgstr "Previous version ↗"
+
+msgid "Выйти из Спутника"
+msgstr "Sign out of Sputnik"
+
+msgid "Подключить Google Drive для заметок"
+msgstr "Connect Google Drive for notes"
+
+msgid "Спутник {} · D1. Данные профиля хранятся в базе Спутника. Задачи и календари хранятся в D1. Google Drive для заметок подключается в разделе «Знания»."
+msgstr "Sputnik {} · D1. Sputnik stores your profile in its database and your tasks and calendars in D1. Connect Google Drive in Notes."
+
+msgid "Ник"
+msgstr "Nickname"
+
+msgid "До 32 символов"
+msgstr "Up to 32 characters"
+
+msgid "Значок профиля"
+msgstr "Profile icon"
+
+msgid "Эмодзи или инициалы"
+msgstr "Emoji or initials"
+
+msgid "Новое общее пространство"
+msgstr "New shared space"
+
+msgid "Новое пространство"
+msgstr "New space"
+
+msgid "Войти через Google"
+msgstr "Sign in with Google"
+
+msgid "Общее"
+msgstr "Shared"
+
+msgid "Владелец · "
+msgstr "Owner · "
+
+msgid "Открываю профиль…"
+msgstr "Opening profile…"
+
+msgid "Подтверди аккаунт через Google. Доступ к файлам не нужен."
+msgstr "Verify your account with Google. No file access is required."
+
+msgid "Название пространства"
+msgstr "Space name"
+
+msgid "Значок пространства"
+msgstr "Space icon"
+
+msgid "Создадим пустую доску и календарь. Для приглашения открой «Участники». Знания останутся личными."
+msgstr "We’ll create an empty board and calendar. Open Members to invite people. Your notes will stay private."
+
+msgid "Спутник создаст список задач и календарь. Добавить существующие данные можно в меню «Настроить состав»."
+msgstr "Sputnik will create a task list and calendar. Use “Manage contents” to add existing data."
+
+msgid "Добавить данные можно в меню «Настроить состав»."
+msgstr "Use “Manage contents” to add data."
+
+msgid "Логин"
+msgstr "Username"
+
+msgid "Пароль от 10 символов"
+msgstr "Password (at least 10 characters)"
+
+msgid "Пароль"
+msgstr "Password"
+
+msgid "Создать аккаунт"
+msgstr "Create account"
+
+msgid "Уже есть аккаунт"
+msgstr "I already have an account"
+
+msgid "Зарегистрироваться"
+msgstr "Sign up"
+
+msgid "Импорт задач и календарей из Google"
+msgstr "Import tasks and calendars from Google"
+
+msgid "Одноразовый код на 24 часа"
+msgstr "Single-use code valid for 24 hours"
+
+msgid "Передай код лично. Первый, кто его введёт, получит доступ ко всем доскам и календарю пространства. Участники видят адреса друг друга."
+msgstr "Share the code privately. The first person to enter it will have access to all boards and the calendar in this space. Members can see each other’s email addresses."
+
+msgid "Для просмотра"
+msgstr "View only"
+
+msgid "Для правок"
+msgstr "Can edit"
+
+msgid "Отозвать все неиспользованные коды"
+msgstr "Revoke all unused codes"
+
+msgid "Скопировать код"
+msgstr "Copy code"
+
+msgid "Google нужен только для входа. Создай пространство или введи код от владельца. Задачи и календарь хранятся в Спутнике. Личные данные и знания остаются закрытыми."
+msgstr "Google is only used for sign-in. Create a space or enter a code from its owner. Sputnik stores your tasks and calendar. Personal data and notes stay private."
+
+msgid "Все правки этого пространства из очереди останутся только в копии"
+msgstr "All queued changes for this space will remain only in the backup"
+
+msgid "Код приглашения"
+msgstr "Invitation code"
+
+msgid "Создать общее пространство"
+msgstr "Create shared space"
+
+msgid "Сервер отклонил правку. Файл восстановления — {}"
+msgstr "The server rejected the change. Recovery file — {}"
+
+msgid "Нет связи с сервером"
+msgstr "Server unavailable"
+
+msgid "Все пространства"
+msgstr "All spaces"
+
+msgid "Общие сферы"
+msgstr "Shared spheres"
+
+msgid "Только просмотр. Обратись к владельцу за правом редактирования"
+msgstr "View only. Ask the owner for edit access."
+
+msgid "Сначала синхронизируй изменения"
+msgstr "Sync your changes first"
+
+msgid "Подключаюсь…"
+msgstr "Connecting…"
+
+msgid "Все неиспользованные коды отозваны"
+msgstr "All unused codes revoked"
+
+msgid "Код действует 24 часа до первого входа"
+msgstr "The code expires after 24 hours or on first use"
+
+msgid "Проверь код"
+msgstr "Check the code"
+
+msgid "Не удалось подключиться к серверу"
+msgstr "Couldn’t connect to the server"
+
+msgid "Сначала заверши синхронизацию пространства"
+msgstr "Finish syncing the space first"
+
+msgid "Не удалось открыть профиль. Повтори попытку."
+msgstr "Couldn’t open your profile. Try again."
+
+msgid "Жду подтверждения Google Drive…"
+msgstr "Waiting for Google Drive authorization…"
+
+msgid "Google Drive подключён"
+msgstr "Google Drive connected"
+
+msgid "Выйти из аккаунта на этом компьютере? Правки, которые ещё не ушли, останутся в очереди."
+msgstr "Sign out on this computer? Unsent changes will stay in the queue."
+
+msgid "Выбери календарь в составе пространства"
+msgstr "Choose a calendar in the space’s “Manage contents” menu"
+
+msgid "Новое название"
+msgstr "New name"
+
+msgid "Состав пространства"
+msgstr "Space contents"
+
+msgid "Настроить состав"
+msgstr "Manage contents"
+
+msgid "Сменить значок"
+msgstr "Change icon"
+
+msgid "Пространства"
+msgstr "Spaces"
+
+msgid "Выбери уникальное название до 40 символов"
+msgstr "Choose a unique name of up to 40 characters"
+
+msgid "Введи ник до 32 символов"
+msgstr "Enter a nickname of up to 32 characters"
+
+msgid "Введи значок до 8 символов"
+msgstr "Enter an icon of up to 8 characters"
+
+msgid "Введи название до 40 символов"
+msgstr "Enter a name of up to 40 characters"
+
+msgid "Дождись синхронизации и повтори"
+msgstr "Wait for sync to finish and try again"
+
+msgid "Выбери значок"
+msgstr "Choose an icon"
+
+msgid "Пространство с таким названием уже есть"
+msgstr "A space with this name already exists"
+
+msgid "Сначала сохрани открытую заметку"
+msgstr "Save the open note first"
+
+msgid "Пространство больше недоступно"
+msgstr "This space is no longer available"
+
+msgid "Затронуто правок в этом пространстве: {}"
+msgstr "Changes affected in this space: {}"
+
+msgid "Код скопирован"
+msgstr "Code copied"
+
+msgid "Не удалось скопировать код"
+msgstr "Couldn’t copy the code"
+
+msgid "Укажи дату в формате ГГГГ-ММ-ДД"
+msgstr "Enter a date in YYYY-MM-DD format"
+
+msgid "Превышен размер данных пространства"
+msgstr "Space data limit exceeded"

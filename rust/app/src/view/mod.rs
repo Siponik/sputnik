@@ -77,6 +77,7 @@ pub struct Ui {
     pub team: team::View,
     pub day_plan: bool,
     pub dash_edit: bool,
+    pub dash_deadline: String,
     pub relation: Option<(String,String,String)>,
     pub relation_q: String,
     pub cal_sphere: String,
@@ -157,6 +158,8 @@ pub struct Ui {
     pub list_create_sphere: Option<String>,
     pub list_create_template: String,
     pub sphere_filter: i32,
+    pub sphere_query: String,
+    pub sphere_focus: i32,
     pub pipe_gallery: bool,
     pub board_ms: u128,
     pub slow_list: String,
@@ -337,6 +340,9 @@ fn render_page(app: &App) {
         if u.tab != 2 {
             g.set_board_card_grabbed(false);
             if u.task.is_none(){u.flow=Default::default();g.set_flow_tab(ss(""));}
+        }
+        if u.tab != 2 || u.sph.as_deref() != Some(g.get_sph_edit().as_str()) || u.sphere_page != 0 {
+            u.dash_deadline.clear();
         }
         match u.tab {
             0 => today::render(app, &u, &g),

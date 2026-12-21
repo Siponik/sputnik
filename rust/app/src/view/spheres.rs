@@ -93,6 +93,56 @@ fn arch_rows(app: &App, q: &str) -> Vec<ArchSph> {
     out
 }
 
+fn search_key(value: &str) -> String {
+    value.trim().to_lowercase().replace('ё', "е")
+}
+
+fn matches_sphere(sphere: &Value, lists: &[&Value], query: &str) -> bool {
+    query.is_empty()
+        || search_key(s(&sphere["name"])).contains(query)
+        || lists.iter().any(|list| search_key(s(&list["title"])).contains(query))
+}
+
+#[test]
+fn catalog_search_matches_sphere_or_list() {
+    let sphere = json!({"name": "Проект"});
+    let list = json!({"title": "Съёмки летом"});
+    assert!(matches_sphere(&sphere, &[], ""));
+    assert!(matches_sphere(&sphere, &[], &search_key(" РОЕ ")));
+    assert!(matches_sphere(&sphere, &[&list], &search_key("СЪЕМ")));
+    assert!(!matches_sphere(&sphere, &[&list], "зима"));
+}
+
+fn task_counts(rows: &[SphList]) -> (i32, i32, i32) {
+    rows.iter().fold((0, 0, 0), |(open, overdue, today), row| {
+        (open + row.count, overdue + row.overdue, today + row.today)
+    })
+}
+
+// Сфера может входить сразу в несколько фильтров, но в каждый только один раз.
+fn count_focus(totals: &mut [i32; 4], focus: i32, overdue: i32, today: i32, pinned: bool) -> bool {
+    let matches = [true, overdue > 0, today > 0, !pinned];
+    for (count, hit) in totals.iter_mut().zip(matches) {
+        if hit { *count += 1; }
+    }
+    matches.get(focus as usize).copied().unwrap_or(true)
+}
+
+#[test]
+fn focus_counts_spheres_once_even_with_multiple_matching_lists() {
+    let rows = [
+        SphList { count: 6, overdue: 2, today: 1, ..Default::default() },
+        SphList { count: 3, overdue: 1, today: 2, ..Default::default() },
+    ];
+    let (open, overdue, today) = task_counts(&rows);
+    assert_eq!((open, overdue, today), (9, 3, 3));
+    let mut totals = [0; 4];
+    assert!(count_focus(&mut totals, 1, overdue, today, false));
+    assert!(!count_focus(&mut totals, 1, 0, 4, true));
+    assert!(!count_focus(&mut totals, 1, 0, 0, false));
+    assert_eq!(totals, [3, 1, 2, 2]);
+}
+
 pub fn render(app: &App, u: &Ui, g: &S) {
     g.set_sph_invites(model(app.shared.invites().iter().map(|invite| Opt {
         id: ss(text(&invite["cal"])), label: ss(text(&invite["name"])),
@@ -112,41 +162,53 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     if rec.is_null() {
         let mut cards = vec![];
         let mut nl = 0;
+        g.set_sph_compact(app.setting("sphereCompact") == true);
+        g.set_sph_query(ss(u.sphere_query.clone()));
+        let query = search_key(&u.sphere_query);
         g.set_sph_filter_index(u.sphere_filter);
+        g.set_sph_focus(u.sphere_focus);
+        let mut totals = [0; 4];
         for sphere in &sps {
             let id = s(&sphere["id"]);
-            let lists = lists_of(app, id);
-            nl += lists.len();
             let cal = sputnik_core::sharedcore::cal_of_sphere(id);
             if (u.sphere_filter == 1 && cal.is_some()) || (u.sphere_filter == 2 && cal.is_none()) { continue; }
+            let lists = lists_of(app, id);
+            if !matches_sphere(sphere, &lists, &query) { continue; }
             let rows: Vec<_> = lists.iter().map(|list| list_row(app, list)).collect();
+            let (open_count, overdue, today) = task_counts(&rows);
+            let pinned = in_sidebar(app.settings(), id);
+            if !count_focus(&mut totals, u.sphere_focus, overdue, today, pinned) { continue; }
+            nl += lists.len();
             let mine = cal.is_some_and(|cal| app.shared.is_owner(cal));
             let names: Vec<_> = cal.into_iter().flat_map(|cal| app.shared.people(cal))
                 .filter(|person| person["joined"] == true)
                 .map(|person| text(&person["name"])).filter(|name| !name.is_empty()).collect();
             let members = names.iter().take(4).filter_map(|name| name.chars().next()).map(|ch| ss(ch.to_uppercase().collect::<String>())).collect();
-            let aside = if cal.is_some() { t!("{} чел.", names.len().max(1)) } else { t!("Только ты").to_string() };
+            let aside = if cal.is_some() { t!("{} чел.", names.len().max(1)) } else { String::new() };
             cards.push(SphCard {
+                overview: overview_visible(app.settings(), sphere), in_sidebar: pinned,
                 id: ss(id), name: ss(text(&sphere["name"])), head: head(&sph::sphere_color(sphere)), aside: ss(aside),
                 shared: cal.is_some(), owner: mine, people: ss(names.join(", ")), members: model(members),
-                overdue: rows.iter().map(|list| list.overdue).sum(), today: rows.iter().map(|list| list.today).sum(), lists: model(rows),
+                open_count, overdue, today, lists: model(rows),
             });
         }
+        g.set_sph_totals(model(totals.to_vec()));
         let na = sph::archived_spheres(&app.layer).len();
-        g.set_sph_info(ss(format!("{} · {}{}", plural(sps.len(), "СФЕРА", "СФЕРЫ", "СФЕР"), plural(nl, "СПИСОК", "СПИСКА", "СПИСКОВ"), if na > 0 { t!(" · {} В АРХИВЕ", na) } else { String::new() })));
+        g.set_sph_info(ss(format!("{} · {}{}", plural(cards.len(), "СФЕРА", "СФЕРЫ", "СФЕР"), plural(nl, "СПИСОК", "СПИСКА", "СПИСКОВ"), if na > 0 { t!(" · {} В АРХИВЕ", na) } else { String::new() })));
         let (left, right): (Vec<_>, Vec<_>) = cards.into_iter().enumerate().partition(|(index, _)| index % 2 == 0);
         g.set_sph_cards_l(model(left.into_iter().map(|(_, card)| card).collect()));
         g.set_sph_cards_r(model(right.into_iter().map(|(_, card)| card).collect()));
     } else {
         let rows: Vec<_> = lists_of(app, eid).iter().map(|list| list_row(app, list)).collect();
-        let overview = rec["hideOverview"] != true;
+        let overview = overview_visible(app.settings(), &rec);
         g.set_sph_overview(overview);
         g.set_sph_page(if !overview && u.sphere_page == 0 { 1 } else { u.sphere_page });
         let stat = |label: &str, count: i32| Opt { label: ss(label), hint: ss(count.to_string()), ..Default::default() };
+        let (open_count, overdue, today) = task_counts(&rows);
         g.set_sph_stats(model(vec![
-            stat(t!("Открыто"), rows.iter().map(|r| r.count).sum()),
-            stat(t!("На сегодня"), rows.iter().map(|r| r.today).sum()),
-            stat(t!("Просрочено"), rows.iter().map(|r| r.overdue).sum()),
+            stat(t!("Открыто"), open_count),
+            stat(t!("На сегодня"), today),
+            stat(t!("Просрочено"), overdue),
         ]));
         g.set_sph_lists(model(rows));
     }
@@ -199,18 +261,58 @@ pub fn render_list_create(app: &App, u: &Ui, g: &S) {
     g.set_list_create_visible(true);
 }
 
+// Настройка личная даже в общей сфере. У старых сфер учитываем прежнее поле.
+fn overview_visible(settings: &Value, sphere: &Value) -> bool {
+    let key = format!("sphereOverview:{}", s(&sphere["id"]));
+    settings[&key]["v"].as_bool().unwrap_or(sphere["hideOverview"] != true)
+}
+
+pub(super) fn in_sidebar(settings: &Value, id: &str) -> bool {
+    id.is_empty() || settings[&format!("sphereSidebar:{id}")]["v"] != false
+}
+
+pub(super) fn set_visibility(app: &mut App, id: &str, kind: &str, visible: bool) {
+    if id.is_empty() { return; }
+    let Some(sphere) = app.space_spheres().into_iter().find(|x| x["id"] == id) else { return };
+    let key = match kind {
+        "sidebar" if in_sidebar(app.settings(), id) != visible => format!("sphereSidebar:{id}"),
+        "overview" if overview_visible(app.settings(), &sphere) != visible => format!("sphereOverview:{id}"),
+        _ => return,
+    };
+    app.set_setting(&key, Value::Bool(visible));
+}
+
+#[test]
+fn overview_visibility_is_personal_and_independent() {
+    let a = json!({"id": "a"});
+    let b = json!({"id": "b", "hideOverview": true});
+    assert!(overview_visible(&json!({}), &a));
+    assert!(!overview_visible(&json!({}), &b));
+    let settings = json!({"sideAllSpheres": {"v": false}, "sphereSidebar:b": {"v": false}, "sphereOverview:a": {"v": false}, "sphereOverview:b": {"v": true}});
+    assert!(in_sidebar(&settings, "a"));
+    assert!(!in_sidebar(&settings, "b"));
+    assert!(in_sidebar(&settings, ""));
+    assert!(!overview_visible(&settings, &a));
+    assert!(overview_visible(&settings, &b));
+    assert!(overview_visible(&settings, &json!({"id": "c"})));
+}
+
 /// Пункты меню сферы (тот же вид, что меню списка).
 pub fn menu_items(app: &App, id: &str) -> (String, Vec<MItem>) {
     let name = app.space_spheres().iter().find(|x| x["id"] == id).map(|x| text(&x["name"])).unwrap_or_default();
     let shared = sputnik_core::sharedcore::cal_of_sphere(id).is_some();
     let it = |id: &str, label: &str, icon: &str, key: &str| MItem { id: ss(id), label: ss(label), icon: ss(icon), key: ss(key), ..Default::default() };
-    (name, vec![
+    let mut items = vec![
         it("sph-edit", t!("Править сферу"), "settings", "Enter"),
         it("sph-list", t!("Создать список"), "plus", ""),
-        MItem { off: !shared, ..it("sph-share", if shared { t!("Участники") } else { t!("Поделиться") }, "share", "") },
-        MItem { sep: true, off: shared, ..it("sph-arch", t!("В архив"), "archive", "Ctrl E") },
-        MItem { red: true, ..it("sph-del", t!("Удалить сферу"), "close", "") },
-    ])
+    ];
+    if shared {
+        items.push(it("sph-share", t!("Участники"), "share", ""));
+    } else {
+        items.push(MItem { sep: true, ..it("sph-arch", t!("В архив"), "archive", "Ctrl E") });
+    }
+    items.push(MItem { red: true, sep: shared, ..it("sph-del", t!("Удалить сферу"), "close", "") });
+    (name, items)
 }
 
 pub fn ask_delete(app: &App, u: &mut Ui, id: String) {
