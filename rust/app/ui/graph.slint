@@ -1,6 +1,6 @@
 // Граф знаний (G_NotesGraph): слева нода «Фильтры», в середине граф, справа панель «Читаю».
 import { G } from "theme.slint";
-import { Mono, Field, Brackets, Icon, DashBox, Sat, ScrollView, Tip, LabelHint, GSeg } from "kit.slint";
+import { ActionSurface, Button, Mono, Field, Brackets, Icon, DashBox, Sat, ScrollView, Tip, LabelHint, GSeg } from "kit.slint";
 import { MdLine } from "linknote.slint";
 import { S, GDot, GLine, Opt } from "store.slint";
 
@@ -249,28 +249,24 @@ export component GraphView inherits Rectangle {
     public function grab() { fs.focus(); }
 }
 
-component ZoomBtn inherits Rectangle {
+component ZoomBtn inherits ActionSurface {
     in property <string> t;
     in property <string> ic;
     in property <string> tip;
-    callback clicked;
-    width: 32px; height: 32px; border-radius: 8px; border-width: 1px; border-color: G.line;
-    background: za.has-hover ? G.node-hover : G.node;
+    accessible-label: root.tip;
+    width: 32px; height: 32px; border-radius: G.r-btn; border-width: 1px; border-color: G.line;
+    background: root.hover ? G.node-hover : G.node;
     if root.ic == "": Text { text: root.t; font-size: 15px; color: G.muted; horizontal-alignment: center; vertical-alignment: center; }
-    if root.ic != "": Icon { name: root.ic; width: 14px; x: 9px; y: 9px; c: za.has-hover ? G.ink : G.muted; }
-    za := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
-    Tip { text: root.tip; on: za.has-hover; }
+    if root.ic != "": Icon { name: root.ic; width: 14px; x: 9px; y: 9px; c: root.hover ? G.ink : G.muted; }
+    Tip { text: root.tip; on: root.hover; }
 }
 
-component Btn inherits Rectangle {
+component Btn inherits Button {
     in property <string> t;
     in property <bool> acc;
-    callback clicked;
-    height: 30px; border-radius: 6px;
-    border-width: acc ? 0 : 1px; border-color: G.line-strong;
-    background: acc ? (ba.has-hover ? G.accent.brighter(0.1) : G.accent) : (ba.has-hover ? G.node-hover : transparent);
-    Text { text: root.t; font-size: 13px; font-weight: root.acc ? 600 : 500; color: root.acc ? #1C1D21 : G.ink; horizontal-alignment: center; vertical-alignment: center; }
-    ba := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    compact: true;
+    primary: acc;
+    text: t;
 }
 
 component Kbd inherits HorizontalLayout {

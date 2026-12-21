@@ -3,7 +3,7 @@
 // длинная привычка — золотой фон. Наведение на дело — всплывашка. Задачи со временем тянутся мышью.
 // Все расчёты (часы, высоты, группы) — в Rust: sputnik_core::calweek.
 import { G } from "theme.slint";
-import { DashBox, ScrollView, Field, Button } from "kit.slint";
+import { CSeg, FormActions, DashBox, ScrollView, Field } from "kit.slint";
 import { S, Day, Block, Chip, CalTip, BlockRow } from "store.slint";
 
 // Значок дела: задача — кружок, событие — черта слева (рисует блок), привычка — квадрат, сделанное — галочка.
@@ -129,11 +129,11 @@ export component Week inherits Rectangle {
     property <length> sel-y0;
     property <length> sel-y1;
     property <bool> add-ev: S.draft-event;
-    property <string> add-title;
+    in-out property <string> add-title;
     property <length> dr-x: root.gut + S.draft-col * root.colw + 4px;
     property <length> dr-y: root.top-h + S.draft-y * 1px + sv.viewport-y;
     property <length> dr-w: root.colw - 8px;
-    property <length> pop-w: 270px;
+    property <length> pop-w: 300px;
     property <length> pop-h: 196px;
     property <bool> pop-right: root.dr-x + root.dr-w + 40px + root.pop-w <= root.width;
     property <length> pop-x: root.pop-right ? root.dr-x + root.dr-w + 34px : max(4px, root.dr-x - 34px - root.pop-w);
@@ -422,13 +422,13 @@ export component Week inherits Rectangle {
     }
 
     // ---------- черновик и окно «Добавить» ----------
-    // всё, кроме черновика и окна, затемняется до 35 %; клик по затемнению — отмена
+    // всё, кроме черновика и окна, затемняется до 35 %; клик по затемнению закрывает только пустой черновик
     Rectangle {
         background: #15161AA6;
         opacity: S.draft-col >= 0 ? 1 : 0;
         visible: self.opacity > 0;
         animate opacity { duration: 120ms; }
-        TouchArea { enabled: S.draft-col >= 0; clicked => { S.cal-draft-cancel(); } }
+        TouchArea { enabled: S.draft-col >= 0; clicked => { if (root.add-title == "") { S.cal-draft-cancel(); } } }
     }
     if S.draft-col >= 0: Rectangle {
         x: root.dr-x; y: root.dr-y; width: root.dr-w; height: S.draft-h * 1px;
@@ -461,7 +461,7 @@ export component Week inherits Rectangle {
         clip: true;
         Rectangle {
             y: 0; height: 34px; background: G.head-main;
-            Text { x: 12px; text: S.draft-head; font-family: G.mono; font-size: 10.5px; font-weight: 600; letter-spacing: 1.4px; color: #ffffff; vertical-alignment: center; height: parent.height; }
+            Text { x: 12px; width: parent.width - 80px; overflow: elide; text: S.draft-head; font-family: G.mono; font-size: 10.5px; font-weight: 600; letter-spacing: 1.4px; color: #ffffff; vertical-alignment: center; height: parent.height; }
             Text { x: parent.width - self.preferred-width - 12px; text: "ENTER"; font-family: G.mono; font-size: 9.5px; letter-spacing: 1.2px; color: #ffffffE6; vertical-alignment: center; height: parent.height; }
         }
         VerticalLayout {
@@ -469,8 +469,8 @@ export component Week inherits Rectangle {
             padding: 12px;
             spacing: 10px;
             nm := Field {
-                height: 34px;
-                placeholder: @tr("Что");
+                height: G.control;
+                placeholder: @tr("Название");
                 init => { root.add-title = ""; self.grab(); }
                 edited(t) => { root.add-title = t; }
                 accepted(t) => { if (t != "") { S.cal-draft-add(t, root.add-ev); } }
@@ -481,23 +481,17 @@ export component Week inherits Rectangle {
                 alignment: start;
                 Text { text: S.draft-time; font-family: G.mono; font-size: 10.5px; color: G.muted; vertical-alignment: center; }
                 Rectangle { horizontal-stretch: 1; }
-                for k[i] in [@tr("Задача"), @tr("Событие")]: Rectangle {
-                    height: 28px;
-                    width: kt.preferred-width + 22px;
-                    border-radius: 6px;
-                    border-width: 1px;
-                    border-color: (i == 1) == root.add-ev ? G.accent : G.line;
-                    background: (i == 1) == root.add-ev ? G.accent-wash : transparent;
-                    kt := Text { text: k; font-size: 12.5px; color: G.ink; horizontal-alignment: center; vertical-alignment: center; }
-                    TouchArea { clicked => { root.add-ev = i == 1; S.cal-draft-kind(i == 1); nm.grab(); } mouse-cursor: pointer; }
+                CSeg {
+                    width: 154px; items: [@tr("Задача"), @tr("Событие")];
+                    current: root.add-ev ? 1 : 0;
+                    picked(i) => { root.add-ev = i == 1; S.cal-draft-kind(i == 1); nm.grab(); }
                 }
             }
             Rectangle { vertical-stretch: 1; }
-            HorizontalLayout {
-                spacing: 6px;
-                alignment: end;
-                Button { text: @tr("Отмена"); clicked => { S.cal-draft-cancel(); } }
-                Button { text: @tr("Добавить"); primary: true; clicked => { if (nm.text != "") { S.cal-draft-add(nm.text, root.add-ev); } } }
+            FormActions {
+                valid: nm.text != "";
+                cancel => { S.cal-draft-cancel(); }
+                submit => { S.cal-draft-add(nm.text, root.add-ev); }
             }
         }
     }

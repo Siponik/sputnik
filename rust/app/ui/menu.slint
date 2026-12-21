@@ -1,6 +1,6 @@
 // Меню по правому клику: у курсора, не выходит за окно. Пункты и подменю строит Rust.
 import { G } from "theme.slint";
-import { Button, Icon, ScrollView, Pop } from "kit.slint";
+import { ActionSurface, Button, Icon, ScrollView, Pop } from "kit.slint";
 import { S } from "store.slint";
 
 export component CtxMenu inherits Rectangle {
@@ -46,10 +46,11 @@ export component CtxMenu inherits Rectangle {
             }
             for m in S.menu-items: VerticalLayout {
                 if m.sep: Rectangle { height: 9px; Rectangle { y: 4px; height: 1px; background: G.line; } }
-                Rectangle {
-                    height: 32px;
-                    border-radius: 6px;
-                    background: ia.has-hover && !m.off ? G.node-hover : transparent;
+                ActionSurface {
+                    height: S.compact-ui ? G.control-sm : G.control;
+                    accessible-label: m.label;
+                    enabled: !m.off;
+                    background: self.hover ? G.node-hover : transparent;
                     animate background { duration: G.motion == 2 ? 0ms : G.fast; }
                     HorizontalLayout {
                         padding-left: 10px; padding-right: 10px; spacing: 10px;
@@ -64,7 +65,7 @@ export component CtxMenu inherits Rectangle {
                         if m.key != "": Text { text: m.key; font-family: G.mono; font-size: 10px; color: #7A7C86; vertical-alignment: center; }
                         if m.sub: Icon { name: "next"; width: 12px; y: (parent.height - 12px) / 2; c: #8A8C96; }
                     }
-                    ia := TouchArea { enabled: !m.off; mouse-cursor: pointer; clicked => { S.menu-pick(m.id); } }
+                    clicked => { S.menu-pick(m.id); }
                 }
             }
             }

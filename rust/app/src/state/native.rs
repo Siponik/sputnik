@@ -90,7 +90,8 @@ fn keep_display_preferences(personal: &mut Value, edited: &Value) -> bool {
         changed = true;
     }
     for (key, value) in o(&edited["settings"]) {
-        if (matches!(key.as_str(), "sideAllSpheres" | "sphereCompact") || key.starts_with("sphereOverview:") || key.starts_with("sphereSidebar:"))
+        if (matches!(key.as_str(), "sideAllSpheres" | "sphereCompact" | "compactUi"
+            | "hideDay" | "hideTree" | "hideLinks" | "dayWidth" | "linksWidth") || key.starts_with("sphereOverview:") || key.starts_with("sphereSidebar:"))
             && personal["settings"][key] != *value
         {
             personal["settings"][key] = value.clone();
@@ -106,6 +107,8 @@ fn shared_board_display_preferences_stay_personal() {
     let edited = json!({
         "dashboards":{"space/demo":{"list":true}},
         "settings":{
+            "compactUi":{"v":true}, "hideDay":{"v":true}, "hideTree":{"v":true},
+            "hideLinks":{"v":true}, "linksWidth":{"v":360}, "dayWidth":{"v":310},
             "sideAllSpheres":{"v":false}, "sphereCompact":{"v":true},
             "sphereOverview:demo":{"v":true}, "sphereSidebar:demo":{"v":false}, "other":{"v":2}
         }
@@ -113,7 +116,7 @@ fn shared_board_display_preferences_stay_personal() {
     assert!(keep_display_preferences(&mut personal, &edited));
     assert!(!keep_display_preferences(&mut personal, &edited));
     assert_eq!(personal["settings"]["other"]["v"], 1);
-    for key in ["sideAllSpheres", "sphereCompact", "sphereOverview:demo", "sphereSidebar:demo"] {
+    for key in ["compactUi", "hideDay", "hideTree", "hideLinks", "linksWidth", "dayWidth", "sideAllSpheres", "sphereCompact", "sphereOverview:demo", "sphereSidebar:demo"] {
         assert_eq!(personal["settings"][key], edited["settings"][key]);
     }
     assert_eq!(personal["dashboards"], edited["dashboards"]);

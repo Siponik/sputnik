@@ -1,7 +1,7 @@
 // «Знания»: слева заметки и поиск, в центре — заметка (правка сохраняется только по кнопке/Ctrl+S),
 // справа — ссылки [[…]] из неё и обратные ссылки.
 import { G } from "theme.slint";
-import { Chev, Node, Mono, Button, Field, Empty, IconBtn, Link, Seg, Brackets, Icon, Sat, ScrollView, Tip, Pop } from "kit.slint";
+import { RightDivider, Chev, Node, Mono, Button, Field, Empty, IconBtn, Link, Seg, Brackets, Icon, Sat, ScrollView, Tip, Pop } from "kit.slint";
 import { S, NoteRow, TreeRow, MdRow, GDot, GLine } from "store.slint";
 import { CanvasView, CvCam } from "canvas.slint";
 import { MdLine } from "linknote.slint";
@@ -367,11 +367,17 @@ export component NotesPage inherits Rectangle {
     property <length> resize-width;
     property <length> resize-start;
     property <length> resize-pointer-x;
-    property <length> lw: zen ? 0px : max(180px, min(root.resize-width > 0px ? root.resize-width : S.note-sidebar-width * 1px, min(640px, root.width - 380px - (root.rw > 0px ? root.rw + 8px : 0px))));
-    property <length> rw: wide && !zen && !S.note-canvas ? 300px : 0px;
-    property <length> mx0: zen ? 8px : 8px + lw + 14px;
+    property <int> find-request: S.find-note;
+    property <bool> focus-requested;
+    changed find-request => { root.zen = false; root.focus-requested = true; }
+    property <bool> tree-hidden: zen || S.hide-tree;
+    property <length> right-drag;
+    property <length> lw: tree-hidden ? 0px : max(180px, min(root.resize-width > 0px ? root.resize-width : S.note-sidebar-width * 1px, min(640px, root.width - 380px - (root.rw > 0px ? root.rw + 8px : 0px))));
+    property <bool> can-link: wide && !zen && !S.note-canvas && S.note-path != "";
+    property <length> rw: can-link && !S.hide-links ? clamp(right-drag > 0px ? right-drag : S.links-width * 1px, 260px, 480px) : 0px;
+    property <length> mx0: tree-hidden ? 8px : 8px + lw + 14px;
     property <length> mw: self.width - mx0 - 8px - (rw > 0 ? rw + 8px : 0px);
-    property <string> q;
+    property <string> q: S.note-query;
     in-out property <bool> zen;
     property <length> tab-off;   // сдвиг полосы вкладок колёсиком
     // заметку тянут из списка на канвас
@@ -384,7 +390,7 @@ export component NotesPage inherits Rectangle {
     property <int> caret: -1;
 
     // 01 · заметки (G_Notes): переключатель раздела, поиск с «＋», «Недавние», дерево папок
-    if !root.zen && !S.note-graph: Rectangle {
+    if !root.tree-hidden && !S.note-graph: Rectangle {
         x: 8px; y: 8px; width: root.lw; height: parent.height - 16px;
         border-radius: 8px; background: G.node; border-width: 1px; border-color: G.line; clip: true;
         ModeSwitch { y: 0; width: parent.width; current: 0; picked(i) => { S.note-mode(i); } }
@@ -392,16 +398,24 @@ export component NotesPage inherits Rectangle {
             x: 10px; y: 55px; width: parent.width - 58px; height: 32px;
             border-radius: 8px; background: G.bg; border-width: 1px; border-color: G.line;
             Icon { name: "search"; x: 10px; width: 13px; y: 9.5px; c: G.dim; }
-            Field { x: 28px; y: 1px; height: 30px; width: parent.width - 36px; bare: true; placeholder: @tr("Найти заметку  Ctrl K"); font-size: 13px;
-                edited(t) => { root.q = t; S.note-search(t); }
-                accepted(t) => { if (t != "" && S.notes.length == 0) { S.note-new(t); self.clear(); S.note-search(""); } } }
+            query := Field {
+                x: 28px; y: 1px; height: 30px; width: parent.width - 36px;
+                bare: true; placeholder: @tr("Найти заметку · Ctrl F"); font-size: 13px;
+                init => { self.text = root.q; }
+                property <string> synced: root.q;
+                changed synced => { if (self.synced != self.text) { self.text = self.synced; } }
+                edited(t) => { S.note-search(t); }
+                escape => { self.clear(); S.note-search(""); }
+                accepted(t) => { if (t != "" && S.notes.length > 1) { S.note-open(S.notes[1].path); } }
+            }
+            Timer { running: root.focus-requested; interval: 1ms; triggered => { root.focus-requested = false; query.grab(); } }
         }
         Rectangle {
             x: parent.width - 42px; y: 55px; width: 32px; height: 32px; border-radius: 8px;
             background: pa.has-hover ? G.accent.brighter(0.1) : G.accent;
             animate background { duration: G.motion == 2 ? 0ms : G.fast; }
             Text { text: "＋"; color: G.on-accent; font-size: 16px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
-            pa := TouchArea { mouse-cursor: pointer; clicked => { S.menu-ctx("newnote", root.q != "" ? root.q : "Новая заметка", self.absolute-position.x, self.absolute-position.y + self.height + 4px); } }
+            pa := TouchArea { mouse-cursor: pointer; clicked => { S.menu-ctx("newnote", root.q != "" ? root.q : @tr("Новая заметка"), self.absolute-position.x, self.absolute-position.y + self.height + 4px); } }
             Tip { text: @tr("Новая заметка, холст или папка"); on: pa.has-hover; }
         }
         Rectangle { x: 10px; y: 92px; width: parent.width - 54px; height: 28px;
@@ -435,6 +449,15 @@ export component NotesPage inherits Rectangle {
                 if S.note-recent.length > 0 && root.q == "": Rectangle { height: 9px; Rectangle { y: 8px; height: 1px; background: G.line; } }
                 Text { height: 28px; x: 16px; text: root.q == "" ? @tr("ПАПКИ") : @tr("НАЙДЕНО"); font-family: G.mono; font-size: 9.5px; letter-spacing: 1.2px; color: G.muted; vertical-alignment: bottom; }
                 Rectangle { height: 4px; }
+                if root.q != "" && S.notes.length == 0 && S.knowledge-team.length == 0: VerticalLayout {
+                    padding: 8px; spacing: 8px;
+                    Text { text: @tr("Ничего не найдено"); color: G.muted; font-size: 13px; wrap: word-wrap; }
+                    Text { text: "«" + root.q + "»"; color: G.ink; font-size: 13px; overflow: elide; width: root.lw - 16px; }
+                    Button {
+                        compact: true; text: @tr("Создать заметку");
+                        clicked => { S.note-new(root.q); }
+                    }
+                }
                 for doc in S.knowledge-team: Rectangle {
                     height: 42px; background: drive-hit.has-hover ? G.node-hover : transparent;
                     Text { x: 14px; y: 4px; width: parent.width - 30px; text: doc.label; font-size: 13px; color: G.ink; overflow: elide; }
@@ -475,7 +498,7 @@ export component NotesPage inherits Rectangle {
             Tip { text: @tr("Клик меняет порядок. Перетаскивание сохраняет свой порядок в «Изменено»"); on: soa.has-hover; } }
     }
 
-    if !root.zen && !S.note-graph: Rectangle {
+    if !root.tree-hidden && !S.note-graph: Rectangle {
         x: 8px + root.lw + 1px; y: 8px; width: 12px; height: parent.height - 16px;
         border-radius: 6px;
         background: ra.has-hover || root.resize-width > 0px ? G.accent.with-alpha(0.12) : transparent;
@@ -521,10 +544,21 @@ export component NotesPage inherits Rectangle {
         Rectangle {
             y: 0; height: 44px; background: G.head-main; border-radius: 11px;
             Rectangle { y: 33px; height: 11px; background: parent.background; }
+            if !root.zen: IconBtn {
+                on-header: true; x: 6px; y: 8px; icon: S.hide-tree ? "next" : "prev";
+                tip: S.hide-tree ? @tr("Показать заметки") : @tr("Скрыть заметки");
+                clicked => { S.set-toggle("hideTree", S.hide-tree ? "off" : "on"); }
+            }
+            if root.can-link: IconBtn {
+                on-header: true; x: parent.width - 34px; y: 8px; icon: S.hide-links ? "prev" : "next";
+                tip: S.hide-links ? @tr("Показать связи") : @tr("Скрыть связи");
+                clicked => { S.set-toggle("hideLinks", S.hide-links ? "off" : "on"); }
+            }
             if S.note-tabs.length > 0: Rectangle {
-                x: 10px; y: 7px; width: parent.width - 20px; height: 30px; clip: true;
+                x: 38px; y: 7px; width: parent.width - 76px; height: 30px; clip: true;
                 // новая вкладка встаёт в конец — показать её
                 property <int> tab-n: S.note-tabs.length;
+                changed width => { root.tab-off = clamp(root.tab-off, 0px, max(0px, tl.preferred-width - self.width)); }
                 changed tab-n => { root.tab-off = max(0px, tl.preferred-width - tsa.width); }
                 init => { root.tab-off = max(0px, tl.preferred-width - tsa.width); }
                 tsa := TouchArea {
@@ -553,26 +587,27 @@ export component NotesPage inherits Rectangle {
                                 } }
                             ca := TouchArea { x: parent.width - 28px; width: 28px; mouse-cursor: pointer; clicked => { S.note-tab-close(t.path); } }
                         }
-                        // «＋» — новая заметка / холст / папка
-                        Rectangle {
+                        // При открытом дереве это меню уже есть у поиска.
+                        if root.tree-hidden: Rectangle {
                             width: 30px; height: 30px; border-radius: 7px; background: pla.has-hover ? #FFFFFF1A : transparent;
                             Text { text: "+"; font-size: 17px; color: #FFFFFFCC; horizontal-alignment: center; vertical-alignment: center; }
                             Tip { text: @tr("Новая заметка, холст или папка"); on: pla.has-hover; }
-                            pla := TouchArea { mouse-cursor: pointer; clicked => { S.menu-ctx("newnote", "Новая заметка", self.absolute-position.x, self.absolute-position.y + self.height + 4px); } }
+                            pla := TouchArea { mouse-cursor: pointer; clicked => { S.menu-ctx("newnote", @tr("Новая заметка"), self.absolute-position.x, self.absolute-position.y + self.height + 4px); } }
                         }
                     }
                 }
             }
-            if S.note-tabs.length == 0: Text { x: 14px; text: @tr("02  ЗАМЕТКА"); font-family: G.mono; font-size: 10.5px; font-weight: 600; letter-spacing: 1.5px; color: #fff; vertical-alignment: center; }
+            if S.note-tabs.length == 0: Text { x: 40px; text: @tr("02  ЗАМЕТКА"); font-family: G.mono; font-size: 10.5px; font-weight: 600; letter-spacing: 1.5px; color: #fff; vertical-alignment: center; }
         }
-        if S.note-path == "" && S.notes-count == 0: VerticalLayout {
-            y: 44px; height: parent.height - 44px; alignment: center; spacing: 16px;
-            HorizontalLayout { alignment: center; Sat { width: 50px; height: 50px; c: #7C7E88; } }
-            Text { text: @tr("Заметок пока нет. Выбери папку с заметками (подойдёт и папка Obsidian) — или нажми «+» слева."); color: G.muted; font-size: 14px; horizontal-alignment: center; wrap: word-wrap; }
-            HorizontalLayout { alignment: center; Button { text: @tr("Выбрать папку…"); primary: true; clicked => { S.notes-pick(); } } }
+        if S.note-path == "" && S.notes-count == 0 && root.q == "": Empty {
+            y: 44px; height: parent.height - 44px;
+            text: @tr("Создай первую заметку или открой папку с Markdown-файлами.");
+            action: @tr("Создать заметку"); secondary: @tr("Открыть папку…");
+            activate => { S.note-new(""); }
+            alternative => { S.notes-pick(); }
         }
         if S.note-canvas: CanvasView { y: 44px; height: parent.height - 44px; }
-        if S.note-path == "" && S.notes-count != 0: Empty { y: 44px; height: parent.height - 44px; text: @tr("Выбери заметку слева"); pose: "sleep"; }
+        if S.note-path == "" && (S.notes-count != 0 || root.q != ""): Empty { y: 44px; height: parent.height - 44px; text: S.hide-tree ? @tr("Открой список заметок · Ctrl F") : root.q != "" && S.notes.length == 0 ? @tr("Попробуй другой запрос") : @tr("Выбери заметку слева"); pose: "sleep"; }
         if S.note-path != "" && !S.note-canvas: Rectangle {
             y: 44px; height: 40px;
             Text { x: 16px; text: S.note-crumb; font-family: G.mono; font-size: 10.5px; letter-spacing: 1.2px; color: #8A8C96; vertical-alignment: center; overflow: elide; width: parent.width - 200px; }
@@ -717,6 +752,12 @@ export component NotesPage inherits Rectangle {
     if !S.note-graph && S.note-path != "" && !S.note-canvas: Brackets { x: root.mx0; y: 8px; width: root.mw; height: parent.height - 16px; }
 
     // 03 · связи
+    if !S.note-graph && root.rw > 0: RightDivider {
+        x: parent.width - root.rw - 16px; y: 8px; height: parent.height - 16px;
+        minimum: 260px; maximum: 480px; size: root.rw;
+        resize(w) => { root.right-drag = w; }
+        save(w) => { S.panel-size("links", w / 1px); root.right-drag = 0px; }
+    }
     if !S.note-graph && root.rw > 0: Rectangle {
         x: parent.width - 8px - root.rw; y: 8px; width: root.rw; height: parent.height - 16px;
         border-radius: 8px; background: G.node; border-width: 1px; border-color: G.line; clip: true;

@@ -738,7 +738,7 @@ export component SearchDialog inherits Overlay {
     win-pop: false;
     property <bool> closing;
     property <bool> open: root.shown && !root.closing;
-    property <bool> has-res: root.open && root.q-text != "";
+    property <bool> has-res: root.open && (root.q-text != "" || S.found.length > 0);
     property <bool> moves: G.motion == 0;
     property <duration> t-in: G.motion == 2 ? 0ms : G.motion == 1 ? 120ms : 180ms;
     property <duration> t-out: G.motion == 2 ? 0ms : 120ms;
@@ -778,7 +778,7 @@ export component SearchDialog inherits Overlay {
                 arrows: true;
                 opacity: root.open ? 1 : 0;
                 animate opacity { duration: root.closing ? root.t-out : root.t-in; easing: ease-out; }
-                placeholder: @tr("Найти задачу, заметку, раздел…");
+                placeholder: @tr("Задача, заметка, раздел или команда…");
                 edited(t) => { root.cur = 0; root.q-text = t; S.search(t); }
                 accepted => { if (!root.closing) { S.search-go(root.cur); } }
                 escape => { root.shut(); }
@@ -837,7 +837,7 @@ export component SearchDialog inherits Overlay {
                         if f.kind == "задача": Rectangle { x: 10px; y: 12px; width: 14px; height: 14px; border-radius: 3px; border-width: 1.2px; border-color: #8A8C96; }
                         if f.kind == "действие": Text { x: 12px; width: 14px; text: "+"; font-size: 16px; color: G.muted; horizontal-alignment: center; vertical-alignment: center; }
                         if f.kind == "раздел": Rectangle { x: 13px; y: 16px; width: 6px; height: 6px; border-radius: 3px; background: f.hue; }
-                        StyledText { x: f.kind == "раздел" ? 30px : 36px; width: parent.width - 240px; y: (parent.height - self.preferred-height) / 2; text: f.mark; default-color: G.ink; default-font-size: 13.5px; max-lines: 1; }
+                        StyledText { x: f.kind == "раздел" ? 30px : 36px; width: parent.width - (f.kind == "задача" ? 240px : 52px); y: (parent.height - self.preferred-height) / 2; text: f.mark; default-color: G.ink; default-font-size: 13.5px; max-lines: 1; }
                         HorizontalLayout {
                             x: parent.width - self.preferred-width - 12px; height: parent.height; spacing: 16px;
                             if f.sub != "" && f.kind == "задача": HorizontalLayout {

@@ -88,3 +88,19 @@ fn habit_edit_patches() {
     assert_eq!(h::edit_goal(8), json!({"goal": {"n": 8, "unit": "раз"}}));
     assert_eq!(h::edit_goal(1000)["goal"]["n"], json!(999));
 }
+
+#[test]
+fn batch_only_marks_visible_scheduled_single_actions() {
+    let day = "2026-03-16";
+    let habit = json!({"id":"h", "part":"morning"});
+    let empty = json!({});
+    assert!(h::batch_ready(&habit, &empty, day, "all"));
+    assert!(h::batch_ready(&habit, &empty, day, "morning"));
+    assert!(!h::batch_ready(&habit, &empty, day, "evening"));
+    for field in ["skip", "rest", "done"] {
+        let log = json!({(h::log_key(&habit["id"], day)): {(field): true}});
+        assert!(!h::batch_ready(&habit, &log, day, "all"));
+    }
+    assert!(!h::batch_ready(&json!({"id":"h","goal":{"n":8}}), &empty, day, "all"));
+    assert!(!h::batch_ready(&json!({"id":"h","days":[5]}), &empty, day, "all"));
+}

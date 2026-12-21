@@ -287,6 +287,7 @@ fn reset_board(app: &mut App, u: &mut Ui) {
     u.menu = None;
     u.ls = None;
     u.search = None;
+    u.habit_batch.clear();
     u.dp = None;
     u.relation = None;
     u.space_dialog = None;

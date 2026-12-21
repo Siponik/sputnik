@@ -5,7 +5,7 @@ import { TeamDialog } from "team.slint";
 import { Relations } from "relations.slint";
 import { SpaceDialog } from "space-dialog.slint";
 import { G } from "theme.slint";
-import { Mono, Button, Node, Brackets, Empty, IconBtn, Icon, ScrollView, Tip, Pop, UpdBar, UpdFail } from "kit.slint";
+import { ActionSurface, Mono, Button, Node, Brackets, Empty, IconBtn, Icon, ScrollView, Tip, Pop, UpdBar, UpdFail } from "kit.slint";
 import { S } from "store.slint";
 import { TodayPage } from "today.slint";
 import { FlowPanel } from "flow.slint";
@@ -33,8 +33,13 @@ component Tab inherits Rectangle {
     // узкое окно: только значок (и число)
     in property <bool> short;
     callback clicked;
-    width: hl.preferred-width;
+    width: short ? max(28px, hl.preferred-width) : hl.preferred-width;
+    accessible-role: tab;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+    Tip { text: root.text; on: root.short && ta.has-hover; }
     hl := HorizontalLayout {
+        alignment: center;
         spacing: 7px;
         if icon != "": Rectangle { width: 13px; Icon { name: icon; width: 13px; height: 13px; y: (parent.height - 13px) / 2; c: active || ta.has-hover ? G.ink : #8A8C96; } }
         if !short || count > 0: Text {
@@ -138,6 +143,11 @@ export component AppWindow inherits Window {
                 return accept;
             }
             if (S.ls-open && S.confirm == "" && e.modifiers.control && e.text == Key.Return) { S.ls-save(); return accept; }
+            if (S.tab == 4 && !S.note-graph && !root.board-overlay && !S.menu-open && S.confirm == "" && e.modifiers.control && !e.modifiers.shift && (e.text == "f" || e.text == "а" || e.text == "\u{06}")) {
+                if (S.hide-tree) { S.set-toggle("hideTree", "off"); }
+                S.find-note += 1;
+                return accept;
+            }
             if (e.text == Key.Control) { S.ctrl-held = true; }
             reject
         }
@@ -337,19 +347,19 @@ export component AppWindow inherits Window {
                         ga := TouchArea { clicked => { S.go(5); } mouse-cursor: pointer; }
                         Tip { text: @tr("Настройки"); on: ga.has-hover; }
                     }
-                    Rectangle {
+                    create-button := ActionSurface {
+                        accessible-label: @tr("Создать");
                         width: chl.preferred-width + 26px;
-                        height: 32px;
-                        y: 14px;
-                        border-radius: 8px;
-                        background: ca.has-hover ? #FFFFFF : G.ink;
+                        height: S.compact-ui ? G.control-sm : G.control;
+                        y: (60px - self.height) / 2;
+                        background: self.hover ? #FFFFFF : G.ink;
                         chl := HorizontalLayout {
                             alignment: center; spacing: 7px;
                             Rectangle { width: 12px; Icon { name: "plus"; width: 12px; height: 12px; y: (parent.height - 12px) / 2; stroke-width: 2px; c: #1C1D21; } }
-                            ct := Text { text: @tr("Создать"); font-size: 13px; font-weight: 600; color: #1C1D21; horizontal-alignment: center; vertical-alignment: center; }
+                            ct := Text { text: @tr("Создать"); font-size: S.compact-ui ? G.control-font-sm : G.control-font; font-weight: 600; color: #1C1D21; horizontal-alignment: center; vertical-alignment: center; }
                         }
-                        ca := TouchArea { clicked => { S.create(""); } mouse-cursor: pointer; }
-                        Tip { text: @tr("Создать задачу, список или заметку"); on: ca.has-hover; }
+                        clicked => { S.create(""); }
+                        Tip { text: @tr("Создать задачу, событие или привычку · Ctrl N"); on: create-button.hover; }
                     }
                     // кнопки окна (G_Window): 34×32, скругление 8, у «Закрыть» — красный при наведении
                     HorizontalLayout {

@@ -98,11 +98,12 @@ pub struct Ui {
     /// Открытое окно правки привычки (#193).
     pub hedit: Option<habitedit::HEdit>,
     pub search: Option<String>,
-    pub found: Vec<(Found, Box<dyn Fn(&mut App, &mut Ui)>)>,
+    pub found: Vec<wire::SearchHit>,
     pub confirm: Option<(String, String, Box<dyn FnOnce(&mut App, &mut Ui)>)>,
     /// В окне вопроса — поле ввода с этим текстом; ответ — в `answer`.
     pub ask_field: Option<String>,
     pub answer: String,
+    pub habit_batch: Vec<habits::BatchMark>,
     pub habit_mode: String,
     pub habit_part: String,
     pub habit_sel: String,
@@ -382,6 +383,13 @@ fn shell(app: &App, u: &Ui, g: &S) {
     g.set_tab_order(model(settings::tab_order(app)));
     let f = &app.flags;
     g.set_tab(u.tab);
+    g.set_compact_ui(app.setting("compactUi") == true);
+    g.set_day_width(app.setting("dayWidth").as_f64().unwrap_or(324.) as f32);
+    g.set_links_width(app.setting("linksWidth").as_f64().unwrap_or(300.) as f32);
+    g.set_hide_day(app.setting("hideDay") == true);
+    g.set_hide_tree(app.setting("hideTree") == true);
+    g.set_hide_links(app.setting("hideLinks") == true);
+    g.set_note_query(ss(u.note_q.clone()));
     g.set_set_open(u.set_open);
     let now_l = chrono::Local::now();
     g.set_now_label(ss(format!("{} {} · {}", sputnik_core::i18n::wd(chrono::Datelike::weekday(&now_l).num_days_from_monday() as usize).to_uppercase(), now_l.format("%d.%m"), now_l.format("%H:%M"))));

@@ -234,7 +234,7 @@ component SideCol inherits Rectangle {
                                             create-menu.close();
                                             if (i == 0) { S.sph-new(false); }
                                             else if (i == 1) { S.list-create-seed(S.side-list-sphere, "blank-list"); }
-                                            else { S.list-create-open(S.side-list-sphere); }
+                                            else { S.list-create-seed(S.side-list-sphere, "choose-template"); }
                                         }
                                     }
                                 }
@@ -1122,7 +1122,13 @@ export component BoardPage inherits Rectangle {
         }
         Rectangle {
             x: 0; y: 58px; height: parent.height - 58px - (S.board-view == "kanban" ? 24px : 0);
-            if S.board-id == "": Empty { text: @tr("Выбери список слева или создай новый"); pose: "think"; }
+            if S.board-id == "": Empty {
+                text: @tr("Выбери список слева или создай новый. Сферы объединяют списки, а в списках хранятся задачи.");
+                pose: "think";
+                action: @tr("Создать список"); secondary: @tr("Из шаблона");
+                activate => { S.list-create-seed(S.side-list-sphere, "blank-list"); }
+                alternative => { S.list-create-seed(S.side-list-sphere, "choose-template"); }
+            }
             if S.board-id != "" && S.board-view == "kanban": Kanban { }
             if S.board-id != "" && S.board-view == "pipe" && !S.pipe-gallery: Pipe { }
             if S.board-id != "" && S.board-view == "pipe" && S.pipe-gallery: Gallery { }

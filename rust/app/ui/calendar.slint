@@ -2,7 +2,7 @@
 // справа — нода выбранного дня, связанная проводом; под ними — обзор и штамп листа.
 // Неделя — calweek.slint.
 import { G } from "theme.slint";
-import { Sat, Mono, Brackets, Button, Field, Link, DashBox, Chev, Tip, Hatch, CSeg, Icon, ScrollView, Catch, Pop, LabelHint, PropertyChoices } from "kit.slint";
+import { RightDivider, FormActions, IconBtn, Sat, Mono, Brackets, Field, Link, DashBox, Chev, Tip, Hatch, CSeg, Icon, ScrollView, Catch, Pop, LabelHint, PropertyChoices } from "kit.slint";
 import { S, Day, Chip, Opt } from "store.slint";
 import { Week } from "calweek.slint";
 
@@ -125,7 +125,10 @@ component DayLine inherits Rectangle {
 export component CalendarPage inherits Rectangle {
     property <bool> adding;
     property <bool> add-event;
-    property <length> pw: 324px;
+    property <length> resizing;
+    property <bool> collapsed: S.hide-day && !root.form;
+    property <length> limit: min(480px, root.width - 650px);
+    property <length> pw: collapsed ? 0px : clamp(resizing > 0px ? resizing : S.day-width * 1px, 300px, limit);
     property <length> mx: 8px;
     property <length> mw: self.width - 2 * root.mx - root.pw - 8px;
     // главная нода — по высоте окна (сетка недели внутри прокручивается), снизу место под обзор и штамп;
@@ -136,11 +139,9 @@ export component CalendarPage inherits Rectangle {
     property <length> fh: min(400px, self.height - 64px - 16px);
     property <length> fy: max(64px, min(64px + 86px, self.height - root.fh - 8px));
     property <bool> form: root.adding || S.add-time != "";
-    // что набрано в форме — для клика мимо неё (правило окон поверх)
     property <string> f-name;
-    property <string> f-time;
-    property <bool> f-time-set;
-    changed form => { root.f-name = ""; root.f-time-set = false; }
+    property <string> week-title;
+    changed form => { root.f-name = ""; }
     // выбор месяца и года по клику на «МАРТ 2027»
     property <bool> mp-open;
     // ширина кнопки «30 НОЯ–6 ДЕК 2026 ▾»: под самый длинный текст недели с запасом, чтобы стрелка не наезжала
@@ -238,7 +239,7 @@ export component CalendarPage inherits Rectangle {
                 visible: S.cal-away;
                 Rectangle { x: 7px; y: 7px; width: 14px; height: 14px; border-radius: 7px; border-width: 1.3px; border-color: G.muted; }
                 Rectangle { x: 12px; y: 12px; width: 4px; height: 4px; border-radius: 2px; background: G.accent; }
-                Tip { width: 100%; height: 100%; text: @tr("К сегодня · T"); on: ta.has-hover && S.cal-away; }
+                Tip { width: 100%; height: 100%; text: @tr("Сегодня · T"); on: ta.has-hover && S.cal-away; }
                 ta := TouchArea { enabled: S.cal-away; mouse-cursor: pointer; clicked => { root.mp-open = false; S.cal-today(); } }
             }
             // ‹ МАРТ 2027 ▾ › — одна группа, месяц постоянной ширины
@@ -281,6 +282,10 @@ export component CalendarPage inherits Rectangle {
                 items: [@tr("НЕДЕЛЯ"), @tr("МЕСЯЦ")];
                 current: S.cal-mode == "month" ? 1 : 0;
                 picked(i) => { root.mp-open = false; root.sh-open = false; S.cal-mode-set(i == 1 ? "month" : "week"); }
+            }
+            IconBtn { y: 10px; icon: root.collapsed ? "prev" : "next";
+                tip: root.collapsed ? @tr("Показать план дня") : @tr("Скрыть план дня");
+                clicked => { S.set-toggle("hideDay", S.hide-day ? "off" : "on"); }
             }
             // что показывать: точки включённых типов, клик — список с галочками
             Rectangle {
@@ -327,7 +332,7 @@ export component CalendarPage inherits Rectangle {
                 transform-origin: { x: self.width / 2, y: 0px };
                 transform-scale-x: root.zoom;
                 transform-scale-y: root.zoom;
-                if S.cal-mode == "week": Week { }
+                if S.cal-mode == "week": Week { add-title <=> root.week-title; }
                 if S.cal-mode == "month": Month { }
             }
         }
@@ -335,12 +340,19 @@ export component CalendarPage inherits Rectangle {
     Brackets { x: main.x; y: main.y; width: main.width; height: main.height; }
 
     // провод «неделя → день»
-    Rectangle { x: main.x + main.width - 4px; y: main.y + 21px; width: 28px; height: 1.5px; background: G.accent; }
-    Rectangle { x: main.x + main.width - 4px; y: main.y + 17px; width: 9px; height: 9px; border-radius: 3px; background: G.accent; border-width: 1px; border-color: G.accent-line; }
-    Rectangle { x: main.x + main.width + 20px; y: main.y + 17px; width: 9px; height: 9px; border-radius: 3px; background: G.accent; border-width: 1px; border-color: G.accent-line; }
+    if !root.collapsed: Rectangle { x: main.x + main.width - 4px; y: main.y + 21px; width: 28px; height: 1.5px; background: G.accent; }
+    if !root.collapsed: Rectangle { x: main.x + main.width - 4px; y: main.y + 17px; width: 9px; height: 9px; border-radius: 3px; background: G.accent; border-width: 1px; border-color: G.accent-line; }
+    if !root.collapsed: Rectangle { x: main.x + main.width + 20px; y: main.y + 17px; width: 9px; height: 9px; border-radius: 3px; background: G.accent; border-width: 1px; border-color: G.accent-line; }
 
     // ---------- нода дня ----------
+    if !root.collapsed: RightDivider {
+        x: panel.x - 8px; y: panel.y; height: panel.height;
+        minimum: 300px; maximum: root.limit; size: root.pw;
+        resize(w) => { root.resizing = w; }
+        save(w) => { S.panel-size("day", w / 1px); root.resizing = 0px; }
+    }
     panel := Rectangle {
+        visible: !root.collapsed;
         x: root.width - root.mx - root.pw; y: 64px; width: root.pw; height: root.mh;
         border-radius: 8px;
         background: G.node;
@@ -393,12 +405,9 @@ export component CalendarPage inherits Rectangle {
     }
 
     // ---------- форма «добавить на этот день» (G_CalAdd) ----------
-    // клик мимо формы: есть название — добавить, нет — просто закрыть
+    // Черновик с названием оставляем открытым до явного подтверждения или отмены.
     if root.form: Catch {
-        clicked => {
-            if (root.f-name != "") { S.cal-add("", root.f-time-set ? root.f-time : S.add-time, root.f-name, root.add-event); root.adding = false; }
-            else { root.adding = false; S.cal-add-close(); }
-        }
+        clicked => { if (root.f-name == "") { root.adding = false; S.cal-add-close(); } }
     }
     if root.form: Rectangle {
         x: panel.x - 24px; y: root.fy; width: root.pw + 24px; height: root.fh;
@@ -412,7 +421,7 @@ export component CalendarPage inherits Rectangle {
         Rectangle {
             height: 34px; y: 0;
             background: G.head-main;
-            Text { x: 13px; width: parent.width - 26px; text: @tr("{} · ДОБАВИТЬ НА ЭТОТ ДЕНЬ", S.day-head); font-family: G.mono; font-size: 10.5px; font-weight: 600; letter-spacing: 1.4px; color: #ffffff; vertical-alignment: center; height: parent.height; overflow: elide; }
+            Text { x: 13px; width: parent.width - 80px; text: S.day-head; font-family: G.mono; font-size: 10.5px; font-weight: 600; letter-spacing: 1.4px; color: #ffffff; vertical-alignment: center; height: parent.height; overflow: elide; }
             Text { x: parent.width - self.preferred-width - 13px; text: "ENTER"; font-family: G.mono; font-size: 10px; letter-spacing: 1.4px; color: #ffffffc0; vertical-alignment: center; height: parent.height; }
         }
         VerticalLayout {
@@ -421,7 +430,7 @@ export component CalendarPage inherits Rectangle {
             spacing: 8px;
             Text { text: @tr("Что добавить"); font-size: 12.5px; color: G.muted; }
             nm := Field {
-                height: 40px;
+                height: G.control;
                 placeholder: @tr("Название");
                 init => { self.grab(); }
                 edited(t) => { root.f-name = t; }
@@ -433,15 +442,10 @@ export component CalendarPage inherits Rectangle {
             HorizontalLayout {
                 spacing: 6px;
                 alignment: start;
-                for k[i] in [@tr("Задача"), @tr("Событие")]: Rectangle {
-                    height: 30px;
-                    width: kt.preferred-width + 26px;
-                    border-radius: 6px;
-                    border-width: 1px;
-                    border-color: (i == 1) == root.add-event ? G.accent : G.line;
-                    background: (i == 1) == root.add-event ? G.accent-wash : transparent;
-                    kt := Text { text: k; font-size: 13px; color: G.ink; horizontal-alignment: center; vertical-alignment: center; }
-                    TouchArea { clicked => { root.add-event = i == 1; } mouse-cursor: pointer; }
+                CSeg {
+                    width: 154px; items: [@tr("Задача"), @tr("Событие")];
+                    current: root.add-event ? 1 : 0;
+                    picked(i) => { root.add-event = i == 1; nm.grab(); }
                 }
             }
             Rectangle { height: 2px; }
@@ -456,23 +460,13 @@ export component CalendarPage inherits Rectangle {
                     background: G.accent-wash;
                     Text { x: 12px; text: S.day-title; font-size: 13px; color: G.ink; vertical-alignment: center; height: parent.height; overflow: elide; width: parent.width - 20px; }
                 }
-                tm := Field { width: 86px; height: 32px; mono: true; placeholder: @tr("весь день"); text: S.add-time; edited(t) => { root.f-time = t; root.f-time-set = true; } }
+                tm := Field { width: 86px; height: 32px; mono: true; placeholder: @tr("весь день"); text: S.add-time; escape => { root.adding = false; S.cal-add-close(); } }
             }
             Rectangle { vertical-stretch: 1; }
-            HorizontalLayout {
-                spacing: 8px;
-                alignment: end;
-                Rectangle {
-                    width: 72px; height: 30px;
-                    Text { text: @tr("Отмена"); font-size: 13px; color: ca.has-hover ? G.ink : G.muted; horizontal-alignment: center; vertical-alignment: center; }
-                    ca := TouchArea { clicked => { root.adding = false; S.cal-add-close(); } mouse-cursor: pointer; }
-                }
-                Button {
-                    height: 30px;
-                    primary: true;
-                    text: @tr("Добавить");
-                    clicked => { if (nm.text != "") { S.cal-add("", tm.text, nm.text, root.add-event); nm.clear(); root.adding = false; } }
-                }
+            FormActions {
+                valid: nm.text != "";
+                cancel => { root.adding = false; S.cal-add-close(); }
+                submit => { S.cal-add("", tm.text, nm.text, root.add-event); nm.clear(); root.adding = false; }
             }
         }
     }
@@ -522,7 +516,7 @@ export component CalendarPage inherits Rectangle {
         }
     }
 
-    // добавление кликом в неделе: всё вокруг недели тоже затемняется, клик — отмена (сама неделя затемняет себя)
+    // добавление кликом в неделе: всё вокруг недели тоже затемняется, клик отменяет пустой черновик (сама неделя затемняет себя)
     for r in [
         { x: 0px, y: 0px, w: root.width, h: main.y + 34px },
         { x: 0px, y: main.y + 34px, w: main.x, h: root.height },
@@ -534,7 +528,7 @@ export component CalendarPage inherits Rectangle {
         opacity: S.cal-mode == "week" && S.draft-col >= 0 ? 1 : 0;
         visible: self.opacity > 0;
         animate opacity { duration: 120ms; }
-        TouchArea { clicked => { S.cal-draft-cancel(); } }
+        TouchArea { clicked => { if (root.week-title == "") { S.cal-draft-cancel(); } } }
     }
 
     // ---------- выбор месяца и года (G_CalHead) ----------
@@ -594,12 +588,12 @@ export component CalendarPage inherits Rectangle {
                 height: 32px;
                 Text {
                     x: 12px; height: parent.height; vertical-alignment: center;
-                    text: @tr("СЕЙЧАС · {} {}", [@tr("ЯНВ"), @tr("ФЕВ"), @tr("МАР"), @tr("АПР"), @tr("МАЙ"), @tr("ИЮН"), @tr("ИЮЛ"), @tr("АВГ"), @tr("СЕН"), @tr("ОКТ"), @tr("НОЯ"), @tr("ДЕК")][S.cal-now-m], S.cal-now-y);
+                    text: @tr("{} {}", [@tr("ЯНВ"), @tr("ФЕВ"), @tr("МАР"), @tr("АПР"), @tr("МАЙ"), @tr("ИЮН"), @tr("ИЮЛ"), @tr("АВГ"), @tr("СЕН"), @tr("ОКТ"), @tr("НОЯ"), @tr("ДЕК")][S.cal-now-m], S.cal-now-y);
                     font-family: G.mono; font-size: 10px; color: G.muted; letter-spacing: 0.6px;
                 }
                 Text {
                     x: parent.width - self.width - 12px; height: parent.height; vertical-alignment: center;
-                    text: @tr("СЕЙЧАС"); font-family: G.mono; font-size: 10.5px; font-weight: 500; letter-spacing: 1.1px;
+                    text: @tr("Сегодня"); font-family: G.mono; font-size: 10.5px; font-weight: 500; letter-spacing: 1.1px;
                     color: nwa.has-hover ? G.ink : G.accent;
                     nwa := TouchArea { mouse-cursor: pointer; clicked => { root.mp-open = false; S.cal-today(); } }
                 }

@@ -550,7 +550,16 @@ pub fn wire(w: &AppWindow) {
         u.create = Some(Create { cur: Some(list.clone()), dest: Some(list), col: Some(str_(&col)), ..Default::default() });
     }));
     g.on_list_create_open(|sphere| act(|_, u| super::spheres::open_list_create(u, &sphere, sputnik_core::templates::BLANK_LIST)));
-    g.on_list_create_seed(|sphere, template| act(|_, u| super::spheres::open_list_create(u, &sphere, &template)));
+    g.on_list_create_seed(|sphere, template| act(|app, u| {
+        if template == "choose-template" {
+            let options = sputnik_core::templates::creation_templates(&app.layer);
+            let preset = options.iter().find(|t| t["id"] != sputnik_core::templates::BLANK_LIST)
+                .map(|t| s(&t["id"])).unwrap_or(sputnik_core::templates::BLANK_LIST);
+            super::spheres::open_list_create(u, &sphere, preset);
+        } else {
+            super::spheres::open_list_create(u, &sphere, &template);
+        }
+    }));
     g.on_choose_preset(|v| act(|app,u|{
         if let Some(kind)=v.as_str().strip_prefix("type/"){
             if let Some(option)=sputnik_core::templates::creation_templates(&app.layer).iter().find(|t|t["view"]==kind){
@@ -778,12 +787,27 @@ pub fn wire(w: &AppWindow) {
 
     // ---------- Привычки ----------
     g.on_habit_pick(|id| act(|_, u| u.habit_sel = str_(&id)));
-    g.on_habit_new(|| act(|_, u| u.create = Some(Create { kind: 2, ..Default::default() })));
-    g.on_habit_all(|| act(|app, _| {
-        let d = today_s();
+    g.on_habit_all(|| act(|app, u| {
+        let day = today_s();
+        let mut batch = Vec::new();
         for h in app.space_habits() {
-            if hb::scheduled_on(&h, app.habit_log(), &d) && !hb::is_done(app.habit_log(), &h["id"], &d) && hb::goal_n(&h) <= 1 {
-                app.toggle_habit(&h);
+            if !hb::batch_ready(&h, app.habit_log(), &day, &u.habit_part) { continue; }
+            let key = hb::log_key(&h["id"], &day);
+            let old = &app.habit_log()[key.as_str()];
+            let before = json!({"done": false, "skip": old["skip"] == true,
+                "rest": old["rest"] == true, "n": old["n"].as_i64().unwrap_or(0)});
+            app.toggle_habit(&h);
+            let after = app.habit_log()[key.as_str()].clone();
+            batch.push(super::habits::BatchMark { day: day.clone(), key, before, after });
+        }
+        if !batch.is_empty() { u.habit_batch = batch; }
+    }));
+    g.on_habit_revert(|| act(|app, u| {
+        let today = today_s();
+        let habits = app.space_habits();
+        for mark in std::mem::take(&mut u.habit_batch) {
+            if mark.reversible(&today, app.habit_log(), &habits) {
+                app.touch("log", &mark.key, mark.before);
             }
         }
     }));
@@ -1424,8 +1448,8 @@ pub fn wire(w: &AppWindow) {
 
     // ---------- Поиск ----------
     g.on_search_open_set(|b| act(|_, u| {
-        u.search = if b { Some(String::new()) } else { None };
-        u.found.clear();
+        u.search = b.then(String::new);
+        u.found = if b { commands("") } else { Vec::new() };
     }));
     g.on_search(|q| act(|app, u| {
         u.search = Some(str_(&q));
@@ -1443,6 +1467,8 @@ pub fn wire(w: &AppWindow) {
     g.on_set_toggle(|sec, id| act(|app, _| {
         let id = str_(&id);
         match sec.as_str() {
+            key @ ("compactUi" | "hideDay" | "hideTree" | "hideLinks") =>
+                app.set_setting(key, json!(id == "on")),
             "sphereCompact" => app.set_setting("sphereCompact", json!(id == "on")),
             "sideAllSpheres" => app.set_setting("sideAllSpheres", json!(app.setting("sideAllSpheres") == false)),
             "start" => app.set_setting("start", json!(id)),
@@ -1624,6 +1650,14 @@ pub fn wire(w: &AppWindow) {
         _ => { u.graph_sel.clear(); u.note_graph = true; }
     }));
     g.on_note_sort_set(|i| act(|_, u| u.note_sort = i));
+    g.on_panel_size(|panel, width| act(|app, _| {
+        let key = match panel.as_str() {
+            "day" => "dayWidth",
+            "links" => "linksWidth",
+            _ => return,
+        };
+        app.set_setting(key, json!(width.round().clamp(260., 480.)));
+    }));
     g.on_note_sidebar_set(|width| act(|app, u| {
         u.note_sidebar_width = width.clamp(180.0, 640.0);
         if let Err(e) = crate::data::store::write_json("note-layout.json", &json!({"sidebar_width": u.note_sidebar_width})) {
@@ -1825,7 +1859,7 @@ pub fn wire(w: &AppWindow) {
             Err(e) => app.say(t!("Не сохранилось: {}", e)),
         }
     }));
-    g.on_note_new(|t| act(|app, u| new_note(app, u, &t)));
+    g.on_note_new(|t| act(|_, u| ask_note(u, t.trim())));
     // заметка задачи правится по строкам, как в «Знаниях»: всё считается по её тексту (окно задачи, Конвейер)
     g.on_md_replace(|t, i, line, drop| {
         let parts: Vec<&str> = line.split('\n').collect();
@@ -2007,6 +2041,18 @@ pub(super) fn open_note_tab(app: &mut App, u: &mut Ui, path: &str) {
     super::canvas::ensure(app, u);
 }
 
+fn ask_note(u: &mut Ui, title: &str) {
+    u.ask_field = Some(title.to_owned());
+    ask(u, t!("Название новой заметки"), t!("Создать"), |app, u| {
+        let title = u.answer.trim().to_owned();
+        if title.is_empty() { return; }
+        u.tab = 4;
+        u.note_graph = false;
+        u.note_q.clear();
+        new_note(app, u, &title);
+    });
+}
+
 fn new_note(app: &mut App, u: &mut Ui, title: &str) {
     new_note_with(app, u, title, &format!("# {}\n\n", title.trim()));
 }
@@ -2183,12 +2229,43 @@ fn mark(title: &str, q: &str) -> slint::StyledText {
     slint::StyledText::from_markdown(&md).unwrap_or_else(|_| slint::StyledText::from_plain_text(title))
 }
 
-/// Поиск: разделы, списки, задачи.
-pub fn find(app: &App, q: &str, notes_first: bool) -> Vec<(Found, Box<dyn Fn(&mut App, &mut Ui)>)> {
-    let mut out: Vec<(Found, Box<dyn Fn(&mut App, &mut Ui)>)> = vec![];
-    if q.trim().is_empty() {
-        return out;
+pub(super) type SearchHit = (Found, Box<dyn Fn(&mut App, &mut Ui)>);
+
+/// Команды показывают форму. Даже при пустом запросе Enter не пишет на диск.
+fn commands(query: &str) -> Vec<SearchHit> {
+    let mut hits: Vec<SearchHit> = Vec::new();
+    let needle = search::norm(query);
+    let actions: [(&str, fn(&mut Ui)); 6] = [
+        (t!("Создать задачу"), |u| start_create(u, 0)),
+        (t!("Создать событие"), |u| start_create(u, 1)),
+        (t!("Создать привычку"), |u| start_create(u, 2)),
+        (t!("Создать день рождения"), |u| start_create(u, 3)),
+        (t!("Создать список"), |u| super::spheres::open_list_create(u, "", sputnik_core::templates::BLANK_LIST)),
+        (t!("Создать заметку"), |u| ask_note(u, "")),
+    ];
+    for (title, action) in actions {
+        if search::norm(title).contains(&needle) {
+            hits.push((Found {
+                kind: ss("действие"), title: ss(title), mark: mark(title, query),
+                hue: color("accent"), ..Default::default()
+            }, Box::new(move |_, u| action(u))));
+        }
     }
+    if let Some((first, _)) = hits.first_mut() {
+        first.head = ss(t!("Действия"));
+    }
+    hits
+}
+
+fn start_create(u: &mut Ui, kind: i32) {
+    u.create = Some(Create { kind, cur: cur_list(u), ..Default::default() });
+}
+
+/// Поиск: разделы, списки, задачи.
+pub fn find(app: &App, q: &str, notes_first: bool) -> Vec<SearchHit> {
+    let mut out: Vec<SearchHit> = vec![];
+    if q.is_empty() { return commands(""); }
+    if q.trim().is_empty() { return out; }
     let nq = search::norm(q);
     // порядок групп по макету G_Search: задачи, заметки, разделы; head — заголовок с числом у первой в группе
     for f in search::find_tasks(q, &app.space_boards(), &app.tasks, 8) {
@@ -2201,7 +2278,7 @@ pub fn find(app: &App, q: &str, notes_first: bool) -> Vec<(Found, Box<dyn Fn(&mu
     }
     // заметки (G_NotesSearch): во «Знаниях» — первой группой и больше; кусок текста вокруг найденного, папка справа
     let gs = super::graph::groups(app);
-    let mut notes: Vec<(Found, Box<dyn Fn(&mut App, &mut Ui)>)> = vec![];
+    let mut notes: Vec<SearchHit> = vec![];
     let mut found_notes = app.notes.search(q);
     found_notes.retain(|n|app.space_note(&n.path));
     let qn = search::norm(q);
@@ -2220,7 +2297,7 @@ pub fn find(app: &App, q: &str, notes_first: bool) -> Vec<(Found, Box<dyn Fn(&mu
     } else {
         out.extend(notes);
     }
-    for (i, name) in [t!("Сегодня"), t!("Календарь"), t!("Доска"), t!("Привычки"), t!("Знания"), t!("Настройки")].iter().enumerate() {
+    for (i, name) in [t!("Сегодня"), t!("Календарь"), t!("Сферы"), t!("Привычки"), t!("Знания"), t!("Настройки")].iter().enumerate() {
         if search::norm(name).starts_with(&nq) {
             out.push((Found { kind: ss("раздел"), title: ss(*name), sub: ss(""), list_id: ss(""), id: ss(""), head: ss(""), mark: mark(name, q), hue: color("accent"), due: ss(""), smark: Default::default() }, Box::new(move |_, u| if i == 5 { u.set_open = true } else { u.tab = i as i32 })));
         }
@@ -2232,18 +2309,14 @@ pub fn find(app: &App, q: &str, notes_first: bool) -> Vec<(Found, Box<dyn Fn(&mu
                 Box::new(move |_, u| { u.tab = 2; u.board = id.clone(); })));
         }
     }
-    // заголовки групп с числом найденного
-    // действие: новая заметка с этим названием (Ctrl+Enter)
-    let t = q.trim().to_string();
-    if !app.notes.notes.iter().any(|n| search::norm(&n.title) == search::norm(&t)) {
-        out.push((Found { kind: ss("действие"), title: ss(t!("Новая заметка «{}»", t)), sub: ss(""), list_id: ss(""), id: ss(""), head: ss(""), mark: mark(&t!("Новая заметка «{}»", t), ""), hue: color("accent"), due: ss(""), smark: Default::default() },
-            Box::new(move |app, u| { u.tab = 4; u.note_graph = false; new_note(app, u, &t); })));
-    }
-    let names = [("задача", t!("Задачи")), ("заметка", t!("Заметки")), ("раздел", t!("Разделы и списки")), ("действие", t!("Действия"))];
+    let actions = commands(q);
+    out.truncate(14 - actions.len());
+    out.extend(actions);
+    let names = [("задача", t!("Задачи")), ("заметка", t!("Заметки")), ("раздел", t!("Разделы и списки"))];
     for (kind, label) in names {
         let n = out.iter().filter(|(f, _)| f.kind.as_str() == kind).count();
         if let Some((f, _)) = out.iter_mut().find(|(f, _)| f.kind.as_str() == kind) {
-            f.head = ss(if kind == "действие" { label.to_string() } else { format!("{label} · {n}") });
+            f.head = ss(format!("{label} · {n}"));
         }
     }
     out
