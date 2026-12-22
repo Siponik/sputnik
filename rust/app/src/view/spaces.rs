@@ -12,9 +12,16 @@ const ICONS: &[(&str, &str)] = &[
     ("calendar", "Календарь"),
     ("board", "Доска"),
     ("orbit", "Орбита"),
+    ("sun", "Солнце"),
+    ("saturn", "Сатурн"),
+    ("nova", "Сверхновая"),
+    ("luna", "Луна"),
+    ("comet", "Комета"),
+    ("binary", "Двойная звезда"),
 ];
 
 pub(super) fn icon_for(app: &App, id: &str) -> &'static str {
+    if let Some(icon) = custom_icon(app, &format!("switch:{id}")) { return icon; }
     match id {
         "" => "sputnik",
         "personal" => "client",
@@ -31,9 +38,19 @@ pub(super) fn icon_for(app: &App, id: &str) -> &'static str {
                     .filter(|(_, row)| row["icon"].is_null())
                     .position(|(key, _)| key == id)
                     .unwrap_or_default();
-                ICONS[index % ICONS.len()].0
+                ICONS[index % 8].0
             }),
     }
+}
+
+fn custom_icon(app: &App, key: &str) -> Option<&'static str> {
+    let name = app.setting("spaceIcons")[key].as_str()?;
+    ICONS.iter().find(|pair| pair.0 == name).map(|pair| pair.0)
+}
+
+pub(super) fn team_icon<'a>(app: &App, id: &str, doc: &'a Value) -> &'a str {
+    if let Some(icon) = custom_icon(app, &format!("team:{id}")) { return icon; }
+    doc["icon"].as_str().unwrap_or("share")
 }
 
 pub(super) fn current(app: &App) -> String {
@@ -46,14 +63,18 @@ const PALETTE: &[(u32, &str)] = &[
     (0xFFA38B, "Коралл"), (0xF5C962, "Мёд"), (0xF39AC9, "Роза"),
 ];
 
-pub(super) fn tint(app: &App, key: &str) -> Color {
+pub(super) fn space_rgb(app: &App, key: &str) -> Option<u32> {
     if let Some(i) = app.setting("spaceColors")[key].as_u64() {
-        if let Some((rgb, _)) = PALETTE.get(i as usize) { return hex(*rgb); }
+        if let Some((rgb, _)) = PALETTE.get(i as usize) { return Some(*rgb); }
     }
-    if key == "switch:" { return accent(); }
-    if key == "switch:personal" { return hex(PALETTE[0].0); }
+    if key == "switch:" { return None; }
+    if key == "switch:personal" { return Some(PALETTE[0].0); }
     let hash = key.bytes().fold(0usize, |n, b| n.wrapping_mul(31).wrapping_add(b as usize));
-    hex(PALETTE[hash % PALETTE.len()].0)
+    Some(PALETTE[hash % PALETTE.len()].0)
+}
+
+pub(super) fn tint(app: &App, key: &str) -> Color {
+    hex(space_rgb(app, key).unwrap_or_else(|| super::settings::base_accent(app).1))
 }
 
 fn remember(app: &App, u: &mut Ui) {
@@ -83,6 +104,18 @@ impl Totals {
 pub fn items(app: &App, m: &Menu) -> (String, Vec<MItem>) {
     let names = app.space_names();
     let mut rows = vec![];
+    if m.sub == "manage" {
+        rows.push(it("sub:tint", t!("Цвет пространства"), "accent", ""));
+        rows.push(it("sub:space-icon", t!("Сменить значок"), "saturn", ""));
+        if !app.team.current.is_empty() {
+            rows.push(it("members", t!("Участники и приглашения"), "share", ""));
+        } else if app.layer["spaces"][&app.active_space]["name"].is_string() {
+            rows.push(it("sub:rename", t!("Переименовать"), "edit", ""));
+            rows.push(it("sub:edit", t!("Настроить состав"), "settings", ""));
+        }
+        rows.push(MItem { sep: true, ..it("sub:orbit", t!("Орбита"), "sputnik", "Ctrl + O") });
+        return (t!("Редактировать пространство").into(), rows);
+    }
     if m.sub == "tint" {
         let key = current(app);
         let selected = app.setting("spaceColors")[&key].as_u64();
@@ -104,7 +137,8 @@ pub fn items(app: &App, m: &Menu) -> (String, Vec<MItem>) {
     if matches!(m.sub.as_str(), "space-icon" | "new" | "new-team") {
         for &(key, label) in ICONS {
             rows.push(MItem {
-                on: key == icon_for(app, &app.active_space),
+                on: key == if app.team.current.is_empty() { icon_for(app, &app.active_space) }
+                    else { team_icon(app, &app.team.current, app.current_doc()) },
                 ..it(
                     &format!("symbol:{key}"),
                     sputnik_core::i18n::tr(label),
@@ -186,23 +220,12 @@ pub fn items(app: &App, m: &Menu) -> (String, Vec<MItem>) {
         rows.push(MItem {
             hue: tint(app, &key), on: *id == app.team.current, sep: i == 0,
             remaining: count.remaining, finished: count.finished,
-            ..it(&key, s(&doc["title"]), doc["icon"].as_str().unwrap_or("share"),
+            ..it(&key, s(&doc["title"]), team_icon(app, id, doc),
                 &format!("{} · {} · {}", t!("Общее"), t!("Открытые задачи"), count.remaining))
         });
     }
     if m.sub == "orbit" { return (t!("Орбита").into(), rows); }
-    rows.push(MItem { sep: true, ..it("sub:orbit", t!("Орбита"), "sputnik", "Ctrl + O") });
-    rows.push(it("sub:tint", t!("Цвет пространства"), "star", ""));
-    if !app.team.current.is_empty() {
-        rows.push(it("members", t!("Участники и приглашения"), "share", ""));
-    } else if app.layer["spaces"][&app.active_space]["name"].is_string() {
-        rows.push(MItem {
-            sep: true,
-            ..it("sub:edit", t!("Настроить состав"), "settings", "")
-        });
-        rows.push(it("sub:space-icon", t!("Сменить значок"), "star", ""));
-        rows.push(it("sub:rename", t!("Переименовать"), "edit", ""));
-    }
+    rows.push(MItem { sep: true, ..it("sub:manage", t!("Редактировать пространство"), "edit", "") });
     rows.push(MItem {
         sep: true,
         ..it("sub:new", t!("Новое пространство"), "plus", "")
@@ -239,11 +262,13 @@ pub fn pick(app: &mut App, u: &mut Ui, m: Menu, id: &str) {
         return;
     }
     if let Some(key) = id.strip_prefix("symbol:") {
-        if m.sub == "space-icon"
-            && app.layer["spaces"][&app.active_space]["name"].is_string()
-            && ICONS.iter().any(|pair| pair.0 == key)
-        {
+        if m.sub != "space-icon" || !ICONS.iter().any(|pair| pair.0 == key) { return; }
+        if app.team.current.is_empty() && app.layer["spaces"][&app.active_space]["name"].is_string() {
             app.touch("spaces", &app.active_space.clone(), json!({"icon":key}));
+        } else {
+            let mut icons = o(app.setting("spaceIcons")).clone();
+            icons.insert(current(app), json!(key));
+            app.set_setting("spaceIcons", Value::Object(icons));
         }
         return;
     }

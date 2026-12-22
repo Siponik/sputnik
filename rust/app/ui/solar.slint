@@ -5,11 +5,14 @@ import { Planet } from "planet.slint";
 
 component Track inherits Path {
     in property <color> hue;
-    viewbox-width: 200; viewbox-height: 100;
-    fill: transparent; stroke: hue; stroke-width: 1px;
-    MoveTo { x: 0; y: 50; }
-    ArcTo { x: 200; y: 50; radius-x: 100; radius-y: 50; sweep: true; }
-    ArcTo { x: 0; y: 50; radius-x: 100; radius-y: 50; sweep: true; }
+    // Path and planet coordinates share logical pixels at every aspect ratio.
+    viewbox-width: self.width / 1px; viewbox-height: self.height / 1px;
+    property <float> a: self.viewbox-width / 2;
+    property <float> b: self.viewbox-height / 2;
+    fill: transparent; stroke: root.hue; stroke-width: 1px;
+    MoveTo { x: 0; y: root.b; }
+    ArcTo { x: 2 * root.a; y: root.b; radius-x: root.a; radius-y: root.b; sweep: true; }
+    ArcTo { x: 0; y: root.b; radius-x: root.a; radius-y: root.b; sweep: true; }
 }
 
 export component SolarMap inherits Rectangle {
@@ -22,12 +25,34 @@ export component SolarMap inherits Rectangle {
     property <int> hover: -1;
     property <string> pinned;
     property <int> focus-ring: -1;
-    property <length> size: clamp(min(self.width * 0.075, self.height * 0.123),40px,74px);
+    property <length> size: clamp(min(self.width * 0.073, self.height * 0.115),34px,74px);
     property <length> rx: self.width / 2 - 78px;
-    property <length> ry: (self.height - 46px) / 2 - self.size / 2 - 36px;
+    property <length> ry: (self.height - 46px) / 2 - self.size / 2 - 32px;
     property <length> cx: self.width / 2;
-    property <length> cy: (self.height - 46px) / 2 - 8px;
-    pure function radius(lane: int) -> float { return small ? 0.58 + 0.21 * lane : 0.51 + 0.245 * lane; }
+    property <length> cy: (self.height - 46px) / 2;
+    pure function radius(lane: int) -> float { return small ? 0.64 + 0.18 * lane : 0.55 + 0.225 * lane; }
+
+    // Only advance time while moving. Resuming never jumps past the cursor.
+    property <bool> paused;
+    property <bool> moving: G.motion == 0 && !paused && hover < 0 && pinned == "" && !S.task-open && !S.menu-open && !S.set-open;
+    property <duration> started;
+    property <duration> elapsed;
+    init => { root.started = animation-tick(); }
+    changed moving => {
+        if (root.moving) { root.started = animation-tick(); }
+        else { root.elapsed = mod(root.elapsed + animation-tick() - root.started, 144s); }
+    }
+    property <angle> phase: mod((elapsed + (moving ? animation-tick() - started : 0ms)) / 144s, 1) * 360deg;
+    // Equal angular spacing and a common speed prevent overtaking on the same path.
+    pure function bearing(i: int) -> angle {
+        return 216deg + phase + i * 360deg / max(1, count);
+    }
+    pure function px(i: int, ring: int) -> length {
+        return cx + rx * radius(ring) * cos(bearing(i));
+    }
+    pure function py(i: int, ring: int) -> length {
+        return cy + ry * radius(ring) * sin(bearing(i));
+    }
     pure function lane(card: SphCard) -> int { return card.overdue > 0 ? 0 : card.today > 0 ? 1 : 2; }
     pure function tone(i: int) -> color { return i == 0 ? G.red : i == 1 ? G.gold : G.blue; }
     function clear() { root.pinned = ""; root.hover = -1; }
@@ -43,29 +68,52 @@ export component SolarMap inherits Rectangle {
         x: root.cx - 3px; y: root.cy - root.ry * root.radius(j) - 3px;
         height: 6px; width: 6px; border-radius: 3px; background: root.tone(j);
     }
+    // The workspace mark stays upright inside a moving halo.
     sun := Rectangle {
-        x: root.cx - self.width / 2; y: root.cy - self.height * 0.64;
-        width: root.size * 1.18; height: self.width;
+        x: root.cx - self.width / 2; y: root.cy - self.height / 2;
+        width: root.size * 1.12; height: self.width;
         border-radius: self.width / 2;
-        background: @linear-gradient(145deg, S.space-tint.brighter(0.22), S.space-tint.darker(0.12));
+        drop-shadow-color: S.space-tint.with-alpha(0.26);
+        drop-shadow-blur: self.width * 0.36;
+        background: @linear-gradient(145deg, S.space-tint.brighter(0.32), S.space-tint 53%, S.space-tint.darker(0.28));
+        border-width: 1px; border-color: S.space-tint.brighter(0.28);
         Icon { name: S.space-icon; width: parent.width * 0.56; c: G.on-accent; stroke-width: self.width * 0.09; }
     }
-    Text { x: root.cx - self.width / 2; y: sun.y + sun.height + 5px;
-        width: min(180px,root.rx * 0.52); height: 20px; font-size: 15px; font-weight: 600;
-        color: G.ink; horizontal-alignment: center; overflow: elide; text: S.workspace-title; }
-    Text { x: root.cx - self.width / 2; y: sun.y + sun.height + 26px; width: 148px; height: 16px;
-        font-size: 11px; color: G.muted; horizontal-alignment: center; text: @tr("Открыто") + " · " + S.solar-total; }
+    halo := Rectangle {
+        width: sun.width + (root.small ? 10px : 18px); height: self.width;
+        x: root.cx - self.width / 2; y: root.cy - self.height / 2;
+        border-radius: self.width / 2; border-width: 1px; border-color: S.space-tint.with-alpha(0.42);
+        for j in 2: Rectangle {
+            property <angle> pos: 315deg + root.phase * 4 + j * 180deg;
+            width: j == 0 ? 7px : 4px; height: self.width; border-radius: self.width / 2;
+            x: parent.width / 2 * (1 + cos(pos)) - self.width / 2;
+            y: parent.height / 2 * (1 + sin(pos)) - self.height / 2;
+            background: S.space-tint.brighter(0.2);
+        }
+    }
+    Text { x: 12px; y: 6px; width: root.width * 0.28; height: 20px; font-size: 15px; font-weight: 600;
+        color: G.ink; overflow: elide; text: S.workspace-title; }
+    Text { x: 12px; y: 28px; width: 148px; height: 16px;
+        font-size: 11px; color: G.muted; text: @tr("Открыто") + " · " + S.solar-total; }
+    if G.motion == 0: ActionSurface {
+        x: root.width - 44px; y: 6px; width: 34px; height: 30px;
+        background: self.hover ? G.node-hover : G.node;
+        accessible-label: root.paused ? @tr("Продолжить вращение") : @tr("Приостановить вращение");
+        clicked => { root.paused = !root.paused; }
+        Path {
+            width: 12px; height: 12px; viewbox-width: 12; viewbox-height: 12;
+            fill: G.ink;
+            commands: root.paused ? "M2 0L12 6L2 12Z" : "M1 0H4V12H1ZM8 0H11V12H8Z";
+        }
+    }
     for i in root.count: Rectangle {
         property <SphCard> card: S.planets[root.first + i];
         property <int> band: root.lane(card);
-        property <angle> tilt: root.count > 4 ? 54deg : 44deg;
-        property <angle> angle: i == 0 ? 180deg + tilt : i == 1 ? 360deg - tilt : i == 2 ? tilt : i == 3 ? 180deg - tilt : i == 4 ? 180deg : 0deg;
         property <bool> lit: root.hover == i || root.pinned == card.id;
         property <float> progress: min(0.9999, card.finished / max(1,card.finished + card.open-count));
         width: root.size; height: self.width;
-        x: root.cx + root.rx * root.radius(band) * cos(angle) - self.width / 2;
-        y: root.cy + root.ry * root.radius(band) * sin(angle) - self.height / 2;
-        animate x, y { duration: G.motion == 0 ? 320ms : 0ms; easing: ease-out; }
+        x: root.px(i,band) - self.width / 2;
+        y: root.py(i,band) - self.height / 2;
         opacity: root.focus-ring < 0 || root.focus-ring == band || lit ? 1 : 0.36;
         animate opacity { duration: G.motion == 2 ? 0ms : G.fast; }
         Rectangle { border-radius: self.width / 2; background: G.ground; border-color: parent.lit ? parent.card.hue : G.line;
@@ -78,11 +126,14 @@ export component SolarMap inherits Rectangle {
                 x: 50 + 48 * sin(progress * 360deg); y: 50 - 48 * cos(progress * 360deg); }
         }
         Planet { width: parent.width * 1.32; height: self.width; hue: parent.card.hue; }
-        Text { y: parent.height + 5px; width: min(136px,root.rx * 0.39); height: 19px;
+        property <bool> label-above: root.small && self.y + self.height < root.cy
+            && abs(self.x + self.width / 2 - root.cx) < halo.width / 2 + 68px;
+        Text { y: parent.label-above ? -22px : parent.height + 4px;
+            width: min(132px,root.rx * 0.35); height: 18px;
             text: parent.card.name; horizontal-alignment: center; overflow: elide;
             font-size: root.size < 60px ? 12px : 14px; color: parent.lit ? parent.card.hue : G.ink; }
         TouchArea {
-            y: 0; height: parent.height + 24px; mouse-cursor: pointer;
+            y: parent.label-above ? -24px : 0px; height: parent.height + 24px; mouse-cursor: pointer;
             accessible-role: button; accessible-label: parent.card.name;
             accessible-action-default => { self.clicked(); }
             changed has-hover => {
@@ -111,8 +162,19 @@ export component SolarMap inherits Rectangle {
         property <bool> fixed: root.pinned == card.id;
         visible: fixed || (root.pinned == "" && root.hover == i);
         width: 266px; height: self.fixed ? 204px : 138px;
-        x: i == 0 || i == 3 || i == 4 ? root.width - self.width - 12px : 12px;
-        y: clamp(root.cy - self.height / 2, 4px, root.height - self.height - 48px);
+        property <int> ring: root.lane(card);
+        property <length> anchor-x: root.px(i,ring);
+        property <length> anchor-y: root.py(i,ring);
+        property <length> gap: root.size * 0.76 + 16px;
+        property <bool> right-side: anchor-x + gap + self.width + 6px <= root.width
+            && (anchor-x >= root.cx || anchor-x - gap - self.width < 6px);
+        x: right-side ? anchor-x + gap : anchor-x - gap - self.width;
+        y: clamp(anchor-y - self.height / 2, 4px, root.height - self.height - 48px);
+        Rectangle {
+            x: right-side ? -15px : parent.width; y: anchor-y - parent.y;
+            width: 15px; height: 1px; background: card.hue;
+            Rectangle { x: right-side ? 12px : -3px; width: 6px; height: 6px; border-radius: 2px; background: card.hue; }
+        }
         border-radius: 9px; background: G.node; border-width: 1px; border-color: self.card.hue;
         drop-shadow-blur: 14px; drop-shadow-color: #0008;
         if self.fixed: TouchArea {}

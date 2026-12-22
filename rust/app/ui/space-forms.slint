@@ -106,9 +106,11 @@ export component NewSpaceDialog inherits Form {
     VerticalLayout {
         spacing: 8px;
         Text { text: @tr("Значок пространства"); color: G.muted; font-size: 12px; }
-        HorizontalLayout {
-            height: 40px; spacing: 6px;
-            for item in S.menu-items: Rectangle {
+        Rectangle {
+            height: 46px * ceil(S.menu-items.length / 7) - 6px;
+            for item[i] in S.menu-items: Rectangle {
+                width: (parent.width - 36px) / 7; height: 40px;
+                x: mod(i, 7) * (self.width + 6px); y: floor(i / 7) * 46px;
                 property <bool> selected: item.icon == root.symbol;
                 border-radius: 9px; border-width: 1px; border-color: selected ? G.accent : G.line;
                 background: selected ? G.accent-wash : hit.has-hover ? G.node-hover : G.bg;

@@ -13,6 +13,12 @@ export component Icon inherits Rectangle {
         viewbox-width: 24; viewbox-height: 24;
         fill: transparent; stroke: root.c; stroke-width: root.stroke-width; stroke-line-join: round; stroke-line-cap: round;
         commands:
+        root.nm == "binary" ? "M9 5Q10 12 16 14Q10 15 9 22Q8 15 2 14Q8 12 9 5Z M18 2Q18 6 22 7Q18 8 18 12Q17 8 14 7Q17 6 18 2Z" :
+        root.nm == "comet" ? "M13 16a5 5 0 1 1-10 0a5 5 0 1 1 10 0 M4 13L15 3 M11 20l10-11 M13 11l8-8" :
+        root.nm == "luna" ? "M11 3A9 9 0 1 0 21 14A8 8 0 0 1 11 3Z M18 3v6 M15 6h6" :
+        root.nm == "nova" ? "M12 2Q13 11 22 12Q13 13 12 22Q11 13 2 12Q11 11 12 2Z M5 5l2 2 M17 17l2 2 M17 7l2-2 M7 17l-2 2" :
+        root.nm == "saturn" ? "M19 12a7 7 0 1 1-14 0a7 7 0 1 1 14 0 M5 12C-6 22 17 13 22 6Q23 3 17 6" :
+        root.nm == "sun" ? "M17 12a5 5 0 1 1-10 0a5 5 0 1 1 10 0 M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l1.5 1.5 M17.5 17.5L19 19 M5 19l1.5-1.5 M17.5 6.5L19 5" :
         root.nm == "sputnik" ? "M14.4 3.3 A9 9 0 1 0 19 17.65" :
         root.nm == "view-kanban" ? "M3 4h4v16H3z M10 4h4v10h-4z M17 4h4v13h-4z" :
         root.nm == "view-pipe" ? "M2 9h5v6H2z M10 9h4v6h-4z M17 9h5v6h-5z M7 12h3 M14 12h3" :

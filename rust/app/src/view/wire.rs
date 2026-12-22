@@ -1149,7 +1149,7 @@ pub fn wire(w: &AppWindow) {
     g.on_note_mention_link(|p| act(|app, u| super::notefile::link_mention(app, u, &p)));
     g.on_menu_close(|| act(|_, u| u.menu = None));
     g.on_menu_pick(|id| {
-        if id.starts_with("switch:") || id.starts_with("tint:") {
+        if id.starts_with("switch:") || id.starts_with("tint:") || id.starts_with("symbol:") {
             crate::state::with(|app| UI.with(|u| super::menu::pick(app, &mut u.borrow_mut(), &id)));
         } else { act(|app, u| super::menu::pick(app, u, &id)); }
     });
@@ -1513,11 +1513,9 @@ pub fn wire(w: &AppWindow) {
         }
     }));
     // акцент и анимации применяются сразу к токенам G и сохраняются
-    let ww = w.as_weak();
     g.on_accent_set(move |id| {
         let i: i64 = id.parse().unwrap_or(0);
         act(|app, _| app.set_setting("accent", json!(i)));
-        if let Some(w) = ww.upgrade() { settings::apply_accent(&w, i); }
     });
     let ww = w.as_weak();
     g.on_anim_set(move |id| {

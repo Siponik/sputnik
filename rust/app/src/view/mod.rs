@@ -312,7 +312,7 @@ pub fn start(app: App) -> AppWindow {
         w.global::<S>().set_graph_zoom(k);
     }
     wire::wire(&w);
-    settings::apply_accent(&w, app.layer["settings"]["accent"]["v"].as_i64().unwrap_or(0));
+    settings::apply_accent(&w, &app);
     settings::apply_anim(&w, app.layer["settings"]["anim"]["v"].as_i64().unwrap_or(0));
     settings::apply_lang(&app);
     crate::state::bg::install(app, render);
@@ -324,6 +324,9 @@ fn render(app: &mut App) {
     let board = UI.with(|ui| {
         let Ok(mut u) = ui.try_borrow_mut() else { return false; };
         spaces::prepare(app, &mut u);
+        if let Some(w) = WIN.with(|x| x.borrow().as_ref().and_then(|w| w.upgrade())) {
+            settings::apply_accent(&w, app);
+        }
         // Count personal lists before with_board substitutes the team document.
         if u.menu.as_ref().is_some_and(|m| m.kind == "spaces") {
             if let Some(w) = WIN.with(|x| x.borrow().as_ref().and_then(|w| w.upgrade())) {

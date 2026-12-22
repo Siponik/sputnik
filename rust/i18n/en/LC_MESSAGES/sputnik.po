@@ -6203,3 +6203,30 @@ msgstr "Complete task"
 
 msgid "Нет открытых задач"
 msgstr "No open tasks"
+
+msgid "Приостановить вращение"
+msgstr "Pause rotation"
+
+msgid "Продолжить вращение"
+msgstr "Resume rotation"
+
+msgid "Редактировать пространство"
+msgstr "Edit workspace"
+
+msgid "Солнце"
+msgstr "Sun"
+
+msgid "Сатурн"
+msgstr "Saturn"
+
+msgid "Сверхновая"
+msgstr "Supernova"
+
+msgid "Луна"
+msgstr "Moon"
+
+msgid "Комета"
+msgstr "Comet"
+
+msgid "Двойная звезда"
+msgstr "Binary star"

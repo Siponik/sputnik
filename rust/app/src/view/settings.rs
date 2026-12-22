@@ -49,8 +49,27 @@ fn index() -> serde_json::Value {
 }
 
 /// Применить акцент к токенам G (вызывается при старте и из настроек).
-pub fn apply_accent(w: &crate::AppWindow, i: i64) {
-    let a = &ACCENTS[(i.clamp(0, 5)) as usize];
+type Accent = (&'static str, u32, u32, u32, u32, u32, u32);
+
+pub(super) fn base_accent(app: &App) -> Accent {
+    let index = app.setting("accent").as_i64().unwrap_or(0).clamp(0, 5);
+    ACCENTS[index as usize]
+}
+
+fn workspace_accent(rgb: u32) -> Accent {
+    let mix = |base: u32, weight: u32| {
+        [0u32, 8, 16].into_iter().fold(0, |result, shift| {
+            let channel = ((rgb >> shift & 255) * weight + (base >> shift & 255) * (100 - weight)) / 100;
+            result | (channel << shift)
+        })
+    };
+    ("", rgb, mix(0xffffff, 50), mix(0x191a1e, 10), mix(0x191a1e, 38),
+        mix(0x000000, 15), mix(0x080910, 54))
+}
+
+pub fn apply_accent(w: &crate::AppWindow, app: &App) {
+    let a = super::spaces::space_rgb(app, &super::spaces::current(app))
+        .map(workspace_accent).unwrap_or_else(|| base_accent(app));
     let g = w.global::<crate::G>();
     super::set_accent_hex(a.1);
     g.set_accent(hex(a.1));

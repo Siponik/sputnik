@@ -138,7 +138,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     let orbit = u.menu.as_ref().is_some_and(|m| m.kind == "spaces" && m.sub == "orbit");
     g.set_orbit_open(orbit);
     g.set_space_picker(u.menu.as_ref().is_some_and(|m| m.kind == "spaces" && m.sub.is_empty()));
-    g.set_space_icon(ss(if app.team.current.is_empty() { super::spaces::icon_for(app, &app.active_space) } else { app.current_doc()["icon"].as_str().unwrap_or("share") }));
+    g.set_space_icon(ss(if app.team.current.is_empty() { super::spaces::icon_for(app, &app.active_space) } else { super::spaces::team_icon(app, &app.team.current, app.current_doc()) }));
     let form = match u.menu.as_ref() {
         Some(m) if m.kind == "profile" => "profile",
         Some(m) if m.kind == "spaces" && matches!(m.sub.as_str(), "new" | "new-team") => m.sub.as_str(),
