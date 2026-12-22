@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="-50 -50 100 100" style="overflow:visible">
+ <defs><clipPath id="cropm7"><circle r="30"/></clipPath><clipPath id="frontm7"><path transform="rotate(-21)" d="M-58 0H58V20H-58Z"/></clipPath>
+ <linearGradient id="tm7" x1=".2" y1="0" x2=".8" y2="1"><stop stop-color="#6fb6cf"/><stop offset="1" stop-color="#6fb6cf" stop-opacity=".65"/></linearGradient></defs>
+ <g clip-path="url(#cropm7)"><circle r="30" fill="url(#tm7)"/>
+ <g transform="rotate(18)" fill="#172036" opacity=".32"><path d="M-34-8Q-28-28-5-21T31-25V-9Q14-2-2-9T-34 4ZM-32 16Q-8 23 3 12T32 1V9Q14 11 11 22T-21 31Z"/></g>
+ <path d="M-27 13A30 30 0 0 0 14-27A30 30 0 1 1-27 13Z" fill="#141c36" opacity=".28"/>
+ <path d="M-25-10A27 27 0 0 1-6-26" stroke="#fff" stroke-opacity=".48" stroke-width="2" fill="none" stroke-linecap="round"/></g>
+ </svg>

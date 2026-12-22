@@ -1,0 +1,123 @@
+// One set of sockets for both workspaces and sphere sections.
+import { G } from "theme.slint";
+import { S } from "store.slint";
+import { Icon, Wire, Brackets, ActionSurface, Tip, IconBtn, Button } from "kit.slint";
+
+export component Satellite inherits Rectangle {
+    in property <int> index;
+    in property <int> count;
+    in property <color> hue;
+    in property <string> title;
+    in property <string> subtitle;
+    in property <string> metric;
+    in property <string> icon;
+    in property <bool> selected;
+    in property <float> progress: -1;
+    in property <length> hub-width;
+    in property <length> hub-height;
+    callback picked;
+    property <bool> left-side: mod(index,2) == 0;
+    property <int> lane-count: floor((count + (left-side ? 1 : 0)) / 2);
+    property <float> offset: floor(index / 2) - (lane-count - 1) / 2;
+    property <length> step: min(138px, (self.height - 92px) / max(1,lane-count - 1));
+    property <length> inset: 12px + abs(offset) * self.width * 0.023;
+    property <length> port: self.height / 2 + offset * min(38px, (hub-height - 38px) / max(1,lane-count - 1));
+    property <length> end: self.height / 2 + offset * step;
+    property <length> side: (self.width - hub-width) / 2;
+    property <color> ink: selected || box.hover ? hue : hue.with-alpha(0.52);
+    Wire {
+        x: root.left-side ? box.x + box.width : root.width - root.side;
+        y: min(root.port, root.end) - 6px;
+        width: root.side - root.inset - box.width; height: abs(root.port - root.end) + 12px;
+        viewbox-width: self.width / 1px; viewbox-height: self.height / 1px;
+        x1: 0; x2: self.width / 1px; k: self.width / 1.8px;
+        y1: ((root.left-side ? root.end : root.port) - self.y) / 1px;
+        y2: ((root.left-side ? root.port : root.end) - self.y) / 1px;
+        hue: root.ink;
+    }
+    box := ActionSurface {
+        x: root.left-side ? root.inset : root.width - self.width - root.inset;
+        y: root.end - self.height / 2;
+        width: min(320px,root.side - 54px - root.width * 0.046);
+        height: min(88px, max(62px,root.step - 12px));
+        border-radius: 9px; border-width: 1px;
+        border-color: root.selected || self.hover ? root.hue : G.line;
+        background: self.hover ? G.node-hover : G.node;
+        animate border-color, background { duration: G.motion == 2 ? 0ms : G.fast; }
+        accessible-label: root.title + " " + root.subtitle;
+        clicked => { root.picked(); }
+        Rectangle {
+            height: 31px; y: 0; border-radius: 9px;
+            background: root.hue.mix(G.node, box.hover || root.selected ? 0.40 : 0.22);
+            Rectangle { y: 22px; height: 9px; background: parent.background; }
+            if root.icon != "": Icon { x: 12px; y: 7px; width: 17px; name: root.icon; c: root.hue; }
+            Text { x: root.icon == "" ? 12px : 38px; width: parent.width - self.x - amount.width - 22px;
+                text: root.title.to-uppercase(); font-family: G.mono; font-weight: 600; font-size: 11px;
+                letter-spacing: 1px; color: G.ink; overflow: elide; vertical-alignment: center; }
+            amount := Text { x: parent.width - self.width - 12px; width: self.preferred-width; text: root.metric;
+                font-size: 12px; font-family: G.mono; color: root.hue; vertical-alignment: center; }
+        }
+        Text { x: 12px; y: 31px; height: parent.height - 34px; width: parent.width - 24px;
+            text: root.subtitle; color: box.hover ? G.ink : G.muted; font-size: 12px;
+            vertical-alignment: center; overflow: elide; }
+        if root.progress >= 0: Rectangle {
+            x: 12px; y: parent.height - 7px; height: 3px; width: parent.width - 24px; background: G.line;
+            Rectangle { x: 0; width: parent.width * root.progress; background: root.hue; }
+        }
+    }
+    for outer in [true,false]: Rectangle {
+        width: 10px; height: 10px; border-radius: 3px; border-width: 1.5px; border-color: G.bg;
+        background: root.hue;
+        x: (outer ? (root.left-side ? box.x + box.width : box.x) : (root.left-side ? root.side : root.width - root.side)) - 5px;
+        y: (outer ? root.end : root.port) - 5px;
+    }
+}
+
+export component Orbit inherits Rectangle {
+    background: G.ground;
+    property <int> page: floor(max(0,S.space-active - 1) / 8);
+    property <int> pages: max(1,ceil((S.picker-count - 1) / 8));
+    property <int> start: 1 + 8 * min(page,pages - 1);
+    property <int> count: max(0,min(8,S.picker-count - start));
+    TouchArea {}
+    Image { width: 100%; height: 100%; source: @image-url("dot.svg"); horizontal-tiling: repeat; vertical-tiling: repeat; }
+    Rectangle {
+        y: 0; height: 60px; background: G.bg;
+        Icon { x: 24px; y: 17px; width: 26px; name: S.space-icon; c: S.space-tint; }
+        Text { x: 62px; text: @tr("Орбита"); color: G.ink; font-size: 19px; font-weight: 600; vertical-alignment: center; }
+        Text { x: 170px; text: @tr("ПРОСТРАНСТВА") + "  /  " + (S.picker-count - 1); color: G.muted; font-family: G.mono; letter-spacing: 1.4px; font-size: 11px; vertical-alignment: center; }
+        IconBtn { x: parent.width - 56px; y: 14px; icon: "close"; tip: "Esc"; clicked => { S.menu-close(); } }
+    }
+    field := Rectangle {
+        y: 64px; height: parent.height - 120px;
+        width: min(1480px,parent.width - 32px);
+        hub := ActionSurface {
+            width: min(350px, parent.width * 0.31); height: 196px;
+            background: self.hover ? G.node-hover : G.node; border-width: 1px; border-color: G.accent-line; border-radius: 12px;
+            Brackets {}
+            accessible-label: @tr("Все пространства");
+            clicked => { S.menu-pick("switch:"); }
+            Icon { y: 22px; x: (parent.width - self.width) / 2; width: 54px; stroke-width: 4px; name: S.space-icon; c: S.space-tint; }
+            Text { y: 88px; height: 26px; text: S.menu-items[0].label; color: G.ink; font-size: 19px; font-weight: 600; horizontal-alignment: center; }
+            Text { y: 126px; height: 18px; text: S.menu-items[0].key; color: G.muted; font-size: 13px; horizontal-alignment: center; }
+            Text { y: 158px; height: 20px; text: S.space-active == 0 ? @tr("ВЫ ЗДЕСЬ") : @tr("ОТКРЫТЬ →"); font-family: G.mono; font-size: 11px; letter-spacing: 1.4px; color: G.accent; horizontal-alignment: center; }
+        }
+        for i in root.count: Satellite {
+            property <int> pos: root.start + i;
+            index: i; count: root.count; hub-width: hub.width; hub-height: hub.height;
+            property <int> total: S.menu-items[pos].remaining + S.menu-items[pos].finished;
+            title: S.menu-items[pos].label; subtitle: S.menu-items[pos].key;
+            hue: S.menu-items[pos].hue; icon: S.menu-items[pos].icon; selected: S.menu-items[pos].on;
+            metric: (self.selected ? "✓  " : "") + (total > 0 ? round(self.progress * 100) + "%" : "—");
+            progress: total > 0 ? S.menu-items[pos].finished / total : -1;
+            picked => { S.menu-pick(S.menu-items[pos].id); }
+        }
+    }
+    HorizontalLayout {
+        y: parent.height - 50px; height: 34px; alignment: center; spacing: 10px;
+        if root.pages > 1: Button { text: "←"; clicked => { root.page = mod(root.page + root.pages - 1,root.pages); } }
+        if root.pages > 1: Text { text: (root.page + 1) + " / " + root.pages; color: G.muted; vertical-alignment: center; }
+        if root.pages > 1: Button { text: "→"; clicked => { root.page = mod(root.page + 1,root.pages); } }
+        Button { text: @tr("Новое пространство"); clicked => { S.menu-pick("sub:new"); } }
+    }
+}

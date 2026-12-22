@@ -36,9 +36,65 @@ pub(super) fn icon_for(app: &App, id: &str) -> &'static str {
     }
 }
 
+pub(super) fn current(app: &App) -> String {
+    if app.team.current.is_empty() { format!("switch:{}", app.active_space) }
+    else { format!("team:{}", app.team.current) }
+}
+
+const PALETTE: &[(u32, &str)] = &[
+    (0x73C8F6, "Небо"), (0xC4A0FF, "Сирень"), (0x68D8B1, "Мята"),
+    (0xFFA38B, "Коралл"), (0xF5C962, "Мёд"), (0xF39AC9, "Роза"),
+];
+
+pub(super) fn tint(app: &App, key: &str) -> Color {
+    if let Some(i) = app.setting("spaceColors")[key].as_u64() {
+        if let Some((rgb, _)) = PALETTE.get(i as usize) { return hex(*rgb); }
+    }
+    if key == "switch:" { return accent(); }
+    if key == "switch:personal" { return hex(PALETTE[0].0); }
+    let hash = key.bytes().fold(0usize, |n, b| n.wrapping_mul(31).wrapping_add(b as usize));
+    hex(PALETTE[hash % PALETTE.len()].0)
+}
+
+fn remember(app: &App, u: &mut Ui) {
+    if !u.board.is_empty() { u.space_boards.insert(current(app), u.board.clone()); }
+}
+
+fn restore(app: &App, u: &mut Ui) {
+    // board::render validates the stored list against current permissions.
+    u.board = u.space_boards.get(&current(app)).cloned().unwrap_or_default();
+}
+
+#[derive(Default, Copy, Clone)]
+struct Totals {
+    remaining: i32,
+    finished: i32,
+}
+
+impl Totals {
+    fn add(&mut self, task: &Value) {
+        if App::top(task) {
+            if App::is_done(task) { self.finished += 1; }
+            else { self.remaining += 1; }
+        }
+    }
+}
+
 pub fn items(app: &App, m: &Menu) -> (String, Vec<MItem>) {
     let names = app.space_names();
     let mut rows = vec![];
+    if m.sub == "tint" {
+        let key = current(app);
+        let selected = app.setting("spaceColors")[&key].as_u64();
+        for (i, &(rgb, label)) in PALETTE.iter().enumerate() {
+            rows.push(MItem {
+                hue: hex(rgb), on: selected == Some(i as u64),
+                ..it(&format!("tint:{i}"), sputnik_core::i18n::tr(label), "", "")
+            });
+        }
+        rows.push(MItem { sep: true, on: selected.is_none(), ..it("tint:auto", t!("Автоматически"), "sputnik", "") });
+        return (t!("Цвет пространства").into(), rows);
+    }
     if m.sub == "rename" {
         return (t!("Новое название").into(), rows);
     }
@@ -95,25 +151,48 @@ pub fn items(app: &App, m: &Menu) -> (String, Vec<MItem>) {
         }
         return (t!("Состав пространства").into(), rows);
     }
+    let mut counts = std::collections::HashMap::<String, Totals>::new();
+    let mut total = Totals::default();
+    for list in app.browsable_lists() {
+        let lid = s(&list["id"]);
+        let key = app.list_sphere(list).map(|id| format!("s:{id}")).unwrap_or_else(|| format!("l:{lid}"));
+        let count = counts.entry(app.space_owner(&key).to_owned()).or_default();
+        for task in app.tasks_of(lid) { count.add(task); }
+    }
+    for count in counts.values() {
+        total.remaining += count.remaining;
+        total.finished += count.finished;
+    }
     for (i, (id, name)) in names.iter().enumerate() {
+        let count = if id.is_empty() { total } else { counts.get(id).copied().unwrap_or_default() };
+        let key = format!("switch:{id}");
         rows.push(MItem {
             on: app.team.current.is_empty() && *id == app.active_space,
-            sep: i == 1,
-            ..it(&format!("switch:{id}"), name, icon_for(app, id), "")
+            sep: i == 1, hue: tint(app, &key),
+            remaining: count.remaining, finished: count.finished,
+            ..it(&key, name, icon_for(app, id), &format!("{} · {}", t!("Открытые задачи"), count.remaining))
         });
     }
     for (i, (id, doc)) in o(&app.team.data()["docs"]).iter().enumerate() {
+        let mut count = Totals::default();
+        if doc["surface"].is_object() {
+            for task in o(&doc["surface"]["tasks"]).values().flat_map(|v| a(v)) { count.add(task); }
+        } else {
+            for task in a(&doc["tasks"]) {
+                if task["done"] == true { count.finished += 1; } else { count.remaining += 1; }
+            }
+        }
+        let key = format!("team:{id}");
         rows.push(MItem {
-            on: *id == app.team.current,
-            sep: i == 0,
-            ..it(
-                &format!("team:{id}"),
-                s(&doc["title"]),
-                doc["icon"].as_str().unwrap_or("share"),
-                t!("Общее"),
-            )
+            hue: tint(app, &key), on: *id == app.team.current, sep: i == 0,
+            remaining: count.remaining, finished: count.finished,
+            ..it(&key, s(&doc["title"]), doc["icon"].as_str().unwrap_or("share"),
+                &format!("{} · {} · {}", t!("Общее"), t!("Открытые задачи"), count.remaining))
         });
     }
+    if m.sub == "orbit" { return (t!("Орбита").into(), rows); }
+    rows.push(MItem { sep: true, ..it("sub:orbit", t!("Орбита"), "sputnik", "Ctrl + O") });
+    rows.push(it("sub:tint", t!("Цвет пространства"), "star", ""));
     if !app.team.current.is_empty() {
         rows.push(it("members", t!("Участники и приглашения"), "share", ""));
     } else if app.layer["spaces"][&app.active_space]["name"].is_string() {
@@ -133,6 +212,17 @@ pub fn items(app: &App, m: &Menu) -> (String, Vec<MItem>) {
 }
 
 pub fn pick(app: &mut App, u: &mut Ui, m: Menu, id: &str) {
+    if let Some(value) = id.strip_prefix("tint:") {
+        let mut colors = o(app.setting("spaceColors")).clone();
+        let key = current(app);
+        if value == "auto" { colors.remove(&key); }
+        else if let Some(i) = value.parse::<usize>().ok().filter(|i| *i < PALETTE.len()) {
+            colors.insert(key, json!(i));
+        } else { return; }
+        app.set_setting("spaceColors", Value::Object(colors));
+        return;
+    }
+    if id == current(app) && app.team.focus.is_none() { return; }
     if id == "settings" {
         u.set_open = true;
         return;
@@ -184,10 +274,12 @@ pub fn pick(app: &mut App, u: &mut Ui, m: Menu, id: &str) {
         }
         app.touch("spaces", &app.active_space.clone(), json!({"name":name}));
     } else if let Some(next) = id.strip_prefix("switch:") {
+        remember(app, u);
         if !app.team.current.is_empty() { reset_board(app,u); }
         app.team.current.clear();
         app.team.focus = None;
         app.active_space = next.into();
+        restore(app, u);
     } else {
         return;
     }
@@ -262,6 +354,8 @@ pub fn submit(app: &mut App, u: &mut Ui, name: &str, icon: &str) -> &'static str
         if u.note_dirty {
             return t!("Сначала сохрани открытую заметку");
         }
+        remember(app, u);
+        u.board.clear();
         app.team.current.clear();
         app.active_space = crate::state::team::uid();
         app.touch(
@@ -309,14 +403,17 @@ fn reset_board(app: &mut App, u: &mut Ui) {
 // Creation and invitation acceptance finish asynchronously. Switch only when
 // the authorized document is actually present in the local cache.
 pub fn prepare(app: &mut App, u: &mut Ui) {
-    if app.flags.need_login { return; }
+    if app.flags.need_login { u.space_boards.clear(); return; }
     if app.team.focus.as_ref().is_some_and(|id| app.team.data()["docs"][id].is_object()) {
         let id = app.team.focus.take().unwrap();
+        remember(app, u);
         reset_board(app,u);
         app.team.current = id;
+        restore(app, u);
     } else if !app.team.current.is_empty() && !app.current_doc().is_object() {
         reset_board(app,u);
         app.team.current.clear();
+        restore(app, u);
         app.say(t!("Пространство больше недоступно"));
     }
 }

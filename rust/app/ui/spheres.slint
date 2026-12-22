@@ -1,4 +1,6 @@
 // Сферы (G_Spheres, п.40): обзор сфер, правка выбранной справа; вкладка архива «Сферы и списки» (G_Archive, п.41).
+import { SolarMap } from "solar.slint";
+import { Planet } from "planet.slint";
 import { Dashboard } from "dashboard.slint";
 import { G } from "theme.slint";
 import { Button, Tip, Field, ScrollView, Icon, IconBtn, Sat, GSeg } from "kit.slint";
@@ -228,7 +230,7 @@ component SphEditor inherits Rectangle {
                 for c[i] in S.sph-colors: Rectangle {
                     width: 34px; height: 34px;
                     border-radius: 10px; border-width: i == root.ci ? 2px : 0; border-color: G.accent;
-                    Rectangle { x: 3px; y: 3px; width: 28px; height: 28px; border-radius: 8px; background: c; }
+                    Planet { width: 34px; height: 34px; hue: c; }
                     TouchArea { clicked => { root.ci = i; } mouse-cursor: pointer; }
                 }
             }
@@ -317,8 +319,8 @@ export component SpheresPage inherits Rectangle {
         VerticalLayout { alignment: center;
             if S.sph-query != "": GBtn { sm: true; text: @tr("Сбросить"); clicked => { search.clear(); S.sph-search(""); } }
             if S.sph-query == "": GSeg {
-                items: [@tr("Подробно"), @tr("Компактно")]; current: S.sph-compact ? 1 : 0;
-                picked(i) => { S.set-toggle("sphereCompact", i == 1 ? "on" : "off"); }
+                items: [@tr("Подробно"), @tr("Компактно"), @tr("Орбита")]; current: S.solar-view ? 2 : S.sph-compact ? 1 : 0;
+                picked(i) => { S.set-toggle("sphereView", i == 2 ? "orbit" : i == 1 ? "compact" : "full"); }
             }
         }
     }
@@ -369,7 +371,10 @@ export component SpheresPage inherits Rectangle {
                     GBtn { x: parent.width - 85px; y: 7px; sm: true; text: @tr("Отказаться"); clicked => { S.sph-decline(invite.id); } }
                 }
             }
-            HorizontalLayout {
+            if S.solar-view && S.planets.length > 0: SolarMap {
+                height: max(310px, root.height - root.content-top - 10px);
+            }
+            if !S.solar-view: HorizontalLayout {
                 spacing: 12px;
                 VerticalLayout {
                     spacing: 12px; alignment: start;

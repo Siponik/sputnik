@@ -10,9 +10,9 @@ export component CtxMenu inherits Rectangle {
     pad := Pop {
         x: max(8px, min(S.menu-x, root.width - self.width - 8px));
         y: max(8px, min(S.menu-y, root.height - self.height - 8px));
-        width: 260px;
+        width: S.space-picker ? 326px : 260px;
         // своя ScrollView без preferred-height — высота по пунктам
-        height: min(mvl.preferred-height, root.height - 16px);
+        height: min(mvl.preferred-height, root.height - (S.space-picker ? S.menu-y + 8px : 16px));
         border-radius: 10px;
         background: G.node;
         border-width: 1px; border-color: G.line;
@@ -21,12 +21,21 @@ export component CtxMenu inherits Rectangle {
         TouchArea { }
         mv := ScrollView {
             viewport-height: mvl.preferred-height;
+            property <int> cursor: S.space-picker ? S.space-cursor : -1;
+            changed cursor => {
+                if (self.cursor >= 0) {
+                    let top = 34px + self.cursor * 56px;
+                    self.viewport-y = min(0px, max(-top, min(self.viewport-y, self.height - top - 74px)));
+                }
+            }
             mvl := VerticalLayout {
             padding: 4px; padding-top: 6px;
             if S.menu-title != "" && S.menu-head.alpha == 0: HorizontalLayout { padding-left: 10px; padding-right: 10px; Text {
                 text: S.menu-title.to-uppercase(); height: 28px;
                 font-family: G.mono; font-size: 9.5px; letter-spacing: 1.3px; color: #8A8C96; vertical-alignment: center; overflow: elide;
-            } }
+            }
+            if S.space-picker: Text { text: "Ctrl + Tab"; color: G.dim; font-family: G.mono; font-size: 10px; vertical-alignment: center; }
+            }
             // шапка цвета сферы (G_Spheres): во всю ширину, над пунктами
             if S.menu-head.alpha > 0: Rectangle { height: 32px;
                 Rectangle { x: -4px; y: -6px; width: parent.width + 8px; height: 32px; background: S.menu-head;
@@ -44,9 +53,25 @@ export component CtxMenu inherits Rectangle {
                 }
                 Button { text: @tr("Далее"); clicked => { S.menu-pick("name:" + name.text); } }
             }
-            for m in S.menu-items: VerticalLayout {
+            for m[i] in S.menu-items: VerticalLayout {
                 if m.sep: Rectangle { height: 9px; Rectangle { y: 4px; height: 1px; background: G.line; } }
-                ActionSurface {
+                if S.space-picker && i < S.picker-count: ActionSurface {
+                    height: 56px; border-radius: 8px;
+                    accessible-label: m.label + " " + m.key;
+                    background: i == S.space-cursor || self.hover ? G.node-hover : m.on ? m.hue.with-alpha(0.13) : transparent;
+                    border-width: i == S.space-cursor ? 1px : 0px; border-color: m.hue;
+                    animate background { duration: G.motion == 2 ? 0ms : G.fast; }
+                    Rectangle {
+                        x: 10px; y: 10px; width: 36px; height: 36px; border-radius: 10px;
+                        background: m.hue;
+                        Icon { name: m.icon; c: G.on-accent; x: 7px; y: 7px; width: 22px; height: 22px; }
+                    }
+                    Text { x: 58px; y: 9px; height: 20px; width: parent.width - 96px; text: m.label; color: G.ink; font-size: 14px; font-weight: 600; overflow: elide; }
+                    Text { x: 58px; y: 30px; height: 16px; width: parent.width - 96px; text: m.key; color: G.muted; font-size: 11px; overflow: elide; }
+                    if m.on: Icon { name: "check"; c: G.ink; x: parent.width - 30px; y: 20px; width: 16px; height: 16px; }
+                    clicked => { S.menu-pick(m.id); }
+                }
+                if !S.space-picker || i >= S.picker-count: ActionSurface {
                     height: S.compact-ui ? G.control-sm : G.control;
                     accessible-label: m.label;
                     enabled: !m.off;

@@ -132,6 +132,12 @@ fn note_pick(app: &mut App, u: &mut Ui, m: &Menu, id: &str) {
 pub fn render(app: &App, u: &Ui, g: &S) {
     g.set_profile_name(ss(app.setting("nickname").as_str().unwrap_or(t!("Мой профиль"))));
     g.set_profile_icon(ss(text(app.setting("avatar"))));
+    let key = super::spaces::current(app);
+    g.set_space_tint(super::spaces::tint(app, &key));
+    g.set_space_key(ss(key));
+    let orbit = u.menu.as_ref().is_some_and(|m| m.kind == "spaces" && m.sub == "orbit");
+    g.set_orbit_open(orbit);
+    g.set_space_picker(u.menu.as_ref().is_some_and(|m| m.kind == "spaces" && m.sub.is_empty()));
     g.set_space_icon(ss(if app.team.current.is_empty() { super::spaces::icon_for(app, &app.active_space) } else { app.current_doc()["icon"].as_str().unwrap_or("share") }));
     let form = match u.menu.as_ref() {
         Some(m) if m.kind == "profile" => "profile",
@@ -149,6 +155,10 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     g.set_menu_title(ss(title));
     // меню сферы — с шапкой цвета сферы (G_Spheres)
     g.set_menu_head(if m.kind == "sphere" { app.spheres().iter().find(|x| x["id"] == m.id.as_str()).map(|x| super::spheres::head(&sputnik_core::spheres::sphere_color(x))).unwrap_or_default() } else { slint::Color::default() });
+    if orbit || g.get_space_picker() {
+        g.set_picker_count(v.iter().take_while(|m| m.id.starts_with("switch:") || m.id.starts_with("team:")).count() as i32);
+        g.set_space_active(v.iter().position(|m| m.on).unwrap_or_default() as i32);
+    }
     g.set_menu_items(model(v));
 }
 

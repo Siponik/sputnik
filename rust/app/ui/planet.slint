@@ -1,0 +1,12 @@
+// Match the palette in view::color, including legacy teal.
+export component Planet inherits Image {
+    in property <color> hue;
+    source: root.hue == #7fd18c ? @image-url("planets/green.svg") :
+        root.hue == #6fa2f2 ? @image-url("planets/blue.svg") :
+        root.hue == #b48cf0 ? @image-url("planets/violet.svg") :
+        root.hue == #e8c65a ? @image-url("planets/gold.svg") :
+        root.hue == #f0785f ? @image-url("planets/red.svg") :
+        root.hue == #f0a04b ? @image-url("planets/clay.svg") :
+        root.hue == #a3a5ae ? @image-url("planets/grey.svg") :
+        @image-url("planets/teal.svg");
+}

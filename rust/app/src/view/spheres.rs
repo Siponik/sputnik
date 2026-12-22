@@ -161,6 +161,17 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     let rec = sps.iter().find(|x| x["id"] == eid).cloned().unwrap_or(Value::Null);
     if rec.is_null() {
         let mut cards = vec![];
+        let solar = app.setting("sphereOrbit") == true;
+        g.set_solar_view(solar);
+        let mut orbit_counts = [0; 3];
+        let mut solar_total = 0;
+        if solar {
+            let name = if app.team.current.is_empty() {
+                app.space_names().into_iter().find(|(id, _)| id == &app.active_space)
+                    .map(|(_, name)| name).unwrap_or_default()
+            } else { text(&app.current_doc()["title"]) };
+            g.set_workspace_title(ss(name));
+        }
         let mut nl = 0;
         g.set_sph_compact(app.setting("sphereCompact") == true);
         g.set_sph_query(ss(u.sphere_query.clone()));
@@ -185,16 +196,41 @@ pub fn render(app: &App, u: &Ui, g: &S) {
                 .map(|person| text(&person["name"])).filter(|name| !name.is_empty()).collect();
             let members = names.iter().take(4).filter_map(|name| name.chars().next()).map(|ch| ss(ch.to_uppercase().collect::<String>())).collect();
             let aside = if cal.is_some() { t!("{} чел.", names.len().max(1)) } else { String::new() };
-            cards.push(SphCard {
+            let mut card = SphCard {
+                hue: color(&sph::sphere_color(sphere)),
                 overview: overview_visible(app.settings(), sphere), in_sidebar: pinned,
                 id: ss(id), name: ss(text(&sphere["name"])), head: head(&sph::sphere_color(sphere)), aside: ss(aside),
                 shared: cal.is_some(), owner: mine, people: ss(names.join(", ")), members: model(members),
-                open_count, overdue, today, lists: model(rows),
-            });
+                open_count, overdue, today, lists: model(rows), ..Default::default()
+            };
+            if solar {
+                solar_total += open_count;
+                orbit_counts[if overdue > 0 { 0 } else if today > 0 { 1 } else { 2 }] += 1;
+                for list in lists {
+                    let lid = s(&list["id"]);
+                    for task in app.tasks_of(lid).iter().filter(|task| App::top(task)) {
+                        if App::is_done(task) {
+                            card.finished += 1;
+                            continue;
+                        }
+                        let due = day10(&task["due"]);
+                        if card.task_id.is_empty() || (!due.is_empty() && (card.due.is_empty() || due.as_str() < card.due.as_str())) {
+                            card.task_id = ss(s(&task["id"]));
+                            card.task_list = ss(lid);
+                            card.nearest = ss(s(&task["title"]));
+                            card.due = ss(due);
+                        }
+                    }
+                }
+            }
+            cards.push(card);
         }
         g.set_sph_totals(model(totals.to_vec()));
         let na = sph::archived_spheres(&app.layer).len();
         g.set_sph_info(ss(format!("{} · {}{}", plural(cards.len(), "СФЕРА", "СФЕРЫ", "СФЕР"), plural(nl, "СПИСОК", "СПИСКА", "СПИСКОВ"), if na > 0 { t!(" · {} В АРХИВЕ", na) } else { String::new() })));
+        g.set_solar_total(solar_total);
+        g.set_orbit_counts(model(orbit_counts.to_vec()));
+        g.set_planets(if solar { model(cards.clone()) } else { Default::default() });
         let (left, right): (Vec<_>, Vec<_>) = cards.into_iter().enumerate().partition(|(index, _)| index % 2 == 0);
         g.set_sph_cards_l(model(left.into_iter().map(|(_, card)| card).collect()));
         g.set_sph_cards_r(model(right.into_iter().map(|(_, card)| card).collect()));

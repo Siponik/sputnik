@@ -124,6 +124,7 @@ fn side(app: &App, cur: &str, mut groups: Vec<Value>) -> Vec<SideRow> {
 
 pub fn render(app: &App, u: &mut Ui, g: &S) {
     let started = std::time::Instant::now();
+    if g.get_peek_open() { g.set_peek_card(Card::default()); }
     let lists: Vec<_> = app.space_lists().collect();
     if u.board.is_empty() || !lists.iter().any(|l| l["id"] == u.board.as_str()) {
         u.board = lists.first().map(|l| text(&l["id"])).unwrap_or_default();
@@ -390,6 +391,17 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
                 let done_col = i == last || c["id"] == "done";
                 let filtered: Vec<&Value> = ts.iter().filter(|t| board_filter_matches(app, t, u)).collect();
                 let mut cards: Vec<Card> = filtered.iter().map(|t| card(app, &id, t, &u.board_sel)).collect();
+                if g.get_peek_open() && view == "kanban" {
+                    if let Some((selected, task)) = cards.iter().zip(&filtered).find(|(row, _)| row.sel) {
+                        g.set_peek_card(selected.clone());
+                        g.set_peek_stage(ss(text(&c["name"])));
+                        g.set_peek_text(ss(text(&task["notes"])));
+                        let children = app.subtasks(selected.list_id.as_str(), selected.id.as_str());
+                        g.set_peek_subs(model(children.iter().map(|sub| Sub {
+                            id: ss(text(&sub["id"])), title: ss(text(&sub["title"])), done: App::is_done(sub),
+                        }).collect()));
+                    }
+                }
                 if done_col && view == "kanban" && cards.len() > 6 {
                     let keep = cards.iter().position(|c| c.sel).map_or(6, |i| (i + 1).max(6));
                     cards.truncate(keep);
@@ -399,6 +411,7 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
                     over: limit > 0 && filtered.len() as i32 > limit, done: done_col, hue: color(&tpl::col_color(c)), cards: model(cards),
                 }
             }).collect();
+            if g.get_peek_open() && g.get_peek_card().id.is_empty() { g.set_peek_open(false); }
             g.set_board_flow(ss(out.iter().map(|c| c.name.to_uppercase()).collect::<Vec<_>>().join(" → ") + &t!(" · СТРЕЛКА НА КАРТОЧКЕ — СЛЕДУЮЩИЙ ЭТАП")));
             g.set_board_tip(ss(match out.iter().find(|c| c.limit > 0) {
                 Some(c) if c.count >= c.limit => t!("В «{}» уже {} из {}. Закончи одну до новой.", c.name, c.count, c.limit),

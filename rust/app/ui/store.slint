@@ -36,9 +36,9 @@ export struct Label { text: string, y: float, small: bool }
 export struct Day { ymd: string, label: string, num: string, today: bool, sel: bool, all: [Chip], blocks: [Block], habits: string, load: float, more: int, in-month: bool, hdots: [int], all-tips: [CalTip], bg: [WkBg], up: string, down: string, up-h: int, down-h: int }
 export struct SphList { id: string, name: string, letter: string, count: int, info: string, overdue: int, today: int }
 export struct SphMember { email: string, name: string, letter: string, hue: color, owner: bool }
-export struct SphCard { open-count: int, overview: bool, in-sidebar: bool, id: string, name: string, head: color, aside: string, shared: bool, owner: bool, people: string, members: [string], lists: [SphList], overdue: int, today: int }
+export struct SphCard { hue: color, finished: int, nearest: string, due: string, task-id: string, task-list: string, open-count: int, overview: bool, in-sidebar: bool, id: string, name: string, head: color, aside: string, shared: bool, owner: bool, people: string, members: [string], lists: [SphList], overdue: int, today: int }
 export struct ArchSph { kind: string, id: string, name: string, meta: string, date: string, head: color, letter: string, group: string, first: bool }
-export struct MItem { id: string, label: string, icon: string, key: string, red: bool, sep: bool, sub: bool, off: bool, on: bool, hue: color }
+export struct MItem { remaining: int, finished: int, id: string, label: string, icon: string, key: string, red: bool, sep: bool, sub: bool, off: bool, on: bool, hue: color }
 export struct EdOut { text: string, a: int, b: int }
 export struct ListSettingRow { name: string, limit: int, count: int, hue: color, done: bool, error: string }
 export struct TaskTrack { board: string, task: string, title: string, steps: [string], current: int }
@@ -378,6 +378,7 @@ export global S {
     in property <[DashBlock]> dash-blocks;
     in property <[DashRow]> dash-summary;
     in property <[DashRow]> dash-rows;
+    in property <bool> dash-orbit;
     in property <bool> dash-list;
     in property <bool> dash-all-hidden;
     in property <bool> dash-edit;
@@ -662,6 +663,18 @@ export global S {
     in property <string> suggested-icon;
     callback space-submit(string, string) -> string;
     in property <bool> space-naming;
+    in property <bool> orbit-open;
+    in-out property <bool> peek-open;
+    in property <[Sub]> peek-subs;
+    in property <Card> peek-card;
+    in property <string> peek-text;
+    in property <string> peek-stage;
+    in property <bool> space-picker;
+    in property <color> space-tint;
+    in property <string> space-key;
+    in property <int> picker-count;
+    in property <int> space-active;
+    in-out property <int> space-cursor: -1;
     in property <bool> menu-open;
     in property <length> menu-x;
     in property <length> menu-y;
@@ -679,6 +692,11 @@ export global S {
     in property <[int]> sph-totals;
     callback sph-focus-set(int);
     in property <bool> sph-compact;
+    in property <bool> solar-view;
+    in property <[SphCard]> planets;
+    in property <int> solar-total;
+    in property <[int]> orbit-counts;
+    in property <string> workspace-title;
     in property <[SphCard]> sph-cards-l;
     in property <[SphCard]> sph-cards-r;
     in property <[SphList]> sph-lists;

@@ -1,0 +1,141 @@
+import { G } from "theme.slint";
+import { S, SphCard } from "store.slint";
+import { Icon, IconBtn, Button, ActionSurface } from "kit.slint";
+import { Planet } from "planet.slint";
+
+component Track inherits Path {
+    in property <color> hue;
+    viewbox-width: 200; viewbox-height: 100;
+    fill: transparent; stroke: hue; stroke-width: 1px;
+    MoveTo { x: 0; y: 50; }
+    ArcTo { x: 200; y: 50; radius-x: 100; radius-y: 50; sweep: true; }
+    ArcTo { x: 0; y: 50; radius-x: 100; radius-y: 50; sweep: true; }
+}
+
+export component SolarMap inherits Rectangle {
+    property <int> page: 0;
+    property <bool> small: self.width < 950px || self.height < 550px;
+    property <int> capacity: small ? 4 : 6;
+    property <int> pages: max(1,ceil(S.planets.length / capacity));
+    property <int> first: capacity * min(page,pages - 1);
+    property <int> count: min(capacity,max(0,S.planets.length - first));
+    property <int> hover: -1;
+    property <string> pinned;
+    property <int> focus-ring: -1;
+    property <length> size: clamp(min(self.width * 0.075, self.height * 0.123),40px,74px);
+    property <length> rx: self.width / 2 - 78px;
+    property <length> ry: (self.height - 46px) / 2 - self.size / 2 - 36px;
+    property <length> cx: self.width / 2;
+    property <length> cy: (self.height - 46px) / 2 - 8px;
+    pure function radius(lane: int) -> float { return small ? 0.58 + 0.21 * lane : 0.51 + 0.245 * lane; }
+    pure function lane(card: SphCard) -> int { return card.overdue > 0 ? 0 : card.today > 0 ? 1 : 2; }
+    pure function tone(i: int) -> color { return i == 0 ? G.red : i == 1 ? G.gold : G.blue; }
+    function clear() { root.pinned = ""; root.hover = -1; }
+    changed first => { root.clear(); }
+    changed count => { root.clear(); }
+    TouchArea { clicked => { root.clear(); } }
+    for j in 3: Track {
+        width: 2 * root.rx * root.radius(j); height: 2 * root.ry * root.radius(j);
+        x: root.cx - self.width / 2; y: root.cy - self.height / 2;
+        hue: root.focus-ring == j ? root.tone(j) : G.line-strong.with-alpha(0.65);
+    }
+    for j in 3: Rectangle {
+        x: root.cx - 3px; y: root.cy - root.ry * root.radius(j) - 3px;
+        height: 6px; width: 6px; border-radius: 3px; background: root.tone(j);
+    }
+    sun := Rectangle {
+        x: root.cx - self.width / 2; y: root.cy - self.height * 0.64;
+        width: root.size * 1.18; height: self.width;
+        border-radius: self.width / 2;
+        background: @linear-gradient(145deg, S.space-tint.brighter(0.22), S.space-tint.darker(0.12));
+        Icon { name: S.space-icon; width: parent.width * 0.56; c: G.on-accent; stroke-width: self.width * 0.09; }
+    }
+    Text { x: root.cx - self.width / 2; y: sun.y + sun.height + 5px;
+        width: min(180px,root.rx * 0.52); height: 20px; font-size: 15px; font-weight: 600;
+        color: G.ink; horizontal-alignment: center; overflow: elide; text: S.workspace-title; }
+    Text { x: root.cx - self.width / 2; y: sun.y + sun.height + 26px; width: 148px; height: 16px;
+        font-size: 11px; color: G.muted; horizontal-alignment: center; text: @tr("Открыто") + " · " + S.solar-total; }
+    for i in root.count: Rectangle {
+        property <SphCard> card: S.planets[root.first + i];
+        property <int> band: root.lane(card);
+        property <angle> tilt: root.count > 4 ? 54deg : 44deg;
+        property <angle> angle: i == 0 ? 180deg + tilt : i == 1 ? 360deg - tilt : i == 2 ? tilt : i == 3 ? 180deg - tilt : i == 4 ? 180deg : 0deg;
+        property <bool> lit: root.hover == i || root.pinned == card.id;
+        property <float> progress: min(0.9999, card.finished / max(1,card.finished + card.open-count));
+        width: root.size; height: self.width;
+        x: root.cx + root.rx * root.radius(band) * cos(angle) - self.width / 2;
+        y: root.cy + root.ry * root.radius(band) * sin(angle) - self.height / 2;
+        animate x, y { duration: G.motion == 0 ? 320ms : 0ms; easing: ease-out; }
+        opacity: root.focus-ring < 0 || root.focus-ring == band || lit ? 1 : 0.36;
+        animate opacity { duration: G.motion == 2 ? 0ms : G.fast; }
+        Rectangle { border-radius: self.width / 2; background: G.ground; border-color: parent.lit ? parent.card.hue : G.line;
+            border-width: 2px; }
+        if self.progress > 0: Path {
+            viewbox-width: 100; viewbox-height: 100; width: 100%; height: 100%;
+            fill: transparent; stroke: parent.card.hue; stroke-width: 3px; stroke-line-cap: round;
+            MoveTo { x: 50; y: 2; }
+            ArcTo { radius-x: 48; radius-y: 48; sweep: true; large-arc: progress > 0.5;
+                x: 50 + 48 * sin(progress * 360deg); y: 50 - 48 * cos(progress * 360deg); }
+        }
+        Planet { width: parent.width * 1.32; height: self.width; hue: parent.card.hue; }
+        Text { y: parent.height + 5px; width: min(136px,root.rx * 0.39); height: 19px;
+            text: parent.card.name; horizontal-alignment: center; overflow: elide;
+            font-size: root.size < 60px ? 12px : 14px; color: parent.lit ? parent.card.hue : G.ink; }
+        TouchArea {
+            y: 0; height: parent.height + 24px; mouse-cursor: pointer;
+            accessible-role: button; accessible-label: parent.card.name;
+            accessible-action-default => { self.clicked(); }
+            changed has-hover => {
+                if (self.has-hover) { root.hover = i; }
+                else if (root.hover == i) { root.hover = -1; }
+            }
+            clicked => { root.pinned = root.pinned == parent.card.id ? "" : parent.card.id; }
+        }
+    }
+    HorizontalLayout {
+        y: root.height - 40px; height: 38px; spacing: 10px; padding-left: 8px; padding-right: 8px;
+        for title[j] in [@tr("Просрочено"), @tr("На сегодня"), @tr("Позже или без срока")]: ActionSurface {
+            width: label.preferred-width + 36px; background: self.hover || root.focus-ring == j ? G.node-hover : G.node;
+            accessible-label: title; clicked => { root.focus-ring = root.focus-ring == j ? -1 : j; root.clear(); }
+            Rectangle { x: 10px; width: 7px; height: 7px; border-radius: 4px; background: root.tone(j); }
+            label := Text { x: 24px; text: title + "  " + S.orbit-counts[j]; font-size: 12px;
+                vertical-alignment: center; color: root.focus-ring == j ? G.ink : G.muted; }
+        }
+        Rectangle {}
+        if root.pages > 1: Button { text: "←"; clicked => { root.page = mod(min(root.page,root.pages - 1) + root.pages - 1,root.pages); } }
+        if root.pages > 1: Text { text: (min(root.page,root.pages - 1) + 1) + " / " + root.pages; color: G.muted; vertical-alignment: center; }
+        if root.pages > 1: Button { text: "→"; clicked => { root.page = mod(min(root.page,root.pages - 1) + 1,root.pages); } }
+    }
+    for i in root.count: Rectangle {
+        property <SphCard> card: S.planets[root.first + i];
+        property <bool> fixed: root.pinned == card.id;
+        visible: fixed || (root.pinned == "" && root.hover == i);
+        width: 266px; height: self.fixed ? 204px : 138px;
+        x: i == 0 || i == 3 || i == 4 ? root.width - self.width - 12px : 12px;
+        y: clamp(root.cy - self.height / 2, 4px, root.height - self.height - 48px);
+        border-radius: 9px; background: G.node; border-width: 1px; border-color: self.card.hue;
+        drop-shadow-blur: 14px; drop-shadow-color: #0008;
+        if self.fixed: TouchArea {}
+        Text { x: 14px; y: 8px; height: 22px; width: parent.width - 52px;
+            text: parent.card.name.to-uppercase(); overflow: elide; font-family: G.mono; font-size: 12px; color: parent.card.hue; }
+        Text { x: 14px; y: 38px; height: 18px; font-size: 13px; color: G.ink;
+            text: @tr("Открыто") + " · " + parent.card.open-count + "     " + @tr("Готово") + " · " + parent.card.finished; }
+        Rectangle { x: 14px; y: 64px; height: 3px; width: parent.width - 28px; background: G.line;
+            Rectangle { x: 0; width: parent.width * card.finished / max(1,card.finished + card.open-count); background: card.hue; } }
+        Text { x: 14px; y: 77px; height: 18px; font-size: 11px; color: root.tone(root.lane(card));
+            text: card.nearest == "" ? @tr("Нет открытых задач") : card.due == "" ? @tr("Без срока") : card.due; }
+        Text { x: 14px; y: 97px; height: 28px; width: parent.width - 28px; text: card.nearest; color: G.ink; overflow: elide; font-size: 13px; }
+        if self.fixed: IconBtn { x: parent.width - 39px; y: 3px; icon: "close"; clicked => { root.clear(); } }
+        if self.fixed && card.task-id != "": ActionSurface {
+            x: 14px; y: 96px; height: 30px; width: parent.width - 28px;
+            background: self.hover ? G.ink.with-alpha(0.06) : transparent;
+            accessible-label: card.nearest; clicked => { S.open-task(card.task-list,card.task-id); }
+        }
+        if self.fixed && card.task-id != "" && !S.team-readonly: Button {
+            x: 12px; y: 125px; width: parent.width - 24px; text: @tr("Завершить задачу");
+            clicked => { root.clear(); S.toggle(card.task-list,card.task-id); }
+        }
+        if self.fixed: Button { x: 12px; y: 164px; width: parent.width - 64px; text: @tr("Открыть сферу"); clicked => { S.sph-show(card.id); } }
+        if self.fixed && !S.team-readonly: IconBtn { x: parent.width - 44px; y: 164px; icon: "settings"; tip: @tr("Цвет сферы"); clicked => { S.sph-navigate(card.id,2); } }
+    }
+}

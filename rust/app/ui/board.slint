@@ -1,3 +1,4 @@
+import { Planet } from "planet.slint";
 import { TaskAvatars } from "kit.slint";
 import { StickerFace } from "sticker-face.slint";
 // «Доска»: слева списки по сферам, справа доска выбранного списка в одном из четырёх видов:
@@ -290,8 +291,13 @@ component SideCol inherits Rectangle {
                         border-radius: 6px;
                         background: ha.has-hover || self.on ? G.accent-wash : transparent;
                         border-width: ha.has-hover || self.on ? 1px : 0; border-color: G.accent;
-                        Rectangle { x: 8px; width: 6px; height: 6px; y: 10px; border-radius: 2px; background: r.hue; }
-                        Text { x: 22px; width: ha.width - 24px; text: r.name.to-uppercase(); font-family: G.mono; font-size: 9.5px; letter-spacing: 1.4px; color: ha.has-hover || parent.on ? G.ink : #8A8C96; vertical-alignment: center; height: parent.height; overflow: elide; }
+                        if r.id == "": Rectangle { x: 8px; width: 6px; height: 6px; y: 10px; border-radius: 2px; background: r.hue; }
+                        if r.id != "": Planet {
+                            x: 4px; y: 4px; width: 18px; height: 18px; hue: r.hue;
+                            opacity: ha.has-hover || parent.on ? 1 : 0.62;
+                            animate opacity { duration: G.motion == 2 ? 0ms : G.fast; }
+                        }
+                        Text { x: r.id == "" ? 22px : 25px; width: ha.width - self.x - 2px; text: r.name.to-uppercase(); font-family: G.mono; font-size: 9.5px; letter-spacing: 1.4px; color: ha.has-hover || parent.on ? G.ink : #8A8C96; vertical-alignment: center; height: parent.height; overflow: elide; }
                         ha := TouchArea {
                             x: 0; width: parent.width - (parent.editable ? 28px : 0px);
                             clicked => { S.sph-show(r.id); } mouse-cursor: pointer;
@@ -1140,7 +1146,7 @@ export component BoardPage inherits Rectangle {
             spacing: 8px;
             Rectangle { width: 1px; background: #55575F; }
             Rectangle { height: 1px; y: 6px; background: #45464D; }
-            Text { text: S.board-flow; font-family: G.mono; font-size: 9.5px; letter-spacing: 1.2px; color: #62646E; vertical-alignment: center; }
+            Text { text: S.board-flow + @tr("  ·  ПРОБЕЛ — ПРОСМОТР"); overflow: elide; font-family: G.mono; font-size: 9.5px; letter-spacing: 1.2px; color: #62646E; vertical-alignment: center; }
             Rectangle { height: 1px; y: 6px; background: #45464D; }
             Rectangle { width: 1px; background: #55575F; }
         }

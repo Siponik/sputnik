@@ -1,4 +1,4 @@
-import { SphereMap } from "sphere-map.slint";
+import { SphereMap, SphereOrbit } from "sphere-map.slint";
 import { G } from "theme.slint";
 import { S } from "store.slint";
 import { ScrollView, Chev, Check, GSeg } from "kit.slint";
@@ -25,8 +25,8 @@ export component Dashboard inherits Rectangle {
         if root.today: Action { label: @tr("К задачам"); clicked => { S.dash("today",""); } }
         if root.today: Text { text: S.today-label; color: G.ink; font-size: 14px; vertical-alignment: center; }
         if !root.today && root.width >= 920px: GSeg {
-            items: [@tr("Схема"), @tr("Список")]; current: S.dash-list ? 1 : 0;
-            picked(i) => { S.dash("view",i == 1 ? "list" : "map"); }
+            items: [@tr("Схема"), @tr("Орбита"), @tr("Список")]; current: S.dash-list ? 2 : S.dash-orbit ? 1 : 0;
+            picked(i) => { S.dash("view",i == 2 ? "list" : i == 1 ? "orbit" : "map"); }
         }
         if !root.today && S.dash-edit: Text {
             text: @tr("Пустые блоки скрываются автоматически"); color: G.muted;
@@ -36,7 +36,11 @@ export component Dashboard inherits Rectangle {
         if S.dash-edit: Action { label: @tr("Сбросить"); clicked => { S.dash("reset",""); } }
         Action { label: S.dash-edit ? @tr("Готово") : @tr("Настроить блоки"); clicked => { S.dash("edit",""); } }
     }
-    if !root.today: SphereMap {
+    property <bool> orbit: S.dash-orbit && self.width >= 920px && !S.dash-edit && S.dash-blocks.length > 0;
+    if !root.today && root.orbit: SphereOrbit {
+        y: 36px; height: parent.height - self.y;
+    }
+    if !root.today && !root.orbit: SphereMap {
         y: 36px; height: parent.height - self.y;
     }
     if root.today: ScrollView {

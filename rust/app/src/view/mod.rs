@@ -60,6 +60,7 @@ pub struct Ui {
     /// Окно настроек открыто поверх текущего раздела (Ctrl+, или ⚙).
     pub set_open: bool,
     pub board: String,
+    space_boards: std::collections::HashMap<String, String>,
     /// Выбранная карточка канбана (id задачи), пусто — выбора нет.
     pub board_sel: String,
     pub flow: flow::Panel,
@@ -323,6 +324,12 @@ fn render(app: &mut App) {
     let board = UI.with(|ui| {
         let Ok(mut u) = ui.try_borrow_mut() else { return false; };
         spaces::prepare(app, &mut u);
+        // Count personal lists before with_board substitutes the team document.
+        if u.menu.as_ref().is_some_and(|m| m.kind == "spaces") {
+            if let Some(w) = WIN.with(|x| x.borrow().as_ref().and_then(|w| w.upgrade())) {
+                menu::render(app, &u, &w.global::<S>());
+            }
+        }
         u.tab <= 2 && !u.set_open
     });
     if board { app.with_board(false, |app| render_page(app)); }
@@ -371,7 +378,9 @@ fn render_page(app: &App) {
         relations::render(app,&u,&g);
         space_dialog::render(&u, &g);
         tpl::render(app, &u, &g);
-        menu::render(app, &u, &g);
+        if !u.menu.as_ref().is_some_and(|m| m.kind == "spaces") {
+            menu::render(app, &u, &g);
+        }
         g.set_ed_cmd(ss(u.ed_cmd.0.clone()));
         g.set_ed_cmd_n(u.ed_cmd.1);
         notetable::render(&u, &g);

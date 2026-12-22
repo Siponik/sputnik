@@ -457,6 +457,7 @@ pub fn wire(w: &AppWindow) {
             }
         };
         match k.as_str() {
+            "peek" if pos.is_none() => first_card(u),
             "left" | "right" => {
                 let dir = if k == "left" { -1 } else { 1 };
                 match pos {
@@ -1148,7 +1149,7 @@ pub fn wire(w: &AppWindow) {
     g.on_note_mention_link(|p| act(|app, u| super::notefile::link_mention(app, u, &p)));
     g.on_menu_close(|| act(|_, u| u.menu = None));
     g.on_menu_pick(|id| {
-        if id.starts_with("switch:") {
+        if id.starts_with("switch:") || id.starts_with("tint:") {
             crate::state::with(|app| UI.with(|u| super::menu::pick(app, &mut u.borrow_mut(), &id)));
         } else { act(|app, u| super::menu::pick(app, u, &id)); }
     });
@@ -1469,7 +1470,10 @@ pub fn wire(w: &AppWindow) {
         match sec.as_str() {
             key @ ("compactUi" | "hideDay" | "hideTree" | "hideLinks") =>
                 app.set_setting(key, json!(id == "on")),
-            "sphereCompact" => app.set_setting("sphereCompact", json!(id == "on")),
+            "sphereView" => {
+                if id != "orbit" { app.set_setting("sphereCompact", json!(id == "compact")); }
+                app.set_setting("sphereOrbit", json!(id == "orbit"));
+            }
             "sideAllSpheres" => app.set_setting("sideAllSpheres", json!(app.setting("sideAllSpheres") == false)),
             "start" => app.set_setting("start", json!(id)),
             // «Куда слать»: notify — Windows, tgRemind — Telegram

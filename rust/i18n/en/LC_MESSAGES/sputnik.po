@@ -6158,3 +6158,48 @@ msgstr "Create event"
 
 msgid "Название новой заметки"
 msgstr "New note title"
+
+msgid "Орбита"
+msgstr "Orbit"
+
+msgid "Цвет пространства"
+msgstr "Workspace color"
+
+msgid "Автоматически"
+msgstr "Automatic"
+
+msgid "Сирень"
+msgstr "Lilac"
+
+msgid "Мёд"
+msgstr "Honey"
+
+msgid "ПРОСТРАНСТВА"
+msgstr "WORKSPACES"
+
+msgid "ВЫ ЗДЕСЬ"
+msgstr "YOU ARE HERE"
+
+msgid "ОТКРЫТЬ →"
+msgstr "OPEN →"
+
+msgid "Сроки на неделю"
+msgstr "Deadlines this week"
+
+msgid "  ·  ПРОБЕЛ — ПРОСМОТР"
+msgstr "  ·  SPACE — PREVIEW"
+
+msgid "↑ ↓  Листать    ·    Пробел  Закрыть"
+msgstr "↑ ↓  Browse    ·    Space  Close"
+
+msgid "Позже или без срока"
+msgstr "Later or undated"
+
+msgid "Открыть сферу"
+msgstr "Open sphere"
+
+msgid "Завершить задачу"
+msgstr "Complete task"
+
+msgid "Нет открытых задач"
+msgstr "No open tasks"

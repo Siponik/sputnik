@@ -1,3 +1,5 @@
+import { QuickLook } from "quick-look.slint";
+import { Orbit } from "orbit.slint";
 import { AuthScreen } from "auth.slint";
 // Главное окно Спутника: шапка с вкладками, разделы, плашка внизу и окна поверх.
 // Вся логика — в Rust (src/view, src/state); окно только показывает модели из глобала S.
@@ -97,6 +99,29 @@ export component AppWindow inherits Window {
     // имена и иконки разделов по id (0 Сегодня · 1 Календарь · 2 Сферы · 3 Привычки · 4 Знания)
     // смена раздела (каталог G_Motion): новый раздел въезжает на 12 px со стороны направления и проявляется,
     // 220 мс. «Минимум» — только проявление 120 мс, «выкл» — сразу.
+    property <color> space-color: S.space-tint;
+    animate space-color { duration: G.motion == 2 ? 0ms : 180ms; }
+    property <string> current-space: S.space-key;
+    changed current-space => {
+        if (S.signed-in && G.motion != 2) {
+            root.pg-snap = true;
+            root.pg-op = 0.3;
+            root.pg-off = G.motion == 0 ? 24px : 0px;
+            tpg.running = true;
+        }
+    }
+    property <bool> cycling;
+    function open-spaces() {
+        S.space-cursor = -1;
+        root.cycling = false;
+        S.menu-ctx("spaces", "", 20px, 55px);
+    }
+    function choose-space() {
+        root.cycling = false;
+        if (S.space-picker && S.space-cursor >= 0 && S.space-cursor < S.picker-count) {
+            S.menu-pick(S.menu-items[S.space-cursor].id);
+        }
+    }
     property <int> pg-tab: S.tab;
     property <int> pg-seen: -1;
     property <bool> pg-snap;
@@ -137,6 +162,36 @@ export component AppWindow inherits Window {
         enabled: S.signed-in;
         // Ctrl зажат или нет — для перехода по ссылкам Ctrl+кликом
         capture-key-pressed(e) => {
+            if (S.peek-open) {
+                if (e.text == Key.Escape || e.text == " ") { S.peek-open = false; }
+                else if (e.text == Key.Return) { S.peek-open = false; S.card-key("open"); }
+                else if (e.text == Key.UpArrow || e.text == Key.DownArrow) { S.card-key(e.text == Key.UpArrow ? "up" : "down"); }
+                return accept;
+            }
+            if (S.orbit-open) {
+                if (e.text == Key.Escape) { S.menu-close(); return accept; }
+                return reject;
+            }
+            if (e.modifiers.control && !e.modifiers.shift && (e.text == "o" || e.text == "щ" || e.text == "\u{0f}") && !S.menu-open && !root.board-overlay && !S.set-open && !S.he-open && !S.tp-open && !S.dp-open && S.confirm == "" && !S.sph-open && !S.arch-open) {
+                root.open-spaces();
+                S.menu-pick("sub:orbit");
+                return accept;
+            }
+            let cycle = e.modifiers.control && (e.text == Key.Tab || e.text == Key.Backtab);
+            if (cycle && !S.menu-open && !root.board-overlay && !S.set-open && !S.he-open && !S.tp-open && !S.dp-open && S.confirm == "" && !S.sph-open && !S.arch-open) {
+                root.open-spaces();
+            }
+            if (S.space-picker) {
+                if (e.text == Key.Escape) { root.cycling = false; S.menu-close(); return accept; }
+                if (e.text == Key.Return && S.space-cursor >= 0) { root.choose-space(); return accept; }
+                if (cycle || e.text == Key.UpArrow || e.text == Key.DownArrow) {
+                    let step = e.text == Key.UpArrow || e.text == Key.Backtab || (cycle && e.modifiers.shift) ? -1 : 1;
+                    let start = S.space-cursor < 0 ? S.space-active : S.space-cursor;
+                    root.cycling = cycle;
+                    S.space-cursor = Math.mod(start + step + S.picker-count, max(1, S.picker-count));
+                    return accept;
+                }
+            }
             if (S.board-filters-open && e.text == Key.Escape) { if (S.dp-open) { S.dp-cancel(); } else { S.board-filters-open = false; } return accept; }
             if (S.ls-open && e.text == Key.Escape) {
                 if (S.confirm != "") { S.confirm-no(); } else { S.ls-close(); }
@@ -151,7 +206,7 @@ export component AppWindow inherits Window {
             if (e.text == Key.Control) { S.ctrl-held = true; }
             reject
         }
-        capture-key-released(e) => { if (e.text == Key.Control) { S.ctrl-held = false; } reject }
+        capture-key-released(e) => { if (e.text == Key.Control) { S.ctrl-held = false; if (root.cycling) { root.choose-space(); return accept; } } reject }
         key-pressed(e) => {
             if (S.board-filters-open) { return reject; }
             if (S.flow-tab != "") {
@@ -223,6 +278,12 @@ export component AppWindow inherits Window {
                 if (e.text == "[" || e.text == "х") { S.pick-list("<"); return accept; }
                 if (e.text == "]" || e.text == "ъ") { S.pick-list(">"); return accept; }
                 if (S.sph-open || S.arch-open || S.board-card-grabbed) { return reject; }
+                if (e.text == " " && S.board-id != "" && S.board-view == "kanban") {
+                    S.peek-open = true;
+                    S.card-key("peek");
+                    if (S.peek-card.id == "") { S.peek-open = false; }
+                    return accept;
+                }
                 // канбан: ←/→ (A/D) — в соседнюю колонку, ↑/↓ — выбор соседней карточки, Enter — открыть
                 if (e.text == Key.LeftArrow || e.text == "a" || e.text == "ф") { S.fly-dir = -1; S.fly-n += 1; S.card-key("left"); return accept; }
                 if (e.text == Key.RightArrow || e.text == "d" || e.text == "в") { S.fly-dir = 1; S.fly-n += 1; S.card-key("right"); return accept; }
@@ -257,9 +318,17 @@ export component AppWindow inherits Window {
                     padding-right: 20px;
                     spacing: 14px;
                     brand := Rectangle {
-                        width: 38px; height: 38px; y: (parent.height - self.height) / 2;
+                        width: 54px; height: 38px; y: (parent.height - self.height) / 2;
                         border-radius: 12px;
-                        background: switcher.pressed ? G.accent.darker(0.12) : switcher.has-hover ? G.accent.brighter(0.10) : G.accent;
+                        border-width: 1px; border-color: switcher.has-hover || S.space-picker ? G.ink : G.ink.with-alpha(0.15);
+                        background: switcher.pressed || S.space-picker ? root.space-color.darker(0.12) : switcher.has-hover ? root.space-color.brighter(0.10) : root.space-color;
+                        Path {
+                            x: 37px; y: 17px; width: 10px; height: 5px;
+                            stroke: G.on-accent; stroke-width: 1.8px; stroke-line-cap: round;
+                            MoveTo { x: 0; y: S.space-picker ? 5 : 0; }
+                            LineTo { x: 5; y: S.space-picker ? 0 : 5; }
+                            LineTo { x: 10; y: S.space-picker ? 5 : 0; }
+                        }
                         animate background { duration: G.motion == 2 ? 0ms : G.fast; }
                         Icon {
                             name: S.space-icon; c: G.on-accent;
@@ -271,7 +340,7 @@ export component AppWindow inherits Window {
                             accessible-role: button;
                             accessible-label: @tr("Выбрать пространство");
                             accessible-action-default => { self.clicked(); }
-                            clicked => { S.menu-ctx("spaces", "", brand.absolute-position.x, brand.absolute-position.y + brand.height + 6px); }
+                            clicked => { root.open-spaces(); }
                         }
                     }
                     HorizontalLayout {
@@ -440,14 +509,15 @@ export component AppWindow inherits Window {
             }
         }
 
+        if S.peek-open: QuickLook {}
         if S.task-open: TaskDialog { }
         if S.board-filters-open: BoardFilters { active-tab <=> S.filter-section; }
         if S.flow-tab != "" && !S.ls-open: FlowPanel { }
         // черта под активной вкладкой — едет при переключении
         if S.ul-w > 0: Rectangle {
             x: S.ul-x - parent.absolute-position.x; y: S.ul-y - parent.absolute-position.y; width: S.ul-w; height: 1px;
-            background: G.accent;
-            animate x, width { duration: 220ms; easing: ease-out; }
+            background: root.space-color;
+            animate x, width { duration: G.motion == 0 ? 220ms : 0ms; easing: ease-out; }
         }
         if S.set-open: SettingsWin { }
         if S.create-open: CreateDialog { }
@@ -459,7 +529,8 @@ export component AppWindow inherits Window {
         if S.rel-open: Relations {}
         if S.space-open: SpaceDialog { }
         if S.list-create-visible: ListCreateDialog { }
-        if S.menu-open && S.space-form == "": CtxMenu { }
+        if S.orbit-open: Orbit {}
+        if S.menu-open && !S.orbit-open && S.space-form == "": CtxMenu { }
         if S.space-form == "profile": ProfileDialog { }
         if S.space-form == "new" || S.space-form == "new-team": NewSpaceDialog { }
         if S.dp-open && S.dp-drop == "": Rectangle {
