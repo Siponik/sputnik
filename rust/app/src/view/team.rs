@@ -41,7 +41,7 @@ fn presets(doc: &Value) -> Vec<Value> {
     }
     list
 }
-fn role(key: &str) -> &'static str {
+pub(super) fn role(key: &str) -> &'static str {
     match key {
         "owner" => t!("Владелец"),
         "admin" => t!("Администратор"),
@@ -97,7 +97,7 @@ fn conflict_version(doc: &Value, id: &str) -> String {
     }
 }
 
-fn display_account(id: &str) -> &str {
+pub(super) fn display_account(id: &str) -> &str {
     id.strip_suffix("@sputnik.invalid").unwrap_or(id)
 }
 

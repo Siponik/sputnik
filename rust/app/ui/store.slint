@@ -662,7 +662,16 @@ export global S {
     in property <string> space-form;
     in property <string> suggested-icon;
     callback space-submit(string, string) -> string;
-    in property <bool> space-naming;
+    in property <bool> edit-custom;
+    in property <bool> edit-team;
+    in property <string> edit-label;
+    in property <string> edit-icon;
+    in property <int> edit-index;
+    in property <[MItem]> edit-colors;
+    in property <[MItem]> edit-rows;
+    callback edit-toggle(int);
+    pure callback edit-matches(string, string) -> bool;
+    callback edit-save(string, string, int, string) -> string;
     in property <bool> orbit-open;
     in-out property <bool> peek-open;
     in property <[Sub]> peek-subs;

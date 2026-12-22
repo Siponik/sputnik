@@ -1,7 +1,7 @@
 import { SpaceIcon } from "space-icon.slint";
 import { G } from "theme.slint";
 import { S } from "store.slint";
-import { Overlay, Field, Button, Icon, IconBtn, Sat, Tip } from "kit.slint";
+import { ActionSurface, ScrollView, Overlay, Field, Button, Icon, IconBtn, Sat, Tip } from "kit.slint";
 
 component Form inherits Overlay {
     in property <string> title;
@@ -73,6 +73,23 @@ export component ProfileDialog inherits Form {
     }
 }
 
+component SymbolGrid inherits Rectangle {
+    in-out property <string> symbol;
+    in property <color> tint;
+    height: 94px;
+    for item[i] in S.menu-items: ActionSurface {
+        width: (parent.width - 30px) / 6; height: 44px;
+        x: mod(i,6) * (self.width + 6px); y: floor(i / 6) * 50px;
+        property <bool> selected: item.icon == root.symbol;
+        accessible-label: item.label;
+        border-radius: 9px; border-width: 1px; border-color: selected ? root.tint : G.line;
+        background: selected ? root.tint.with-alpha(0.12) : self.hover ? G.node-hover : G.bg;
+        SpaceIcon { name: item.icon; width: 23px; c: parent.selected ? root.tint : G.ink; }
+        Tip { on: parent.hover; text: item.label; }
+        clicked => { root.symbol = item.icon; }
+    }
+}
+
 export component NewSpaceDialog inherits Form {
     title: S.space-form == "new-team" ? @tr("Новое общее пространство") : @tr("Новое пространство"); action: !S.d1 && S.space-form == "new-team" && S.team-email == "" ? @tr("Войти через Google") : @tr("Создать");
     property <string> symbol: S.suggested-icon;
@@ -95,8 +112,8 @@ export component NewSpaceDialog inherits Form {
     HorizontalLayout {
         height: 40px; spacing: 12px;
         Rectangle {
-            width: 40px; border-radius: 12px; background: G.accent-wash;
-            SpaceIcon { name: root.symbol; width: 36px; c: G.on-accent; stroke-width: 2.2px; }
+            width: 40px; border-radius: 12px; background: G.accent;
+            SpaceIcon { name: root.symbol; width: 26px; c: G.on-accent; stroke-width: 2.2px; }
         }
         title-field := Field {
             y: 3px; placeholder: @tr("Название пространства"); horizontal-stretch: 1;
@@ -107,26 +124,115 @@ export component NewSpaceDialog inherits Form {
     VerticalLayout {
         spacing: 8px;
         Text { text: @tr("Значок пространства"); color: G.muted; font-size: 12px; }
-        Rectangle {
-            height: 44px;
-            for item[i] in S.menu-items: Rectangle {
-                width: (parent.width - 42px) / 8; height: 44px;
-                x: i * (self.width + 6px);
-                property <bool> selected: item.icon == root.symbol;
-                border-radius: 9px; border-width: 1px; border-color: selected ? G.accent : G.line;
-                background: selected ? G.accent-wash : hit.has-hover ? G.node-hover : G.bg;
-                SpaceIcon { name: item.icon; width: 36px; c: selected ? G.accent : G.ink; }
-                Tip { on: hit.has-hover; text: item.label; }
-                hit := TouchArea {
-                    mouse-cursor: pointer; accessible-role: button; accessible-label: item.label;
-                    accessible-action-default => { self.clicked(); }
-                    clicked => { root.symbol = item.icon; }
-                }
-            }
-        }
+        SymbolGrid { symbol <=> root.symbol; tint: G.accent; }
     }
     Text {
-        text: S.space-form == "new-team" ? @tr("Создадим пустую доску и календарь. Для приглашения открой «Участники». Знания останутся личными.") : S.d1 ? @tr("Спутник создаст список задач и календарь. Добавить существующие данные можно в меню «Настроить состав».") : @tr("Добавить данные можно в меню «Настроить состав».");
+        text: S.space-form == "new-team" ? @tr("Создадим пустую доску и календарь. Для приглашения открой «Участники». Знания останутся личными.") : S.d1 ? @tr("Спутник создаст список задач и календарь. Добавить существующие данные можно в редакторе пространства.") : @tr("Добавить данные можно в редакторе пространства.");
         color: G.muted; font-size: 12px; wrap: word-wrap;
+    }
+}
+
+export component SpaceEditor inherits Overlay {
+    property <string> symbol: S.edit-icon;
+    property <int> choice: S.edit-index;
+    property <color> tint: S.edit-colors[choice].hue;
+    property <bool> wide: S.edit-custom || S.edit-team;
+    property <bool> deleting;
+    property <string> error;
+    close => { S.menu-close(); }
+    function save(action: string) {
+        root.error = S.edit-save(title.text, root.symbol, root.choice, action);
+    }
+    Rectangle {
+        width: min(root.wide ? 784px : 418px, parent.width - 24px);
+        height: 436px;
+        border-radius: 15px; background: G.node; border-width: 1px; border-color: G.line-strong;
+        TouchArea {}
+        VerticalLayout {
+            padding: 22px; spacing: 14px;
+            HorizontalLayout {
+                height: 30px;
+                Text { text: @tr("Редактировать пространство"); font-size: 19px; font-weight: 600; color: G.ink; vertical-alignment: center; }
+                IconBtn { icon: "close"; tip: @tr("Закрыть"); clicked => { root.close(); } }
+            }
+            HorizontalLayout {
+                height: 272px; spacing: 20px;
+                VerticalLayout {
+                    width: root.wide ? 338px : parent.width;
+                    spacing: 10px;
+                    HorizontalLayout {
+                        height: 54px; spacing: 12px;
+                        Rectangle {
+                            width: 54px; border-radius: 15px; background: root.tint;
+                            SpaceIcon { name: root.symbol; width: 32px; c: G.on-accent; }
+                        }
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            title := Field { visible: S.edit-custom; text: S.edit-label; placeholder: @tr("Название пространства");
+                                edited(t) => { root.error = ""; } escape => { root.close(); } }
+                            if !S.edit-custom: Text { text: S.edit-label; color: G.ink; font-size: 17px; font-weight: 600; overflow: elide; vertical-alignment: center; }
+                        }
+                    }
+                    Text { text: @tr("Цвет пространства"); font-size: 12px; color: G.muted; vertical-alignment: center; }
+                    HorizontalLayout {
+                        height: 34px; spacing: 10px;
+                        for tone[i] in S.edit-colors: ActionSurface {
+                            width: 34px; height: 34px; border-radius: 17px;
+                            accessible-label: tone.label; border-width: 1.5px;
+                            border-color: i == root.choice ? tone.hue : self.hover ? G.muted : transparent;
+                            Rectangle { width: 24px; height: 24px; border-radius: 12px; background: tone.hue;
+                                if i == 0 || i == root.choice: Icon { width: 15px; name: i == 0 ? "sputnik" : "check"; c: G.on-accent; }
+                            }
+                            Tip { on: parent.hover; text: tone.label; }
+                            clicked => { root.choice = i; }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                    Text { text: @tr("Значок пространства"); font-size: 12px; color: G.muted; vertical-alignment: center; }
+                    SymbolGrid { symbol <=> root.symbol; tint: root.tint; }
+                }
+                if root.wide: Rectangle { width: 1px; background: G.line; }
+                if root.wide: VerticalLayout {
+                    spacing: 8px;
+                    Text { text: S.edit-team ? @tr("Участники") : @tr("Состав пространства"); font-size: 14px; color: G.ink; font-weight: 600; height: 22px; }
+                    query := Field { placeholder: @tr("Поиск"); edited(t) => { scroller.viewport-y = 0px; } }
+                    scroller := ScrollView {
+                        clip: true; viewport-width: self.width; viewport-height: list.preferred-height;
+                        list := VerticalLayout {
+                            x: 0px; width: scroller.width - 18px;
+                            for row[i] in S.edit-rows: ActionSurface {
+                                property <bool> show: query.text == "" || S.edit-matches(row.label,query.text);
+                                height: show ? 38px : 0px; visible: show;
+                                accessible-label: row.label;
+                                background: self.hover && !S.edit-team ? G.node-hover : transparent;
+                                Icon { x: 5px; width: 16px; name: row.icon; c: row.on ? root.tint : G.muted; }
+                                Text { x: 29px; width: parent.width - (row.key == "" ? 72px : 150px); text: row.label; color: G.ink; font-size: 13px; overflow: elide; vertical-alignment: center; }
+                                if row.key != "": Text { x: parent.width - (S.edit-team ? 116px : 119px); width: S.edit-team ? 110px : 76px;
+                                    text: row.key; horizontal-alignment: right; overflow: elide; color: G.muted; font-size: 11px; vertical-alignment: center; }
+                                if !S.edit-team: Rectangle {
+                                    x: parent.width - 36px; width: 30px; height: 17px; border-radius: 9px; background: row.on ? root.tint : G.line-strong;
+                                    Rectangle { x: row.on ? 15px : 2px; width: 13px; height: 13px; border-radius: 7px; background: row.on ? G.on-accent : G.ink; }
+                                }
+                                clicked => { if !S.edit-team { S.edit-toggle(i); } }
+                            }
+                        }
+                        if list.preferred-height == 0px: Text { text: @tr("Ничего не найдено"); color: G.muted; height: 38px; }
+                    }
+                    if S.edit-team: Button { text: @tr("Сохранить и открыть участников"); clicked => { root.save("members"); } }
+                }
+            }
+            Text { text: root.error != "" ? root.error : root.deleting ? @tr("Удалить пространство? Задачи и списки сохранятся.") : S.edit-team ? @tr("Цвет и значок видны только тебе.") : S.edit-custom ? @tr("При включении элемент переносится из прежнего пространства.") : "";
+                color: root.error != "" || root.deleting ? G.red : G.muted; font-size: 12px; overflow: elide; vertical-alignment: center; }
+            HorizontalLayout {
+                height: 34px; spacing: 8px;
+                if S.edit-custom && !root.deleting: Button { text: @tr("Удалить пространство"); ghost: true; ink: G.muted; clicked => { root.error = ""; root.deleting = true; } }
+                if !root.deleting: IconBtn { icon: "sputnik"; tip: @tr("Сохранить и открыть орбиту"); clicked => { root.save("orbit"); } }
+                Rectangle { horizontal-stretch: 1; }
+                Button { text: @tr("Отмена"); clicked => { if root.deleting { root.deleting = false; } else { root.close(); } } }
+                Button { text: root.deleting ? @tr("Удалить") : @tr("Сохранить"); primary: !root.deleting; danger: root.deleting;
+                    background: root.deleting ? G.red.with-alpha(0.10) : self.hover ? root.tint.brighter(0.12) : root.tint;
+                    clicked => { root.save(root.deleting ? "delete" : "save"); } }
+            }
+        }
     }
 }

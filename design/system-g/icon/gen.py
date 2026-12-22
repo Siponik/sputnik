@@ -40,12 +40,12 @@ def svg(body):
 
 
 def v1(small=False):
-    sx, sy = pt(-40)
-    return svg(f'''{tile(G['ground'], G['line'])}{dots(0.10, small)}
-<path d="{arc_c()}" fill="none" stroke="{G['acc']}" stroke-width="48" stroke-linecap="round"/>
-<circle cx="256" cy="256" r="64" fill="{G['ink']}"/>
-<circle cx="{sx:.1f}" cy="{sy:.1f}" r="60" fill="{G['ground']}"/>
-<circle cx="{sx:.1f}" cy="{sy:.1f}" r="40" fill="{G['accink']}"/>''')
+    return svg(f'''{tile(G['ground'], G['line'])}
+<g transform="translate(40 40) scale(18)">
+<path d="M12 3A9 9 0 1 0 21 12M12 12L17 7" fill="none" stroke="{G['acc']}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="12" cy="12" r="3" fill="{G['acc']}"/>
+<circle cx="19" cy="5" r="2.65" fill="{G['ink']}"/>
+</g>''')
 
 
 def v2(small=False):

@@ -6236,3 +6236,48 @@ msgstr "Mars"
 
 msgid "Океан"
 msgstr "Ocean"
+
+msgid "Затмение"
+msgstr "Eclipse"
+
+msgid "Созвездие"
+msgstr "Constellation"
+
+msgid "Пульсар"
+msgstr "Pulsar"
+
+msgid "Ось"
+msgstr "Axis"
+
+msgid "Сначала сохрани заметку"
+msgstr "Save the note first"
+
+msgid "Поиск"
+msgstr "Search"
+
+msgid "Сохранить и открыть участников"
+msgstr "Save and manage members"
+
+msgid "Сохранить и открыть орбиту"
+msgstr "Save and open Orbit"
+
+msgid "Удалить пространство?"
+msgstr "Delete workspace?"
+
+msgid "Удалить пространство"
+msgstr "Delete workspace"
+
+msgid "Удалить пространство? Задачи и списки сохранятся."
+msgstr "Delete this workspace? Tasks and lists will be kept."
+
+msgid "Цвет и значок видны только тебе."
+msgstr "Only you see this color and icon."
+
+msgid "При включении элемент переносится из прежнего пространства."
+msgstr "Enabling an item moves it from its previous workspace."
+
+msgid "Спутник создаст список задач и календарь. Добавить существующие данные можно в редакторе пространства."
+msgstr "Sputnik will create a task list and calendar. Add existing items in the workspace editor."
+
+msgid "Добавить данные можно в редакторе пространства."
+msgstr "Add items in the workspace editor."

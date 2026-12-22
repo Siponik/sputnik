@@ -1148,8 +1148,38 @@ pub fn wire(w: &AppWindow) {
     }));
     g.on_note_mention_link(|p| act(|app, u| super::notefile::link_mention(app, u, &p)));
     g.on_menu_close(|| act(|_, u| u.menu = None));
-    g.on_menu_pick(|id| {
-        if id.starts_with("switch:") || id.starts_with("tint:") || id.starts_with("symbol:") {
+    let editor = w.as_weak();
+    g.on_edit_toggle(move |index| {
+        use slint::Model;
+        let Some(w) = editor.upgrade() else { return };
+        let rows = w.global::<S>().get_edit_rows();
+        if let Some(mut row) = rows.row_data(index as usize) {
+            row.on = !row.on;
+            row.sub = !row.sub;
+            rows.set_row_data(index as usize,row);
+        }
+    });
+    g.on_edit_matches(|label, query| label.to_lowercase().contains(&query.trim().to_lowercase()));
+    let editor = w.as_weak();
+    g.on_edit_save(move |name,icon,color,action| {
+        let mut error = "";
+        if let Some(w) = editor.upgrade() {
+            crate::state::with(|app| UI.with(|u| {
+                error = super::spaces::save_editor(app,&mut u.borrow_mut(),&w.global::<S>(),&name,&icon,color,&action);
+            }));
+        }
+        ss(error)
+    });
+    let editor = w.as_weak();
+    g.on_menu_pick(move |id| {
+        if id == "manage" || id.starts_with("manage:") {
+            if let Some(w) = editor.upgrade() {
+                crate::state::with(|app| UI.with(|u| {
+                    let target = id.strip_prefix("manage:").map(str::to_owned).unwrap_or_else(|| super::spaces::current(app));
+                    super::spaces::open_editor(app,&mut u.borrow_mut(),&w.global::<S>(),&target);
+                }));
+            }
+        } else if id.starts_with("switch:") {
             crate::state::with(|app| UI.with(|u| super::menu::pick(app, &mut u.borrow_mut(), &id)));
         } else { act(|app, u| super::menu::pick(app, u, &id)); }
     });

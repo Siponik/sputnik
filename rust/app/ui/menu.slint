@@ -1,7 +1,7 @@
 import { SpaceIcon } from "space-icon.slint";
 // Меню по правому клику: у курсора, не выходит за окно. Пункты и подменю строит Rust.
 import { G } from "theme.slint";
-import { ActionSurface, Button, Icon, ScrollView, Pop } from "kit.slint";
+import { ActionSurface, IconBtn, Icon, ScrollView, Pop } from "kit.slint";
 import { S } from "store.slint";
 
 export component CtxMenu inherits Rectangle {
@@ -43,20 +43,11 @@ export component CtxMenu inherits Rectangle {
                     Text { x: 12px; text: S.menu-title.to-uppercase(); font-family: G.mono; font-size: 10px; font-weight: 600; letter-spacing: 1.4px; color: #fff; vertical-alignment: center; height: parent.height; overflow: elide; width: parent.width - 40px; }
                     Text { x: parent.width - 24px; text: "···"; font-size: 13px; color: #ffffffd0; vertical-alignment: center; height: parent.height; }
                 } }
-            if S.space-naming: HorizontalLayout {
-                height: 36px; spacing: 6px; padding-left: 8px;
-                Rectangle { horizontal-stretch: 1; clip: true;
-                    if name.text == "": Text { text: @tr("Введи текст"); color: G.dim; vertical-alignment: center; }
-                    name := TextInput { single-line: true; color: G.ink; vertical-alignment: center;
-                        accepted => { S.menu-pick("name:" + self.text); }
-                    }
-                    init => { name.focus(); }
-                }
-                Button { text: @tr("Далее"); clicked => { S.menu-pick("name:" + name.text); } }
-            }
             for m[i] in S.menu-items: VerticalLayout {
                 if m.sep: Rectangle { height: 9px; Rectangle { y: 4px; height: 1px; background: G.line; } }
-                if S.space-picker && i < S.picker-count: ActionSurface {
+                if S.space-picker && i < S.picker-count: Rectangle {
+                    height: 56px;
+                    target := ActionSurface {
                     height: 56px; border-radius: 8px;
                     accessible-label: m.label + " " + m.key;
                     background: i == S.space-cursor || self.hover ? G.node-hover : m.on ? m.hue.with-alpha(0.13) : transparent;
@@ -64,13 +55,20 @@ export component CtxMenu inherits Rectangle {
                     animate background { duration: G.motion == 2 ? 0ms : G.fast; }
                     Rectangle {
                         x: 10px; y: 10px; width: 36px; height: 36px; border-radius: 10px;
-                        background: badge.celestial ? m.hue.with-alpha(0.13) : m.hue;
-                        badge := SpaceIcon { name: m.icon; c: G.on-accent; width: self.celestial ? 32px : 22px; }
+                        background: m.hue;
+                        SpaceIcon { name: m.icon; c: G.on-accent; width: 22px; }
                     }
                     Text { x: 58px; y: 9px; height: 20px; width: parent.width - 96px; text: m.label; color: G.ink; font-size: 14px; font-weight: 600; overflow: elide; }
                     Text { x: 58px; y: 30px; height: 16px; width: parent.width - 96px; text: m.key; color: G.muted; font-size: 11px; overflow: elide; }
-                    if m.on: Icon { name: "check"; c: G.ink; x: parent.width - 30px; y: 20px; width: 16px; height: 16px; }
+                    if m.on && !target.hover && !gear.hover: Icon { name: "check"; c: G.ink; x: parent.width - 30px; y: 20px; width: 16px; height: 16px; }
                     clicked => { S.menu-pick(m.id); }
+                    }
+                    gear := IconBtn {
+                        x: parent.width - self.width - 6px; y: (parent.height - self.height) / 2;
+                        opacity: target.hover || self.hover ? 1 : 0;
+                        icon: "settings"; tip: @tr("Редактировать пространство");
+                        clicked => { S.menu-pick("manage:" + m.id); }
+                    }
                 }
                 if !S.space-picker || i >= S.picker-count: ActionSurface {
                     height: S.compact-ui ? G.control-sm : G.control;
@@ -81,7 +79,7 @@ export component CtxMenu inherits Rectangle {
                     HorizontalLayout {
                         padding-left: 10px; padding-right: 10px; spacing: 10px;
                         // пункт выбора цвета — сам цвет кружком, а не значок
-                        if m.hue.alpha == 0: SpaceIcon { name: m.icon; width: self.celestial ? 26px : 16px; y: (parent.height - self.height) / 2; c: m.red ? G.red : m.off ? G.dim : #A3A5AE; }
+                        if m.hue.alpha == 0: Icon { name: m.icon; width: 16px; y: (parent.height - self.height) / 2; c: m.red ? G.red : m.off ? G.dim : #A3A5AE; }
                         if m.hue.alpha > 0: Rectangle { width: 16px; Rectangle {
                             width: 14px; height: 14px; border-radius: 7px; background: m.hue;
                             border-width: m.on ? 2px : 0; border-color: #ffffffd0;

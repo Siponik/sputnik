@@ -141,12 +141,12 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     g.set_space_icon(ss(if app.team.current.is_empty() { super::spaces::icon_for(app, &app.active_space) } else { super::spaces::team_icon(app, &app.team.current, app.current_doc()) }));
     let form = match u.menu.as_ref() {
         Some(m) if m.kind == "profile" => "profile",
-        Some(m) if m.kind == "spaces" && matches!(m.sub.as_str(), "new" | "new-team") => m.sub.as_str(),
+        Some(m) if m.kind == "spaces" && matches!(m.sub.as_str(), "new" | "new-team" | "manage") => m.sub.as_str(),
         _ => "",
     };
     if form.starts_with("new") { g.set_suggested_icon(ss(super::spaces::suggested_icon(app))); }
     g.set_space_form(ss(form));
-    g.set_space_naming(u.menu.as_ref().is_some_and(|m| m.kind == "spaces" && m.sub == "rename"));
+
     g.set_menu_open(u.menu.is_some());
     let Some(m) = &u.menu else { return };
     let (title, v) = items(app, u, m);

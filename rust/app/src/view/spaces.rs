@@ -23,6 +23,10 @@ const ICONS: &[(&str, &str)] = &[
     ("binary", "Двойная звезда"),
     ("mars", "Марс"),
     ("ocean", "Океан"),
+    ("eclipse", "Затмение"),
+    ("cluster", "Созвездие"),
+    ("pulse", "Пульсар"),
+    ("axis", "Ось"),
 ];
 
 pub(super) fn icon_for(app: &App, id: &str) -> &'static str {
@@ -73,6 +77,10 @@ pub(super) fn space_rgb(app: &App, key: &str) -> Option<u32> {
     if let Some(i) = app.setting("spaceColors")[key].as_u64() {
         if let Some((rgb, _)) = PALETTE.get(i as usize) { return Some(*rgb); }
     }
+    automatic_rgb(key)
+}
+
+fn automatic_rgb(key: &str) -> Option<u32> {
     if key == "switch:" { return None; }
     if key == "switch:personal" { return Some(PALETTE[0].0); }
     let hash = key.bytes().fold(0usize, |n, b| n.wrapping_mul(31).wrapping_add(b as usize));
@@ -110,37 +118,10 @@ impl Totals {
 pub fn items(app: &App, m: &Menu) -> (String, Vec<MItem>) {
     let names = app.space_names();
     let mut rows = vec![];
-    if m.sub == "manage" {
-        rows.push(it("sub:tint", t!("Цвет пространства"), "accent", ""));
-        rows.push(it("sub:space-icon", t!("Сменить значок"), "saturn", ""));
-        if !app.team.current.is_empty() {
-            rows.push(it("members", t!("Участники и приглашения"), "share", ""));
-        } else if app.layer["spaces"][&app.active_space]["name"].is_string() {
-            rows.push(it("sub:rename", t!("Переименовать"), "edit", ""));
-            rows.push(it("sub:edit", t!("Настроить состав"), "settings", ""));
-        }
-        rows.push(MItem { sep: true, ..it("sub:orbit", t!("Орбита"), "sputnik", "Ctrl + O") });
-        return (t!("Редактировать пространство").into(), rows);
-    }
-    if m.sub == "tint" {
-        let key = current(app);
-        let selected = app.setting("spaceColors")[&key].as_u64();
-        for (i, &(rgb, label)) in PALETTE.iter().enumerate() {
-            rows.push(MItem {
-                hue: hex(rgb), on: selected == Some(i as u64),
-                ..it(&format!("tint:{i}"), sputnik_core::i18n::tr(label), "", "")
-            });
-        }
-        rows.push(MItem { sep: true, on: selected.is_none(), ..it("tint:auto", t!("Автоматически"), "sputnik", "") });
-        return (t!("Цвет пространства").into(), rows);
-    }
-    if m.sub == "rename" {
-        return (t!("Новое название").into(), rows);
-    }
     if m.kind == "profile" {
         return (t!("Мой профиль").into(), rows);
     }
-    if matches!(m.sub.as_str(), "space-icon" | "new" | "new-team") {
+    if matches!(m.sub.as_str(), "manage" | "new" | "new-team") {
         for &(key, label) in ICONS {
             rows.push(MItem {
                 on: key == if app.team.current.is_empty() { icon_for(app, &app.active_space) }
@@ -154,42 +135,6 @@ pub fn items(app: &App, m: &Menu) -> (String, Vec<MItem>) {
             });
         }
         return (t!("Значок пространства").into(), rows);
-    }
-    if m.sub == "edit" {
-        rows.push(it("done", t!("Готово"), "check", ""));
-        let mut source = |key: String, title: &str, icon: &str| {
-            let owner = app.space_owner(&key);
-            let hint = names
-                .iter()
-                .find(|(id, _)| id == owner && *id != app.active_space)
-                .map(|(_, name)| name.chars().take(9).collect::<String>())
-                .unwrap_or_default();
-            rows.push(MItem {
-                on: owner == app.active_space,
-                ..it(&format!("item:{key}"), title, icon, &hint)
-            });
-        };
-        for x in app.spheres() {
-            source(format!("s:{}", s(&x["id"])), s(&x["name"]), "spheres");
-        }
-        for l in app
-            .browsable_lists()
-            .filter(|l| app.list_sphere(l).is_none())
-        {
-            source(format!("l:{}", s(&l["id"])), s(&l["title"]), "board");
-        }
-        for c in app.calendars.iter().filter(|c| app.cal_shown(c)) {
-            source(format!("c:{}", s(&c["id"])), s(&c["summary"]), "calendar");
-        }
-        for h in app.habits() {
-            source(format!("h:{}", s(&h["id"])), s(&h["name"]), "habits");
-        }
-        for n in &app.notes.notes {
-            if s(&app.layer["noteLinks"][&n.path]["sphere"]).is_empty() {
-                source(format!("n:{}", n.path), &n.title, "notes");
-            }
-        }
-        return (t!("Состав пространства").into(), rows);
     }
     let mut counts = std::collections::HashMap::<String, Totals>::new();
     let mut total = Totals::default();
@@ -231,7 +176,7 @@ pub fn items(app: &App, m: &Menu) -> (String, Vec<MItem>) {
         });
     }
     if m.sub == "orbit" { return (t!("Орбита").into(), rows); }
-    rows.push(MItem { sep: true, ..it("sub:manage", t!("Редактировать пространство"), "edit", "") });
+    rows.push(MItem { sep: true, ..it("manage", t!("Редактировать пространство"), "edit", "") });
     rows.push(MItem {
         sep: true,
         ..it("sub:new", t!("Новое пространство"), "plus", "")
@@ -240,17 +185,7 @@ pub fn items(app: &App, m: &Menu) -> (String, Vec<MItem>) {
     (t!("Пространства").into(), rows)
 }
 
-pub fn pick(app: &mut App, u: &mut Ui, m: Menu, id: &str) {
-    if let Some(value) = id.strip_prefix("tint:") {
-        let mut colors = o(app.setting("spaceColors")).clone();
-        let key = current(app);
-        if value == "auto" { colors.remove(&key); }
-        else if let Some(i) = value.parse::<usize>().ok().filter(|i| *i < PALETTE.len()) {
-            colors.insert(key, json!(i));
-        } else { return; }
-        app.set_setting("spaceColors", Value::Object(colors));
-        return;
-    }
+pub fn pick(app: &mut App, u: &mut Ui, _m: Menu, id: &str) {
     if id == current(app) && app.team.focus.is_none() { return; }
     if id == "settings" {
         u.set_open = true;
@@ -267,44 +202,11 @@ pub fn pick(app: &mut App, u: &mut Ui, m: Menu, id: &str) {
         u.team = super::team::View { open:true, members:id=="members", project:app.team.current.clone(), ..Default::default() };
         return;
     }
-    if let Some(key) = id.strip_prefix("symbol:") {
-        if m.sub != "space-icon" || !ICONS.iter().any(|pair| pair.0 == key) { return; }
-        if app.team.current.is_empty() && app.layer["spaces"][&app.active_space]["name"].is_string() {
-            app.touch("spaces", &app.active_space.clone(), json!({"icon":key}));
-        } else {
-            let mut icons = o(app.setting("spaceIcons")).clone();
-            icons.insert(current(app), json!(key));
-            app.set_setting("spaceIcons", Value::Object(icons));
-        }
-        return;
-    }
     super::wire::save_draft(app, u);
     if u.note_dirty {
         return;
     }
-    if let Some(key) = id.strip_prefix("item:") {
-        let owner = if app.in_space(key) {
-            String::new()
-        } else {
-            app.active_space.clone()
-        };
-        app.touch("spaceItems", key, json!({"space":owner}));
-        u.menu = Some(m);
-    } else if let Some(name) = id.strip_prefix("name:") {
-        let name = name.trim();
-        if name.is_empty()
-            || name.chars().count() > 40
-            || app
-                .space_names()
-                .iter()
-                .any(|(_, n)| n.to_lowercase() == name.to_lowercase())
-        {
-            app.say(t!("Выбери уникальное название до 40 символов"));
-            u.menu = Some(m);
-            return;
-        }
-        app.touch("spaces", &app.active_space.clone(), json!({"name":name}));
-    } else if let Some(next) = id.strip_prefix("switch:") {
+    if let Some(next) = id.strip_prefix("switch:") {
         remember(app, u);
         if !app.team.current.is_empty() { reset_board(app,u); }
         app.team.current.clear();
@@ -447,4 +349,227 @@ pub fn prepare(app: &mut App, u: &mut Ui) {
         restore(app, u);
         app.say(t!("Пространство больше недоступно"));
     }
+}
+
+// Build the draft from the personal layer, even when a team board is visible.
+pub(super) fn open_editor(app: &App, u: &mut Ui, g: &S, target: &str) {
+    let Some(m) = u.menu.as_mut().filter(|m| m.kind == "spaces") else {
+        return;
+    };
+    let names = app.space_names();
+    let mut rows = vec![];
+    let mut editable = false;
+    let (label, icon) = if let Some(id) = target.strip_prefix("team:") {
+        let doc = &app.team.data()["docs"][id];
+        if !doc.is_object() {
+            return;
+        }
+        for (person, role) in o(&doc["people"]) {
+            rows.push(it(
+                person,
+                super::team::display_account(person),
+                "client",
+                super::team::role(s(role)),
+            ));
+        }
+        (text(&doc["title"]), team_icon(app, id, doc).to_string())
+    } else if let Some(id) = target.strip_prefix("switch:") {
+        let Some((_, name)) = names.iter().find(|(k, _)| k == id) else {
+            return;
+        };
+        editable = app.layer["spaces"][id]["name"].is_string();
+        if editable {
+            let mut source = |key: String, title: &str, icon: &str| {
+                let owner = app.space_owner(&key);
+                let hint = names
+                    .iter()
+                    .find(|(k, _)| k == owner && owner != id)
+                    .map(|(_, n)| n.as_str())
+                    .unwrap_or_default();
+                rows.push(MItem {
+                    on: owner == id,
+                    ..it(&key, title, icon, hint)
+                });
+            };
+            for x in app.spheres() {
+                source(format!("s:{}", s(&x["id"])), s(&x["name"]), "spheres");
+            }
+            for l in app.browsable_lists().filter(|l| app.list_sphere(l).is_none()) {
+                source(format!("l:{}", s(&l["id"])), s(&l["title"]), "board");
+            }
+            for c in app.calendars.iter().filter(|c| app.cal_shown(c)) {
+                source(format!("c:{}", s(&c["id"])), s(&c["summary"]), "calendar");
+            }
+            for h in app.habits() {
+                source(format!("h:{}", s(&h["id"])), s(&h["name"]), "habits");
+            }
+            for n in &app.notes.notes {
+                if s(&app.layer["noteLinks"][&n.path]["sphere"]).is_empty() {
+                    source(format!("n:{}", n.path), &n.title, "notes");
+                }
+            }
+        }
+        (name.clone(), icon_for(app, id).to_string())
+    } else {
+        return;
+    };
+    m.id = target.into();
+    m.sub = "manage".into();
+    g.set_edit_custom(editable);
+    g.set_edit_team(target.starts_with("team:"));
+    g.set_edit_label(ss(label));
+    g.set_edit_icon(ss(icon));
+    g.set_edit_rows(model(rows));
+    let selected = app.setting("spaceColors")[target]
+        .as_u64()
+        .filter(|i| *i < PALETTE.len() as u64);
+    g.set_edit_index(selected.map_or(0, |i| i as i32 + 1));
+    let mut colors = vec![MItem {
+        hue: hex(automatic_rgb(target).unwrap_or_else(|| super::settings::base_accent(app).1)),
+        ..it("auto", t!("Автоматически"), "sputnik", "")
+    }];
+    for (i, &(rgb, name)) in PALETTE.iter().enumerate() {
+        colors.push(MItem {
+            hue: hex(rgb),
+            ..it(&i.to_string(), sputnik_core::i18n::tr(name), "", "")
+        });
+    }
+    g.set_edit_colors(model(colors));
+}
+
+pub(super) fn save_editor(
+    app: &mut App,
+    u: &mut Ui,
+    g: &S,
+    name: &str,
+    icon: &str,
+    color: i32,
+    action: &str,
+) -> &'static str {
+    use slint::Model;
+    let Some(m) = u
+        .menu
+        .as_ref()
+        .filter(|m| m.kind == "spaces" && m.sub == "manage")
+    else {
+        return t!("Пространство больше недоступно");
+    };
+    let key = m.id.clone();
+    let name = name.trim();
+    let id = key.strip_prefix("switch:").unwrap_or_default();
+    let project = key.strip_prefix("team:");
+    let names = app.space_names();
+    if let Some(project) = project {
+        if !app.team.data()["docs"][project].is_object() {
+            return t!("Пространство больше недоступно");
+        }
+    } else if !names.iter().any(|(k, _)| k == id) {
+        return t!("Пространство больше недоступно");
+    }
+    let custom = project.is_none() && app.layer["spaces"][id]["name"].is_string();
+    let deleting = action == "delete";
+    if deleting && !custom {
+        return t!("Пространство больше недоступно");
+    }
+    if !deleting
+        && custom
+        && (name.is_empty()
+            || name.chars().count() > 40
+            || names
+                .iter()
+                .any(|(k, n)| k != id && n.to_lowercase() == name.to_lowercase()))
+    {
+        return t!("Выбери уникальное название до 40 символов");
+    }
+    let icon_changed = icon != g.get_edit_icon().as_str();
+    if icon_changed && !ICONS.iter().any(|pair| pair.0 == icon)
+        || !(0..=PALETTE.len() as i32).contains(&color)
+    {
+        return t!("Пространство больше недоступно");
+    }
+    // The draft uses MItem.sub as a dirty flag so unchanged memberships survive a sync.
+    let changes: Vec<_> = g.get_edit_rows().iter().filter(|r| r.sub).collect();
+    let active = key == current(app);
+    // Moving a source into an inactive workspace can remove it from the visible board.
+    let moves_visible_source = app.team.current.is_empty()
+        && !app.active_space.is_empty()
+        && changes.iter().any(|r| r.on && app.in_space(&r.id));
+    let refresh = custom
+        && (if deleting {
+            active
+        } else {
+            (active && !changes.is_empty()) || moves_visible_source
+        });
+    if refresh {
+        super::wire::save_draft(app, u);
+        if u.note_dirty {
+            return t!("Сначала сохрани заметку");
+        }
+    }
+    if deleting {
+        // space_owner automatically returns items of a removed space to their defaults.
+        app.touch("spaces", id, json!({"gone":true}));
+        u.space_boards.remove(&key);
+        if app.active_space == id {
+            app.active_space.clear();
+        }
+        if active {
+            restore(app, u);
+        }
+    } else if custom {
+        let mut patch = json!({});
+        if name != g.get_edit_label().as_str() {
+            patch["name"] = json!(name);
+        }
+        if icon_changed {
+            patch["icon"] = json!(icon);
+        }
+        if !o(&patch).is_empty() {
+            app.touch("spaces", id, patch);
+        }
+        for row in &changes {
+            if row.on || app.space_owner(&row.id) == id {
+                app.touch(
+                    "spaceItems",
+                    &row.id,
+                    json!({"space":if row.on { id } else { "" }}),
+                );
+            }
+        }
+    } else if icon_changed {
+        let mut icons = o(app.setting("spaceIcons")).clone();
+        icons.insert(key.clone(), json!(icon));
+        app.set_setting("spaceIcons", Value::Object(icons));
+    }
+    if deleting || color != g.get_edit_index() {
+        let mut colors = o(app.setting("spaceColors")).clone();
+        if deleting || color == 0 {
+            colors.remove(&key);
+        } else {
+            colors.insert(key.clone(), json!(color - 1));
+        }
+        app.set_setting("spaceColors", Value::Object(colors));
+    }
+    if refresh {
+        after_switch(app, u);
+    }
+    u.menu = None;
+    if action == "orbit" {
+        u.menu = Some(Menu {
+            kind: "spaces".into(),
+            sub: "orbit".into(),
+            ..Default::default()
+        });
+    }
+    if action == "members" {
+        if let Some(project) = project {
+            u.team = super::team::View {
+                open: true,
+                members: true,
+                project: project.into(),
+                ..Default::default()
+            };
+        }
+    }
+    ""
 }

@@ -21,7 +21,7 @@ import { CreateDialog, ListCreateDialog, SearchDialog, Confirm } from "dialogs.s
 import { HabitEditDialog } from "habitedit.slint";
 import { DatePicker } from "datetime.slint";
 import { ListSettings } from "listset.slint";
-import { ProfileDialog, NewSpaceDialog } from "space-forms.slint";
+import { ProfileDialog, NewSpaceDialog, SpaceEditor } from "space-forms.slint";
 import { CtxMenu } from "menu.slint";
 import { Templates } from "templates.slint";
 import { TaskDialog } from "taskwin.slint";
@@ -322,16 +322,16 @@ export component AppWindow inherits Window {
                         width: 54px; height: 38px; y: (parent.height - self.height) / 2;
                         border-radius: 12px;
                         border-width: 1px; border-color: switcher.has-hover || S.space-picker ? G.ink : G.ink.with-alpha(0.15);
-                        background: badge.celestial ? root.space-color.darker(switcher.has-hover ? 0.48 : 0.64) : switcher.pressed || S.space-picker ? root.space-color.darker(0.12) : switcher.has-hover ? root.space-color.brighter(0.10) : root.space-color;
+                        background: switcher.pressed || S.space-picker ? root.space-color.darker(0.12) : switcher.has-hover ? root.space-color.brighter(0.10) : root.space-color;
                         Path {
                             x: 37px; y: 17px; width: 10px; height: 5px;
-                            stroke: badge.celestial ? G.ink : G.on-accent; stroke-width: 1.8px; stroke-line-cap: round;
+                            stroke: G.on-accent; stroke-width: 1.8px; stroke-line-cap: round;
                             MoveTo { x: 0; y: S.space-picker ? 5 : 0; }
                             LineTo { x: 5; y: S.space-picker ? 0 : 5; }
                             LineTo { x: 10; y: S.space-picker ? 5 : 0; }
                         }
                         animate background { duration: G.motion == 2 ? 0ms : G.fast; }
-                        badge := SpaceIcon {
+                        SpaceIcon {
                             name: S.space-icon; c: G.on-accent;
                             width: 28px; x: 5px; y: 5px;
                             stroke-width: S.space-icon == "sputnik" ? 3px : 2.2px;
@@ -532,6 +532,7 @@ export component AppWindow inherits Window {
         if S.list-create-visible: ListCreateDialog { }
         if S.orbit-open: Orbit {}
         if S.menu-open && !S.orbit-open && S.space-form == "": CtxMenu { }
+        if S.space-form == "manage": SpaceEditor { }
         if S.space-form == "profile": ProfileDialog { }
         if S.space-form == "new" || S.space-form == "new-team": NewSpaceDialog { }
         if S.dp-open && S.dp-drop == "": Rectangle {

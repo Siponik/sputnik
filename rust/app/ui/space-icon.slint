@@ -1,21 +1,35 @@
 import { Icon } from "kit.slint";
 
+// The same monochrome mark is used on the switcher, canvas and editor.
 export component SpaceIcon inherits Rectangle {
     in property <string> name;
     in property <color> c;
-    in property <length> stroke-width: self.width / 15;
+    in property <length> stroke-width: self.width / 12;
     height: self.width;
-    property <image> art:
-        name == "sun" ? @image-url("stars/sun.svg") :
-        name == "saturn" ? @image-url("stars/saturn.svg") :
-        name == "nova" ? @image-url("stars/nova.svg") :
-        name == "luna" ? @image-url("stars/luna.svg") :
-        name == "comet" ? @image-url("stars/comet.svg") :
-        name == "binary" ? @image-url("stars/binary.svg") :
-        name == "mars" ? @image-url("stars/mars.svg") :
-        name == "ocean" ? @image-url("stars/ocean.svg") :
-        @image-url("");
-    out property <bool> celestial: art.width > 0;
-    if celestial: Image { source: root.art; width: 100%; height: 100%; }
-    if !celestial: Icon { name: root.name; c: root.c; width: 100%; stroke-width: root.stroke-width; }
+    property <string> line:
+        name == "sun" ? "M12 2V4M12 20V22M2 12H4M20 12H22M5 5L6.5 6.5M17.5 17.5L19 19M5 19L6.5 17.5M17.5 6.5L19 5" :
+        name == "saturn" ? "M5 12A7 7 0 1 1 19 12A7 7 0 1 1 5 12M5 12C-6 22 17 13 22 6Q23 3 17 6" :
+        name == "luna" ? "M10 3A9 9 0 1 0 21 14A9 9 0 0 1 10 3Z M18 3V9M15 6H21" :
+        name == "binary" ? "M3 16Q10 19 17 12T21 5M3 18A7 7 0 0 1 12 9" :
+        name == "comet" ? "M4 13L14 3M11 20L21 10M13 11L21 3" :
+        name == "mars" ? "M17 7L21 3M15 3H21V9M17 14A7 7 0 1 1 10 7" :
+        name == "ocean" ? "M3 9Q7 5 12 9T21 9M3 15Q7 11 12 15T21 15" :
+        name == "eclipse" ? "M12 3A9 9 0 1 0 21 12M4 20L20 4" :
+        name == "cluster" ? "M4 16L10 6L20 10L15 19" :
+        name == "pulse" ? "M2 12H7L10 4L14 20L17 12H22" :
+        name == "axis" ? "M4 20L20 4M4 12A8 8 0 0 1 12 4M20 12A8 8 0 0 1 12 20" :
+        name == "nova" ? "M4 4L6 6M18 18L20 20M4 20L6 18M18 6L20 4" : "";
+    property <string> solid:
+        name == "sun" ? "M17 12A5 5 0 1 0 7 12A5 5 0 1 0 17 12" :
+        name == "nova" ? "M12 1Q13 11 23 12Q13 13 12 23Q11 13 1 12Q11 11 12 1" :
+        name == "binary" ? "M11 16a5 5 0 1 0 -10 0a5 5 0 1 0 10 0M22 6a3.5 3.5 0 1 0 -7 0a3.5 3.5 0 1 0 7 0" :
+        name == "comet" ? "M13 16A5 5 0 1 0 3 16A5 5 0 1 0 13 16" :
+        name == "mars" ? "M14 14A4 4 0 1 0 6 14A4 4 0 1 0 14 14" :
+        name == "cluster" ? "M7 16a3 3 0 1 0-6 0a3 3 0 1 0 6 0M13 6a3 3 0 1 0-6 0a3 3 0 1 0 6 0M23 10a3 3 0 1 0-6 0a3 3 0 1 0 6 0M17 19a2 2 0 1 0-4 0a2 2 0 1 0 4 0" :
+        name == "axis" ? "M16 12A4 4 0 1 0 8 12A4 4 0 1 0 16 12" :
+        name == "eclipse" ? "M8 16L16 8A5.66 5.66 0 0 1 8 16" : "";
+    if line != "": Path { viewbox-width: 24; viewbox-height: 24; width: 100%; height: 100%;
+        stroke: root.c; stroke-width: root.width / 12; stroke-line-cap: round; stroke-line-join: round; fill: transparent; commands: root.line; }
+    if solid != "": Path { viewbox-width: 24; viewbox-height: 24; width: 100%; height: 100%; fill: root.c; commands: root.solid; }
+    if line == "": Icon { name: root.name; c: root.c; width: 100%; stroke-width: root.name == "sputnik" ? self.width * 0.116 : root.stroke-width; }
 }
