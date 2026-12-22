@@ -74,11 +74,19 @@ export component SolarMap inherits Rectangle {
         x: root.cx - self.width / 2; y: root.cy - self.height / 2;
         width: root.size * 1.12; height: self.width;
         border-radius: self.width / 2;
-        drop-shadow-color: S.space-tint.with-alpha(0.26);
+        drop-shadow-color: core.illustrated ? transparent : S.space-tint.with-alpha(0.26);
         drop-shadow-blur: self.width * 0.36;
-        background: core.illustrated ? G.ground : @linear-gradient(145deg, S.space-tint.brighter(0.32), S.space-tint 53%, S.space-tint.darker(0.28));
+        background: core.illustrated ? @radial-gradient(circle, S.space-tint.with-alpha(0.20), S.space-tint.with-alpha(0) 69%) : @linear-gradient(145deg, S.space-tint.brighter(0.32), S.space-tint 53%, S.space-tint.darker(0.28));
         border-width: core.illustrated ? 0px : 1px; border-color: S.space-tint.brighter(0.28);
-        core := SpaceIcon { name: S.space-icon; width: parent.width * (self.illustrated ? 1.18 : 0.56); c: G.on-accent; stroke-width: self.width * 0.09; }
+        core := SpaceIcon {
+            name: S.space-icon;
+            // Keep diagonal details clear of the moving dots for the entire orbit.
+            width: parent.width * (!self.illustrated ? 0.56 :
+                self.name == "comet" ? 0.74 :
+                self.name == "luna" || self.name == "binary" || self.name == "sputnik" ? 0.88 :
+                self.name == "mars" || self.name == "ocean" || self.name == "nova" ? 1.04 : 0.92);
+            c: G.on-accent; stroke-width: self.width * 0.09;
+        }
     }
     halo := Rectangle {
         width: sun.width + (root.small ? 10px : 18px); height: self.width;
@@ -86,7 +94,7 @@ export component SolarMap inherits Rectangle {
         border-radius: self.width / 2; border-width: 1px; border-color: S.space-tint.with-alpha(0.42);
         for j in 2: Rectangle {
             property <angle> pos: 315deg + root.phase * 4 + j * 180deg;
-            width: j == 0 ? 7px : 4px; height: self.width; border-radius: self.width / 2;
+            width: j == 0 ? min(6px, root.size * 0.1) : min(3px, root.size * 0.06); height: self.width; border-radius: self.width / 2;
             x: parent.width / 2 * (1 + cos(pos)) - self.width / 2;
             y: parent.height / 2 * (1 + sin(pos)) - self.height / 2;
             background: S.space-tint.brighter(0.2);

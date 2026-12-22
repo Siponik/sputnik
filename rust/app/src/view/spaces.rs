@@ -30,9 +30,10 @@ const ICONS: &[(&str, &str)] = &[
 ];
 
 pub(super) fn icon_for(app: &App, id: &str) -> &'static str {
+    // The aggregate view always uses the brand, even with a synced legacy override.
+    if id.is_empty() { return "sputnik"; }
     if let Some(icon) = custom_icon(app, &format!("switch:{id}")) { return icon; }
     match id {
-        "" => "sputnik",
         "personal" => "luna",
         "shared" => "binary",
         _ => ICONS
@@ -415,6 +416,7 @@ pub(super) fn open_editor(app: &App, u: &mut Ui, g: &S, target: &str) {
     };
     m.id = target.into();
     m.sub = "manage".into();
+    g.set_edit_icon_locked(target == "switch:");
     g.set_edit_custom(editable);
     g.set_edit_team(target.starts_with("team:"));
     g.set_edit_label(ss(label));
@@ -481,7 +483,7 @@ pub(super) fn save_editor(
     {
         return t!("Выбери уникальное название до 40 символов");
     }
-    let icon_changed = icon != g.get_edit_icon().as_str();
+    let icon_changed = key != "switch:" && icon != g.get_edit_icon().as_str();
     if icon_changed && !ICONS.iter().any(|pair| pair.0 == icon)
         || !(0..=PALETTE.len() as i32).contains(&color)
     {
