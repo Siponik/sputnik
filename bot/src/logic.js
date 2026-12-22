@@ -30,7 +30,6 @@ export const HELP = [
   '/habits — привычки, /status — синхронизация',
   '/search отчёт — поиск по задачам и спискам',
   '/evening — итоги дня, /evening 21:00 — включить, /evening выкл — отключить',
-  '/voice — голосовые черновики',
   '/today — задачи на сегодня',
   '/week — на неделю',
   '/brief — утренняя сводка сейчас, /brief 7:30 — время, /brief выкл — не присылать',
@@ -106,7 +105,7 @@ export function nextAt(state, sentKeys, now) {
 
 // ---------- сообщения из Telegram ----------
 
-export async function onUpdate(u, { store, tg, voice, news = async () => null, now = Date.now(), rand = Math.random }) {
+export async function onUpdate(u, { store, tg, news = async () => null, now = Date.now(), rand = Math.random }) {
   if (u.callback_query) return onButton(u.callback_query, { store, tg, now });
   const msg = u.message;
   if (!msg?.chat || msg.chat.type !== 'private') return;
@@ -130,24 +129,7 @@ export async function onUpdate(u, { store, tg, voice, news = async () => null, n
   const arg = menuCommand(msg.text) ? '' : text.replace(/^\/\w+(@\w+)?/, '').trim();
   if (cmd === 'evening') return evening(arg, ctx);
   if (cmd === 'search') return arg ? search(arg, ctx) : prompt('search', null, ctx);
-  if (cmd === 'voice' || msg.voice) {
-    const meta = await store.draftMeta(chat) || {};
-    if (cmd === 'voice' && /^(off|выкл)$/i.test(arg)) {
-      await store.setDraftMeta(chat, { ...meta, voice: false });
-      return say('Распознавание отключено.');
-    }
-    if (!voice) return say('Голосовой ввод пока недоступен. Пришли задачу текстом.');
-    if (cmd === 'voice' && /^(on|вкл)$/i.test(arg)) {
-      await store.setDraftMeta(chat, { ...meta, voice: true });
-      return say('Голосовой ввод включён. Пришли запись до 90 секунд. Отключить — /voice выкл');
-    }
-    if (!msg.voice || !meta.voice) return say('Для распознавания запись передаётся в Cloudflare Workers AI. Результат появится в черновике. Включить — /voice вкл, отключить — /voice выкл.');
-    let transcript;
-    try { transcript = await voice(msg.voice); }
-    catch (e) { return say(e.message === 'size' ? 'Пришли запись до 90 секунд и 2 МБ.' : 'Не удалось распознать запись. Попробуй ещё раз или пришли текст.'); }
-    if (!transcript) return say('Не расслышал задачу. Попробуй ещё раз.');
-    return onDraftMessage({ text: transcript, message_id: msg.message_id }, chat, user, { store, tg, now, voice: true });
-  }
+  if (msg.voice) return say('Пришли задачу текстом. Можно продиктовать её через микрофон на клавиатуре телефона.');
   if (!cmd && msg.reply_to_message && await reply(msg, ctx)) return;
   if (['today','week','habits','settings','status','unlink','stop'].includes(cmd)) return open(cmd === 'stop' ? 'unlink' : cmd);
   if (cmd === 'brief') return briefCommand(chat, arg, { store, tg, news, now });

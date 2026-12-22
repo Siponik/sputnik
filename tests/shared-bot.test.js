@@ -373,30 +373,10 @@ test('Поиск через меню и вечерняя сводка откры
   assert.match(b.last().text,/Сегодня/);
 });
 
-test('Голос требует согласия и подтверждения даже в автоматическом режиме', async () => {
+test('Голосовое сообщение не скачивается и не создаёт задачу', async () => {
   const b = await linked();
-  let calls = 0;
-  const ctx = {...b,now:NOW,voice:async () => { calls++; return 'Купить молоко завтра'; }};
-  const recording = {message:{...msg('').message,voice:{file_id:'audio'},message_id:92}};
-  await onUpdate(recording,ctx);
-  assert.equal(calls,0);
-  assert.match(b.last().text,/Cloudflare/);
-  await onUpdate(msg('/voice вкл'),ctx);
-  await onUpdate(recording,ctx);
-  assert.equal(calls,1);
+  await onUpdate({message:{...msg('').message,voice:{file_id:'audio'}}}, {...b, now:NOW});
   assert.equal(b.store.q.length,0);
-  await b.press('Создать');
-  assert.equal(b.store.q.length,1);
-  await onUpdate(msg('/voice выкл'),ctx);
-  await onUpdate(recording,ctx);
-  assert.equal(calls,1);
-});
-
-test('Распознавание ограничивает размер записи и отправляет base64', async () => {
-  const {transcribe} = await import('../bot/src/voice.js');
-  const opts = {tg:async()=>({result:{file_path:'voice/a.ogg'}}),
-    fetchFile:async()=>new Response(new Uint8Array([0,255,1])),
-    ai:{run:async (_,params)=>{assert.equal(params.audio,'AP8B');return {text:' Задача '};}}};
-  await assert.rejects(transcribe({duration:91},opts),/size/);
-  assert.equal(await transcribe({duration:5},opts),'Задача');
+  assert.ok(!b.calls.some(c => c.method === 'getFile'));
+  assert.match(b.last().text,/текстом/);
 });

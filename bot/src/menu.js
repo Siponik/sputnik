@@ -37,7 +37,7 @@ export async function screen(data, { store, user, chat, now, day, esc, show, tg 
       meta.ask = pageStr === 'ask';
       await store.setDraftMeta(chat, meta);
     }
-    return show('<b>Настройки</b> · ' + esc(user.tz) + '\nВремя сводки — /brief 8:00, отключить — /brief выкл\nИтоги дня — /evening 21:00, отключить — /evening выкл\nГолосовой ввод — /voice', [
+    return show('<b>Настройки</b> · ' + esc(user.tz) + '\nВремя сводки — /brief 8:00, отключить — /brief выкл\nИтоги дня — /evening 21:00, отключить — /evening выкл', [
       [button(user.muted ? 'Включить напоминания' : 'Приостановить напоминания', 'm:settings:' + (user.muted ? 'resume' : 'mute'))],
       [button(meta.ask ? 'Создавать сразу' : 'Спрашивать перед созданием', 'm:settings:' + (meta.ask ? 'auto' : 'ask'))],
       [button('Отключить чат', 'm:unlink')] ]);

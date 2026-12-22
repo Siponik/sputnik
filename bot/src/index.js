@@ -1,5 +1,4 @@
 import { eveningTick } from './evening.js';
-import { transcribe } from './voice.js';
 // Общий Telegram-бот Спутника на Cloudflare Workers. Логика — logic.js, хранилище — store.js (D1).
 // Секреты воркера: BOT_TOKEN (токен от @BotFather), TG_SECRET (проверка, что вебхук зовёт Telegram),
 // OWNER_CHAT и OWNER_HOOK — чат владельца и адрес его личного бота на Apps Script (reminders/Bot.gs, doPost):
@@ -56,7 +55,7 @@ export default {
         // Explicit draft keys also cover distinct callbacks from a double tap.
         const add = store.addInbox.bind(store);
         store.addInbox = (chat, body, op) => add(chat, body, op ?? ('update:' + u.update_id));
-        await onUpdate(u, { store, tg, news, voice: env.AI ? v => transcribe(v, { tg, ai: env.AI, token: clean(env.BOT_TOKEN) }) : null });
+        await onUpdate(u, { store, tg, news });
         return new Response('ok');
       }
       if (url.pathname === '/link' && req.method === 'POST') {

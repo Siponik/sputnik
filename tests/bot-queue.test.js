@@ -58,8 +58,8 @@ test('D1: повторная доставка до и после ack, блоки
   assert.equal(count,1);
   await store.setEvening('a',null);
   assert.deepEqual(await store.eveningUsers(),[]);
-  await store.setDraftMeta('a',{voice:true,search:{at:1},prompt:{at:1}});
+  await store.setDraftMeta('a',{ask:true,search:{at:1},prompt:{at:1}});
   await store.purge(0);
-  assert.deepEqual(await store.draftMeta('a'),{voice:true});
+  assert.deepEqual(await store.draftMeta('a'),{ask:true});
   db.close();
 });
