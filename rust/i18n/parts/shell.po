@@ -391,8 +391,8 @@ msgstr "find a list on the board"
 msgid "настройки списка"
 msgstr "list settings"
 
-msgid "календарь: листать, сегодня, неделя, месяц"
-msgstr "calendar: browse, today, week, month"
+msgid "календарь: листать, сегодня, неделя, месяц, год"
+msgstr "calendar: browse, today, week, month, year"
 
 msgid "закрыть окно"
 msgstr "close window"

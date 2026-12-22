@@ -140,12 +140,19 @@ fn pd(s: &str) -> NaiveDate {
 
 pub fn period_days(sel: &str, mode: &str) -> Vec<String> {
     let sel = pd(sel);
+    if mode == "year" {
+        let first = sel.with_ordinal(1).unwrap();
+        return first.iter_days().take_while(|d| d.year() == sel.year()).map(ymd).collect();
+    }
     let first = if mode == "week" { start_of_week(sel) } else { start_of_week(sel.with_day(1).unwrap()) };
     (0..if mode == "week" { 7 } else { 42 }).map(|i| ymd(add_days(first, i))).collect()
 }
 
 pub fn period_title(sel: &str, mode: &str) -> String {
     let sel = pd(sel);
+    if mode == "year" {
+        return sel.year().to_string();
+    }
     if mode == "month" {
         return crate::i18n::month_year(sel.month0() as usize, sel.year());
     }
@@ -159,18 +166,20 @@ pub fn shift_period(sel: &str, mode: &str, dir: i64) -> String {
     if mode == "week" {
         return ymd(add_days(sel, 7 * dir));
     }
+    let dir = if mode == "year" { dir * 12 } else { dir };
     let (y, m0) = (sel.year(), sel.month0() as i32);
     let last = js_date(y, m0 + dir as i32 + 1, 0).day();
     ymd(js_date(y, m0 + dir as i32, sel.day().min(last) as i32))
 }
 
-/// Номер показанного периода: соседние недели (месяцы) отличаются на 1.
+/// Номер показанного периода: соседние недели, месяцы или годы отличаются на 1.
 /// Окно сравнивает старый и новый номер и листает в нужную сторону.
 pub fn period_pos(sel: &str, mode: &str) -> i64 {
     let sel = pd(sel);
     if mode == "week" {
         return start_of_week(sel).num_days_from_ce() as i64 / 7;
     }
+    if mode == "year" { return sel.year() as i64; }
     sel.year() as i64 * 12 + sel.month0() as i64
 }
 

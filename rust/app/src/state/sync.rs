@@ -495,7 +495,11 @@ impl App {
         let cals: Vec<Value> = self.calendars.iter().filter(|c| self.cal_shown(c)).cloned().collect();
         // окно сразу помечаем, чтобы листание не слало одинаковые запросы
         let (af, bt) = (a0.clone(), b0.clone());
-        if self.ev_from.is_empty() || af < self.ev_from {
+        // При прыжке через несколько лет промежуток между окнами не загружен.
+        if af > self.ev_to || bt < self.ev_from {
+            self.ev_from = af.clone();
+            self.ev_to = bt.clone();
+        } else if af < self.ev_from {
             self.ev_from = af.clone();
         }
         if bt > self.ev_to {

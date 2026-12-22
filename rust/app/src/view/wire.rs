@@ -719,7 +719,7 @@ pub fn wire(w: &AppWindow) {
 
     // ---------- Календарь ----------
     g.on_cal_shift(|d| act(|_, u| {
-        let mode = if u.cal_mode == "month" { "month" } else { "week" };
+        let mode = calendar::mode(u);
         u.cal_sel = sputnik_core::calendar::shift_period(&u.cal_sel, mode, d as i64);
         u.cal_up = None;
         u.cal_down = None;
@@ -737,6 +737,7 @@ pub fn wire(w: &AppWindow) {
         let first = chrono::NaiveDate::from_ymd_opt(y, (m + 1) as u32, 1).unwrap_or(cur);
         let last = (first + chrono::Months::new(1)).pred_opt().unwrap_or(first);
         let day = cur.day().min(last.day());
+        if u.cal_mode == "year" { u.cal_mode = "month".into(); }
         u.cal_sel = first.with_day(day).unwrap_or(first).format("%Y-%m-%d").to_string();
         u.cal_up = None;
         u.cal_down = None;

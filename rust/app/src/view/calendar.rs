@@ -1,4 +1,4 @@
-//! Модели «Календаря»: шапка, месяц и панель дня; сетка недели — calweek.rs.
+//! Модели «Календаря»: шапка, год, месяц и панель дня; сетка недели — calweek.rs.
 use super::*;
 use super::today::{event_chip, habit_color};
 use crate::{Chip, Day, Opt};
@@ -23,17 +23,19 @@ pub(super) fn on(u: &Ui, f: &str) -> bool {
     !u.cal_off.iter().any(|x| x == f)
 }
 
+fn event_visible(app: &App, u: &Ui, e: &Value) -> bool {
+    if e["status"] == "cancelled" || !super::relations::in_space(app, e) { return false; }
+    if !on(u, if App::is_birthday(e) { "bdays" } else { "events" }) { return false; }
+    let sphere = super::relations::sphere(app, e);
+    u.cal_sphere.is_empty() || u.cal_sphere == if sphere.is_empty() { NO_SPHERE } else { sphere }
+}
+
 pub fn day_items(app: &App, u: &Ui, day: &str) -> Vec<Item> {
     let tdy = today_s();
     let mut out = vec![];
     for e in app.events_on(day) {
-        if !super::relations::in_space(app,&e){continue}
+        if !event_visible(app, u, &e) { continue; }
         let bd = App::is_birthday(&e);
-        if (bd && !on(u, "bdays")) || (!bd && !on(u, "events")) {
-            continue;
-        }
-        let event_space=super::relations::sphere(app,&e);
-        if !u.cal_sphere.is_empty() && u.cal_sphere != (if event_space.is_empty(){NO_SPHERE}else{event_space}) {continue}
         let chip = event_chip(app,&e);
         let st = cal::local_dt(s(&e["start"]["dateTime"]));
         let en = cal::local_dt(s(&e["end"]["dateTime"]));
@@ -144,18 +146,97 @@ fn render_sphere_filter(app: &App, u: &mut Ui, g: &S) {
     g.set_cal_spheres(model(options));
 }
 
+pub(super) fn mode(u: &Ui) -> &'static str {
+    match u.cal_mode.as_str() {
+        "year" => "year",
+        "month" => "month",
+        _ => "week",
+    }
+}
+
+fn render_year(app: &App, u: &Ui, g: &S, days: &[String], today: &str) {
+    use chrono::Datelike;
+    use crate::{YearDay, YearMonth};
+
+    // Один обход данных за год. Конец события на весь день не включается.
+    let mut busy = vec![false; days.len()];
+    let index = |date: &str| days.partition_point(|d| d.as_str() < date);
+    for e in &app.events {
+        if !event_visible(app, u, e) { continue; }
+        let (from, to) = if let Some(start) = e["start"]["date"].as_str() {
+            (index(start), index(s(&e["end"]["date"])))
+        } else if let Some(start) = cal::local_dt(s(&e["start"]["dateTime"])) {
+            let end = cal::local_dt(s(&e["end"]["dateTime"])).unwrap_or(start + chrono::Duration::minutes(15));
+            if end <= start { continue; }
+            let last = (end - chrono::Duration::seconds(1)).date();
+            let last = sputnik_core::dates::ymd(last);
+            (index(&sputnik_core::dates::ymd(start.date())), days.partition_point(|d| d <= &last))
+        } else { continue; };
+        if from < to { busy[from..to].fill(true); }
+    }
+    if on(u, "tasks") {
+        for list in app.space_boards() {
+            let id = s(&list["id"]);
+            if !u.cal_sphere.is_empty() && app.sphere_of(id).as_deref().unwrap_or(NO_SPHERE) != u.cal_sphere { continue; }
+            for task in app.tasks_of(id) {
+                if !App::top(task) || (id.starts_with("sh:") && !app.mine(task)) { continue; }
+                if let Ok(i) = days.binary_search(&day10(&task["due"])) { busy[i] = true; }
+            }
+        }
+    }
+    let habits = if u.cal_sphere.is_empty() && on(u, "habits") { app.space_habits() } else { vec![] };
+    let log = app.habit_log();
+    let mut months = Vec::with_capacity(12);
+    let mut start = 0;
+    for month in days.chunk_by(|a, b| a[..7] == b[..7]) {
+        let first = pd(&month[0]);
+        let cells = month.iter().enumerate().map(|(i, d)| YearDay {
+            ymd: ss(d.clone()), num: i as i32 + 1,
+            today: d == today, sel: d == &u.cal_sel, busy: busy[start + i],
+            habit: habits.iter().any(|h| hb::is_done(log, &h["id"], d)),
+        }).collect();
+        months.push(YearMonth {
+            label: ss(month_up(first.month0() as usize)),
+            offset: first.weekday().num_days_from_monday() as i32,
+            days: model(cells),
+        });
+        start += month.len();
+    }
+    g.set_cal_year(model(months));
+    g.set_cal_head(ss(format!("{} · {}", t!("ГОД"), &u.cal_sel[..4])));
+    g.set_cal_head_r(ss(t!("{} ДНЕЙ", days.len())));
+    g.set_cal_foot(ss(t!("ТОЧКА — ЕСТЬ ДЕЛА")));
+    g.set_cal_foot_hl(ss(t!("ЗОЛОТО — ПРИВЫЧКИ СДЕЛАНЫ")));
+    g.set_cal_rule(ss(t!("НАЖМИТЕ НА МЕСЯЦ ДЛЯ ПЕРЕХОДА")));
+    g.set_cal_stamp(model(vec![]));
+    g.set_free_hint("".into());
+    g.set_now_col(-1);
+}
+
 pub fn render(app: &App, u: &mut Ui, g: &S) {
     render_sphere_filter(app, u, g);
     if u.cal_sel.is_empty() {
         u.cal_sel = today_s();
     }
-    let mode = if u.cal_mode == "month" { "month" } else { "week" };
+    let mode = mode(u);
     let days = cal::period_days(&u.cal_sel, mode);
+    // render читает App. Запускаем догрузку после освобождения заимствования.
+    if !app.native && !app.flags.demo && !app.flags.need_login && !app.calendars.is_empty() {
+        if let (Some(first), Some(last)) = (days.first(), days.last()) {
+            if first < &app.ev_from || last >= &app.ev_to {
+                let from = first.clone();
+                let to = sputnik_core::dates::ymd(pd(last).succ_opt().unwrap());
+                let _ = slint::invoke_from_event_loop(move || {
+                    crate::state::bg::with_quiet(|app| app.ensure_events(&from, &to));
+                });
+            }
+        }
+    }
     g.set_cal_mode(ss(mode));
     let sd = pd(&u.cal_sel);
     use chrono::Datelike;
     // постоянной ширины кнопка: в неделе «16–22 НОЯ 2026», в месяце «МАРТ 2027»
-    g.set_cal_title(ss(if mode == "week" {
+    g.set_cal_title(ss(if mode == "year" { sd.year().to_string() } else if mode == "week" {
         let a = cal::start_of_week(sd);
         let b = a + chrono::Duration::days(6);
         let m3 = |d: chrono::NaiveDate| month3_up(d.month0() as usize);
@@ -163,7 +244,7 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
         else { format!("{} {}–{} {} {}", a.day(), m3(a), b.day(), m3(b), b.year()) }
     } else { format!("{} {}", month_up(sd.month0() as usize), sd.year()) }));
     let mdays = { let (y, m) = (sd.year(), sd.month()); let nx = if m == 12 { chrono::NaiveDate::from_ymd_opt(y + 1, 1, 1) } else { chrono::NaiveDate::from_ymd_opt(y, m + 1, 1) }; nx.map(|x| x.pred_opt().unwrap().day()).unwrap_or(30) };
-    g.set_cal_sub(ss(if mode == "week" { t!("НЕДЕЛЯ {}", sd.iso_week().week()) } else { t!("{} ИЗ {}", sd.day(), mdays) }));
+    g.set_cal_sub(ss(if mode == "year" { t!("{} ИЗ {}", sd.ordinal(), days.len()) } else if mode == "week" { t!("НЕДЕЛЯ {}", sd.iso_week().week()) } else { t!("{} ИЗ {}", sd.day(), mdays) }));
     g.set_free_col(-1);
     g.set_free_free(-1);
     u.cal_free = None;
@@ -174,7 +255,7 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
         g.set_cal_now_y(tdy.year());
         g.set_cal_now_m(tdy.month0() as i32);
         g.set_cal_pos(cal::period_pos(&u.cal_sel, mode) as i32);
-        let same = if mode == "week" { cal::start_of_week(sd) == cal::start_of_week(tdy) } else { (sd.year(), sd.month()) == (tdy.year(), tdy.month()) };
+        let same = if mode == "year" { sd == tdy } else if mode == "week" { cal::start_of_week(sd) == cal::start_of_week(tdy) } else { (sd.year(), sd.month()) == (tdy.year(), tdy.month()) };
         g.set_cal_away(!same);
     }
     g.set_cal_filters(model(FILTERS.iter().map(|(id, l, c)| Opt { id: ss(*id), label: ss(sputnik_core::i18n::tr(l)), hint: ss(""), hue: color(c), on: on(u, id) }).collect()));
@@ -223,6 +304,8 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
         let evs = per_day.iter().flat_map(|(_, it)| it.iter().filter(|x| x.chip.kind == 0)).count();
         let tks = per_day.iter().flat_map(|(_, it)| it.iter().filter(|x| x.chip.kind == 1)).count();
         g.set_cal_stamp(model(vec![ss(t!("ЛИСТ · КАЛЕНДАРЬ · НЕДЕЛЯ")), ss(sd_stamp()), ss(t!("СОБЫТИЙ {}", format!("{:02}", evs))), ss(t!("ЗАДАЧ {}", format!("{:02}", tks)))]));
+    } else if mode == "year" {
+        render_year(app, u, g, &days, &tdy);
     } else {
         let per_day = per_day_m();
         let out: Vec<Day> = per_day.iter().map(|(d, items)| {

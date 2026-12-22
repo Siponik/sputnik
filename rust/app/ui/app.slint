@@ -274,6 +274,7 @@ export component AppWindow inherits Window {
                 if (e.text == "t" || e.text == "е") { S.cal-today(); return accept; }
                 if (e.text == "w" || e.text == "ц") { S.cal-mode-set("week"); return accept; }
                 if (e.text == "m" || e.text == "ь") { S.cal-mode-set("month"); return accept; }
+                if (e.text == "y" || e.text == "н") { S.cal-mode-set("year"); return accept; }
             }
             if (S.tab == 2) {
                 if (e.text == "[" || e.text == "х") { S.pick-list("<"); return accept; }

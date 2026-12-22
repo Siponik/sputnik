@@ -1251,3 +1251,15 @@ msgstr "Could not save to disk. Exit and lose unsaved changes?"
 
 msgid "Всё равно выйти"
 msgstr "Exit anyway"
+
+msgid "ГОД"
+msgstr "YEAR"
+
+msgid "{} ДНЕЙ"
+msgstr "{} DAYS"
+
+msgid "ТОЧКА — ЕСТЬ ДЕЛА"
+msgstr "DOT — PLANS"
+
+msgid "НАЖМИТЕ НА МЕСЯЦ ДЛЯ ПЕРЕХОДА"
+msgstr "CLICK A MONTH TO OPEN IT"

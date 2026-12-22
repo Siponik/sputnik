@@ -68,3 +68,17 @@ fn period_pos_steps_by_one() {
     let back = c::shift_period("2026-03-31", "month", -1);
     assert_eq!(c::period_pos(&back, "month") - c::period_pos("2026-03-31", "month"), -1);
 }
+
+#[test]
+fn year_period() {
+    let days = c::period_days("2024-06-15", "year");
+    assert_eq!(days.len(), 366);
+    assert_eq!(days[0], "2024-01-01");
+    assert_eq!(days[59], "2024-02-29");
+    assert_eq!(days[365], "2024-12-31");
+    assert_eq!(c::period_days("2025-01-01", "year").len(), 365);
+    assert_eq!(c::shift_period("2024-02-29", "year", 1), "2025-02-28");
+    assert_eq!(c::shift_period("2025-12-31", "year", -1), "2024-12-31");
+    assert_eq!(c::period_title("2024-06-15", "year"), "2024");
+    assert_eq!(c::period_pos("2025-01-01", "year") - c::period_pos("2024-12-31", "year"), 1);
+}

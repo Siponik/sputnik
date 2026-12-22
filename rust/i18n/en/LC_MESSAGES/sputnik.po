@@ -3242,8 +3242,8 @@ msgstr "find a list on the board"
 msgid "настройки списка"
 msgstr "list settings"
 
-msgid "календарь: листать, сегодня, неделя, месяц"
-msgstr "calendar: browse, today, week, month"
+msgid "календарь: листать, сегодня, неделя, месяц, год"
+msgstr "calendar: browse, today, week, month, year"
 
 msgid "закрыть окно"
 msgstr "close window"
@@ -6281,3 +6281,15 @@ msgstr "Sputnik will create a task list and calendar. Add existing items in the 
 
 msgid "Добавить данные можно в редакторе пространства."
 msgstr "Add items in the workspace editor."
+
+msgid "ГОД"
+msgstr "YEAR"
+
+msgid "{} ДНЕЙ"
+msgstr "{} DAYS"
+
+msgid "ТОЧКА — ЕСТЬ ДЕЛА"
+msgstr "DOT — PLANS"
+
+msgid "НАЖМИТЕ НА МЕСЯЦ ДЛЯ ПЕРЕХОДА"
+msgstr "CLICK A MONTH TO OPEN IT"
