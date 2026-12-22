@@ -1,3 +1,4 @@
+import { SpaceIcon } from "space-icon.slint";
 // One set of sockets for both workspaces and sphere sections.
 import { G } from "theme.slint";
 import { S } from "store.slint";
@@ -50,7 +51,7 @@ export component Satellite inherits Rectangle {
             height: 31px; y: 0; border-radius: 9px;
             background: root.hue.mix(G.node, box.hover || root.selected ? 0.40 : 0.22);
             Rectangle { y: 22px; height: 9px; background: parent.background; }
-            if root.icon != "": Icon { x: 12px; y: 7px; width: 17px; name: root.icon; c: root.hue; }
+            if root.icon != "": SpaceIcon { x: 12px; y: 7px; width: 17px; name: root.icon; c: root.hue; }
             Text { x: root.icon == "" ? 12px : 38px; width: parent.width - self.x - amount.width - 22px;
                 text: root.title.to-uppercase(); font-family: G.mono; font-weight: 600; font-size: 11px;
                 letter-spacing: 1px; color: G.ink; overflow: elide; vertical-alignment: center; }
@@ -83,7 +84,7 @@ export component Orbit inherits Rectangle {
     Image { width: 100%; height: 100%; source: @image-url("dot.svg"); horizontal-tiling: repeat; vertical-tiling: repeat; }
     Rectangle {
         y: 0; height: 60px; background: G.bg;
-        Icon { x: 24px; y: 17px; width: 26px; name: S.space-icon; c: S.space-tint; }
+        SpaceIcon { x: 24px; y: 17px; width: 26px; name: S.space-icon; c: S.space-tint; }
         Text { x: 62px; text: @tr("Орбита"); color: G.ink; font-size: 19px; font-weight: 600; vertical-alignment: center; }
         Text { x: 170px; text: @tr("ПРОСТРАНСТВА") + "  /  " + (S.picker-count - 1); color: G.muted; font-family: G.mono; letter-spacing: 1.4px; font-size: 11px; vertical-alignment: center; }
         IconBtn { x: parent.width - 56px; y: 14px; icon: "close"; tip: "Esc"; clicked => { S.menu-close(); } }
@@ -97,7 +98,7 @@ export component Orbit inherits Rectangle {
             Brackets {}
             accessible-label: @tr("Все пространства");
             clicked => { S.menu-pick("switch:"); }
-            Icon { y: 22px; x: (parent.width - self.width) / 2; width: 54px; stroke-width: 4px; name: S.space-icon; c: S.space-tint; }
+            SpaceIcon { y: 22px; x: (parent.width - self.width) / 2; width: 54px; stroke-width: 4px; name: S.space-icon; c: S.space-tint; }
             Text { y: 88px; height: 26px; text: S.menu-items[0].label; color: G.ink; font-size: 19px; font-weight: 600; horizontal-alignment: center; }
             Text { y: 126px; height: 18px; text: S.menu-items[0].key; color: G.muted; font-size: 13px; horizontal-alignment: center; }
             Text { y: 158px; height: 20px; text: S.space-active == 0 ? @tr("ВЫ ЗДЕСЬ") : @tr("ОТКРЫТЬ →"); font-family: G.mono; font-size: 11px; letter-spacing: 1.4px; color: G.accent; horizontal-alignment: center; }

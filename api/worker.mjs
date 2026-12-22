@@ -129,7 +129,7 @@ async function handle(req,db,personalMode,accounts) {
   const doc=prev?apply(prev,a,user,now):create(id,a.title,user)
   if(!prev && a.inviteOnly===true){
     doc.inviteOnly=true
-    if(['folder','star','read','fire','focus','calendar','board','orbit','sun','saturn','nova','luna','comet','binary'].includes(a.icon))doc.icon=a.icon
+    if(['folder','star','read','fire','focus','calendar','board','orbit','sun','saturn','nova','luna','comet','binary','ocean','mars'].includes(a.icon))doc.icon=a.icon
   }
   const body=JSON.stringify(doc)
   requireThat(new TextEncoder().encode(body).length<1500000,'Достигнут лимит объёма пространства')

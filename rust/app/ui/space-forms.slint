@@ -1,3 +1,4 @@
+import { SpaceIcon } from "space-icon.slint";
 import { G } from "theme.slint";
 import { S } from "store.slint";
 import { Overlay, Field, Button, Icon, IconBtn, Sat, Tip } from "kit.slint";
@@ -94,8 +95,8 @@ export component NewSpaceDialog inherits Form {
     HorizontalLayout {
         height: 40px; spacing: 12px;
         Rectangle {
-            width: 40px; border-radius: 12px; background: G.accent;
-            Icon { name: root.symbol; width: 28px; x: 6px; y: 6px; c: G.on-accent; stroke-width: 2.2px; }
+            width: 40px; border-radius: 12px; background: G.accent-wash;
+            SpaceIcon { name: root.symbol; width: 36px; c: G.on-accent; stroke-width: 2.2px; }
         }
         title-field := Field {
             y: 3px; placeholder: @tr("Название пространства"); horizontal-stretch: 1;
@@ -107,14 +108,14 @@ export component NewSpaceDialog inherits Form {
         spacing: 8px;
         Text { text: @tr("Значок пространства"); color: G.muted; font-size: 12px; }
         Rectangle {
-            height: 46px * ceil(S.menu-items.length / 7) - 6px;
+            height: 44px;
             for item[i] in S.menu-items: Rectangle {
-                width: (parent.width - 36px) / 7; height: 40px;
-                x: mod(i, 7) * (self.width + 6px); y: floor(i / 7) * 46px;
+                width: (parent.width - 42px) / 8; height: 44px;
+                x: i * (self.width + 6px);
                 property <bool> selected: item.icon == root.symbol;
                 border-radius: 9px; border-width: 1px; border-color: selected ? G.accent : G.line;
                 background: selected ? G.accent-wash : hit.has-hover ? G.node-hover : G.bg;
-                Icon { name: item.icon; width: 22px; x: (parent.width - self.width) / 2; y: 9px; c: selected ? G.accent : G.ink; }
+                SpaceIcon { name: item.icon; width: 36px; c: selected ? G.accent : G.ink; }
                 Tip { on: hit.has-hover; text: item.label; }
                 hit := TouchArea {
                     mouse-cursor: pointer; accessible-role: button; accessible-label: item.label;

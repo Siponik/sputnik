@@ -1,0 +1,21 @@
+import { Icon } from "kit.slint";
+
+export component SpaceIcon inherits Rectangle {
+    in property <string> name;
+    in property <color> c;
+    in property <length> stroke-width: self.width / 15;
+    height: self.width;
+    property <image> art:
+        name == "sun" ? @image-url("stars/sun.svg") :
+        name == "saturn" ? @image-url("stars/saturn.svg") :
+        name == "nova" ? @image-url("stars/nova.svg") :
+        name == "luna" ? @image-url("stars/luna.svg") :
+        name == "comet" ? @image-url("stars/comet.svg") :
+        name == "binary" ? @image-url("stars/binary.svg") :
+        name == "mars" ? @image-url("stars/mars.svg") :
+        name == "ocean" ? @image-url("stars/ocean.svg") :
+        @image-url("");
+    out property <bool> celestial: art.width > 0;
+    if celestial: Image { source: root.art; width: 100%; height: 100%; }
+    if !celestial: Icon { name: root.name; c: root.c; width: 100%; stroke-width: root.stroke-width; }
+}

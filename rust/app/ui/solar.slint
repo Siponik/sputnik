@@ -1,3 +1,4 @@
+import { SpaceIcon } from "space-icon.slint";
 import { G } from "theme.slint";
 import { S, SphCard } from "store.slint";
 import { Icon, IconBtn, Button, ActionSurface } from "kit.slint";
@@ -75,9 +76,9 @@ export component SolarMap inherits Rectangle {
         border-radius: self.width / 2;
         drop-shadow-color: S.space-tint.with-alpha(0.26);
         drop-shadow-blur: self.width * 0.36;
-        background: @linear-gradient(145deg, S.space-tint.brighter(0.32), S.space-tint 53%, S.space-tint.darker(0.28));
-        border-width: 1px; border-color: S.space-tint.brighter(0.28);
-        Icon { name: S.space-icon; width: parent.width * 0.56; c: G.on-accent; stroke-width: self.width * 0.09; }
+        background: core.celestial ? G.ground : @linear-gradient(145deg, S.space-tint.brighter(0.32), S.space-tint 53%, S.space-tint.darker(0.28));
+        border-width: core.celestial ? 0px : 1px; border-color: S.space-tint.brighter(0.28);
+        core := SpaceIcon { name: S.space-icon; width: parent.width * (self.celestial ? 1.22 : 0.56); c: G.on-accent; stroke-width: self.width * 0.09; }
     }
     halo := Rectangle {
         width: sun.width + (root.small ? 10px : 18px); height: self.width;

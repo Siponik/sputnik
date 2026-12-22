@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 100 100">
+ <defs>
+  <linearGradient id="light" x1=".2" y1="0" x2=".8" y2="1"><stop stop-color="#ffe783"/><stop offset="1" stop-color="#ff823c"/></linearGradient>
+  <clipPath id="disc"><circle r="40"/></clipPath>
+ </defs>
+ <g fill="#ffb848"><path transform="rotate(0.0 50 50)" d="M40 23Q47 15 50 1Q53 15 60 23Z"/><path transform="rotate(36.0 50 50)" d="M40 23Q47 15 50 1Q53 15 60 23Z"/><path transform="rotate(72.0 50 50)" d="M40 23Q47 15 50 1Q53 15 60 23Z"/><path transform="rotate(108.0 50 50)" d="M40 23Q47 15 50 1Q53 15 60 23Z"/><path transform="rotate(144.0 50 50)" d="M40 23Q47 15 50 1Q53 15 60 23Z"/><path transform="rotate(180.0 50 50)" d="M40 23Q47 15 50 1Q53 15 60 23Z"/><path transform="rotate(216.0 50 50)" d="M40 23Q47 15 50 1Q53 15 60 23Z"/><path transform="rotate(252.0 50 50)" d="M40 23Q47 15 50 1Q53 15 60 23Z"/><path transform="rotate(288.0 50 50)" d="M40 23Q47 15 50 1Q53 15 60 23Z"/><path transform="rotate(324.0 50 50)" d="M40 23Q47 15 50 1Q53 15 60 23Z"/></g>
+ <g transform="translate(50 50) scale(0.8)" clip-path="url(#disc)">
+  <circle r="40" fill="url(#light)"/>
+  <path fill="#e44421" opacity=".26" d="M-45-24Q-20-4 0-19T45-24V-13Q25-20 1-6T-45-11Z M-45 3Q-22 25 0 8T45 4V20Q26 10 5 26T-45 17Z"/>
+  <path d="M-36 17A40 40 0 0 0 18-36A40 40 0 1 1-36 17Z" fill="#141c36" opacity=".29"/>
+  <path d="M-33-13A36 36 0 0 1-8-35" stroke="white" stroke-opacity=".63" stroke-width="3" fill="none" stroke-linecap="round"/>
+ </g>
+</svg>

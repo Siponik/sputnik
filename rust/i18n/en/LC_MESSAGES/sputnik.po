@@ -6230,3 +6230,9 @@ msgstr "Comet"
 
 msgid "Двойная звезда"
 msgstr "Binary star"
+
+msgid "Марс"
+msgstr "Mars"
+
+msgid "Океан"
+msgstr "Ocean"

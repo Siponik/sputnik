@@ -3,7 +3,7 @@ use super::*;
 use crate::MItem;
 use serde_json::json;
 
-const ICONS: &[(&str, &str)] = &[
+const LEGACY_ICONS: &[(&str, &str)] = &[
     ("folder", "Папка"),
     ("star", "Звезда"),
     ("read", "Книга"),
@@ -12,22 +12,28 @@ const ICONS: &[(&str, &str)] = &[
     ("calendar", "Календарь"),
     ("board", "Доска"),
     ("orbit", "Орбита"),
+];
+
+const ICONS: &[(&str, &str)] = &[
     ("sun", "Солнце"),
     ("saturn", "Сатурн"),
     ("nova", "Сверхновая"),
     ("luna", "Луна"),
     ("comet", "Комета"),
     ("binary", "Двойная звезда"),
+    ("mars", "Марс"),
+    ("ocean", "Океан"),
 ];
 
 pub(super) fn icon_for(app: &App, id: &str) -> &'static str {
     if let Some(icon) = custom_icon(app, &format!("switch:{id}")) { return icon; }
     match id {
         "" => "sputnik",
-        "personal" => "client",
-        "shared" => "share",
+        "personal" => "luna",
+        "shared" => "binary",
         _ => ICONS
             .iter()
+            .chain(LEGACY_ICONS)
             .find(|(key, _)| app.layer["spaces"][id]["icon"] == *key)
             .map(|pair| pair.0)
             .unwrap_or_else(|| {
@@ -38,19 +44,19 @@ pub(super) fn icon_for(app: &App, id: &str) -> &'static str {
                     .filter(|(_, row)| row["icon"].is_null())
                     .position(|(key, _)| key == id)
                     .unwrap_or_default();
-                ICONS[index % 8].0
+                ICONS[index % ICONS.len()].0
             }),
     }
 }
 
 fn custom_icon(app: &App, key: &str) -> Option<&'static str> {
     let name = app.setting("spaceIcons")[key].as_str()?;
-    ICONS.iter().find(|pair| pair.0 == name).map(|pair| pair.0)
+    ICONS.iter().chain(LEGACY_ICONS).find(|pair| pair.0 == name).map(|pair| pair.0)
 }
 
 pub(super) fn team_icon<'a>(app: &App, id: &str, doc: &'a Value) -> &'a str {
     if let Some(icon) = custom_icon(app, &format!("team:{id}")) { return icon; }
-    doc["icon"].as_str().unwrap_or("share")
+    doc["icon"].as_str().unwrap_or("binary")
 }
 
 pub(super) fn current(app: &App) -> String {
