@@ -1,3 +1,4 @@
+import { syncCommands } from './commands.js';
 import { eveningTick } from './evening.js';
 // Общий Telegram-бот Спутника на Cloudflare Workers. Логика — logic.js, хранилище — store.js (D1).
 // Секреты воркера: BOT_TOKEN (токен от @BotFather), TG_SECRET (проверка, что вебхук зовёт Telegram),
@@ -84,6 +85,7 @@ export default {
   },
   async scheduled(_ev, env, ctx) {
     const store = d1Store(env.DB), tg = telegram(env);
+    ctx.waitUntil(syncCommands(env.DB, tg));
     ctx.waitUntil(tick({ store, tg }));
     ctx.waitUntil(eveningTick({ store, tg }));
     ctx.waitUntil(briefTick({ store, tg, news }).catch((e) => console.error('Сводка: ' + e)));
