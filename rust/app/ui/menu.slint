@@ -55,8 +55,8 @@ export component CtxMenu inherits Rectangle {
                     animate background { duration: G.motion == 2 ? 0ms : G.fast; }
                     Rectangle {
                         x: 10px; y: 10px; width: 36px; height: 36px; border-radius: 10px;
-                        background: m.hue;
-                        SpaceIcon { name: m.icon; c: G.on-accent; width: 22px; }
+                        background: m.hue.with-alpha(0.09);
+                        SpaceIcon { name: m.icon; c: m.hue; width: self.illustrated ? 32px : 22px; }
                     }
                     Text { x: 58px; y: 9px; height: 20px; width: parent.width - 96px; text: m.label; color: G.ink; font-size: 14px; font-weight: 600; overflow: elide; }
                     Text { x: 58px; y: 30px; height: 16px; width: parent.width - 96px; text: m.key; color: G.muted; font-size: 11px; overflow: elide; }
@@ -81,7 +81,7 @@ export component CtxMenu inherits Rectangle {
                         // пункт выбора цвета — сам цвет кружком, а не значок
                         if m.hue.alpha == 0: Icon { name: m.icon; width: 16px; y: (parent.height - self.height) / 2; c: m.red ? G.red : m.off ? G.dim : #A3A5AE; }
                         if m.hue.alpha > 0: Rectangle { width: 16px; Rectangle {
-                            width: 14px; height: 14px; border-radius: 7px; background: m.hue;
+                            width: 14px; height: 14px; border-radius: 7px; background: m.hue.with-alpha(0.09);
                             border-width: m.on ? 2px : 0; border-color: #ffffffd0;
                         } }
                         Text { text: m.label; font-size: 13px; color: m.red ? G.red : m.off ? G.dim : G.ink; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }

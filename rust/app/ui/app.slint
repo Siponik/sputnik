@@ -322,17 +322,17 @@ export component AppWindow inherits Window {
                         width: 54px; height: 38px; y: (parent.height - self.height) / 2;
                         border-radius: 12px;
                         border-width: 1px; border-color: switcher.has-hover || S.space-picker ? G.ink : G.ink.with-alpha(0.15);
-                        background: switcher.pressed || S.space-picker ? root.space-color.darker(0.12) : switcher.has-hover ? root.space-color.brighter(0.10) : root.space-color;
+                        background: switcher.pressed ? G.accent-wash : switcher.has-hover ? G.node-hover : G.node;
                         Path {
                             x: 37px; y: 17px; width: 10px; height: 5px;
-                            stroke: G.on-accent; stroke-width: 1.8px; stroke-line-cap: round;
+                            stroke: G.ink; stroke-width: 1.8px; stroke-line-cap: round;
                             MoveTo { x: 0; y: S.space-picker ? 5 : 0; }
                             LineTo { x: 5; y: S.space-picker ? 0 : 5; }
                             LineTo { x: 10; y: S.space-picker ? 5 : 0; }
                         }
                         animate background { duration: G.motion == 2 ? 0ms : G.fast; }
                         SpaceIcon {
-                            name: S.space-icon; c: G.on-accent;
+                            name: S.space-icon; c: G.ink;
                             width: 28px; x: 5px; y: 5px;
                             stroke-width: S.space-icon == "sputnik" ? 3px : 2.2px;
                         }

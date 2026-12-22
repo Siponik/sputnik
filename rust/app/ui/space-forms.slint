@@ -84,7 +84,7 @@ component SymbolGrid inherits Rectangle {
         accessible-label: item.label;
         border-radius: 9px; border-width: 1px; border-color: selected ? root.tint : G.line;
         background: selected ? root.tint.with-alpha(0.12) : self.hover ? G.node-hover : G.bg;
-        SpaceIcon { name: item.icon; width: 23px; c: parent.selected ? root.tint : G.ink; }
+        SpaceIcon { name: item.icon; width: 34px; c: parent.selected ? root.tint : G.ink; }
         Tip { on: parent.hover; text: item.label; }
         clicked => { root.symbol = item.icon; }
     }
@@ -112,8 +112,8 @@ export component NewSpaceDialog inherits Form {
     HorizontalLayout {
         height: 40px; spacing: 12px;
         Rectangle {
-            width: 40px; border-radius: 12px; background: G.accent;
-            SpaceIcon { name: root.symbol; width: 26px; c: G.on-accent; stroke-width: 2.2px; }
+            width: 40px; border-radius: 12px; background: G.accent-wash;
+            SpaceIcon { name: root.symbol; width: 36px; c: G.accent; stroke-width: 2.2px; }
         }
         title-field := Field {
             y: 3px; placeholder: @tr("Название пространства"); horizontal-stretch: 1;
@@ -163,8 +163,8 @@ export component SpaceEditor inherits Overlay {
                     HorizontalLayout {
                         height: 54px; spacing: 12px;
                         Rectangle {
-                            width: 54px; border-radius: 15px; background: root.tint;
-                            SpaceIcon { name: root.symbol; width: 32px; c: G.on-accent; }
+                            width: 54px; border-radius: 15px; background: root.tint.with-alpha(0.12);
+                            SpaceIcon { name: root.symbol; width: self.illustrated ? 46px : 32px; c: root.tint; }
                         }
                         Rectangle {
                             horizontal-stretch: 1;

@@ -40,12 +40,12 @@ def svg(body):
 
 
 def v1(small=False):
-    return svg(f'''{tile(G['ground'], G['line'])}
-<g transform="translate(40 40) scale(18)">
-<path d="M12 3A9 9 0 1 0 21 12M12 12L17 7" fill="none" stroke="{G['acc']}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="12" cy="12" r="3" fill="{G['acc']}"/>
-<circle cx="19" cy="5" r="2.65" fill="{G['ink']}"/>
-</g>''')
+    # Use the same gradient mark as the workspace switcher.
+    from pathlib import Path
+    mark = (Path(OUT).parents[1] / 'app/ui/stars/sputnik.svg').read_text(encoding='utf-8')
+    body = mark.split('>', 1)[1].split('</svg>')[0]
+    return svg(tile(G['ground'], G['line']) +
+               f'<g transform="translate(36 36) scale(4.4)">{body}</g>')
 
 
 def v2(small=False):

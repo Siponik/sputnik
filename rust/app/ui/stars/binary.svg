@@ -1,14 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 100 100">
- <defs>
-  <linearGradient id="light" x1=".2" y1="0" x2=".8" y2="1"><stop stop-color="#ffb1a2"/><stop offset="1" stop-color="#db4764"/></linearGradient>
-  <clipPath id="disc"><circle r="40"/></clipPath>
- </defs>
- <circle cx="68" cy="33" r="26" fill="#74cdf4"/><path fill="#5075b5" d="M50 51A26 26 0 0 0 83 12A26 26 0 1 1 50 51Z"/>
- <g transform="translate(36 62) scale(0.75)" clip-path="url(#disc)">
-  <circle r="40" fill="url(#light)"/>
-  <path fill="#202040" opacity=".26" d="M-45-24Q-20-4 0-19T45-24V-13Q25-20 1-6T-45-11Z M-45 3Q-22 25 0 8T45 4V20Q26 10 5 26T-45 17Z"/>
-  <path d="M-36 17A40 40 0 0 0 18-36A40 40 0 1 1-36 17Z" fill="#141c36" opacity=".29"/>
-  <path d="M-33-13A36 36 0 0 1-8-35" stroke="white" stroke-opacity=".63" stroke-width="3" fill="none" stroke-linecap="round"/>
- </g>
- <path fill="#fff4d8" d="M55 25Q57 44 74 46Q57 48 55 65Q53 48 36 46Q53 44 55 25Z"/>
+  <defs>
+    <radialGradient id="g" cx=".29" cy=".19" r=".83">
+      <stop stop-color="#fff8b6" />
+      <stop offset=".57" stop-color="#f1cc60" />
+      <stop offset="1" stop-color="#c98538" />
+    </radialGradient>
+    <radialGradient id="v" cx=".29" cy=".19" r=".83">
+      <stop stop-color="#ecdeff" />
+      <stop offset=".57" stop-color="#b598f1" />
+      <stop offset="1" stop-color="#6753a9" />
+    </radialGradient>
+    <clipPath id="disc">
+      <circle r="40" />
+    </clipPath>
+  </defs>
+  <g transform="translate(46 55) scale(0.9)" clip-path="url(#disc)">
+    <circle cx="0" cy="0" r="40" fill="url(#g)" />
+    <path d="M-44-13Q-17 1 0-14T44-25L44-12Q26-16 4-1T-44 1M-44 12Q-13 30 8 12T44 10L45 22Q27 14 9 27T-43 26" fill="#272349" opacity="0.2" />
+    <path d="M-38 12Q-15 33 12 13T20-36A40 40 0 1 1-38 12" fill="#241c4b" opacity="0.18" />
+    <path d="M-33-10Q-29-30-7-34Q-24-26-33-10" fill="#fff6dc" opacity="0.85" />
+  </g>
+  <g transform="translate(79 26) scale(0.375)" clip-path="url(#disc)">
+    <circle cx="0" cy="0" r="40" fill="url(#v)" />
+    <path d="M-38 12Q-15 33 12 13T20-36A40 40 0 1 1-38 12" fill="#241c4b" opacity="0.18" />
+    <path d="M-33-10Q-29-30-7-34Q-24-26-33-10" fill="#fff6dc" opacity="0.85" />
+  </g>
 </svg>
