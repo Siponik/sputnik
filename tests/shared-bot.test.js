@@ -323,3 +323,80 @@ test('Старое приложение: список без действий, �
   assert.ok(await b.store.user('5'));
   assert.equal(b.store.q.length,0);
 });
+
+test('Поиск и редактирование только по ответу на запрос актуальной карточки', async () => {
+  const b = await linked();
+  const ctx = {...b, now:NOW};
+  const today = [{title:'Отчёт', list:'Работа', taskId:'id', listId:'W', due:'2026-10-28'},
+    {title:'Другое', list:'Дом', taskId:'z', listId:'Z', due:'2026-10-27'}];
+  await putState('5', {protocol:2,today}, ctx);
+  await onUpdate(msg('/search ОТЧЕТ'), ctx);
+  assert.match(b.last().text,/Отчёт/);
+  assert.doesNotMatch(b.last().text,/Другое/);
+  await b.press('1');
+  await b.press('Изменить');
+  await b.press('Название');
+  const answer = text => onUpdate({message:{...msg(text).message,reply_to_message:b.last()}},ctx);
+  assert.ok(b.last().reply_markup.force_reply);
+  await answer('Итоговый отчёт');
+  assert.equal(b.store.q[0].value,'Итоговый отчёт');
+  assert.equal(b.store.q[0].taskId,'id');
+  assert.equal(b.store.q[0].type,'edit');
+  await b.press('Дата');
+  await answer('31.02.2027');
+  assert.equal(b.store.q.length,1);
+  await answer('15.03.2027');
+  assert.equal(b.store.q[1].due,'2027-03-15');
+  await b.press('Время');
+  await answer('10:00–09:00');
+  assert.equal(b.store.q.length,2);
+  await answer('10:00–11:00');
+  assert.deepEqual(b.store.q[2].value,{s:'10:00',e:'11:00'});
+  await b.press('!!!');
+  assert.equal(b.store.q[3].value,3);
+  await b.press('Название');
+  await putState('5',{protocol:2,today},{...ctx,now:NOW+1});
+  await answer('Не менять');
+  assert.equal(b.store.q.length,4);
+});
+
+test('Поиск через меню и вечерняя сводка открывают список задач', async () => {
+  const b = await linked();
+  const ctx = {...b,now:NOW};
+  await putState('5',{today:[{title:'Проверить <счёт>', list:'Банк',due:'2026-10-26'}]},ctx);
+  await onUpdate(msg('🔎 Поиск'),ctx);
+  await onUpdate({message:{...msg('банк').message,reply_to_message:b.last()}},ctx);
+  assert.match(b.last().text,/&lt;счёт&gt;/);
+  await onUpdate(msg('🌙 Итоги дня'),ctx);
+  assert.match(b.last().text,/просрочено · 1/);
+  await b.press('Разобрать задачи');
+  assert.match(b.last().text,/Сегодня/);
+});
+
+test('Голос требует согласия и подтверждения даже в автоматическом режиме', async () => {
+  const b = await linked();
+  let calls = 0;
+  const ctx = {...b,now:NOW,voice:async () => { calls++; return 'Купить молоко завтра'; }};
+  const recording = {message:{...msg('').message,voice:{file_id:'audio'},message_id:92}};
+  await onUpdate(recording,ctx);
+  assert.equal(calls,0);
+  assert.match(b.last().text,/Cloudflare/);
+  await onUpdate(msg('/voice вкл'),ctx);
+  await onUpdate(recording,ctx);
+  assert.equal(calls,1);
+  assert.equal(b.store.q.length,0);
+  await b.press('Создать');
+  assert.equal(b.store.q.length,1);
+  await onUpdate(msg('/voice выкл'),ctx);
+  await onUpdate(recording,ctx);
+  assert.equal(calls,1);
+});
+
+test('Распознавание ограничивает размер записи и отправляет base64', async () => {
+  const {transcribe} = await import('../bot/src/voice.js');
+  const opts = {tg:async()=>({result:{file_path:'voice/a.ogg'}}),
+    fetchFile:async()=>new Response(new Uint8Array([0,255,1])),
+    ai:{run:async (_,params)=>{assert.equal(params.audio,'AP8B');return {text:' Задача '};}}};
+  await assert.rejects(transcribe({duration:91},opts),/size/);
+  assert.equal(await transcribe({duration:5},opts),'Задача');
+});

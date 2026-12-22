@@ -52,11 +52,11 @@ async function learn(chat, ctx, d, store) {
 }
 
 /** Сообщение без команды от подключённого человека: пересланное, правка карточки или новая задача. */
-export async function onDraftMessage(msg, chat, user, { store, tg, now }) {
+export async function onDraftMessage(msg, chat, user, { store, tg, now, voice = false }) {
   const ctx = await ctxOf(chat, user.tz, store, now);
   const fwd = D.senderOf(msg);
   const text = String(msg.text ?? '').trim();
-  const last = await store.lastDraft(chat);
+  const last = voice ? null : await store.lastDraft(chat);
   const recent = last && now - last.at < EDIT_MS ? last : null;
   const fresh = recent && recent.made !== 'final' ? recent : null;
 
@@ -90,7 +90,7 @@ export async function onDraftMessage(msg, chat, user, { store, tg, now }) {
   if (recent && !fresh && D.editByText(recent, text, ctx)) return tg('sendMessage', { chat_id: chat, text: 'Эта задача уже в Спутнике — поправь её там.' });
   let d = { ...D.guess({ text: text.slice(0, 1000) }, ctx), id: msg.message_id ? 'm' + msg.message_id.toString(36) : D.newId(now), src: text.slice(0, 1000) };
   if (!d.title) return tg('sendMessage', { chat_id: chat, text: 'Не понял, что за задача. Пример: <i>купить корм завтра 18:00</i>', parse_mode: 'HTML' });
-  if (!ctx.ask) d = await send(chat, d, store, now);
+  if (!voice && !ctx.ask) d = await send(chat, d, store, now);
   const r = await sayCard(tg, chat, d, ctx);
   return store.putDraft(chat, { ...d, msg: r?.result?.message_id }, now);
 }

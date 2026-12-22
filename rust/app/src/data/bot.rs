@@ -35,7 +35,7 @@ pub fn unlink(key: &str) -> Result<(), String> {
     call("/unlink", "POST", key, None).map(|_| ())
 }
 pub fn inbox(key: &str) -> Result<Value, String> {
-    call("/inbox", "GET", key, None)
+    call("/inbox?v=2", "GET", key, None)
 }
 pub fn ack(key: &str, ids: &[Value]) -> Result<(), String> {
     call("/ack", "POST", key, Some(&json!({ "ids": ids }))).map(|_| ())

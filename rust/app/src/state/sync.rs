@@ -533,7 +533,7 @@ impl App {
                 json!({"habitId": h["id"], "title": h["name"], "day": day,
                        "done": stats["todayDone"], "streak": stats["streak"]})
             }).collect();
-        let mut body = json!({"habits": habits, "habitDay": day, "items": items, "today": sbot::interactive_snapshot(&live, &self.tasks, &self.layer["tasks"], today), "tz": "Europe/Moscow"});
+        let mut body = json!({"protocol": 2, "habits": habits, "habitDay": day, "items": items, "today": sbot::interactive_snapshot(&live, &self.tasks, &self.layer["tasks"], today), "tz": "Europe/Moscow"});
         extend(body.as_object_mut().unwrap(), o(&sbot::guess_ctx(&self.board_lists(), &self.layer)));
         let txt = body.to_string();
         let changed = txt != self.bot_last;
@@ -595,6 +595,33 @@ impl App {
                         self.add_task(s(&tk["listId"]), s(&tk["title"]), tk["due"].as_str(), patch, None, s(&tk["notes"]));
                         added += 1;
                     } else { continue; }
+                }
+                "edit" => {
+                    let list = s(&x["listId"]);
+                    let id = s(&x["taskId"]);
+                    let Some(tk) = self.task(list, id).cloned() else { continue };
+                    if Self::is_done(&tk) { continue; }
+                    match s(&x["field"]) {
+                        "title" => {
+                            let title = s(&x["value"]).trim();
+                            if title.is_empty() || title.chars().count() > 250 { continue; }
+                            self.rename(list, &tk, title);
+                        }
+                        "priority" => {
+                            let Some(p @ 0..=3) = x["value"].as_i64() else { continue };
+                            self.set_priority(id, (p > 0).then_some(p));
+                        }
+                        "slot" => {
+                            let slot = &x["value"];
+                            if !slot.is_null() {
+                                let parse = |v: &Value| chrono::NaiveTime::parse_from_str(s(v), "%H:%M").ok();
+                                let (Some(start), Some(end)) = (parse(&slot["s"]), parse(&slot["e"])) else { continue };
+                                if start >= end { continue; }
+                            }
+                            self.set_task(id, json!({"slot": slot}));
+                        }
+                        _ => continue,
+                    }
                 }
                 "move" => {
                     let list = text(&x["listId"]);

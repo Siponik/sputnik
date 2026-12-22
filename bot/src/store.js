@@ -11,6 +11,7 @@ let draftReady = null;
 export function d1Store(db) {
   const briefTable = () => (briefReady ??= db.prepare(BRIEF_SQL).run().catch((e) => { briefReady = null; throw e; }));
   const draftTable = () => (draftReady ??= db.prepare(DRAFT_SQL).run().catch((e) => { draftReady = null; throw e; }));
+  const eveningTable = () => db.prepare('CREATE TABLE IF NOT EXISTS evening (chat TEXT PRIMARY KEY, at INTEGER NOT NULL, sent TEXT)').run();
   const receipts = () => db.prepare('CREATE TABLE IF NOT EXISTS bot_receipts (chat TEXT NOT NULL, op TEXT NOT NULL, qid INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(chat, op))').run();
   const one = (sql, ...a) => db.prepare(sql).bind(...a).first();
   const all = async (sql, ...a) => (await db.prepare(sql).bind(...a).all()).results ?? [];
@@ -35,7 +36,8 @@ export function d1Store(db) {
       await briefTable();
       await draftTable();
       await receipts();
-      for (const t of ['users', 'bot_receipts', 'inbox', 'sent', 'codes', 'brief', 'drafts']) await run(`DELETE FROM ${t} WHERE chat = ?`, chat);
+      await eveningTable();
+      for (const t of ['users', 'evening', 'bot_receipts', 'inbox', 'sent', 'codes', 'brief', 'drafts']) await run(`DELETE FROM ${t} WHERE chat = ?`, chat);
     },
     setMuted: (chat, v) => run('UPDATE users SET muted = ? WHERE chat = ?', v ? 1 : 0, chat),
     async state(chat) { const r = await one('SELECT state FROM users WHERE chat = ?', chat); return r?.state ? JSON.parse(r.state) : null; },
@@ -54,6 +56,9 @@ export function d1Store(db) {
     unmarkSent: (chat, id) => run('DELETE FROM sent WHERE chat = ? AND id = ?', chat, id),
     async sentById(chat, id) { const r = await one('SELECT item FROM sent WHERE chat = ? AND id = ?', chat, id); return r ? { item: JSON.parse(r.item) } : null; },
     async purge(before) {
+      await draftTable();
+      await run("UPDATE drafts SET body=json_remove(body,'$.search') WHERE id='~' AND json_extract(body,'$.search.at') < ?", Date.now() - 1800000);
+      await run("UPDATE drafts SET body=json_remove(body,'$.prompt') WHERE id='~' AND json_extract(body,'$.prompt.at') < ?", Date.now() - 600000);
       await receipts();
       await run('DELETE FROM bot_receipts WHERE at < ?', before);
       await run('DELETE FROM sent WHERE at < ?', before);
@@ -61,13 +66,13 @@ export function d1Store(db) {
     },
     async tries(ip, since) { return (await one('SELECT COUNT(*) AS n FROM tries WHERE ip = ? AND at > ?', ip, since))?.n ?? 0; },
     addTry: (ip, at) => run('INSERT INTO tries (ip, at) VALUES (?, ?)', ip, at),
-    async receive(chat, now = Date.now()) {
+    async receive(chat, now = Date.now(), v2 = false) {
       // Give one tracker a minute to persist and acknowledge the batch. Keep
       // later operations behind it so "undo" cannot overtake "done".
       const rows = await all(`UPDATE inbox SET body=json_set(body,'$.claimed',?)
-        WHERE id IN (SELECT id FROM inbox WHERE chat=? ORDER BY id LIMIT 100)
+        WHERE id IN (SELECT id FROM inbox WHERE chat=? AND (? OR json_extract(body,'$.type') != 'edit') ORDER BY id LIMIT 100)
           AND NOT EXISTS (SELECT 1 FROM inbox WHERE chat=? AND json_extract(body,'$.claimed') > ?)
-        RETURNING id, body`, now, chat, chat, now - 60000);
+        RETURNING id, body`, now, chat, +v2, chat, now - 60000);
       return rows.sort((a,b) => a.id - b.id).map(r => ({ id: r.id, ...JSON.parse(r.body) }));
     },
     async addInbox(chat, body, op) {
@@ -120,6 +125,19 @@ export function d1Store(db) {
     async ack(chat, ids) {
       await run('DELETE FROM inbox WHERE chat = ? AND id IN (SELECT value FROM json_each(?))', chat, JSON.stringify(ids));
     },
+    async setEvening(chat, at) {
+      await eveningTable();
+      if (at === null) return run('DELETE FROM evening WHERE chat=?', chat);
+      return run('INSERT INTO evening(chat,at) VALUES (?,?) ON CONFLICT(chat) DO UPDATE SET at=excluded.at', chat, at);
+    },
+    async eveningUsers() {
+      await eveningTable();
+      return all('SELECT e.chat,e.at,e.sent,u.tz FROM evening e JOIN users u ON e.chat=u.chat WHERE u.muted=0');
+    },
+    async claimEvening(chat, day) {
+      return (await run('UPDATE evening SET sent=? WHERE chat=? AND sent IS NOT ?', day, chat, day)).meta.changes > 0;
+    },
+    retryEvening: (chat, day) => run('UPDATE evening SET sent=NULL WHERE chat=? AND sent=?', chat, day),
     // утренняя сводка (brief.js)
     async brief(chat) { await briefTable(); return one('SELECT at, days, off, sent FROM brief WHERE chat = ?', chat); },
     async briefUsers() {

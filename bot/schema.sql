@@ -20,3 +20,4 @@ CREATE TABLE IF NOT EXISTS tries (ip TEXT NOT NULL, at INTEGER NOT NULL); -- н�
 CREATE INDEX IF NOT EXISTS tries_ip ON tries (ip, at);
 CREATE TABLE IF NOT EXISTS brief (chat TEXT PRIMARY KEY, at INTEGER, days TEXT, off INTEGER DEFAULT 0, sent TEXT); -- утренняя сводка (brief.js); воркер создаёт её и сам
 CREATE TABLE IF NOT EXISTS bot_receipts (chat TEXT NOT NULL, op TEXT NOT NULL, qid INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(chat, op));
+CREATE TABLE IF NOT EXISTS evening (chat TEXT PRIMARY KEY, at INTEGER NOT NULL, sent TEXT);

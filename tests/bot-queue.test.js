@@ -14,7 +14,7 @@ test('D1: повторная доставка до и после ack, блоки
       let args = [];
       return {
         bind(...values) { args = values; return this; },
-        run: () => ({meta:stmt.run(...args)}),
+        run: async () => ({meta:stmt.run(...args)}),
         first: () => stmt.get(...args),
         all: () => ({results:stmt.all(...args)}),
       };
@@ -43,5 +43,23 @@ test('D1: повторная доставка до и после ack, блоки
   assert.deepEqual((await store.state('a')).snoozed,[habit]);
   await store.addInbox('a',{type:'done',...habit},'done:2');
   assert.deepEqual((await store.state('a')).snoozed,[]);
+  await store.addInbox('x',{type:'edit',field:'title'},'edit:1');
+  assert.deepEqual(await store.receive('x'),[]);
+  assert.equal((await store.receive('x',Date.now(),true))[0].type,'edit');
+  const { eveningTick } = await import('../bot/src/evening.js');
+  await store.setEvening('a',21*60);
+  await store.putState('a',{today:[],at:Date.now()},'UTC',null);
+  const event = { store, now:Date.parse('2026-10-27T21:00:00Z'), tg:async()=>{ throw Error('timeout'); } };
+  await eveningTick(event);
+  let count = 0;
+  event.tg = async()=>{count++;};
+  await eveningTick(event);
+  await eveningTick(event);
+  assert.equal(count,1);
+  await store.setEvening('a',null);
+  assert.deepEqual(await store.eveningUsers(),[]);
+  await store.setDraftMeta('a',{voice:true,search:{at:1},prompt:{at:1}});
+  await store.purge(0);
+  assert.deepEqual(await store.draftMeta('a'),{voice:true});
   db.close();
 });

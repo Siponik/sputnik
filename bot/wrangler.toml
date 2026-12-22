@@ -12,3 +12,6 @@ crons = ["* * * * *"]
 binding = "DB"
 database_name = "sputnik-bot"
 database_id = "0c5642de-5ab1-45bb-9ef2-3345247bfbc8"
+
+[ai]
+binding = "AI"

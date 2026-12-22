@@ -1,3 +1,5 @@
+import { prompt, reply, search } from './input.js';
+import { evening } from './evening.js';
 // Общий бот Спутника — логика без Cloudflare: команды, привязка, напоминания.
 // Хранилище (store) и Telegram (tg) передаются снаружи: в воркере — D1 и fetch (store.js, index.js),
 // в тестах — память (tests/shared-bot.test.js).
@@ -26,6 +28,9 @@ export const HELP = [
   '',
   '/menu — открыть меню, /settings — настройки',
   '/habits — привычки, /status — синхронизация',
+  '/search отчёт — поиск по задачам и спискам',
+  '/evening — итоги дня, /evening 21:00 — включить, /evening выкл — отключить',
+  '/voice — голосовые черновики',
   '/today — задачи на сегодня',
   '/week — на неделю',
   '/brief — утренняя сводка сейчас, /brief 7:30 — время, /brief выкл — не присылать',
@@ -101,7 +106,7 @@ export function nextAt(state, sentKeys, now) {
 
 // ---------- сообщения из Telegram ----------
 
-export async function onUpdate(u, { store, tg, news = async () => null, now = Date.now(), rand = Math.random }) {
+export async function onUpdate(u, { store, tg, voice, news = async () => null, now = Date.now(), rand = Math.random }) {
   if (u.callback_query) return onButton(u.callback_query, { store, tg, now });
   const msg = u.message;
   if (!msg?.chat || msg.chat.type !== 'private') return;
@@ -109,7 +114,7 @@ export async function onUpdate(u, { store, tg, news = async () => null, now = Da
   const text = String(msg.text ?? msg.caption ?? '').trim();
   const say = (t, markup) => tg('sendMessage', { chat_id: chat, text: t, parse_mode: 'HTML', disable_web_page_preview: true, ...(markup ? { reply_markup: markup } : {}) });
   const user = await store.user(chat);
-  const cmd = (!senderOf(msg) && menuCommand(msg.text)) || (text.match(/^\/(\w+)/)?.[1] ?? '').toLowerCase();
+  const cmd = senderOf(msg) ? '' : menuCommand(msg.text) || (text.match(/^\/(\w+)/)?.[1] ?? '').toLowerCase();
 
   if (cmd === 'start' || (!user && !cmd && (text || senderOf(msg)))) {
     if (user && cmd === 'start') return say('Этот чат уже подключён к Спутнику ✓\n\n' + HELP, keyboard);
@@ -119,11 +124,33 @@ export async function onUpdate(u, { store, tg, news = async () => null, now = Da
   }
   if (cmd === 'help' || cmd === 'menu') return say(HELP, user ? keyboard : undefined);
   if (!user) return say('Сначала подключи Спутник: отправь /start и введи код в приложении.');
-  if (['today','week','habits','settings','status','unlink','stop'].includes(cmd)) {
-    return screen('m:' + (cmd === 'stop' ? 'unlink' : cmd), { store, user, chat, now, day: parts(new Date(now), user.tz).ymd, esc,
-      show: (text, rows) => say(text, { inline_keyboard: rows }) });
+  const open = view => screen('m:' + view, { store, user, chat, now, day: parts(new Date(now), user.tz).ymd, esc, tg,
+    show: (text, rows) => say(text, { inline_keyboard: rows }) });
+  const ctx = { chat, user, now, store, tg, say, open };
+  const arg = menuCommand(msg.text) ? '' : text.replace(/^\/\w+(@\w+)?/, '').trim();
+  if (cmd === 'evening') return evening(arg, ctx);
+  if (cmd === 'search') return arg ? search(arg, ctx) : prompt('search', null, ctx);
+  if (cmd === 'voice' || msg.voice) {
+    const meta = await store.draftMeta(chat) || {};
+    if (cmd === 'voice' && /^(off|выкл)$/i.test(arg)) {
+      await store.setDraftMeta(chat, { ...meta, voice: false });
+      return say('Распознавание отключено.');
+    }
+    if (!voice) return say('Голосовой ввод пока недоступен. Пришли задачу текстом.');
+    if (cmd === 'voice' && /^(on|вкл)$/i.test(arg)) {
+      await store.setDraftMeta(chat, { ...meta, voice: true });
+      return say('Голосовой ввод включён. Пришли запись до 90 секунд. Отключить — /voice выкл');
+    }
+    if (!msg.voice || !meta.voice) return say('Для распознавания запись передаётся в Cloudflare Workers AI. Результат появится в черновике. Включить — /voice вкл, отключить — /voice выкл.');
+    let transcript;
+    try { transcript = await voice(msg.voice); }
+    catch (e) { return say(e.message === 'size' ? 'Пришли запись до 90 секунд и 2 МБ.' : 'Не удалось распознать запись. Попробуй ещё раз или пришли текст.'); }
+    if (!transcript) return say('Не расслышал задачу. Попробуй ещё раз.');
+    return onDraftMessage({ text: transcript, message_id: msg.message_id }, chat, user, { store, tg, now, voice: true });
   }
-  if (cmd === 'brief') return briefCommand(chat, text.replace(/^\/\w+(@\w+)?/, ''), { store, tg, news, now });
+  if (!cmd && msg.reply_to_message && await reply(msg, ctx)) return;
+  if (['today','week','habits','settings','status','unlink','stop'].includes(cmd)) return open(cmd === 'stop' ? 'unlink' : cmd);
+  if (cmd === 'brief') return briefCommand(chat, arg, { store, tg, news, now });
   if (cmd === 'ask') return askCommand(chat, text.replace(/^\/\w+(@\w+)?/, '').trim(), { store, tg });
   if (cmd === 'off') { await store.setMuted(chat, true); return say('Напоминания на паузе. Включить — /on'); }
   if (cmd === 'on') { await store.setMuted(chat, false); return say('Напоминания снова включены ✓'); }
@@ -143,7 +170,7 @@ async function onButton(q, { store, tg, now }) {
         return 'Данные не изменились';
       }
     };
-    const note = user ? await screen(q.data, { store, user, chat, now, day: parts(new Date(now), user.tz).ymd, esc, show }) : 'Подключи Спутник — /start';
+    const note = user ? await screen(q.data, { store, user, chat, now, day: parts(new Date(now), user.tz).ymd, esc, show, tg }) : 'Подключи Спутник — /start';
     return tg('answerCallbackQuery', { callback_query_id: q.id, text: note || '' });
   }
   if (parseData(q.data)) { // карточка черновика (drafts.js)
@@ -208,7 +235,7 @@ export async function putState(chat, body, { store, now = Date.now() }) {
   // Списки, основной и выученные слова — для догадки в черновиках (drafts.js). Старый трекер их не шлёт — остаются прежние.
   const lists = Array.isArray(body?.lists) ? body.lists.slice(0, 100).map((l) => ({ id: String(l.id), title: String(l.title).slice(0, 80) })) : prev.lists;
   const words = body?.words && typeof body.words === 'object' ? Object.fromEntries(Object.entries(body.words).slice(0, 500)) : prev.words;
-  const state = { items, today, habits: Array.isArray(body?.habits) ? body.habits.slice(0, 100) : [], habitDay: body?.habitDay, snoozed: (prev.snoozed ?? []).filter((x) => now - Date.parse(x.fireAt) <= LATE_LIMIT), at: now,
+  const state = { protocol: body?.protocol, items, today, habits: Array.isArray(body?.habits) ? body.habits.slice(0, 100) : [], habitDay: body?.habitDay, snoozed: (prev.snoozed ?? []).filter((x) => now - Date.parse(x.fireAt) <= LATE_LIMIT), at: now,
     ...(lists ? { lists } : {}), ...(words ? { words } : {}), ...(body?.def || prev.def ? { def: body?.def ?? prev.def } : {}) };
   await store.putState(chat, state, body?.tz, nextAt(state, await store.sentKeys(chat), now));
   return { status: 200, body: { ok: true } };
