@@ -17,6 +17,16 @@ pub fn key_hex(bytes: &[u8; 32]) -> String {
 
 /// Открытые задачи со сроком до +7 дней (и просроченные) — для /today и /week.
 pub fn snapshot(lists: &[Value], by_list: &Value, lay_tasks: &Value, today: NaiveDate) -> Vec<Value> {
+    let mut rows = interactive_snapshot(lists, by_list, lay_tasks, today);
+    for row in &mut rows {
+        let obj = row.as_object_mut().unwrap();
+        obj.shift_remove("taskId");
+        obj.shift_remove("listId");
+    }
+    rows
+}
+
+pub fn interactive_snapshot(lists: &[Value], by_list: &Value, lay_tasks: &Value, today: NaiveDate) -> Vec<Value> {
     let end = ymd(add_days(today, 7));
     let mut out = vec![];
     for l in lists {
@@ -34,6 +44,10 @@ pub fn snapshot(lists: &[Value], by_list: &Value, lay_tasks: &Value, today: Naiv
                 m["time"] = sl.clone();
             }
             m["list"] = l["title"].clone();
+            if !s(&tk["id"]).starts_with("tmp-") {
+                m["taskId"] = tk["id"].clone();
+                m["listId"] = l["id"].clone();
+            }
             out.push(m);
         }
     }

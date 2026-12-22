@@ -49,3 +49,17 @@ fn sharedbot() {
         })
     });
 }
+
+#[test]
+fn interactive_tasks_keep_identity_after_sorting() {
+    let day = chrono::NaiveDate::from_ymd_opt(2026, 10, 21).unwrap();
+    let lists = [json!({"id":"L","title":"Работа"})];
+    let tasks = json!({"L":[
+        {"id":"tmp-1","title":"Одинаковые","due":"2026-10-22"},
+        {"id":"real","title":"Одинаковые","due":"2026-10-21"}
+    ]});
+    let rows = b::interactive_snapshot(&lists, &tasks, &json!({}), day);
+    assert_eq!(rows[0]["taskId"], "real");
+    assert_eq!(rows[0]["listId"], "L");
+    assert!(rows[1].get("taskId").is_none());
+}

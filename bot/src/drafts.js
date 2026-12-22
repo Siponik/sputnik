@@ -37,7 +37,7 @@ function editCard(tg, chat, msgId, d, ctx) {
 
 /** В очередь трекера; возвращает черновик с made: 'sent' и номером записи. */
 async function send(chat, d, store, now) {
-  const qid = await store.addInbox(chat, { type: 'add', text: d.title, draft: payload(d), did: d.id, at: now });
+  const qid = await store.addInbox(chat, { type: 'add', text: d.title, draft: payload(d), did: d.id, at: now }, "create:" + d.id);
   return { ...d, made: 'sent', mode: '', qid };
 }
 
@@ -67,7 +67,7 @@ export async function onDraftMessage(msg, chat, user, { store, tg, now }) {
       await store.putDraft(chat, d, now);
       return editCard(tg, chat, d.msg, d, ctx);
     }
-    const d = { ...D.guess(msg, ctx), id: D.newId(now) };
+    const d = { ...D.guess(msg, ctx), id: msg.message_id ? 'm' + msg.message_id.toString(36) : D.newId(now) };
     const r = await sayCard(tg, chat, d, ctx);
     return store.putDraft(chat, { ...d, msg: r?.result?.message_id }, now);
   }
@@ -76,10 +76,9 @@ export async function onDraftMessage(msg, chat, user, { store, tg, now }) {
   if (fresh) {
     const d = D.editByText(fresh, text, ctx);
     if (d) {
-      let next = d;
+      const next = d;
       if (fresh.made === 'sent' && !(await store.updateInbox(chat, fresh.qid, { type: 'add', text: d.title, draft: payload(d), did: d.id, at: now }))) {
-        next = { ...fresh, made: 'final' }; // трекер уже забрал
-        await tg('sendMessage', { chat_id: chat, text: 'Эта задача уже в Спутнике — поправь её там.' });
+        return tg('sendMessage', { chat_id: chat, text: 'Спутник уже забрал задачу — поправь её там.' });
       }
       if (fresh.msg) await tg('deleteMessage', { chat_id: chat, message_id: fresh.msg }).catch(() => {});
       const r = await sayCard(tg, chat, next, ctx);
@@ -89,7 +88,7 @@ export async function onDraftMessage(msg, chat, user, { store, tg, now }) {
 
   // src — исходный текст: трекер возьмёт из него #тип и повтор («каждую неделю»), которых в карточке нет.
   if (recent && !fresh && D.editByText(recent, text, ctx)) return tg('sendMessage', { chat_id: chat, text: 'Эта задача уже в Спутнике — поправь её там.' });
-  let d = { ...D.guess({ text: text.slice(0, 1000) }, ctx), id: D.newId(now), src: text.slice(0, 1000) };
+  let d = { ...D.guess({ text: text.slice(0, 1000) }, ctx), id: msg.message_id ? 'm' + msg.message_id.toString(36) : D.newId(now), src: text.slice(0, 1000) };
   if (!d.title) return tg('sendMessage', { chat_id: chat, text: 'Не понял, что за задача. Пример: <i>купить корм завтра 18:00</i>', parse_mode: 'HTML' });
   if (!ctx.ask) d = await send(chat, d, store, now);
   const r = await sayCard(tg, chat, d, ctx);
@@ -109,6 +108,7 @@ export async function onDraftButton(q, chat, { store, tg, now }) {
   const ctx = await ctxOf(chat, user?.tz, store, now);
   const { d, act } = D.press({ ...d0, msg: msgId }, g.op, ctx);
 
+  if (d0.made && (act === 'create' || act === 'split')) return 'Уже отправлено';
   if (act === 'create') {
     const sent = await send(chat, d, store, now);
     await learn(chat, ctx, sent, store);
@@ -118,7 +118,7 @@ export async function onDraftButton(q, chat, { store, tg, now }) {
   }
   if (act === 'split') {
     const items = D.split(d);
-    for (const x of items) await store.addInbox(chat, { type: 'add', text: x.title, draft: payload(x), at: now });
+    for (const [i, x] of items.entries()) await store.addInbox(chat, { type: 'add', text: x.title, draft: payload(x), at: now }, 'split:' + d.id + ':' + i);
     await learn(chat, ctx, d, store);
     await store.dropDraft(chat, d.id);
     const list = ctx.lists.find((l) => l.id === d.list);
@@ -136,16 +136,14 @@ export async function onDraftButton(q, chat, { store, tg, now }) {
     return '';
   }
   // Правка поля. Уже в очереди — меняем запись; трекер успел забрать — карточка без кнопок.
-  let next = d;
-  let note = '';
+  const next = d;
   if (d0.made === 'sent' && JSON.stringify(payload(d)) !== JSON.stringify(payload(d0)) && !(await store.updateInbox(chat, d0.qid, { type: 'add', text: d.title, draft: payload(d), did: d.id, at: now }))) {
-    next = { ...d0, made: 'final', mode: '' };
-    note = 'Задача уже в Спутнике — поправь её там';
+    return 'Спутник уже забрал задачу — поправь её там';
   }
   if (next.listSet && next.list !== d0.list) await learn(chat, ctx, next, store);
   await store.putDraft(chat, next, now);
   await editCard(tg, chat, msgId, next, ctx);
-  return note;
+  return '';
 }
 
 /** Трекер забрал записи из очереди: карточки этих задач → «✅ В Спутнике». */

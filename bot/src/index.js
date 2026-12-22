@@ -51,6 +51,9 @@ export default {
           ctx.waitUntil(fetch(env.OWNER_HOOK, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(u) }).catch((e) => console.error('Личный бот: ' + e)));
           return new Response('ok');
         }
+        // Explicit draft keys also cover distinct callbacks from a double tap.
+        const add = store.addInbox.bind(store);
+        store.addInbox = (chat, body, op) => add(chat, body, op ?? ('update:' + u.update_id));
         await onUpdate(u, { store, tg, news });
         return new Response('ok');
       }
@@ -68,7 +71,7 @@ export default {
         const r = await putState(user.chat, JSON.parse(text), { store });
         return json(r.body, r.status);
       }
-      if (url.pathname === '/inbox' && req.method === 'GET') return json({ items: await store.inbox(user.chat), muted: !!user.muted });
+      if (url.pathname === '/inbox' && req.method === 'GET') return json({ items: await store.receive(user.chat), muted: !!user.muted });
       if (url.pathname === '/ack' && req.method === 'POST') { await ackDrafts(user.chat, ((await req.json()).ids ?? []).map(Number), { store, tg }); return json({ ok: true }); }
       if (url.pathname === '/test' && req.method === 'POST') { await tg('sendMessage', { chat_id: user.chat, text: 'Спутник: проверка связи — напоминания доходят ✓' }); return json({ ok: true }); }
       if (url.pathname === '/unlink' && req.method === 'POST') { await store.unlink(user.chat); return json({ ok: true }); }

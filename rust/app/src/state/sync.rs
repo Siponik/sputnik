@@ -524,7 +524,16 @@ impl App {
             items.extend(self.cloud_reminders.iter().cloned());
             items
         };
-        let mut body = json!({"items": items, "today": sbot::snapshot(&live, &self.tasks, &self.layer["tasks"], today), "tz": "Europe/Moscow"});
+        let day = sputnik_core::dates::ymd(today);
+        let habits: Vec<Value> = self.habits().iter()
+            .filter(|h| !s(&h["id"]).starts_with("tmp-"))
+            .filter(|h| sputnik_core::habits::scheduled_on(h, self.habit_log(), &day))
+            .take(100).map(|h| {
+                let stats = sputnik_core::habits::stats(h, self.habit_log());
+                json!({"habitId": h["id"], "title": h["name"], "day": day,
+                       "done": stats["todayDone"], "streak": stats["streak"]})
+            }).collect();
+        let mut body = json!({"habits": habits, "habitDay": day, "items": items, "today": sbot::interactive_snapshot(&live, &self.tasks, &self.layer["tasks"], today), "tz": "Europe/Moscow"});
         extend(body.as_object_mut().unwrap(), o(&sbot::guess_ctx(&self.board_lists(), &self.layer)));
         let txt = body.to_string();
         let changed = txt != self.bot_last;
@@ -538,8 +547,8 @@ impl App {
                 if changed {
                     app.bot_last = txt;
                 }
-                app.bot_items(inbox);
                 app.bot_err.clear();
+                app.bot_items(inbox);
                 app.bot_at = Some(now_ms());
             }
             Err(e) => app.bot_err = e,
@@ -559,6 +568,11 @@ impl App {
         let mut ok = vec![];
         let mut added = 0;
         for x in a(&r["items"]).to_vec() {
+            if !x["id"].is_u64() { continue; }
+            if self.bot_received.contains(&x["id"]) {
+                ok.push(x["id"].clone());
+                continue;
+            }
             match s(&x["type"]) {
                 "add" => {
                     let ctx = self.board_lists();
@@ -567,7 +581,7 @@ impl App {
                     } else {
                         sbot::from_text(s(&x["text"]), &ctx, &self.layer, &self.tasks, today)
                     };
-                    if tk.is_object() {
+                    if tk.is_object() && t(&tk["listId"]) && t(&tk["title"]) {
                         let mut patch = if tk["layer"].is_object() { tk["layer"].clone() } else { json!({}) };
                         if !tk["slot"].is_null() {
                             patch["slot"] = tk["slot"].clone();
@@ -580,15 +594,17 @@ impl App {
                         }
                         self.add_task(s(&tk["listId"]), s(&tk["title"]), tk["due"].as_str(), patch, None, s(&tk["notes"]));
                         added += 1;
-                    }
+                    } else { continue; }
                 }
                 "move" => {
-                    // «📅 На завтра» под старым напоминанием: срок меняется, время в слое остаётся.
                     let list = text(&x["listId"]);
-                    if let Some(tk) = self.task(&list, s(&x["taskId"])).cloned() {
-                        if !Self::is_done(&tk) {
-                            self.set_due(&list, &tk, x["due"].as_str().map(|d| &d[..d.len().min(10)]));
-                        }
+                    let Some(tk) = self.task(&list, s(&x["taskId"])).cloned() else { continue };
+                    let due = s(&x["due"]);
+                    if Self::is_done(&tk) || due.len() != 10 || sputnik_core::dates::parse_ymd(due).is_none() {
+                        continue;
+                    }
+                    if !s(&tk["due"]).starts_with(due) {
+                        self.set_due(&list, &tk, Some(due));
                     }
                 }
                 ty @ ("done" | "undone") => {
@@ -596,26 +612,46 @@ impl App {
                     if t(&x["habitId"]) {
                         // Привычка: отметка дня в слое (log["id|ГГГГ-ММ-ДД"]), задача-привычка в Google не трогается.
                         let day = if t(&x["day"]) { text(&x["day"]) } else { sputnik_core::dates::ymd(today) };
+                        if !self.habits().iter().any(|h| h["id"] == x["habitId"]) { continue; }
                         self.bot_habit(s(&x["habitId"]), &day, done);
                     } else {
                         let list = text(&x["listId"]);
                         if let Some(tk) = self.task(&list, s(&x["taskId"])).cloned() {
                             if Self::is_done(&tk) != done {
                                 self.toggle_done(&list, &tk);
+                                if !self.task(&list, s(&x["taskId"])).is_some_and(|task| Self::is_done(task) == done) {
+                                    continue;
+                                }
                             }
-                        }
+                        } else { continue; }
                     }
                 }
-                _ => {}
+                _ => continue,
             }
+            self.bot_received.push(x["id"].clone());
             ok.push(x["id"].clone());
         }
         if added > 0 {
             self.say(if added == 1 { t!("Из Telegram — новая задача").to_string() } else { t!("Из Telegram — новых задач: {}", added) });
         }
+        if ok.len() < a(&r["items"]).len() {
+            self.bot_err = "Часть действий Telegram не применена, повторим при синхронизации".into();
+        }
         if !ok.is_empty() {
+            // Keep receipts across restarts if the HTTP acknowledgement is lost.
+            self.save_cache();
+            if !self.flush_files() {
+                self.bot_err = "Не удалось сохранить изменения Telegram".into();
+                return;
+            }
             let key = self.bot_key();
-            run(move || bot::ack(&key, &ok), |_, _| {});
+            run(move || bot::ack(&key, &ok).map(|_| ok), |app, result| match result {
+                Ok(ids) => {
+                    app.bot_received.retain(|id| !ids.contains(id));
+                    app.save_cache();
+                }
+                Err(e) => app.bot_err = e,
+            });
         }
     }
 

@@ -6,6 +6,7 @@
 // и забирает то, что человек написал боту (GET /inbox) — задачи в Google создаёт уже трекер.
 // Утренняя сводка (задачи дня + новости) — brief.js. Черновики задач (пересланное, кнопки правки) — drafts.js.
 
+import { keyboard, menuCommand, screen, button, addDays } from './menu.js';
 import { briefCommand } from './brief.js';
 import { onDraftMessage, onDraftButton, askCommand } from './drafts.js';
 import { senderOf, parseData } from './draft.js';
@@ -23,6 +24,8 @@ export const HELP = [
   'Пиши сюда задачи обычным текстом — «купить корм завтра 18:00» — они появятся в Спутнике. Под ответом — кнопки: срок, список, приоритет, напоминание.',
   'Перешли любое сообщение — пришлю черновик задачи: создашь одной кнопкой или поправишь.',
   '',
+  '/menu — открыть меню, /settings — настройки',
+  '/habits — привычки, /status — синхронизация',
   '/today — задачи на сегодня',
   '/week — на неделю',
   '/brief — утренняя сводка сейчас, /brief 7:30 — время, /brief выкл — не присылать',
@@ -106,32 +109,43 @@ export async function onUpdate(u, { store, tg, news = async () => null, now = Da
   const text = String(msg.text ?? msg.caption ?? '').trim();
   const say = (t, markup) => tg('sendMessage', { chat_id: chat, text: t, parse_mode: 'HTML', disable_web_page_preview: true, ...(markup ? { reply_markup: markup } : {}) });
   const user = await store.user(chat);
-  const cmd = (text.match(/^\/(\w+)/)?.[1] ?? '').toLowerCase();
+  const cmd = (!senderOf(msg) && menuCommand(msg.text)) || (text.match(/^\/(\w+)/)?.[1] ?? '').toLowerCase();
 
   if (cmd === 'start' || (!user && !cmd && (text || senderOf(msg)))) {
-    if (user && cmd === 'start') return say('Этот чат уже подключён к Спутнику ✓\n\n' + HELP);
+    if (user && cmd === 'start') return say('Этот чат уже подключён к Спутнику ✓\n\n' + HELP, keyboard);
     const code = newCode(rand);
     await store.putCode(code, chat, msg.from?.first_name ?? '', now + CODE_TTL);
     return say(`Привет! Я бот Спутника 🛰\n\nКод для подключения: <b>${code}</b>\nВведи его в Спутнике: «Настройки» → «Telegram». Код действует 15 минут.`);
   }
-  if (cmd === 'help') return say(HELP);
+  if (cmd === 'help' || cmd === 'menu') return say(HELP, user ? keyboard : undefined);
   if (!user) return say('Сначала подключи Спутник: отправь /start и введи код в приложении.');
-  if (cmd === 'today' || cmd === 'week') {
-    const st = await store.state(chat);
-    const head = st?.at && now - st.at > 864e5 ? '\n\n<i>Спутник давно не синхронизировался — список может быть старым.</i>' : '';
-    return say(agenda(st?.today, user.tz, now, cmd === 'week' ? 7 : 1) + head);
+  if (['today','week','habits','settings','status','unlink','stop'].includes(cmd)) {
+    return screen('m:' + (cmd === 'stop' ? 'unlink' : cmd), { store, user, chat, now, day: parts(new Date(now), user.tz).ymd, esc,
+      show: (text, rows) => say(text, { inline_keyboard: rows }) });
   }
   if (cmd === 'brief') return briefCommand(chat, text.replace(/^\/\w+(@\w+)?/, ''), { store, tg, news, now });
   if (cmd === 'ask') return askCommand(chat, text.replace(/^\/\w+(@\w+)?/, '').trim(), { store, tg });
   if (cmd === 'off') { await store.setMuted(chat, true); return say('Напоминания на паузе. Включить — /on'); }
   if (cmd === 'on') { await store.setMuted(chat, false); return say('Напоминания снова включены ✓'); }
-  if (cmd === 'unlink' || cmd === 'stop') { await store.unlink(chat); return say('Чат отключён от Спутника. Подключить снова — /start'); }
   if (cmd) return say('Не знаю такой команды.\n\n' + HELP);
   return onDraftMessage(msg, chat, user, { store, tg, now }); // пересланное, правка карточки или новая задача
 }
 
 async function onButton(q, { store, tg, now }) {
   const chat = String(q.message?.chat?.id ?? q.from?.id ?? '');
+  if (q.data?.startsWith('m:')) {
+    const user = await store.user(chat);
+    const show = async (text, rows) => {
+      try {
+        await tg('editMessageText', { chat_id: chat, message_id: q.message.message_id, text, parse_mode: 'HTML', reply_markup: { inline_keyboard: rows } });
+      } catch (e) {
+        if (!String(e).includes('message is not modified')) throw e;
+        return 'Данные не изменились';
+      }
+    };
+    const note = user ? await screen(q.data, { store, user, chat, now, day: parts(new Date(now), user.tz).ymd, esc, show }) : 'Подключи Спутник — /start';
+    return tg('answerCallbackQuery', { callback_query_id: q.id, text: note || '' });
+  }
   if (parseData(q.data)) { // карточка черновика (drafts.js)
     if (!(await store.user(chat))) return tg('answerCallbackQuery', { callback_query_id: q.id, text: 'Сначала подключи Спутник: /start' });
     const note = await onDraftButton(q, chat, { store, tg, now });
@@ -146,6 +160,19 @@ async function onButton(q, { store, tg, now }) {
   const doneBtn = () => ({ text: '✓ Готово', callback_data: `d:${id}` });
   const undoBtn = () => ({ text: '↩ Отменить', callback_data: `u:${id}` });
   const setButtons = (btn) => tg('editMessageReplyMarkup', { chat_id: chat, message_id: q.message?.message_id, reply_markup: { inline_keyboard: [btn ? [btn] : []] } }).catch(() => {});
+  if (['s10','s30','s60'].includes(act)) {
+    const minutes = Number(act.slice(1));
+    await store.addSnooze(chat, { ...item, key: 'later:' + id, fireAt: new Date(now + minutes * 60000).toISOString() });
+    await setButtons(doneBtn());
+    return answer('Напомню через ' + minutes + ' мин');
+  }
+  if (act === 'tom' && item.taskId && item.listId) {
+    const user = await store.user(chat);
+    const due = addDays(parts(new Date(now), user.tz).ymd, 1);
+    await store.addInbox(chat, { type: 'move', taskId: item.taskId, listId: item.listId, due, at: now });
+    await setButtons(doneBtn());
+    return answer('Перенос на завтра в очереди');
+  }
   if (act === 'd') {
     await store.addInbox(chat, { type: 'done', taskId: item.taskId, listId: item.listId, habitId: item.habitId, day: item.day, title: item.title, at: now });
     await setButtons(undoBtn());
@@ -169,7 +196,7 @@ export async function link({ code, key, tz }, { store, tg, now = Date.now(), ip 
   const c = await store.takeCode(String(code));
   if (!c || c.exp < now) { await store.addTry(ip, now); return { status: 404, body: { error: 'Код не подошёл или устарел — отправь боту /start ещё раз' } }; }
   await store.link(c.chat, await sha256(key), tz || 'Europe/Moscow', c.name);
-  await tg('sendMessage', { chat_id: c.chat, text: '✓ Спутник подключён. Сюда будут приходить напоминания, а задачи можно писать мне текстом.\n\n' + HELP, parse_mode: 'HTML' }).catch(() => {});
+  await tg('sendMessage', { chat_id: c.chat, text: '✓ Спутник подключён. Сюда будут приходить напоминания, а задачи можно писать мне текстом.\n\n' + HELP, reply_markup: keyboard, parse_mode: 'HTML' }).catch(() => {});
   return { status: 200, body: { ok: true, name: c.name } };
 }
 
@@ -181,7 +208,7 @@ export async function putState(chat, body, { store, now = Date.now() }) {
   // Списки, основной и выученные слова — для догадки в черновиках (drafts.js). Старый трекер их не шлёт — остаются прежние.
   const lists = Array.isArray(body?.lists) ? body.lists.slice(0, 100).map((l) => ({ id: String(l.id), title: String(l.title).slice(0, 80) })) : prev.lists;
   const words = body?.words && typeof body.words === 'object' ? Object.fromEntries(Object.entries(body.words).slice(0, 500)) : prev.words;
-  const state = { items, today, snoozed: (prev.snoozed ?? []).filter((x) => now - Date.parse(x.fireAt) <= LATE_LIMIT), at: now,
+  const state = { items, today, habits: Array.isArray(body?.habits) ? body.habits.slice(0, 100) : [], habitDay: body?.habitDay, snoozed: (prev.snoozed ?? []).filter((x) => now - Date.parse(x.fireAt) <= LATE_LIMIT), at: now,
     ...(lists ? { lists } : {}), ...(words ? { words } : {}), ...(body?.def || prev.def ? { def: body?.def ?? prev.def } : {}) };
   await store.putState(chat, state, body?.tz, nextAt(state, await store.sentKeys(chat), now));
   return { status: 200, body: { ok: true } };
@@ -201,6 +228,10 @@ export async function tick({ store, tg, now = Date.now() }) {
         // «✓ Готово» — задачам (закроет в Google Tasks) и привычкам (отметка дня в слое). После нажатия — «↩ Отменить».
         const rows = (it.kind !== 'milestone' && it.kind !== 'test' && ((it.taskId && it.listId) || it.habitId))
           ? [[{ text: '✓ Готово', callback_data: `d:${id}` }]] : [];
+        if (rows.length) {
+          rows.push([10, 30, 60].map(m => button('+' + m + ' мин', 's' + m + ':' + id)));
+          if (it.taskId && it.listId) rows.push([button('Перенести на завтра', 'tom:' + id)]);
+        }
         try {
           await tg('sendMessage', { chat_id: u.chat, text: format(it, u.tz), parse_mode: 'HTML', disable_web_page_preview: true, ...(rows.length ? { reply_markup: { inline_keyboard: rows } } : {}) });
           n++;

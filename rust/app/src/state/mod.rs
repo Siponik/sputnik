@@ -78,6 +78,7 @@ pub struct App {
     pub cloud_reminders: Vec<Value>,
     pub bot_err: String,
     pub bot_at: Option<f64>,
+    pub bot_received: Vec<Value>,
     pub bot_last: String,
     pub layer_id: Option<String>,
     pub notes: crate::notes::Notes,
@@ -130,6 +131,7 @@ impl App {
             cloud_reminders: vec![],
             bot_err: String::new(),
             bot_at: None,
+            bot_received: a(&cache["botReceived"]).to_vec(),
             bot_last: String::new(),
             layer_id: None,
             notes: crate::notes::Notes::load(),
@@ -172,7 +174,7 @@ impl App {
 
     pub fn save_cache(&self) {
         self.put("cache.json", json!({"lists": self.lists, "tasks": self.tasks, "calendars": self.calendars,
-            "events": self.events, "inbox": self.inbox_st}));
+            "events": self.events, "botReceived": self.bot_received, "inbox": self.inbox_st}));
     }
     pub fn save_outbox(&self) {
         self.put("outbox.json", Value::Array(self.outbox.ops.clone()));

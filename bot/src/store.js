@@ -11,12 +11,13 @@ let draftReady = null;
 export function d1Store(db) {
   const briefTable = () => (briefReady ??= db.prepare(BRIEF_SQL).run().catch((e) => { briefReady = null; throw e; }));
   const draftTable = () => (draftReady ??= db.prepare(DRAFT_SQL).run().catch((e) => { draftReady = null; throw e; }));
+  const receipts = () => db.prepare('CREATE TABLE IF NOT EXISTS bot_receipts (chat TEXT NOT NULL, op TEXT NOT NULL, qid INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(chat, op))').run();
   const one = (sql, ...a) => db.prepare(sql).bind(...a).first();
   const all = async (sql, ...a) => (await db.prepare(sql).bind(...a).all()).results ?? [];
   const run = (sql, ...a) => db.prepare(sql).bind(...a).run();
   return {
-    user: (chat) => one('SELECT chat, name, tz, muted FROM users WHERE chat = ?', chat),
-    userByKey: (hash) => one('SELECT chat, name, tz, muted FROM users WHERE key_hash = ?', hash),
+    user: (chat) => one('SELECT chat, name, tz, muted, created FROM users WHERE chat = ?', chat),
+    userByKey: (hash) => one('SELECT chat, name, tz, muted, created FROM users WHERE key_hash = ?', hash),
     async putCode(code, chat, name, exp) {
       await run('DELETE FROM codes WHERE chat = ? OR exp < ?', chat, Date.now());
       await run('INSERT OR REPLACE INTO codes (code, chat, name, exp) VALUES (?, ?, ?, ?)', code, chat, name, exp);
@@ -33,14 +34,15 @@ export function d1Store(db) {
     async unlink(chat) {
       await briefTable();
       await draftTable();
-      for (const t of ['users', 'inbox', 'sent', 'codes', 'brief', 'drafts']) await run(`DELETE FROM ${t} WHERE chat = ?`, chat);
+      await receipts();
+      for (const t of ['users', 'bot_receipts', 'inbox', 'sent', 'codes', 'brief', 'drafts']) await run(`DELETE FROM ${t} WHERE chat = ?`, chat);
     },
     setMuted: (chat, v) => run('UPDATE users SET muted = ? WHERE chat = ?', v ? 1 : 0, chat),
     async state(chat) { const r = await one('SELECT state FROM users WHERE chat = ?', chat); return r?.state ? JSON.parse(r.state) : null; },
     putState: (chat, state, tz, next) => run('UPDATE users SET state = ?, tz = COALESCE(?, tz), next_at = ? WHERE chat = ?', JSON.stringify(state), tz ?? null, next, chat),
     async addSnooze(chat, item) {
       const st = (await this.state(chat)) ?? {};
-      st.snoozed = [...(st.snoozed ?? []), item].slice(-40);
+      st.snoozed = [...(st.snoozed ?? []).filter(x => x.key !== item.key), item].slice(-40);
       const r = await one('SELECT next_at FROM users WHERE chat = ?', chat);
       const at = Date.parse(item.fireAt);
       await run('UPDATE users SET state = ?, next_at = ? WHERE chat = ?', JSON.stringify(st), r?.next_at ? Math.min(r.next_at, at) : at, chat);
@@ -52,15 +54,56 @@ export function d1Store(db) {
     unmarkSent: (chat, id) => run('DELETE FROM sent WHERE chat = ? AND id = ?', chat, id),
     async sentById(chat, id) { const r = await one('SELECT item FROM sent WHERE chat = ? AND id = ?', chat, id); return r ? { item: JSON.parse(r.item) } : null; },
     async purge(before) {
+      await receipts();
+      await run('DELETE FROM bot_receipts WHERE at < ?', before);
       await run('DELETE FROM sent WHERE at < ?', before);
       await run('DELETE FROM tries WHERE at < ?', Date.now() - 3600e3);
     },
     async tries(ip, since) { return (await one('SELECT COUNT(*) AS n FROM tries WHERE ip = ? AND at > ?', ip, since))?.n ?? 0; },
     addTry: (ip, at) => run('INSERT INTO tries (ip, at) VALUES (?, ?)', ip, at),
-    async addInbox(chat, body) { const r = await run('INSERT INTO inbox (chat, body, at) VALUES (?, ?, ?)', chat, JSON.stringify(body), Date.now()); return r.meta.last_row_id; },
+    async receive(chat, now = Date.now()) {
+      // Give one tracker a minute to persist and acknowledge the batch. Keep
+      // later operations behind it so "undo" cannot overtake "done".
+      const rows = await all(`UPDATE inbox SET body=json_set(body,'$.claimed',?)
+        WHERE id IN (SELECT id FROM inbox WHERE chat=? ORDER BY id LIMIT 100)
+          AND NOT EXISTS (SELECT 1 FROM inbox WHERE chat=? AND json_extract(body,'$.claimed') > ?)
+        RETURNING id, body`, now, chat, chat, now - 60000);
+      return rows.sort((a,b) => a.id - b.id).map(r => ({ id: r.id, ...JSON.parse(r.body) }));
+    },
+    async addInbox(chat, body, op) {
+      if (op) {
+        await receipts();
+        // D1 executes a batch in one transaction. Keep the receipt even after /ack.
+        const at = Date.now();
+        const cancel = [];
+        if (body.type === 'done' || body.type === 'move') {
+          const match = body.habitId
+            ? "json_extract(value,'$.habitId')=? AND json_extract(value,'$.day')=?"
+            : "json_extract(value,'$.taskId')=? AND json_extract(value,'$.listId')=?";
+          const ids = body.habitId ? [body.habitId, body.day] : [body.taskId, body.listId];
+          // Cron recalculates next_at if the removed reminder was first.
+          cancel.push(db.prepare(`UPDATE users SET state=json_set(state,'$.snoozed',
+            json((SELECT json_group_array(json(value)) FROM json_each(state,'$.snoozed')
+             WHERE NOT COALESCE((${match}),0))))
+            WHERE chat=? AND json_array_length(state,'$.snoozed')>0
+              AND NOT EXISTS (SELECT 1 FROM bot_receipts WHERE chat=? AND op=?)`)
+            .bind(ids[0] ?? null, ids[1] ?? null, chat, chat, op));
+        }
+        const results = await db.batch([
+          ...cancel,
+          db.prepare('INSERT INTO inbox(chat,body,at) SELECT ?,?,? WHERE NOT EXISTS (SELECT 1 FROM bot_receipts WHERE chat=? AND op=?)')
+            .bind(chat, JSON.stringify(body), at, chat, op),
+          db.prepare('INSERT OR IGNORE INTO bot_receipts(chat,op,qid,at) SELECT ?,?,id,? FROM inbox WHERE chat=? ORDER BY id DESC LIMIT 1')
+            .bind(chat, op, at, chat),
+          db.prepare('SELECT qid FROM bot_receipts WHERE chat=? AND op=?').bind(chat, op),
+        ]);
+        return results.at(-1).results[0].qid;
+      }
+      const r = await run('INSERT INTO inbox (chat, body, at) VALUES (?, ?, ?)', chat, JSON.stringify(body), Date.now()); return r.meta.last_row_id;
+    },
     /** Поменять запись в очереди, пока трекер её не забрал. false — уже забрал. */
-    async updateInbox(chat, id, body) { const r = await run('UPDATE inbox SET body = ? WHERE chat = ? AND id = ?', JSON.stringify(body), chat, id ?? -1); return r.meta.changes > 0; },
-    async dropInbox(chat, id) { const r = await run('DELETE FROM inbox WHERE chat = ? AND id = ?', chat, id ?? -1); return r.meta.changes > 0; },
+    async updateInbox(chat, id, body) { const r = await run("UPDATE inbox SET body = ? WHERE chat = ? AND id = ? AND json_extract(body,'$.claimed') IS NULL", JSON.stringify(body), chat, id ?? -1); return r.meta.changes > 0; },
+    async dropInbox(chat, id) { const r = await run("DELETE FROM inbox WHERE chat = ? AND id = ? AND json_extract(body,'$.claimed') IS NULL", chat, id ?? -1); return r.meta.changes > 0; },
     // черновики задач (drafts.js)
     async draft(chat, id) { await draftTable(); const r = await one('SELECT body FROM drafts WHERE chat = ? AND id = ?', chat, id); return r ? JSON.parse(r.body) : null; },
     async lastDraft(chat) { await draftTable(); const r = await one("SELECT body FROM drafts WHERE chat = ? AND id <> '~' ORDER BY at DESC LIMIT 1", chat); return r ? JSON.parse(r.body) : null; },
@@ -72,8 +115,11 @@ export function d1Store(db) {
     async dropDraft(chat, id) { await draftTable(); await run('DELETE FROM drafts WHERE chat = ? AND id = ?', chat, id); },
     async draftMeta(chat) { await draftTable(); const r = await one("SELECT body FROM drafts WHERE chat = ? AND id = '~'", chat); return r ? JSON.parse(r.body) : null; },
     async setDraftMeta(chat, meta) { await draftTable(); await run("INSERT OR REPLACE INTO drafts (chat, id, body, at) VALUES (?, '~', ?, ?)", chat, JSON.stringify(meta), Date.now()); },
+    async inboxCount(chat) { return (await one('SELECT COUNT(*) AS n FROM inbox WHERE chat = ?', chat)).n; },
     async inbox(chat) { return (await all('SELECT id, body FROM inbox WHERE chat = ? ORDER BY id LIMIT 100', chat)).map((r) => ({ id: r.id, ...JSON.parse(r.body) })); },
-    async ack(chat, ids) { for (const id of ids) await run('DELETE FROM inbox WHERE chat = ? AND id = ?', chat, id); },
+    async ack(chat, ids) {
+      await run('DELETE FROM inbox WHERE chat = ? AND id IN (SELECT value FROM json_each(?))', chat, JSON.stringify(ids));
+    },
     // утренняя сводка (brief.js)
     async brief(chat) { await briefTable(); return one('SELECT at, days, off, sent FROM brief WHERE chat = ?', chat); },
     async briefUsers() {

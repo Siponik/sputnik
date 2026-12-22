@@ -251,3 +251,75 @@ test('/ask on — свой текст черновиком; несколько �
   await b.press('Разделить', NOW + 7000);
   assert.deepEqual(b.store.q.map((x) => x.draft.title), ['Поправить шрифт', 'Обновить превью']);
 });
+
+test('Меню, длинная неделя, перенос и защита от устаревшей карточки', async () => {
+  const b = await linked();
+  const send = text => onUpdate(msg(text), { ...b, now: NOW });
+  await send('/menu');
+  assert.ok(b.last().reply_markup.is_persistent);
+  const today = Array.from({length: 100}, (_, i) => ({
+    taskId: 't'+i, listId: 'W', title: '&'.repeat(500), due: i ? '2026-10-27' : '2026-10-26'
+  }));
+  await putState('5', { today }, {store: b.store, now: NOW});
+  await send('📅 Неделя');
+  assert.match(b.last().text, /Просрочено/);
+  assert.ok(b.last().text.length < 4096);
+  await b.press('→');
+  await b.press('1');
+  await b.press('На завтра');
+  assert.equal(b.store.q[0].taskId, 't6');
+  assert.equal(b.store.q[0].due, '2026-10-28');
+  await putState('5', { today: today.reverse() }, {store: b.store, now: NOW+1});
+  await b.press('Готово', NOW+2);
+  assert.equal(b.store.q.length, 1);
+  assert.match(b.last().text, /изменился/);
+});
+
+test('Привычки, отмена отметки, статус и подтверждение отключения', async () => {
+  const b = await linked();
+  const send = text => onUpdate(msg(text), { ...b, now: NOW });
+  const day = '2026-10-27';
+  await putState('5', { habitDay: day, habits: [{habitId:'h', title:'Бег', day, streak:3}] }, {store:b.store, now:NOW});
+  await send('/habits');
+  await b.press('1');
+  await b.press('Готово');
+  await b.press('Отменить');
+  assert.deepEqual(b.store.q.map(x => [x.type,x.habitId,x.day]), [['done','h',day],['undone','h',day]]);
+  await send('/status');
+  assert.match(b.last().text,/очереди · 2/);
+  await send('/unlink');
+  assert.ok(await b.store.user('5'));
+  await b.press('Отключить');
+  assert.equal(await b.store.user('5'), null);
+});
+
+test('Отложить напоминание на 30 минут без изменения срока', async () => {
+  const b = await linked();
+  const item = {key:'k', title:'Дело', taskId:'t', listId:'W', due:'2026-10-27', fireAt:new Date(NOW).toISOString()};
+  await putState('5', {items:[item]}, {store:b.store, now:NOW});
+  await tick({...b, now:NOW});
+  await b.press('+30 мин');
+  assert.equal(b.store.q.length,0);
+  assert.equal(await tick({...b, now:NOW+29*60000}),0);
+  assert.equal(await tick({...b, now:NOW+30*60000}),1);
+});
+
+test('Старое приложение: список без действий, настройки и отмена отключения', async () => {
+  const b = await linked();
+  const send = text => onUpdate(msg(text), { ...b, now: NOW });
+  await putState('5', {today:[{title:'Проверить отчёт', due:'2026-10-27'}]}, {store:b.store, now:NOW});
+  await send('/today');
+  assert.match(b.last().text, /Проверить отчёт/);
+  assert.deepEqual(b.last().reply_markup.inline_keyboard.flat().map(x=>x.text), ['Обновить']);
+  await send('/habits');
+  assert.match(b.last().text, /Обнови Спутник/);
+  await send('⚙️ Настройки');
+  await b.press('Приостановить');
+  assert.ok((await b.store.user('5')).muted);
+  await b.press('Спрашивать');
+  assert.equal((await b.store.draftMeta('5')).ask,true);
+  await b.press('Отключить чат');
+  await b.press('Отмена');
+  assert.ok(await b.store.user('5'));
+  assert.equal(b.store.q.length,0);
+});
