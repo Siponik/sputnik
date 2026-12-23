@@ -1263,3 +1263,6 @@ msgstr "DOT — PLANS"
 
 msgid "НАЖМИТЕ НА МЕСЯЦ ДЛЯ ПЕРЕХОДА"
 msgstr "CLICK A MONTH TO OPEN IT"
+
+msgid "Праздники · {}"
+msgstr "Holidays · {}"

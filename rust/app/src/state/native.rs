@@ -90,7 +90,7 @@ fn keep_display_preferences(personal: &mut Value, edited: &Value) -> bool {
         changed = true;
     }
     for (key, value) in o(&edited["settings"]) {
-        if (matches!(key.as_str(), "sideAllSpheres" | "sphereOrbit" | "sphereCompact" | "compactUi"
+        if (matches!(key.as_str(), "sideAllSpheres" | "sideWidth" | "sphereOrbit" | "sphereCompact" | "compactUi"
             | "hideDay" | "hideTree" | "hideLinks" | "dayWidth" | "linksWidth") || key.starts_with("sphereOverview:") || key.starts_with("sphereSidebar:"))
             && personal["settings"][key] != *value
         {

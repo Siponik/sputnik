@@ -2,8 +2,32 @@
 use super::*;
 use super::today::{event_chip, habit_color};
 use crate::{Chip, Day, Opt};
+use sputnik_core::holidays;
 use sputnik_core::{calendar as cal, t};
 use sputnik_core::habits as hb;
+
+fn system_region() -> String {
+    #[cfg(windows)]
+    {
+        // Windows display language and home region can differ.
+        let mut buf = [0u16; 16];
+        // SAFETY: the UTF-16 output buffer has exactly the supplied capacity.
+        let n = unsafe { windows_sys::Win32::Globalization::GetUserDefaultGeoName(buf.as_mut_ptr(), buf.len() as i32) };
+        if n == 3 { return String::from_utf16_lossy(&buf[..2]).to_ascii_uppercase(); }
+    }
+    sys_locale::get_locales().find_map(|locale| holidays::region(&locale)).unwrap_or_default()
+}
+
+static REGIONAL: std::sync::LazyLock<(String, holidays::Calendar)> = std::sync::LazyLock::new(|| {
+    let country = system_region();
+    let days = holidays::calendar(&country);
+    (country, days)
+});
+
+pub(super) fn regional_day(u: &Ui, day: &str) -> Option<&'static str> {
+    if !on(u, "holidays") || !matches!(u.cal_sphere.as_str(), "" | NO_SPHERE) { return None; }
+    REGIONAL.1.get(day).map(|&(en, ru)| if sputnik_core::i18n::is_en() { en } else { ru })
+}
 
 const NO_SPHERE: &str = ":none";
 
@@ -33,9 +57,11 @@ fn event_visible(app: &App, u: &Ui, e: &Value) -> bool {
 pub fn day_items(app: &App, u: &Ui, day: &str) -> Vec<Item> {
     let tdy = today_s();
     let mut out = vec![];
+    let mut regional = regional_day(u, day);
     for e in app.events_on(day) {
         if !event_visible(app, u, &e) { continue; }
         let bd = App::is_birthday(&e);
+        if !bd && !holiday_icon(&e).is_empty() { regional = None; }
         let chip = event_chip(app,&e);
         let st = cal::local_dt(s(&e["start"]["dateTime"]));
         let en = cal::local_dt(s(&e["end"]["dateTime"]));
@@ -46,6 +72,12 @@ pub fn day_items(app: &App, u: &Ui, day: &str) -> Vec<Item> {
         let sub = match (st, en) { (Some(a0), Some(b0)) => format!("{}–{}", a0.format("%H:%M"), b0.format("%H:%M")), _ => String::new() };
         let src = app.calendars.iter().find(|c| c["id"] == e["calId"]).map(|c| text(&c["summary"])).unwrap_or_default().to_uppercase();
         out.push(Item { s: span, chip, sub, note: text(&e["description"]), src });
+    }
+    if let Some(title) = regional {
+        out.push(Item {
+            s: None, sub: String::new(), note: String::new(), src: REGIONAL.0.clone(),
+            chip: Chip { title: ss(title), hue: color("gold"), id: ss(format!("holiday:{day}")), ..Default::default() },
+        });
     }
     if on(u, "tasks") {
         for (l, t) in app.tasks_on(day) {
@@ -216,6 +248,13 @@ fn render_year(app: &App, u: &Ui, g: &S, days: &[String], today: &str) {
             }
         }
     }
+    for (mark, day) in holidays.iter_mut().zip(days) {
+        if let Some(title) = regional_day(u, day).filter(|_| mark.is_empty()) {
+            *mark = if day.ends_with("-01-01") { "tree" }
+                else if title.contains("Пасха") || title.contains("Easter Sunday") || title.ends_with("Easter") { "egg" }
+                else { "nova" };
+        }
+    }
     if on(u, "tasks") {
         for list in app.space_boards() {
             let id = s(&list["id"]);
@@ -301,7 +340,11 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
         let same = if mode == "year" { sd == tdy } else if mode == "week" { cal::start_of_week(sd) == cal::start_of_week(tdy) } else { (sd.year(), sd.month()) == (tdy.year(), tdy.month()) };
         g.set_cal_away(!same);
     }
-    g.set_cal_filters(model(FILTERS.iter().map(|(id, l, c)| Opt { id: ss(*id), label: ss(sputnik_core::i18n::tr(l)), hint: ss(""), hue: color(c), on: on(u, id) }).collect()));
+    let mut filters: Vec<Opt> = FILTERS.iter().map(|(id, l, c)| Opt { id: ss(*id), label: ss(sputnik_core::i18n::tr(l)), hint: ss(""), hue: color(c), on: on(u, id) }).collect();
+    if !REGIONAL.1.is_empty() {
+        filters.push(Opt { id: ss("holidays"), label: ss(t!("Праздники · {}", REGIONAL.0)), hue: color("gold"), on: on(u, "holidays"), ..Default::default() });
+    }
+    g.set_cal_filters(model(filters));
     let tdy = today_s();
     let sel_month = &u.cal_sel[..7];
     let per_day_m = || -> Vec<(String, Vec<Item>)> { days.iter().map(|d| (d.clone(), day_items(app, u, d))).collect() };

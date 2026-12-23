@@ -379,7 +379,6 @@ export global S {
     in property <[DashBlock]> dash-blocks;
     in property <[DashRow]> dash-summary;
     in property <[DashRow]> dash-rows;
-    in property <bool> dash-orbit;
     in property <bool> dash-list;
     in property <bool> dash-all-hidden;
     in property <bool> dash-edit;
@@ -702,7 +701,6 @@ export global S {
     in property <int> sph-focus;
     in property <[int]> sph-totals;
     callback sph-focus-set(int);
-    in property <bool> sph-compact;
     in property <bool> solar-view;
     in property <[SphCard]> planets;
     in property <int> solar-total;
@@ -928,6 +926,7 @@ export global S {
     in property <string> backup-info;
     in property <string> notes-root;
     in property <bool> compact-ui;
+    in property <float> side-width: 220;
     in property <float> day-width: 324;
     in property <float> links-width: 300;
     callback panel-size(string, float);

@@ -1506,7 +1506,6 @@ pub fn wire(w: &AppWindow) {
             key @ ("compactUi" | "hideDay" | "hideTree" | "hideLinks") =>
                 app.set_setting(key, json!(id == "on")),
             "sphereView" => {
-                if id != "orbit" { app.set_setting("sphereCompact", json!(id == "compact")); }
                 app.set_setting("sphereOrbit", json!(id == "orbit"));
             }
             "start" => app.set_setting("start", json!(id)),
@@ -1688,6 +1687,7 @@ pub fn wire(w: &AppWindow) {
     g.on_note_sort_set(|i| act(|_, u| u.note_sort = i));
     g.on_panel_size(|panel, width| act(|app, _| {
         let key = match panel.as_str() {
+            "side" => return app.set_setting("sideWidth", json!(width.round().clamp(180., 460.))),
             "day" => "dayWidth",
             "links" => "linksWidth",
             _ => return,

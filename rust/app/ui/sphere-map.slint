@@ -1,4 +1,3 @@
-import { Satellite } from "orbit.slint";
 import { G } from "theme.slint";
 import { S, DashBlock } from "store.slint";
 import { ScrollView, Wire, Brackets, Tip, Chev, Check, IconBtn } from "kit.slint";
@@ -245,7 +244,7 @@ component Lane inherits VerticalLayout {
 }
 
 export component SphereMap inherits Rectangle {
-    property <bool> compact: S.dash-list || S.dash-orbit || self.width < 920px;
+    property <bool> compact: S.dash-list || self.width < 920px;
     property <length> gap: clamp(self.width * 0.05, 42px, 72px);
     property <length> side: self.width * 0.26;
     ScrollView {
@@ -283,39 +282,5 @@ export component SphereMap inherits Rectangle {
             visible: !root.compact; height: root.compact ? 0px : self.preferred-height; }
         rhs := Lane { x: root.width - root.side - 12px; y: 10px; width: root.side; lane: 2; gap: root.gap;
             visible: !root.compact; height: root.compact ? 0px : self.preferred-height; }
-    }
-}
-
-// A compact index around one scrollable section. Uses the same tasks,
-// deadlines and actions as the standard map.
-export component SphereOrbit inherits Rectangle {
-    property <int> choice: 0;
-    property <int> slot: min(choice,max(0,S.dash-blocks.length - 1));
-    property <length> hub-width: min(510px,self.width * 0.39);
-    property <length> hub-height: min(510px,self.height - 24px);
-    hub := Rectangle {
-        width: root.hub-width; height: root.hub-height;
-        background: G.node; border-radius: 12px; border-width: 1px; border-color: G.accent-line;
-        Brackets {}
-        Text { x: 16px; y: 0; height: 46px; width: parent.width - 32px;
-            text: S.sph-ename.to-uppercase(); color: G.ink; font-family: G.mono;
-            letter-spacing: 1.3px; font-size: 13px; font-weight: 600; overflow: elide; vertical-alignment: center; }
-        detail := ScrollView {
-            x: 10px; y: 46px; width: parent.width - 20px; height: parent.height - 58px;
-            content-height: max(self.visible-height, section.height);
-            section := Section { x: 0; y: 0; width: detail.width - 8px; middle: true; active: true; block: S.dash-blocks[root.slot]; }
-        }
-    }
-    for b[i] in S.dash-blocks: Satellite {
-        index: i; count: S.dash-blocks.length; selected: i == root.slot;
-        hub-width: root.hub-width; hub-height: root.hub-height;
-        hue: Palette.tone(b.heading.key); title: b.heading.title;
-        metric: b.heading.key == "progress" ? S.dash-open-count + "" : b.heading.hint != "" ? b.heading.hint : "1";
-        subtitle: b.heading.fold ? @tr("Развернуть") : b.heading.key == "progress" ? @tr("Сроки на неделю") : b.entries[0].title;
-        picked => {
-            root.choice = i;
-            detail.viewport-y = 0px;
-            if (b.heading.fold) { S.dash("fold", b.heading.key); }
-        }
     }
 }

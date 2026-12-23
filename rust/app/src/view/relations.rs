@@ -126,7 +126,14 @@ pub fn render(app: &App, u: &Ui, g: &S) {
 }
 
 pub fn wire(g: &S) {
-    g.on_open_event(|id| act(|app, u| open_event(app, u, &id)));
+    g.on_open_event(|id| act(|app, u| {
+        if let Some(day) = id.strip_prefix("holiday:") {
+            u.cal_sel = day.to_owned();
+            if let Some(title) = super::calendar::regional_day(u, day) { app.say(title); }
+        } else {
+            open_event(app, u, &id);
+        }
+    }));
     g.on_rel_search(|q| act(|_, u| u.relation_q = q.trim().to_lowercase()));
     g.on_rel_action(|cmd, value| {
         act(|app, u| {

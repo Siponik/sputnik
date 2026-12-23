@@ -328,8 +328,6 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     let names = catalog(u.tab == 0);
     let mut rows = vec![];
     let (scope, layout) = config(app, u);
-    let orbit = u.tab == 2 && app.layer["dashboards"][&scope]["orbit"] == true;
-    g.set_dash_orbit(orbit);
     g.set_dash_list(app.layer["dashboards"][&scope]["list"] == true);
     g.set_dash_all_hidden(layout.iter().all(|item| item["hidden"] == true));
     // Keep the summary independent of folding and respect hidden sections.
@@ -425,7 +423,7 @@ pub fn wire(g: &S) {
                 }
                 "view" => {
                     let (scope, _) = config(app, u);
-                    app.touch("dashboards", &scope, json!({"list":key == "list", "orbit":key == "orbit"}));
+                    app.touch("dashboards", &scope, json!({"list":key == "list"}));
                 }
                 "up" | "down" | "map-up" | "map-down" | "hidden" | "fold" | "reset" => {
                     let (scope, mut layout) = config(app, u);

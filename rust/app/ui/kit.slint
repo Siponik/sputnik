@@ -424,6 +424,7 @@ export component Empty inherits VerticalLayout {
 }
 
 export component RightDivider inherits Rectangle {
+    in property <bool> left-panel: false;
     in property <length> size;
     in property <length> minimum;
     in property <length> maximum;
@@ -447,7 +448,7 @@ export component RightDivider inherits Rectangle {
         }
         moved => {
             if (self.pressed) {
-                root.resize(clamp(root.start + root.origin - self.absolute-position.x - self.mouse-x, root.minimum, root.maximum));
+                root.resize(clamp(root.start + (root.left-panel ? 1 : -1) * (self.absolute-position.x + self.mouse-x - root.origin), root.minimum, root.maximum));
             }
         }
     }
@@ -700,6 +701,12 @@ component Bar inherits Rectangle {
 }
 
 export component ScrollView inherits Rectangle {
+    in property <length> bar-inset: 4px;
+    // Keep the viewport reachable when a shorter section replaces the content.
+    property <length> scroll-range-y: max(0px, f.viewport-height - f.height);
+    changed scroll-range-y => {
+        if (f.viewport-y < -root.scroll-range-y) { f.viewport-y = -root.scroll-range-y; }
+    }
     in-out property <length> viewport-width <=> f.viewport-width;
     in-out property <length> viewport-height <=> f.viewport-height;
     in-out property <length> content-width <=> f.viewport-width;
@@ -716,7 +723,7 @@ export component ScrollView inherits Rectangle {
     }
     if f.viewport-height > f.height + 1px: Bar {
         vertical: true;
-        x: root.width - 10px; y: 4px; width: 6px; height: root.height - 8px;
+        x: root.width - root.bar-inset - 6px; y: 4px; width: 6px; height: root.height - 8px;
         track: self.height; view: f.height; full: f.viewport-height;
         pos <=> f.viewport-y;
     }

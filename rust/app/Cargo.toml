@@ -33,4 +33,4 @@ slint-build = "1.18"
 winresource = "0.1"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61.2", features = ["Win32_Security_Credentials"] }
+windows-sys = { version = "0.61.2", features = ["Win32_Security_Credentials", "Win32_Globalization"] }

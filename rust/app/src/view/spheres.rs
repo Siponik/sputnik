@@ -162,7 +162,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     let rec = sps.iter().find(|x| x["id"] == eid).cloned().unwrap_or(Value::Null);
     if open && rec.is_null() {
         let mut cards = vec![];
-        let solar = app.setting("sphereOrbit") == true;
+        let solar = app.setting("sphereOrbit") != false && u.sphere_query.is_empty();
         g.set_solar_view(solar);
         let mut orbit_counts = [0; 3];
         let mut solar_total = 0;
@@ -174,7 +174,6 @@ pub fn render(app: &App, u: &Ui, g: &S) {
             g.set_workspace_title(ss(name));
         }
         let mut nl = 0;
-        g.set_sph_compact(app.setting("sphereCompact") == true);
         g.set_sph_query(ss(u.sphere_query.clone()));
         let query = search_key(&u.sphere_query);
         g.set_sph_filter_index(u.sphere_filter);

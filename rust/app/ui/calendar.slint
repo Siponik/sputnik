@@ -200,11 +200,12 @@ component DayLine inherits Rectangle {
         Icon { name: "check"; width: 10px; x: 2px; y: 2px; visible: c.done; c: G.ink; stroke-width: 2.2px; }
         TouchArea { clicked => { S.toggle(c.list-id, c.id); } mouse-cursor: pointer; }
     }
-    if c.kind != 1: Rectangle { x: 10px; y: 13px; width: 14px; height: 14px; border-radius: 3px; border-width: 1px; border-color: #55575F; }
+    if c.kind == 3: Icon { name: "birthday"; x: 9px; y: 12px; width: 16px; c: #f08cc0; }
+    if c.kind != 1 && c.kind != 3: Rectangle { x: 10px; y: 13px; width: 14px; height: 14px; border-radius: 3px; border-width: 1px; border-color: #55575F; }
     Text { x: 34px; text: c.time; font-family: G.mono; font-size: 11px; color: next ? G.accent : #8A8C96; vertical-alignment: center; height: parent.height; }
     tl := Text {
         x: 84px; width: parent.width - 110px;
-        text: (c.kind == 3 ? "★ " : "") + c.title;
+        text: c.title;
         font-size: 13px; color: c.done ? G.dim : G.ink; vertical-alignment: center; height: parent.height; overflow: elide;
         Rectangle { visible: c.done; y: parent.height / 2 + 1px; height: 1px; width: min(parent.width, tl.preferred-width); background: G.dim; }
     }

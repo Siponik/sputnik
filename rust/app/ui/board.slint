@@ -4,7 +4,7 @@ import { StickerFace } from "sticker-face.slint";
 // «Доска»: слева списки по сферам, справа доска выбранного списка в одном из четырёх видов:
 // канбан (колонки, перетаскивание), конвейер (строка = ассет, дорожка этапов), стикеры (метки), список.
 import { G } from "theme.slint";
-import { Sat, Node, Mono, Button, Pill, Check, Field, Empty, IconBtn, Seg, Link, Brackets, Icon, Chev, ScrollView, Socket, Wire, Pop, Catch, GSeg, Tip } from "kit.slint";
+import { RightDivider, Sat, Node, Mono, Button, Pill, Check, Field, Empty, IconBtn, Seg, Link, Brackets, Icon, Chev, ScrollView, Socket, Wire, Pop, Catch, GSeg, Tip } from "kit.slint";
 import { S, Opt, Card, Column, PipeRow, SideRow } from "store.slint";
 import { BoardDialog } from "board-dialog.slint";
 import { GBtn } from "spheres.slint";
@@ -186,7 +186,6 @@ export component BoardFilters inherits BoardDialog {
 
 component SideCol inherits Rectangle {
     property <string> q;
-    width: 220px;
     border-radius: 8px;
     background: G.node;
     border-width: 1px;
@@ -257,9 +256,10 @@ component SideCol inherits Rectangle {
         }
         ScrollView {
             vertical-stretch: 1;
+            bar-inset: 1px;
             VerticalLayout {
                 padding-left: 8px;
-                padding-right: 8px;
+                padding-right: 11px;
                 for r in S.side: Rectangle {
                     visible: root.q == "" || r.header || r.name.to-lowercase().starts-with(root.q.to-lowercase());
                     height: !self.visible ? 0 : r.header ? 26px : 30px;
@@ -729,7 +729,7 @@ component Stickers inherits Rectangle {
                     z: me ? 10 : 0;
                     animate x, y { duration: me || G.motion == 2 ? 0ms : G.motion == 1 ? G.fast : 320ms; easing: ease-in-out; }
                     face := StickerFace {
-                        hue: it.hue; title: it.card.title; labels: it.card.labels; who: it.card.who.label; assignee: it.card.who; watcher: it.card.watcher; due: it.card.due;
+                        hue: it.hue; title: it.card.title; labels: it.card.labels; assignee: it.card.who; watcher: it.card.watcher; due: it.card.due;
                         done: it.card.done; pinned: it.card.pin; selected: it.card.sel; overdue: it.card.overdue;
                         moving: me; hovered: sa.has-hover;
                         title-hot: sa.has-hover && !root.dragging && sa.mouse-y >= 14px && sa.mouse-y <= 24px + face.title-height && sa.mouse-x <= self.width - 14px;
@@ -1033,15 +1033,25 @@ export component BoardPage inherits Rectangle {
     property <bool> menu;
 
     property <bool> renaming;
-    SideCol { x: 8px; y: 8px; height: parent.height - 16px; }
+    property <length> resizing;
+    property <length> limit: clamp(root.width - 680px, 220px, 460px);
+    property <length> sidebar: clamp(resizing > 0px ? resizing : S.side-width * 1px, 180px, limit);
+    property <length> start-x: root.sidebar + 16px;
+    SideCol { x: 8px; y: 8px; width: root.sidebar; height: parent.height - 16px; }
+    RightDivider {
+        x: root.sidebar + 8px; y: 8px; height: parent.height - 16px;
+        left-panel: true; size: root.sidebar; minimum: 180px; maximum: root.limit;
+        resize(w) => { root.resizing = w; }
+        save(w) => { S.panel-size("side", w / 1px); root.resizing = 0px; }
+    }
     // архив и сферы открываются поверх доски — проявляются и чуть вырастают (Pop)
-    if S.arch-open: Pop { x: 236px; y: 8px; width: parent.width - 244px; height: parent.height - 16px; Archive { } }
-    if S.sph-open && !S.arch-open: Pop { x: 236px; y: 8px; width: parent.width - 244px; height: parent.height - 16px; SpheresPage { } }
+    if S.arch-open: Pop { x: root.start-x; y: 8px; width: parent.width - root.start-x - 8px; height: parent.height - 16px; Archive { } }
+    if S.sph-open && !S.arch-open: Pop { x: root.start-x; y: 8px; width: parent.width - root.start-x - 8px; height: parent.height - 16px; SpheresPage { } }
     area := Rectangle {
         visible: !S.arch-open && !S.sph-open;
-        x: 236px;
+        x: root.start-x;
         y: 8px;
-        width: parent.width - 244px;
+        width: parent.width - root.start-x - 8px;
         height: parent.height - 16px;
         // шапка доски — нода
         Rectangle {

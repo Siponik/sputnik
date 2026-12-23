@@ -176,6 +176,7 @@ export component SettingsPage inherits Rectangle {
     property <float> op: 1;
     animate off, op { duration: root.snap ? 0ms : G.mid; easing: ease-out; }
     changed cur => {
+        sections.viewport-y = 0px;
         root.snap = true;
         root.off = (root.cur > root.last ? 1 : -1) * 18px;
         root.op = 0;
@@ -255,7 +256,7 @@ export component SettingsPage inherits Rectangle {
         Text { x: 12px; y: parent.height - 30px; text: @tr("СПУТНИК {}", S.version); font-family: G.mono; font-size: 9px; letter-spacing: 1.2px; color: #7A7C86; }
     }
     // разделы
-    ScrollView {
+    sections := ScrollView {
         x: root.cx - 6px; y: 14px + root.off; width: root.cw + 12px; height: parent.height - 14px;
         opacity: root.op;
         VerticalLayout {
