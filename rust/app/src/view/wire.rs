@@ -644,8 +644,13 @@ pub fn wire(w: &AppWindow) {
     g.on_sph_navigate(|id, page| act(|_, u| { u.dash_edit = false; u.tab = 2; u.arch = false; u.sphere_page = page; u.sph = Some(str_(&id)); }));
     g.on_sph_show(|id| act(|_, u| { u.dash_edit = false; u.tab = 2; u.arch = false; u.sphere_page = 0; u.sph = Some(str_(&id)); }));
     g.on_sph_close(|| act(|_, u| { u.sph = None; }));
+    g.on_sph_configure(|id, members| act(|_, u| {
+        u.tab = 2;
+        u.sphere_editor = Some((str_(&id), members));
+    }));
+    g.on_sph_dismiss(|| act(|_, u| u.sphere_editor = None));
     g.on_sph_save(|name, ci| act(|app, u| {
-        let Some(id) = u.sph.clone().filter(|x| !x.is_empty()) else { return };
+        let Some((id, _)) = u.sphere_editor.clone() else { return };
         let name = name.trim().to_string();
         if name.is_empty() { app.say(t!("Нужно название сферы")); return; }
         let c = sputnik_core::spheres::PICKER.get(ci.max(0) as usize).copied().unwrap_or("clay");
@@ -653,7 +658,7 @@ pub fn wire(w: &AppWindow) {
         let mut fields = json!({"name": name});
         if !keep { fields["color"] = json!(c); }
         app.save_sphere(Some(&id), fields);
-        u.sphere_page = 0;
+        u.sphere_editor = None;
         app.say(t!("Сфера сохранена"));
     }));
     super::space_dialog::wire(&g);
@@ -1504,7 +1509,6 @@ pub fn wire(w: &AppWindow) {
                 if id != "orbit" { app.set_setting("sphereCompact", json!(id == "compact")); }
                 app.set_setting("sphereOrbit", json!(id == "orbit"));
             }
-            "sideAllSpheres" => app.set_setting("sideAllSpheres", json!(app.setting("sideAllSpheres") == false)),
             "start" => app.set_setting("start", json!(id)),
             // «Куда слать»: notify — Windows, tgRemind — Telegram
             "flag" if id == "notify" || id == "tgRemind" => {

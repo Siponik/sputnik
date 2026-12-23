@@ -12,6 +12,7 @@ import { ActionSurface, Mono, Button, Node, Brackets, Empty, IconBtn, Icon, Scro
 import { S } from "store.slint";
 import { TodayPage } from "today.slint";
 import { FlowPanel } from "flow.slint";
+import { SphEditor } from "spheres.slint";
 import { BoardPage, BoardFilters } from "board.slint";
 import { CalendarPage } from "calendar.slint";
 import { HabitsPage } from "habits.slint";
@@ -154,7 +155,7 @@ export component AppWindow inherits Window {
         if (i < 0) { return d < 0 ? o[n - 1] : o[0]; }
         return o[Math.mod(i + d + n, n)];
     }
-    property <bool> modal-open: S.team-open || S.rel-open || S.space-open || S.board-filters-open || S.ls-open || S.flow-tab != "" || S.task-open || S.create-open || S.list-create-visible || S.search-open || S.set-open;
+    property <bool> modal-open: S.sph-editor != "" || S.team-open || S.rel-open || S.space-open || S.board-filters-open || S.ls-open || S.flow-tab != "" || S.task-open || S.create-open || S.list-create-visible || S.search-open || S.set-open;
     property <bool> board-overlay: root.modal-open || S.sph-open || S.arch-open;
     changed board-overlay => { if (S.tab == 2 && !root.board-overlay) { keys.focus(); } }
     if !S.signed-in: AuthScreen {}
@@ -164,6 +165,10 @@ export component AppWindow inherits Window {
         enabled: S.signed-in;
         // Ctrl зажат или нет — для перехода по ссылкам Ctrl+кликом
         capture-key-pressed(e) => {
+            if (S.sph-editor != "" && e.text == Key.Escape) {
+                if (S.confirm != "") { S.confirm-no(); } else { S.sph-dismiss(); }
+                return accept;
+            }
             if (S.peek-open) {
                 if (e.text == Key.Escape || e.text == " ") { S.peek-open = false; }
                 else if (e.text == Key.Return) { S.peek-open = false; S.card-key("open"); }
@@ -232,6 +237,7 @@ export component AppWindow inherits Window {
                 if (e.text == Key.Escape) { S.t-close(); S.c-close(); S.search-open-set(false); S.confirm-no(); S.dp-cancel(); S.menu-close(); S.tp-close(); return accept; }
                 return reject;
             }
+            if (S.sph-editor != "") { return reject; }
             // Окно настроек: цифры 1–6 и ↑↓ — его разделы (вкладки шапки в это время цифрами не переключаются),
             // Esc и Ctrl+, — закрыть, Ctrl+K и / — «Найти настройку». Остальные клавиши разделов молчат.
             if (S.set-open) {
@@ -262,7 +268,7 @@ export component AppWindow inherits Window {
                 if ((e.text == "e" || e.text == "у" || e.text == "\u{05}") && S.tab == 2 && S.sph-open && S.sph-edit != "") { S.sph-archive("sphere", S.sph-edit, true); return accept; }
                 return reject;
             }
-            if (e.text == Key.Escape && S.tab == 2 && S.sph-open) { if (S.sph-page >= 2 && S.sph-edit != "") { S.sph-show(S.sph-edit); } else if (S.sph-edit != "") { S.sph-show(""); } else { S.sph-close(); } return accept; }
+            if (e.text == Key.Escape && S.tab == 2 && S.sph-open) { if (S.sph-edit != "") { S.sph-show(""); } else { S.sph-close(); } return accept; }
             if (e.text == Key.F5 || e.text == "r" || e.text == "к") { S.refresh(); return accept; }
             if (e.text == "/" || e.text == ".") { S.search-open-set(true); return accept; }
             if (e.text == "n" || e.text == "т") { S.create(""); return accept; }
@@ -478,6 +484,17 @@ export component AppWindow inherits Window {
             }
         }
 
+        if S.sph-editor != "" && S.tab == 2: Rectangle {
+            background: #0007;
+            TouchArea { clicked => { S.sph-dismiss(); } }
+            Rectangle {
+                width: min(parent.width - 32px, S.sph-shared ? 620px : 448px);
+                height: min(parent.height - 32px, S.sph-shared ? 384px : 302px);
+                x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+                TouchArea {}
+                SphEditor { width: parent.width; available-height: parent.height; }
+            }
+        }
         // Плашка
         // плашка въезжает снизу на 12 px и проявляется, 180 мс
         if S.toast != "": Rectangle {

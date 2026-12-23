@@ -200,10 +200,12 @@ component SideCol inherits Rectangle {
                 Text {
                     text: S.team-name != "" ? S.team-name : @tr("СФЕРЫ"); overflow: elide; horizontal-stretch: 1; font-family: G.mono; font-size: 10.5px; font-weight: 500;
                     letter-spacing: 1.5px; color: overview.has-hover ? G.accent : G.ink; vertical-alignment: center;
-                    overview := TouchArea { clicked => { S.sph-show(""); } mouse-cursor: pointer; }
+                    Rectangle { x: 0; y: parent.height - 7px; height: 1px; width: min(parent.width, parent.preferred-width); background: overview.has-hover ? G.accent : G.muted; }
+                    overview := TouchArea { accessible-role: button; accessible-label: @tr("Все сферы");
+                        accessible-action-default => { S.sph-show(""); }
+                        clicked => { S.sph-show(""); } mouse-cursor: pointer; }
                     Tip { text: @tr("Все сферы"); on: overview.has-hover; }
                 }
-                IconBtn { icon: "share"; tip: S.team-name != "" ? @tr("Участники и приглашения") : @tr("Общие пространства"); clicked => { S.team("open","",""); } }
                 IconBtn { visible: !S.team-readonly;
                     icon: "plus";
                     accessible-role: button;
@@ -245,25 +247,6 @@ component SideCol inherits Rectangle {
                 }
             }
             Rectangle { y: parent.height - 1px; height: 1px; background: G.line; }
-        }
-        if S.side-all-spheres: Rectangle {
-            height: 36px;
-            Rectangle {
-                x: 8px; y: 6px; width: parent.width - 16px; height: 30px;
-                property <bool> selected: S.sph-open && S.sph-edit == "" && !S.arch-open;
-                border-radius: 6px;
-                background: selected ? G.accent-wash : all-spheres.has-hover ? G.node-hover : transparent;
-                Icon { x: 6px; y: 8px; width: 14px; name: "cv-shapes"; c: parent.selected ? G.accent : G.muted; }
-                Text { x: 28px; text: @tr("Все сферы"); font-size: 13px; color: parent.selected ? G.accent : G.ink; vertical-alignment: center; }
-                Text { x: parent.width - self.preferred-width - 8px; text: S.side-spheres; font-family: G.mono; font-size: 10.5px; color: G.muted; vertical-alignment: center; }
-                all-spheres := TouchArea {
-                    accessible-role: button;
-                    accessible-label: @tr("Все сферы");
-                    accessible-action-default => { S.sph-show(""); }
-                    clicked => { S.sph-show(""); }
-                    mouse-cursor: pointer;
-                }
-            }
         }
         Rectangle {
             height: 52px;

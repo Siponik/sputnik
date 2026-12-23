@@ -33,7 +33,7 @@ export struct Block { title: string, sub: string, y: float, h: float, x: float, 
 // длинная привычка — фон дня (п. 47); top/bot — видны ли начало и конец
 export struct WkBg { y: float, h: float, text: string, top: bool, bot: bool }
 export struct Label { text: string, y: float, small: bool }
-export struct YearDay { ymd: string, num: int, busy: bool, habit: bool, today: bool, sel: bool }
+export struct YearDay { birthday: bool, holiday: string, ymd: string, num: int, busy: bool, habit: bool, today: bool, sel: bool }
 export struct YearMonth { label: string, offset: int, days: [YearDay] }
 export struct Day { ymd: string, label: string, num: string, today: bool, sel: bool, all: [Chip], blocks: [Block], habits: string, load: float, more: int, in-month: bool, hdots: [int], all-tips: [CalTip], bg: [WkBg], up: string, down: string, up-h: int, down-h: int }
 export struct SphList { id: string, name: string, letter: string, count: int, info: string, overdue: int, today: int }
@@ -176,8 +176,6 @@ export global S {
     in property <int> board-open;
     in property <string> board-tip;
     in property <string> board-flow;
-    in property <int> side-spheres;
-    in property <bool> side-all-spheres;
     in property <string> side-list-sphere;
     in property <length> board-colw: 300px;     // ширина колонок канбана, 200–360 (п.26)
     callback board-colw-set(length);
@@ -716,6 +714,11 @@ export global S {
     in property <[Opt]> sph-invites;
     in property <int> sph-invite-count;
     in property <[ArchSph]> sph-arch3;
+    in property <string> sph-editor;
+    in property <string> sph-editor-name;
+    in property <bool> sph-editor-members;
+    callback sph-configure(string, bool);
+    callback sph-dismiss();
     in property <string> sph-edit;
     in property <int> sph-page;
     in property <[Opt]> sph-stats;

@@ -26,7 +26,7 @@ component Sq inherits Rectangle {
 component Year inherits Rectangle {
     property <int> cols: self.width >= 700px ? 4 : self.width >= 510px ? 3 : self.width >= 330px ? 2 : 1;
     property <length> cw: (self.width - 12px) / root.cols;
-    property <length> ch: max(158px, self.height * root.cols / 12);
+    property <length> ch: max(206px, self.height * root.cols / 12);
     property <length> selected-top: floor(S.cal-m / root.cols) * root.ch;
     function reveal-month() {
         let bottom = root.selected-top + root.ch;
@@ -68,23 +68,43 @@ component Year inherits Rectangle {
                 x: 6px + mod(k + m.offset, 7) * tile.dx;
                 y: 39px + floor((k + m.offset) / 7) * tile.dy;
                 width: tile.dx; height: tile.dy;
-                border-radius: 5px;
-                border-width: d.today ? 1px : 0;
+                property <bool> festive: d.holiday != "" || d.birthday;
+                property <color> tint: d.holiday == "tree" ? #50cfa5 : d.holiday == "egg" ? #c097ff : d.holiday != "" ? G.gold : #f08cc0;
+                border-radius: d.holiday == "egg" ? 11px : 5px;
+                border-width: d.today || d.sel ? 1px : 0;
                 border-color: G.accent;
-                background: d.sel ? G.accent-wash : hover.has-hover ? G.node-hover : transparent;
+                background: d.sel ? G.accent-wash : hover.has-hover ? G.node-hover :
+                    d.holiday == "tree" ? @linear-gradient(150deg, #50cfa54d, #4488ff22) :
+                    d.holiday == "egg" ? @linear-gradient(150deg, #ff9db744, #ac88ff44) :
+                    festive ? tint.transparentize(0.88) : transparent;
                 Text {
-                    y: 0; height: parent.height - 3px;
+                    y: 0; height: parent.height - 11px;
                     text: d.num; font-family: G.mono; font-size: 11px;
-                    font-weight: d.sel || d.today ? 700 : 400;
+                    font-weight: d.sel || d.today || festive ? 700 : 400;
                     color: d.today || d.sel ? G.accent : G.ink;
                     horizontal-alignment: center; vertical-alignment: center;
                 }
+                if d.birthday: Icon {
+                    name: "birthday"; c: #f08cc0; width: 13px; stroke-width: 1.15px;
+                    x: (parent.width - self.width) / 2 - (d.holiday != "" ? 5px : 0px); y: parent.height - 13px;
+                }
+                if d.holiday != "": Path {
+                    width: 10px; height: 10px; viewbox-width: 12; viewbox-height: 12;
+                    x: (parent.width - self.width) / 2 + (d.birthday ? 5px : 0px); y: parent.height - 12px;
+                    fill: d.holiday == "egg" ? transparent : parent.tint;
+                    stroke: parent.tint; stroke-width: d.holiday == "egg" ? 1.2px : 0px;
+                    commands: d.holiday == "tree" ? "M6 0L10 6H8L12 10H7V12H5V10H0L4 6H2Z" :
+                        d.holiday == "egg" ? "M6 1C3 1 1 7 3 10Q6 13 9 10C11 7 9 1 6 1Z M2 7L4 6L6 8L8 6L10 7" :
+                        "M5 0Q6 5 10 6Q6 7 5 12Q4 7 0 6Q4 5 5 0 M10 0L11 2L13 3L11 4L10 6L9 4L7 3L9 2Z";
+                }
                 if d.busy: Rectangle {
-                    x: (parent.width - 3px) / 2 - (d.habit ? 3px : 0px); y: parent.height - 5px;
+                    x: parent.festive ? 1px : (parent.width - 3px) / 2 - (d.habit ? 3px : 0px);
+                    y: parent.height - (parent.festive ? 4px : 8px);
                     width: 3px; height: 3px; border-radius: 1.5px; background: G.accent;
                 }
                 if d.habit: Rectangle {
-                    x: (parent.width - 3px) / 2 + (d.busy ? 3px : 0px); y: parent.height - 5px;
+                    x: parent.festive ? parent.width - 4px : (parent.width - 3px) / 2 + (d.busy ? 3px : 0px);
+                    y: parent.height - (parent.festive ? 4px : 8px);
                     width: 3px; height: 3px; border-radius: 1.5px; background: G.gold;
                 }
                 hover := TouchArea { mouse-cursor: pointer; clicked => { S.cal-pick(d.ymd); } }
@@ -446,7 +466,7 @@ export component CalendarPage inherits Rectangle {
                 padding-top: 10px;
                 spacing: 0;
                 for c[i] in S.day-items: DayLine { c: c; next: i == S.day-next; }
-                if S.day-items.length == 0: Text { height: 48px; text: @tr("Свободный день — енот дремлет"); color: G.muted; font-size: 13px; vertical-alignment: center; }
+                if S.day-items.length == 0: Text { height: 48px; text: @tr("Свободный день"); color: G.muted; font-size: 13px; vertical-alignment: center; }
                 Rectangle { height: 10px; }
                 Rectangle { height: 1px; background: G.accent-line; }
                 if S.day-habits.length > 0: Text { height: 34px; text: S.day-habits-sum; font-family: G.mono; font-size: 10px; font-weight: 600; letter-spacing: 1.6px; color: G.gold; vertical-alignment: center; }

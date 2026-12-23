@@ -151,6 +151,7 @@ pub struct Ui {
     /// Экран «Сферы» (п.40): Some("") — без правки, Some(id) — правка сферы.
     pub sph: Option<String>,
     pub sphere_page: i32,
+    pub sphere_editor: Option<(String, bool)>, // id, открыть участников
     pub space_dialog: Option<space_dialog::Draft>,
     /// Вкладка архива: 0 — задачи, 1 — сферы и списки (п.41).
     pub arch_tab: i32,
@@ -349,6 +350,7 @@ fn render_page(app: &App) {
             return;
         }
         if u.tab != 2 {
+            if u.sphere_editor.take().is_some() { g.set_sph_editor(ss("")); }
             g.set_board_card_grabbed(false);
             if u.task.is_none(){u.flow=Default::default();g.set_flow_tab(ss(""));}
         }

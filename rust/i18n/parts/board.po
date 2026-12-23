@@ -556,7 +556,7 @@ msgstr "WEEK"
 msgid "МЕСЯЦ"
 msgstr "MONTH"
 
-msgid "Свободный день — енот дремлет"
+msgid "Свободный день"
 msgstr "A free day"
 
 msgid "＋ Добавить на этот день"
@@ -880,8 +880,8 @@ msgstr "{} work with you."
 msgid "Пока только ты."
 msgstr "Only you for now."
 
-msgid "Править сферу"
-msgstr "Edit sphere"
+msgid "Настроить сферу"
+msgstr "Configure sphere"
 
 msgid "Новый список в сфере"
 msgstr "New list in sphere"

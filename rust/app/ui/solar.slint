@@ -207,6 +207,6 @@ export component SolarMap inherits Rectangle {
             clicked => { root.clear(); S.toggle(card.task-list,card.task-id); }
         }
         if self.fixed: Button { x: 12px; y: 164px; width: parent.width - 64px; text: @tr("Открыть сферу"); clicked => { S.sph-show(card.id); } }
-        if self.fixed && !S.team-readonly: IconBtn { x: parent.width - 44px; y: 164px; icon: "settings"; tip: @tr("Цвет сферы"); clicked => { S.sph-navigate(card.id,2); } }
+        if self.fixed && !S.team-readonly: IconBtn { x: parent.width - 44px; y: 164px; icon: "settings"; tip: @tr("Цвет сферы"); clicked => { S.sph-configure(card.id, false); } }
     }
 }

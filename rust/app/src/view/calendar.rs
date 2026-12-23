@@ -154,12 +154,41 @@ pub(super) fn mode(u: &Ui) -> &'static str {
     }
 }
 
+// Берём дату из календаря пользователя, в том числе для разных дат Пасхи.
+fn holiday_icon(e: &Value) -> &'static str {
+    let holiday = s(&e["calId"]).contains("#holiday@") || e["eventType"] == "holiday";
+    if !holiday && !e["start"]["date"].is_string() { return ""; }
+    let title = s(&e["summary"]).trim().to_lowercase();
+    match title.as_str() {
+        "новый год" | "new year" | "new year's day" | "new year’s day" => "tree",
+        "пасха" | "православная пасха" | "католическая пасха" | "светлое христово воскресение"
+        | "easter" | "easter sunday" | "orthodox easter" | "orthodox easter sunday" => "egg",
+        _ if holiday && title.contains("пасха") => "egg",
+        _ if holiday => "nova",
+        _ => "",
+    }
+}
+
+#[test]
+fn holiday_icons_follow_calendar_events() {
+    let mut event = json!({"summary":"Пасха","start":{"date":"2026-04-12"}});
+    assert_eq!(holiday_icon(&event), "egg");
+    event["summary"] = json!("Планы на Новый год");
+    assert_eq!(holiday_icon(&event), "");
+    event["calId"] = json!("ru.russian#holiday@group.v.calendar.google.com");
+    assert_eq!(holiday_icon(&event), "nova");
+    event["summary"] = json!("Новый год");
+    assert_eq!(holiday_icon(&event), "tree");
+}
+
 fn render_year(app: &App, u: &Ui, g: &S, days: &[String], today: &str) {
     use chrono::Datelike;
     use crate::{YearDay, YearMonth};
 
     // Один обход данных за год. Конец события на весь день не включается.
     let mut busy = vec![false; days.len()];
+    let mut birthdays = vec![false; days.len()];
+    let mut holidays = vec![""; days.len()];
     let index = |date: &str| days.partition_point(|d| d.as_str() < date);
     for e in &app.events {
         if !event_visible(app, u, e) { continue; }
@@ -172,7 +201,20 @@ fn render_year(app: &App, u: &Ui, g: &S, days: &[String], today: &str) {
             let last = sputnik_core::dates::ymd(last);
             (index(&sputnik_core::dates::ymd(start.date())), days.partition_point(|d| d <= &last))
         } else { continue; };
-        if from < to { busy[from..to].fill(true); }
+        if from >= to { continue; }
+        if App::is_birthday(e) {
+            birthdays[from..to].fill(true);
+        } else {
+            let icon = holiday_icon(e);
+            if icon.is_empty() {
+                busy[from..to].fill(true);
+            } else {
+                for (mark, day) in holidays[from..to].iter_mut().zip(&days[from..to]) {
+                    if day.ends_with("-01-01") { *mark = "tree"; }
+                    else if mark.is_empty() || icon != "nova" { *mark = icon; }
+                }
+            }
+        }
     }
     if on(u, "tasks") {
         for list in app.space_boards() {
@@ -192,6 +234,7 @@ fn render_year(app: &App, u: &Ui, g: &S, days: &[String], today: &str) {
         let first = pd(&month[0]);
         let cells = month.iter().enumerate().map(|(i, d)| YearDay {
             ymd: ss(d.clone()), num: i as i32 + 1,
+            birthday: birthdays[start + i], holiday: ss(holidays[start + i]),
             today: d == today, sel: d == &u.cal_sel, busy: busy[start + i],
             habit: habits.iter().any(|h| hb::is_done(log, &h["id"], d)),
         }).collect();

@@ -155,11 +155,12 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     g.set_sph_arch(model(arch));
     let open = u.sph.is_some();
     g.set_sph_open(open);
-    if !open { return }
+    if u.sphere_editor.is_none() { g.set_sph_editor(ss("")); }
+    if !open && u.sphere_editor.is_none() { return }
     let sps = app.space_spheres();
     let eid = u.sph.as_deref().unwrap_or_default();
     let rec = sps.iter().find(|x| x["id"] == eid).cloned().unwrap_or(Value::Null);
-    if rec.is_null() {
+    if open && rec.is_null() {
         let mut cards = vec![];
         let solar = app.setting("sphereOrbit") == true;
         g.set_solar_view(solar);
@@ -234,7 +235,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
         let (left, right): (Vec<_>, Vec<_>) = cards.into_iter().enumerate().partition(|(index, _)| index % 2 == 0);
         g.set_sph_cards_l(model(left.into_iter().map(|(_, card)| card).collect()));
         g.set_sph_cards_r(model(right.into_iter().map(|(_, card)| card).collect()));
-    } else {
+    } else if open {
         let rows: Vec<_> = lists_of(app, eid).iter().map(|list| list_row(app, list)).collect();
         let overview = overview_visible(app.settings(), &rec);
         g.set_sph_overview(overview);
@@ -249,10 +250,18 @@ pub fn render(app: &App, u: &Ui, g: &S) {
         g.set_sph_lists(model(rows));
     }
     g.set_sph_ename(ss(text(&rec["name"])));
+    g.set_sph_edit(ss(if rec.is_null() { "" } else { eid }));
+    let Some((eid, members)) = &u.sphere_editor else { return };
+    let Some(rec) = sps.iter().find(|x| x["id"] == eid.as_str()) else {
+        g.set_sph_editor(ss(""));
+        return;
+    };
+    g.set_sph_editor_members(*members);
+    g.set_sph_editor_name(ss(text(&rec["name"])));
     let c = s(&rec["color"]);
     g.set_sph_ecolor(sph::PICKER.iter().position(|x| *x == c).map(|i| i as i32).unwrap_or(if c == "done" { -1 } else { 0 }));
     g.set_sph_colors(model(sph::PICKER.iter().map(|x| color(x)).collect()));
-    g.set_sph_ehead(head(&sph::sphere_color(&rec)));
+    g.set_sph_ehead(head(&sph::sphere_color(rec)));
     let cal = sputnik_core::sharedcore::cal_of_sphere(eid).map(String::from);
     g.set_sph_shared(cal.is_some());
     g.set_sph_owner(cal.as_deref().is_some_and(|c| app.shared.is_owner(c)));
@@ -261,7 +270,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
         hue: color(&text(&person["color"])), owner: person["owner"] == true,
     }).collect()).unwrap_or_default();
     g.set_sph_members(model(members));
-    g.set_sph_edit(ss(if rec.is_null() { "" } else { eid }));
+    g.set_sph_editor(ss(eid));
 }
 
 pub fn open_list_create(u: &mut Ui, sphere: &str, template: &str) {
@@ -339,7 +348,7 @@ pub fn menu_items(app: &App, id: &str) -> (String, Vec<MItem>) {
     let shared = sputnik_core::sharedcore::cal_of_sphere(id).is_some();
     let it = |id: &str, label: &str, icon: &str, key: &str| MItem { id: ss(id), label: ss(label), icon: ss(icon), key: ss(key), ..Default::default() };
     let mut items = vec![
-        it("sph-edit", t!("Править сферу"), "settings", "Enter"),
+        it("sph-edit", t!("Настроить сферу"), "settings", ""),
         it("sph-list", t!("Создать список"), "plus", ""),
     ];
     if shared {
@@ -364,12 +373,14 @@ pub fn ask_delete(app: &App, u: &mut Ui, id: String) {
     };
     super::wire::ask(u, question, action, move |app, u| {
         app.delete_sphere(&id);
+        u.sphere_editor = None;
         if u.sph.as_deref() == Some(id.as_str()) { u.sph = Some(String::new()); }
     });
 }
 
 pub fn archive(app: &mut App, u: &mut Ui, kind: &str, id: &str, on: bool) {
     app.set_archived(kind, id, on);
+    if on && kind == "sphere" { u.sphere_editor = None; }
     if on && u.sph.as_deref() == Some(id) { u.sph = Some(String::new()); }
     if on {
         let (kind, id) = (kind.to_owned(), id.to_owned());

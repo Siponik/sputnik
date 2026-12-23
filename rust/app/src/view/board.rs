@@ -132,9 +132,7 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
     let id = u.board.clone();
     g.set_side_list_sphere(ss(u.sph.clone().unwrap_or_else(|| app.sphere_of(&id).unwrap_or_default())));
     let groups = app.space_spheres();
-    g.set_side_spheres(groups.len() as i32);
     let rows = side(app, &id, groups);
-    g.set_side_all_spheres(app.setting("sideAllSpheres") != false);
     g.set_side(model(rows));
     g.set_arch_open(u.arch);
     if u.arch {
