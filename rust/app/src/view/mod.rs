@@ -106,6 +106,7 @@ pub struct Ui {
     pub answer: String,
     pub habit_batch: Vec<habits::BatchMark>,
     pub habit_mode: String,
+    pub habit_pending: bool,
     pub habit_part: String,
     pub habit_sel: String,
     pub note_space:String,

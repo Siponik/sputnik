@@ -51,23 +51,35 @@ fn undo_respects_new_edits_day_and_space() {
 pub fn render(app: &App, u: &Ui, g: &S) {
     let log = app.habit_log();
     let tdy = today_s();
-    let hs: Vec<Value> = app.space_habits().into_iter().filter(|h| u.habit_part == "all" || hb::part_of(h) == u.habit_part).collect();
+    let mut hs = app.space_habits();
+    g.set_habit_can_revert(u.habit_batch.iter().any(|mark| mark.reversible(&tdy, log, &hs)));
+    hs.retain(|h| u.habit_part == "all" || hb::part_of(h) == u.habit_part);
+    let total = hs.len();
+    let pending = u.habit_pending && u.habit_mode != "month";
+    g.set_habit_pending(pending);
     g.set_habit_filtered(u.habit_part != "all");
+    let (mut planned, mut done) = (0, 0);
+    hs.retain(|h| {
+        let scheduled = hb::in_day_plan(h, log, &tdy);
+        let finished = scheduled && hb::is_done(log, &h["id"], &tdy);
+        if scheduled { planned += 1; }
+        if finished { done += 1; }
+        !pending || (scheduled && !finished)
+    });
+    g.set_habit_left(planned - done);
     g.set_habit_ready(hs.iter().filter(|h| hb::batch_ready(h, log, &tdy, &u.habit_part)).count() as i32);
-    let all = app.space_habits();
-    g.set_habit_can_revert(u.habit_batch.iter().any(|mark| mark.reversible(&tdy, log, &all)));
     g.set_habit_mode(ss(u.habit_mode.clone()));
     let mut parts = vec![Opt { id: ss("all"), label: ss(t!("Все")), hint: ss(""), hue: color("accent"), on: u.habit_part == "all" }];
     for p in a(&hb::parts()) {
         parts.push(Opt { id: ss(text(&p["id"])), label: ss(text(&p["name"])), hint: ss(""), hue: color("accent"), on: u.habit_part == s(&p["id"]) });
     }
     g.set_parts(model(parts));
-    let sch: Vec<&Value> = all.iter().filter(|h| hb::scheduled_on(h, log, &tdy)).collect();
-    g.set_habit_meta(ss(t!("{} {} · СЕГОДНЯ {} / {}", all.len(), hb::plural(all.len() as i64, ["ПРИВЫЧКА", "ПРИВЫЧКИ", "ПРИВЫЧЕК"]), sch.iter().filter(|h| hb::is_done(log, &h["id"], &tdy)).count(), sch.len())));
+    g.set_habit_meta(ss(t!("{} {} · СЕГОДНЯ {} / {}", total, hb::plural(total as i64, ["ПРИВЫЧКА", "ПРИВЫЧКИ", "ПРИВЫЧЕК"]), done, planned)));
     let cards: Vec<HabitCard> = hs.iter().map(|h| {
         let st = hb::stats(h, log);
         let k = st["streak"].as_i64().unwrap_or(0);
         let weekly = n(&h["perWeek"]).unwrap_or(0.0) > 0.0;
+        let (caption, highlight) = foot(h, log, k, &tdy);
         HabitCard {
             id: ss(text(&h["id"])),
             name: ss(text(&h["name"])),
@@ -81,11 +93,11 @@ pub fn render(app: &App, u: &Ui, g: &S) {
             count: hb::count_on(log, h, &tdy) as i32,
             goal: hb::goal_n(h) as i32,
             week: model(hb::week_row(h, log).iter().map(|x| if s(&x["st"]) == "f" { 6 } else { st_num(s(&x["st"]), t(&x["today"])) }).collect()),
-            off: !hb::scheduled_on(h, log, &tdy),
+            off: !hb::in_day_plan(h, log, &tdy),
             sched_up: ss(sched_up(h)),
             unit_up: ss(if k == 0 && hb::broken(h, log).is_object() { t!("СЕРИЯ НА ПАУЗЕ").to_string() } else if weekly { t!("НЕД ПОДРЯД").into() } else { t!("ДН ПОДРЯД").into() }),
-            foot: ss(foot(h, log, k, &tdy).0),
-            foot_hi: foot(h, log, k, &tdy).1,
+            foot: ss(caption),
+            foot_hi: highlight,
             now_i: hb::dow(hb::now().date()) as i32,
             letter: ss(text(&h["name"]).chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_default()),
         }
@@ -130,18 +142,20 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     if u.habit_mode == "month" {
         let nd = hb::now().date();
         let (y, m0) = (nd.year(), nd.month0() as i32);
+        let mut percentages = Vec::with_capacity(total);
         let rows: Vec<MonthRow> = hs.iter().map(|h| {
             let r = hb::month_row(h, log, y, m0);
+            percentages.push(r["pct"].as_i64().map(|x| x.to_string()).unwrap_or("—".into()));
             MonthRow { id: ss(text(&h["id"])), name: ss(text(&h["name"])), icon: ss(habit_icon(h)), hue: habit_color(h),
                 cells: model(a(&r["cells"]).iter().map(|c| st_num(s(&c["st"]), t(&c["today"]))).collect()) }
         }).collect();
-        let dim = rows.first().map(|_| a(&hb::month_row(&hs[0], log, y, m0)["cells"]).len()).unwrap_or(30);
+        let dim = (28..=31).rev().find(|&d| nd.with_day(d).is_some()).unwrap_or(28);
         g.set_month_days(strings((1..=dim).map(|d| d.to_string()).collect()));
         g.set_habit_month(model(rows));
-        g.set_hm_wd(strings((1..=dim as u32).map(|d| sputnik_core::i18n::wd(chrono::NaiveDate::from_ymd_opt(y, nd.month(), d).map(|x| x.weekday().num_days_from_monday() as usize).unwrap_or(0)).to_uppercase()).collect()));
-        g.set_hm_pct(strings(hs.iter().map(|h| hb::month_row(h, log, y, m0)["pct"].as_i64().map(|x| x.to_string()).unwrap_or("—".into())).collect()));
+        g.set_hm_wd(strings((1..=dim).map(|d| sputnik_core::i18n::wd(chrono::NaiveDate::from_ymd_opt(y, nd.month(), d).map(|x| x.weekday().num_days_from_monday() as usize).unwrap_or(0)).to_uppercase()).collect()));
+        g.set_hm_pct(strings(percentages));
         g.set_hm_today(nd.day() as i32);
-        g.set_hm_title(ss(t!("{} {} · {} {}", sputnik_core::i18n::month(nd.month0() as usize).to_uppercase(), y, all.len(), hb::plural(all.len() as i64, ["ПРИВЫЧКА", "ПРИВЫЧКИ", "ПРИВЫЧЕК"]))));
+        g.set_hm_title(ss(t!("{} {} · {} {}", sputnik_core::i18n::month(nd.month0() as usize).to_uppercase(), y, total, hb::plural(total as i64, ["ПРИВЫЧКА", "ПРИВЫЧКИ", "ПРИВЫЧЕК"]))));
         let sm = hb::month_summary(&hs, log, y, m0);
         let clean: Vec<String> = a(&sm["clean"]).iter().map(|x| text(x)).collect();
         let pct = sm["pct"].as_i64();

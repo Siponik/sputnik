@@ -478,13 +478,17 @@ fn week_stats(h: &Value, log: &Value) -> Value {
     json!({"streak": streak, "best": best, "todayDone": is_done(log, &h["id"], &ymd(today)), "week": cur.0, "cells": [], "months": []})
 }
 
+/// План на день исключает отдых и дни с отметкой «не считать».
+pub fn in_day_plan(h: &Value, log: &Value, day: &str) -> bool {
+    !is_off(log, &h["id"], day) && scheduled_on(h, log, day)
+}
+
 /// Доступность массовой отметки одинакова для счётчика и для действия.
 pub fn batch_ready(h: &Value, log: &Value, day: &str, part: &str) -> bool {
     (part == "all" || part_of(h) == part)
         && goal_n(h) <= 1
-        && scheduled_on(h, log, day)
+        && in_day_plan(h, log, day)
         && !is_done(log, &h["id"], day)
-        && !is_off(log, &h["id"], day)
 }
 
 pub fn scheduled_on(h: &Value, log: &Value, day: &str) -> bool {
