@@ -304,7 +304,7 @@ component SideCol inherits Rectangle {
                             pointer-event(e) => { if (r.id != "" && e.button == PointerEventButton.right && e.kind == PointerEventKind.down) { S.menu-ctx("sphere", r.id, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y); } }
                         }
                         if self.editable: Rectangle {
-                            x: parent.width - 28px; y: 0; width: 26px; height: 26px;
+                            x: parent.width - 27px; y: 3px; width: 24px; height: parent.height - 6px;
                             background: more.has-hover ? G.node-hover : transparent; border-radius: 5px;
                             Text { text: "···"; font-size: 15px; color: more.has-hover ? G.ink : G.muted; horizontal-alignment: center; vertical-alignment: center; }
                             more := TouchArea { clicked => { S.menu-ctx("sphere", r.id, self.absolute-position.x, self.absolute-position.y + self.height); } mouse-cursor: pointer; }

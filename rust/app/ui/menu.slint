@@ -31,11 +31,21 @@ export component CtxMenu inherits Rectangle {
             }
             mvl := VerticalLayout {
             padding: 4px; padding-top: 6px;
-            if S.menu-title != "" && S.menu-head.alpha == 0: HorizontalLayout { padding-left: 10px; padding-right: 10px; Text {
+            if S.menu-title != "" && S.menu-head.alpha == 0: HorizontalLayout { padding-left: 10px; padding-right: 10px; spacing: 8px; Text {
                 text: S.menu-title.to-uppercase(); height: 28px;
-                font-family: G.mono; font-size: 9.5px; letter-spacing: 1.3px; color: #8A8C96; vertical-alignment: center; overflow: elide;
+                font-family: G.mono; font-size: 9.5px; letter-spacing: 1.3px; color: G.muted; vertical-alignment: center; overflow: elide; horizontal-stretch: 1;
             }
-            if S.space-picker: Text { text: "Ctrl + Tab"; color: G.dim; font-family: G.mono; font-size: 10px; vertical-alignment: center; }
+            if S.space-picker: Rectangle {
+                width: shortcut.preferred-width + 14px; height: 28px;
+                Rectangle {
+                    width: parent.width; height: 19px;
+                    border-radius: 5px; border-width: 1px; border-color: G.line;
+                    shortcut := Text {
+                        text: "Ctrl + Tab"; color: G.muted; font-family: G.mono; font-size: 10px;
+                        horizontal-alignment: center; vertical-alignment: center;
+                    }
+                }
+            }
             }
             // шапка цвета сферы (G_Spheres): во всю ширину, над пунктами
             if S.menu-head.alpha > 0: Rectangle { height: 32px;

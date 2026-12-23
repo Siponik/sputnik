@@ -177,7 +177,6 @@ pub fn items(app: &App, m: &Menu) -> (String, Vec<MItem>) {
         });
     }
     if m.sub == "orbit" { return (t!("Орбита").into(), rows); }
-    rows.push(MItem { sep: true, ..it("manage", t!("Редактировать пространство"), "edit", "") });
     rows.push(MItem {
         sep: true,
         ..it("sub:new", t!("Новое пространство"), "plus", "")

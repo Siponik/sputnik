@@ -154,7 +154,8 @@ export component AppWindow inherits Window {
         if (i < 0) { return d < 0 ? o[n - 1] : o[0]; }
         return o[Math.mod(i + d + n, n)];
     }
-    property <bool> board-overlay: S.team-open || S.rel-open || S.space-open || S.board-filters-open || S.ls-open || S.flow-tab != "" || S.task-open || S.create-open || S.list-create-visible || S.sph-open || S.arch-open || S.search-open || S.set-open;
+    property <bool> modal-open: S.team-open || S.rel-open || S.space-open || S.board-filters-open || S.ls-open || S.flow-tab != "" || S.task-open || S.create-open || S.list-create-visible || S.search-open || S.set-open;
+    property <bool> board-overlay: root.modal-open || S.sph-open || S.arch-open;
     changed board-overlay => { if (S.tab == 2 && !root.board-overlay) { keys.focus(); } }
     if !S.signed-in: AuthScreen {}
     property <bool> authenticated: S.signed-in;
@@ -179,7 +180,7 @@ export component AppWindow inherits Window {
                 return accept;
             }
             let cycle = e.modifiers.control && (e.text == Key.Tab || e.text == Key.Backtab);
-            if (cycle && !S.menu-open && !root.board-overlay && !S.set-open && !S.he-open && !S.tp-open && !S.dp-open && S.confirm == "" && !S.sph-open && !S.arch-open) {
+            if (cycle && !S.menu-open && !root.modal-open && !S.he-open && !S.tp-open && !S.dp-open && !S.board-card-grabbed && S.confirm == "") {
                 root.open-spaces();
             }
             if (S.space-picker) {
@@ -188,7 +189,7 @@ export component AppWindow inherits Window {
                 if (cycle || e.text == Key.UpArrow || e.text == Key.DownArrow) {
                     let step = e.text == Key.UpArrow || e.text == Key.Backtab || (cycle && e.modifiers.shift) ? -1 : 1;
                     let start = S.space-cursor < 0 ? S.space-active : S.space-cursor;
-                    root.cycling = cycle;
+                    root.cycling = root.cycling || cycle;
                     S.space-cursor = Math.mod(start + step + S.picker-count, max(1, S.picker-count));
                     return accept;
                 }
@@ -204,10 +205,10 @@ export component AppWindow inherits Window {
                 S.find-note += 1;
                 return accept;
             }
-            if (e.text == Key.Control) { S.ctrl-held = true; }
+            if ((e.text == Key.Control || e.text == Key.ControlR)) { S.ctrl-held = true; }
             reject
         }
-        capture-key-released(e) => { if (e.text == Key.Control) { S.ctrl-held = false; if (root.cycling) { root.choose-space(); return accept; } } reject }
+        capture-key-released(e) => { if ((e.text == Key.Control || e.text == Key.ControlR)) { S.ctrl-held = false; if (root.cycling) { root.choose-space(); return accept; } } reject }
         key-pressed(e) => {
             if (S.board-filters-open) { return reject; }
             if (S.flow-tab != "") {

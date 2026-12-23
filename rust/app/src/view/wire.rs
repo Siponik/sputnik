@@ -1173,11 +1173,10 @@ pub fn wire(w: &AppWindow) {
     });
     let editor = w.as_weak();
     g.on_menu_pick(move |id| {
-        if id == "manage" || id.starts_with("manage:") {
+        if let Some(target) = id.strip_prefix("manage:") {
             if let Some(w) = editor.upgrade() {
                 crate::state::with(|app| UI.with(|u| {
-                    let target = id.strip_prefix("manage:").map(str::to_owned).unwrap_or_else(|| super::spaces::current(app));
-                    super::spaces::open_editor(app,&mut u.borrow_mut(),&w.global::<S>(),&target);
+                    super::spaces::open_editor(app,&mut u.borrow_mut(),&w.global::<S>(),target);
                 }));
             }
         } else if id.starts_with("switch:") {

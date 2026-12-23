@@ -1,0 +1,4 @@
+{
+  "ru": "Ctrl+Tab переключает пространства даже из обзора сфер. Открыть редактор можно через шестерёнку рядом с нужным пространством. Кнопка «…» в списке сфер больше не перекрывает контур строки.",
+  "en": "Ctrl+Tab switches workspaces from the sphere overview. Use the gear beside a workspace to open its editor. The ellipsis button in the sphere list no longer covers the row outline."
+}
