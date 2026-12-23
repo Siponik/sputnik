@@ -6296,3 +6296,9 @@ msgstr "CLICK A MONTH TO OPEN IT"
 
 msgid "Праздники · {}"
 msgstr "Holidays · {}"
+
+msgid "Показать все"
+msgstr "Show all"
+
+msgid "На сегодня в этом списке ничего не осталось."
+msgstr "Nothing left on this list today."

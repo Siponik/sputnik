@@ -819,6 +819,7 @@ pub fn wire(w: &AppWindow) {
         }
     }));
     g.on_habit_mode_set(|m| act(|_, u| u.habit_mode = str_(&m)));
+    g.on_habit_pending_toggle(|| act(|_, u| u.habit_pending = !u.habit_pending));
     g.on_habit_part(|p| act(|_, u| u.habit_part = str_(&p)));
     g.on_habit_cell(|id, day| act(|app, _| {
         let Some(h) = habit_by(app, &id) else { return };

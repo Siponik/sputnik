@@ -43,7 +43,7 @@ component Card inherits Rectangle {
     background: G.node;
     border-width: 1px;
     border-color: sel ? G.accent-line : G.line;
-    TouchArea { clicked => { S.habit-pick(h.id); } }
+    TouchArea { clicked => { S.habit-pick(h.id); } mouse-cursor: pointer; }
     Rectangle {
         height: 34px; y: 0;
         Letter { x: 12px; y: 8px; l: h.letter; hue: h.hue; }
@@ -71,8 +71,16 @@ component Card inherits Rectangle {
             color: i == h.now-i ? G.accent : #7A7C86; horizontal-alignment: center;
         }
     }
-    Text { x: 14px; y: 168px; height: 20px; text: h.foot; font-family: G.mono; font-size: 9.5px; letter-spacing: 1.2px; color: h.foot-hi ? G.gold : #8A8C96; vertical-alignment: center; }
-    Rectangle {
+    if h.goal > 1 && !h.off: Rectangle {
+        x: 14px; y: 149px; width: parent.width - 28px; height: 4px;
+        border-radius: 2px; background: G.line;
+        Rectangle {
+            width: parent.width * (h.done ? 1.0 : clamp(h.count / max(1, h.goal), 0.0, 1.0));
+            border-radius: 2px; background: h.hue;
+        }
+    }
+    Text { x: 14px; y: 168px; width: max(0px, action.x - 20px); overflow: elide; height: 20px; text: h.foot; font-family: G.mono; font-size: 9.5px; letter-spacing: 1.2px; color: h.foot-hi ? G.gold : #8A8C96; vertical-alignment: center; }
+    action := Rectangle {
         x: parent.width - self.width - 14px; y: 162px;
         width: h.goal > 1 && !h.done ? 42px : bt.preferred-width + 30px;
         height: 30px;
@@ -207,26 +215,31 @@ component Toolbar inherits Rectangle {
     background: G.node;
     border-width: 1px;
     border-color: G.line;
-    HorizontalLayout {
-        padding-left: 12px;
-        spacing: 10px;
-        alignment: start;
-        Circ { y: 8px; text: "ФЛАГ"; }
-        Text { text: @tr("ПРИВЫЧКИ"); font-family: G.mono; font-size: 10.5px; font-weight: 600; letter-spacing: 1.6px; color: G.ink; vertical-alignment: center; }
-        Text { text: month ? S.hm-title : S.habit-meta; font-family: G.mono; font-size: 9.5px; letter-spacing: 1.2px; color: #8A8C96; vertical-alignment: center; }
-        Rectangle { width: 1px; height: 24px; y: 12px; background: G.line; }
-        if !month: HorizontalLayout {
-            spacing: 8px;
-            for p in S.parts: Rectangle {
-                y: 10px; height: 28px;
-                width: pl.preferred-width + 24px;
-                border-radius: 6px;
-                border-width: 1px;
-                border-color: p.on ? G.accent : G.line;
-                background: p.on ? G.accent-wash : (pa.has-hover ? G.node-hover : transparent);
-                animate background { duration: G.motion == 2 ? 0ms : G.fast; }
-                pl := Text { text: p.label.to-uppercase(); font-family: G.mono; font-size: 10px; font-weight: 600; letter-spacing: 1.2px; color: p.on ? G.ink : #A3A5AE; horizontal-alignment: center; vertical-alignment: center; }
-                pa := TouchArea { clicked => { S.habit-part(p.id); } mouse-cursor: pointer; }
+    ScrollView {
+        width: max(0px, parent.width - 156px); height: 48px;
+        content-width: filters.preferred-width; content-height: 48px;
+        filters := HorizontalLayout {
+            height: 48px; width: self.preferred-width;
+            padding-left: 12px;
+            spacing: 10px;
+            alignment: start;
+            if root.width >= 950px: Circ { y: 8px; text: "ФЛАГ"; }
+            if root.width >= 950px: Text { text: @tr("ПРИВЫЧКИ"); font-family: G.mono; font-size: 10.5px; font-weight: 600; letter-spacing: 1.6px; color: G.ink; vertical-alignment: center; }
+            Text { text: month ? S.hm-title : S.habit-meta; font-family: G.mono; font-size: 9.5px; letter-spacing: 1.2px; color: #8A8C96; vertical-alignment: center; }
+            Rectangle { width: 1px; height: 24px; y: 12px; background: G.line; }
+            HorizontalLayout {
+                spacing: 8px;
+                for p in S.parts: Rectangle {
+                    y: 10px; height: 28px;
+                    width: pl.preferred-width + 16px;
+                    border-radius: 6px;
+                    border-width: 1px;
+                    border-color: p.on ? G.accent : G.line;
+                    background: p.on ? G.accent-wash : (pa.has-hover ? G.node-hover : transparent);
+                    animate background { duration: G.motion == 2 ? 0ms : G.fast; }
+                    pl := Text { text: p.label.to-uppercase(); font-family: G.mono; font-size: 10px; font-weight: 600; letter-spacing: 1.2px; color: p.on ? G.ink : #A3A5AE; horizontal-alignment: center; vertical-alignment: center; }
+                    pa := TouchArea { clicked => { S.habit-part(p.id); } mouse-cursor: pointer; }
+                }
             }
         }
     }
@@ -349,7 +362,7 @@ export component HabitsPage inherits Rectangle {
     property <length> pw: S.hp-id == "" ? 0px : 380px;
     property <length> aw: self.width - 2 * root.mx - root.pw - 8px;
     // узкое окно (масштаб 125–150 %) — карточки в 2 колонки, а не сплющенные 3
-    property <int> cols: root.aw < 720px ? 2 : 3;
+    property <int> cols: root.aw < 478px ? 1 : (root.aw < 720px ? 2 : 3);
     property <length> cw: (root.aw - (root.cols - 1) * 18px) / root.cols;
     property <int> sel-i: 0;
     Toolbar { x: root.mx; y: 8px; width: parent.width - 2 * root.mx; month: S.habit-mode == "month"; }
@@ -360,7 +373,18 @@ export component HabitsPage inherits Rectangle {
             x: root.mx; y: 64px; width: root.aw; height: 40px;
             spacing: 10px;
             padding-right: batch-actions.width + 10px;
-            Text { height: 30px; text: @tr("СЕГОДНЯ"); font-family: G.mono; font-size: 10px; letter-spacing: 1.4px; color: G.gold; vertical-alignment: center; }
+            Rectangle {
+                height: 28px; width: pending-label.preferred-width + 22px;
+                border-radius: 6px; border-width: 1px;
+                border-color: S.habit-pending ? G.accent : G.line;
+                background: S.habit-pending ? G.accent-wash : (toggle.has-hover ? G.node-hover : G.node);
+                pending-label := Text {
+                    text: S.habit-pending ? @tr("Показать все") : @tr("Осталось {}", S.habit-left);
+                    font-size: 12px; font-weight: 600; color: S.habit-pending ? G.ink : G.gold;
+                    horizontal-alignment: center; vertical-alignment: center;
+                }
+                toggle := TouchArea { clicked => { S.habit-pending-toggle(); } mouse-cursor: pointer; }
+            }
             ScrollView {
                 horizontal-stretch: 1;
                 height: 40px;
@@ -376,7 +400,7 @@ export component HabitsPage inherits Rectangle {
                         animate background { duration: G.motion == 2 ? 0ms : G.fast; }
                         border-width: h.done ? 0 : 1px;
                         border-color: h.hue;
-                        ht := Text { text: (h.done ? "✓ " : "") + h.name; font-size: 13px; color: h.done ? #1C1D21 : G.ink; horizontal-alignment: center; vertical-alignment: center; }
+                        ht := Text { text: (h.done ? "✓ " : "") + h.name + (h.goal > 1 ? "  " + h.count + "/" + h.goal : ""); font-size: 13px; color: h.done ? #1C1D21 : G.ink; horizontal-alignment: center; vertical-alignment: center; }
                         TouchArea { clicked => { S.habit-tap(h.id); } mouse-cursor: pointer; }
                     }
                 }
@@ -412,7 +436,7 @@ export component HabitsPage inherits Rectangle {
                 }
                 if S.habits.length == 0: Empty {
                     x: 8px; y: 8px; width: root.aw; height: 114px; pose: "hi";
-                    text: S.habit-filtered ? @tr("В этом фильтре нет привычек. Выбери «Все».") : @tr("Введи первую привычку ниже или открой «Создать» для настройки расписания.");
+                    text: S.habit-pending ? @tr("На сегодня в этом списке ничего не осталось.") : S.habit-filtered ? @tr("В этом фильтре нет привычек. Выбери «Все».") : @tr("Введи первую привычку ниже или открой «Создать» для настройки расписания.");
                 }
                 // совет енота
                 if S.habit-tip != "": DashBox {

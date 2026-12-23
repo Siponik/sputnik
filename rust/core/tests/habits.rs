@@ -104,3 +104,17 @@ fn batch_only_marks_visible_scheduled_single_actions() {
     assert!(!h::batch_ready(&json!({"id":"h","goal":{"n":8}}), &empty, day, "all"));
     assert!(!h::batch_ready(&json!({"id":"h","days":[5]}), &empty, day, "all"));
 }
+
+#[test]
+fn day_plan_keeps_partial_and_completed_goals_but_excludes_days_off() {
+    let day = "2026-03-16";
+    let habit = json!({"id":"water", "goal":{"n":3}, "days":[0]});
+    let key = h::log_key(&habit["id"], day);
+    for entry in [json!({"n":1}), json!({"done":true})] {
+        assert!(h::in_day_plan(&habit, &json!({(key.clone()):entry}), day));
+    }
+    for field in ["skip", "rest"] {
+        assert!(!h::in_day_plan(&habit, &json!({(key.clone()):{(field):true}}), day));
+    }
+    assert!(!h::in_day_plan(&habit, &json!({}), "2026-03-17"));
+}

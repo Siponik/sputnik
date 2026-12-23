@@ -418,6 +418,9 @@ export global S {
     callback habit-day-set(string, int, string); // done | skip | none
     callback habit-all();
     callback habit-revert();
+    in property <bool> habit-pending;
+    in property <int> habit-left;
+    callback habit-pending-toggle();
     in property <int> habit-ready;
     in property <bool> habit-can-revert;
     in property <bool> habit-filtered;
