@@ -3,7 +3,7 @@
 // длинная привычка — золотой фон. Наведение на дело — всплывашка. Задачи со временем тянутся мышью.
 // Все расчёты (часы, высоты, группы) — в Rust: sputnik_core::calweek.
 import { G } from "theme.slint";
-import { Icon, CSeg, FormActions, DashBox, ScrollView, Field } from "kit.slint";
+import { CSeg, FormActions, DashBox, ScrollView, Field } from "kit.slint";
 import { S, Day, Block, Chip, CalTip, BlockRow } from "store.slint";
 
 // Значок дела: задача — кружок, событие — черта слева (рисует блок), привычка — квадрат, сделанное — галочка.
@@ -41,7 +41,7 @@ component AllDay inherits Rectangle {
         padding-left: 6px;
         padding-right: 6px;
         spacing: 5px;
-        if c.kind == 3: Icon { y: 3px; width: 14px; name: "birthday"; c: root.pink; }
+        if c.kind == 3: Image { y: 3px; width: 14px; height: 14px; source: @image-url("holidays/birthday.svg"); }
         if c.kind != 3: Mark { y: 5px; kind: c.kind; done: c.done; hue: c.hue; }
         Text {
             text: c.title;

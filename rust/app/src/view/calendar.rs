@@ -24,9 +24,13 @@ static REGIONAL: std::sync::LazyLock<(String, holidays::Calendar)> = std::sync::
     (country, days)
 });
 
-pub(super) fn regional_day(u: &Ui, day: &str) -> Option<&'static str> {
+fn regional_titles(u: &Ui, day: &str) -> Option<(&'static str, &'static str)> {
     if !on(u, "holidays") || !matches!(u.cal_sphere.as_str(), "" | NO_SPHERE) { return None; }
-    REGIONAL.1.get(day).map(|&(en, ru)| if sputnik_core::i18n::is_en() { en } else { ru })
+    REGIONAL.1.get(day).copied()
+}
+
+pub(super) fn regional_day(u: &Ui, day: &str) -> Option<&'static str> {
+    regional_titles(u, day).map(|(en, ru)| if sputnik_core::i18n::is_en() { en } else { ru })
 }
 
 const NO_SPHERE: &str = ":none";
@@ -61,7 +65,7 @@ pub fn day_items(app: &App, u: &Ui, day: &str) -> Vec<Item> {
     for e in app.events_on(day) {
         if !event_visible(app, u, &e) { continue; }
         let bd = App::is_birthday(&e);
-        if !bd && !holiday_icon(&e).is_empty() { regional = None; }
+        if !bd && regional.is_some() && !holiday_mark(&e).icon.is_empty() { regional = None; }
         let chip = event_chip(app,&e);
         let st = cal::local_dt(s(&e["start"]["dateTime"]));
         let en = cal::local_dt(s(&e["end"]["dateTime"]));
@@ -187,30 +191,10 @@ pub(super) fn mode(u: &Ui) -> &'static str {
 }
 
 // Берём дату из календаря пользователя, в том числе для разных дат Пасхи.
-fn holiday_icon(e: &Value) -> &'static str {
-    let holiday = s(&e["calId"]).contains("#holiday@") || e["eventType"] == "holiday";
-    if !holiday && !e["start"]["date"].is_string() { return ""; }
-    let title = s(&e["summary"]).trim().to_lowercase();
-    match title.as_str() {
-        "новый год" | "new year" | "new year's day" | "new year’s day" => "tree",
-        "пасха" | "православная пасха" | "католическая пасха" | "светлое христово воскресение"
-        | "easter" | "easter sunday" | "orthodox easter" | "orthodox easter sunday" => "egg",
-        _ if holiday && title.contains("пасха") => "egg",
-        _ if holiday => "nova",
-        _ => "",
-    }
-}
-
-#[test]
-fn holiday_icons_follow_calendar_events() {
-    let mut event = json!({"summary":"Пасха","start":{"date":"2026-04-12"}});
-    assert_eq!(holiday_icon(&event), "egg");
-    event["summary"] = json!("Планы на Новый год");
-    assert_eq!(holiday_icon(&event), "");
-    event["calId"] = json!("ru.russian#holiday@group.v.calendar.google.com");
-    assert_eq!(holiday_icon(&event), "nova");
-    event["summary"] = json!("Новый год");
-    assert_eq!(holiday_icon(&event), "tree");
+fn holiday_mark(e: &Value) -> holidays::Mark {
+    let public = s(&e["calId"]).contains("#holiday@") || e["eventType"] == "holiday";
+    if !public && !e["start"]["date"].is_string() { return Default::default(); }
+    holidays::Mark::from_title(s(&e["summary"]), public)
 }
 
 fn render_year(app: &App, u: &Ui, g: &S, days: &[String], today: &str) {
@@ -220,7 +204,7 @@ fn render_year(app: &App, u: &Ui, g: &S, days: &[String], today: &str) {
     // Один обход данных за год. Конец события на весь день не включается.
     let mut busy = vec![false; days.len()];
     let mut birthdays = vec![false; days.len()];
-    let mut holidays = vec![""; days.len()];
+    let mut marks = vec![holidays::Mark::default(); days.len()];
     let index = |date: &str| days.partition_point(|d| d.as_str() < date);
     for e in &app.events {
         if !event_visible(app, u, e) { continue; }
@@ -237,22 +221,17 @@ fn render_year(app: &App, u: &Ui, g: &S, days: &[String], today: &str) {
         if App::is_birthday(e) {
             birthdays[from..to].fill(true);
         } else {
-            let icon = holiday_icon(e);
-            if icon.is_empty() {
+            let holiday = holiday_mark(e);
+            if holiday.icon.is_empty() {
                 busy[from..to].fill(true);
             } else {
-                for (mark, day) in holidays[from..to].iter_mut().zip(&days[from..to]) {
-                    if day.ends_with("-01-01") { *mark = "tree"; }
-                    else if mark.is_empty() || icon != "nova" { *mark = icon; }
-                }
+                for mark in &mut marks[from..to] { mark.add(&holiday); }
             }
         }
     }
-    for (mark, day) in holidays.iter_mut().zip(days) {
-        if let Some(title) = regional_day(u, day).filter(|_| mark.is_empty()) {
-            *mark = if day.ends_with("-01-01") { "tree" }
-                else if title.contains("Пасха") || title.contains("Easter Sunday") || title.ends_with("Easter") { "egg" }
-                else { "nova" };
+    for (mark, day) in marks.iter_mut().zip(days) {
+        if let Some((en, _)) = regional_titles(u, day) {
+            mark.add(&holidays::Mark::regional(&REGIONAL.0, day, en));
         }
     }
     if on(u, "tasks") {
@@ -273,7 +252,9 @@ fn render_year(app: &App, u: &Ui, g: &S, days: &[String], today: &str) {
         let first = pd(&month[0]);
         let cells = month.iter().enumerate().map(|(i, d)| YearDay {
             ymd: ss(d.clone()), num: i as i32 + 1,
-            birthday: birthdays[start + i], holiday: ss(holidays[start + i]),
+            birthday: birthdays[start + i], holiday: ss(marks[start + i].icon),
+            join_left: start + i > 0 && marks[start + i].joins(&marks[start + i - 1]),
+            join_right: start + i + 1 < marks.len() && marks[start + i].joins(&marks[start + i + 1]),
             today: d == today, sel: d == &u.cal_sel, busy: busy[start + i],
             habit: habits.iter().any(|h| hb::is_done(log, &h["id"], d)),
         }).collect();

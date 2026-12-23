@@ -26,7 +26,7 @@ component Sq inherits Rectangle {
 component Year inherits Rectangle {
     property <int> cols: self.width >= 700px ? 4 : self.width >= 510px ? 3 : self.width >= 330px ? 2 : 1;
     property <length> cw: (self.width - 12px) / root.cols;
-    property <length> ch: max(206px, self.height * root.cols / 12);
+    property <length> ch: max(230px, self.height * root.cols / 12);
     property <length> selected-top: floor(S.cal-m / root.cols) * root.ch;
     function reveal-month() {
         let bottom = root.selected-top + root.ch;
@@ -69,33 +69,69 @@ component Year inherits Rectangle {
                 y: 39px + floor((k + m.offset) / 7) * tile.dy;
                 width: tile.dx; height: tile.dy;
                 property <bool> festive: d.holiday != "" || d.birthday;
-                property <color> tint: d.holiday == "tree" ? #50cfa5 : d.holiday == "egg" ? #c097ff : d.holiday != "" ? G.gold : #f08cc0;
-                border-radius: d.holiday == "egg" ? 11px : 5px;
-                border-width: d.today || d.sel ? 1px : 0;
-                border-color: G.accent;
-                background: d.sel ? G.accent-wash : hover.has-hover ? G.node-hover :
-                    d.holiday == "tree" ? @linear-gradient(150deg, #50cfa54d, #4488ff22) :
-                    d.holiday == "egg" ? @linear-gradient(150deg, #ff9db744, #ac88ff44) :
-                    festive ? tint.transparentize(0.88) : transparent;
+                property <bool> paired: d.birthday && d.holiday != "";
+                property <length> symbol: paired ? min(13px, (self.width - 3px) / 2) : 14px;
+                if festive: Rectangle {
+                    x: d.join-left ? 0px : 1px; y: 1px;
+                    width: parent.width - self.x - (d.join-right ? 0px : 1px);
+                    height: parent.height - 2px;
+                    border-top-left-radius: d.join-left ? 0px : 7px;
+                    border-bottom-left-radius: d.join-left ? 0px : 7px;
+                    border-top-right-radius: d.join-right ? 0px : 7px;
+                    border-bottom-right-radius: d.join-right ? 0px : 7px;
+                    background:
+                        d.holiday == "tree" ? #30544f :
+                        d.holiday == "christmas" ? #544832 :
+                        d.holiday == "egg" ? #493b61 :
+                        d.holiday == "tulip" ? #5b3939 :
+                        d.holiday == "heart" ? #5e3546 :
+                        d.holiday == "sprout" ? #38533f :
+                        d.holiday == "shield" ? #344868 :
+                        d.holiday == "victory" ? #594331 :
+                        d.holiday == "russia" ? #354661 :
+                        d.holiday == "belarus" ? #39544c :
+                        d.holiday == "book" ? #473b5c :
+                        d.holiday == "unity" ? #594331 :
+                        d.holiday == "nova" ? #544832 :
+                        #593d50;
+                }
+                Rectangle {
+                    border-radius: 6px;
+                    border-width: d.today || d.sel ? 1px : 0;
+                    border-color: G.accent;
+                    background: d.sel ? G.accent-wash : hover.has-hover ? #ffffff12 : transparent;
+                }
                 Text {
-                    y: 0; height: parent.height - 11px;
+                    y: 1px; height: parent.height - 16px;
                     text: d.num; font-family: G.mono; font-size: 11px;
-                    font-weight: d.sel || d.today || festive ? 700 : 400;
-                    color: d.today || d.sel ? G.accent : G.ink;
+                    font-weight: d.sel || d.today || festive ? 600 : 400;
+                    color: festive ? #fff : d.today || d.sel ? G.accent : G.ink;
                     horizontal-alignment: center; vertical-alignment: center;
                 }
-                if d.birthday: Icon {
-                    name: "birthday"; c: #f08cc0; width: 13px; stroke-width: 1.15px;
-                    x: (parent.width - self.width) / 2 - (d.holiday != "" ? 5px : 0px); y: parent.height - 13px;
+                if d.birthday: Image {
+                    source: @image-url("holidays/birthday.svg");
+                    width: parent.symbol; height: self.width;
+                    x: (parent.width - self.width) / 2 - (parent.paired ? self.width / 2 : 0px);
+                    y: parent.height - 16px;
                 }
-                if d.holiday != "": Path {
-                    width: 10px; height: 10px; viewbox-width: 12; viewbox-height: 12;
-                    x: (parent.width - self.width) / 2 + (d.birthday ? 5px : 0px); y: parent.height - 12px;
-                    fill: d.holiday == "egg" ? transparent : parent.tint;
-                    stroke: parent.tint; stroke-width: d.holiday == "egg" ? 1.2px : 0px;
-                    commands: d.holiday == "tree" ? "M6 0L10 6H8L12 10H7V12H5V10H0L4 6H2Z" :
-                        d.holiday == "egg" ? "M6 1C3 1 1 7 3 10Q6 13 9 10C11 7 9 1 6 1Z M2 7L4 6L6 8L8 6L10 7" :
-                        "M5 0Q6 5 10 6Q6 7 5 12Q4 7 0 6Q4 5 5 0 M10 0L11 2L13 3L11 4L10 6L9 4L7 3L9 2Z";
+                if d.holiday != "": Image {
+                    width: parent.symbol; height: self.width;
+                    x: (parent.width - self.width) / 2 + (parent.paired ? self.width / 2 : 0px);
+                    y: parent.height - 16px;
+                    source:
+                        d.holiday == "tree" ? @image-url("holidays/tree.svg") :
+                        d.holiday == "christmas" ? @image-url("holidays/christmas.svg") :
+                        d.holiday == "egg" ? @image-url("holidays/egg.svg") :
+                        d.holiday == "tulip" ? @image-url("holidays/tulip.svg") :
+                        d.holiday == "heart" ? @image-url("holidays/heart.svg") :
+                        d.holiday == "sprout" ? @image-url("holidays/sprout.svg") :
+                        d.holiday == "shield" ? @image-url("holidays/shield.svg") :
+                        d.holiday == "victory" ? @image-url("holidays/victory.svg") :
+                        d.holiday == "russia" ? @image-url("holidays/russia.svg") :
+                        d.holiday == "belarus" ? @image-url("holidays/belarus.svg") :
+                        d.holiday == "book" ? @image-url("holidays/book.svg") :
+                        d.holiday == "unity" ? @image-url("holidays/unity.svg") :
+                        @image-url("holidays/nova.svg");
                 }
                 if d.busy: Rectangle {
                     x: parent.festive ? 1px : (parent.width - 3px) / 2 - (d.habit ? 3px : 0px);
@@ -140,7 +176,7 @@ component Month inherits Rectangle {
         ma := TouchArea { clicked => { S.cal-pick(d.ymd); } }
         Text { x: 10px; y: 8px; text: d.num; font-family: G.mono; font-size: 11px; font-weight: 600; letter-spacing: 1px; color: d.today ? G.accent : (d.in-month ? G.ink : #55575F); }
         if d.today: Text { x: parent.width - self.preferred-width - 10px; y: 9px; text: @tr("СЕГОДНЯ"); font-family: G.mono; font-size: 9px; letter-spacing: 1.2px; color: G.accent; }
-        // дела без времени: ДР — розовая плашка с тортиком, дальше точка цвета и название; не влезло — «+N ещё»
+        // дела без времени: ДР — розовая плашка с хлопушкой, дальше точка цвета и название; не влезло — «+N ещё»
         property <int> cap: max(1, floor((root.ch - 26px - 12px) / 18px));
         property <int> shown: d.all.length <= self.cap ? d.all.length : self.cap - 1;
         VerticalLayout {
@@ -155,7 +191,7 @@ component Month inherits Rectangle {
                     y: 0; height: 20px;
                     border-radius: 4px;
                     background: #F08CC029;
-                    Icon { x: 6px; name: "birthday"; width: 11px; y: (parent.height - 11px) / 2; c: #F08CC0; }
+                    Image { x: 5px; source: @image-url("holidays/birthday.svg"); width: 14px; height: 14px; y: 3px; }
                     Text { x: 22px; width: parent.width - 26px; text: c.title; font-size: 11.5px; color: #F08CC0; vertical-alignment: center; height: parent.height; overflow: elide; }
                 }
                 if c.kind != 3: Rectangle {
@@ -200,7 +236,7 @@ component DayLine inherits Rectangle {
         Icon { name: "check"; width: 10px; x: 2px; y: 2px; visible: c.done; c: G.ink; stroke-width: 2.2px; }
         TouchArea { clicked => { S.toggle(c.list-id, c.id); } mouse-cursor: pointer; }
     }
-    if c.kind == 3: Icon { name: "birthday"; x: 9px; y: 12px; width: 16px; c: #f08cc0; }
+    if c.kind == 3: Image { source: @image-url("holidays/birthday.svg"); x: 9px; y: 12px; width: 16px; height: 16px; }
     if c.kind != 1 && c.kind != 3: Rectangle { x: 10px; y: 13px; width: 14px; height: 14px; border-radius: 3px; border-width: 1px; border-color: #55575F; }
     Text { x: 34px; text: c.time; font-family: G.mono; font-size: 11px; color: next ? G.accent : #8A8C96; vertical-alignment: center; height: parent.height; }
     tl := Text {

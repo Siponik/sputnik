@@ -33,7 +33,7 @@ export struct Block { title: string, sub: string, y: float, h: float, x: float, 
 // длинная привычка — фон дня (п. 47); top/bot — видны ли начало и конец
 export struct WkBg { y: float, h: float, text: string, top: bool, bot: bool }
 export struct Label { text: string, y: float, small: bool }
-export struct YearDay { birthday: bool, holiday: string, ymd: string, num: int, busy: bool, habit: bool, today: bool, sel: bool }
+export struct YearDay { join-left: bool, join-right: bool, birthday: bool, holiday: string, ymd: string, num: int, busy: bool, habit: bool, today: bool, sel: bool }
 export struct YearMonth { label: string, offset: int, days: [YearDay] }
 export struct Day { ymd: string, label: string, num: string, today: bool, sel: bool, all: [Chip], blocks: [Block], habits: string, load: float, more: int, in-month: bool, hdots: [int], all-tips: [CalTip], bg: [WkBg], up: string, down: string, up-h: int, down-h: int }
 export struct SphList { id: string, name: string, letter: string, count: int, info: string, overdue: int, today: int }
