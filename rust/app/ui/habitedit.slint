@@ -208,7 +208,7 @@ export component HabitEditDialog inherits Overlay {
                         property <Opt> icon: S.he-icons[row * 6 + col];
                         width: 32px; height: 32px; border-radius: 8px; border-width: 1px;
                         border-color: icon.on ? S.he-hue : G.line; background: icon.on ? S.he-hue.transparentize(0.84) : (ia.has-hover ? G.node-hover : transparent);
-                        HabitIcon { width: 23px; height: 23px; name: parent.icon.id; }
+                        HabitIcon { name: parent.icon.id; }
                         ia := TouchArea { clicked => { S.he-icon-set(parent.icon.id); keys.focus(); } mouse-cursor: pointer; }
                     }
                 }
@@ -348,7 +348,7 @@ export component HabitEditDialog inherits Overlay {
             Rectangle {
                 height: 34px; y: 0;
                 Rectangle { x: 12px; y: 8px; width: 18px; height: 18px; border-radius: 4px; background: S.he-hue;
-                    HabitIcon { x: 2px; y: 2px; width: 14px; height: 14px; name: S.he-icon; }
+                    HabitIcon { x: 3px; y: 3px; width: 12px; height: 12px; name: S.he-icon; }
                 }
                 Text { x: 38px; text: S.he-name; font-size: 13.5px; font-weight: 600; color: G.ink; vertical-alignment: center; height: parent.height; overflow: elide; width: parent.width - 100px; }
                 Text { x: parent.width - self.preferred-width - 12px;

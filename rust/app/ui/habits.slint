@@ -40,7 +40,7 @@ component Card inherits Rectangle {
     TouchArea { clicked => { S.habit-pick(h.id); } mouse-cursor: pointer; }
     Rectangle {
         height: 38px; y: 0;
-        HabitIcon { x: 12px; y: 10px; width: 18px; height: 18px; name: h.icon; }
+        HabitIcon { x: 12px; y: 10px; name: h.icon; }
         Text { x: 38px; text: h.name; font-size: 13.5px; font-weight: 600; color: G.ink; vertical-alignment: center; height: parent.height; overflow: elide; width: max(0px, parent.width - 44px - schedule.preferred-width - 42px); }
         schedule := Text { x: parent.width - self.preferred-width - 40px; text: h.sched-up; font-family: G.mono; font-size: 9px; letter-spacing: 1.2px; color: #8A8C96; vertical-alignment: center; height: parent.height; }
         if !h.done && !h.off: Button {
@@ -316,8 +316,8 @@ component PeriodTable inherits Rectangle {
     }
     for r[k] in S.habit-month: Rectangle {
         y: 80px + k * 47px; height: 47px;
-        HabitIcon { x: 14px; y: 11px; width: 24px; height: 24px; name: r.icon; }
-        Text { x: 42px; text: r.name; font-size: 13.5px; font-weight: 600; color: G.ink; vertical-alignment: center; height: parent.height; overflow: elide; width: root.name-w - 50px; }
+        HabitIcon { x: 14px; y: 14.5px; name: r.icon; }
+        Text { x: 36px; text: r.name; font-size: 13.5px; font-weight: 600; color: G.ink; vertical-alignment: center; height: parent.height; overflow: elide; width: root.name-w - 44px; }
         for st[i] in r.cells: Rectangle {
             property <length> cell-w: root.year ? root.cpitch - 8px : 20px;
             x: root.name-w + i * root.cpitch + (root.cpitch - self.cell-w) / 2;

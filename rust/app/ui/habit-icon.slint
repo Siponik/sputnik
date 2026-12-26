@@ -1,5 +1,7 @@
 export component HabitIcon inherits Image {
     in property <string> name;
+    width: 18px;
+    height: 18px;
     source: name == "apple" ? @image-url("habit-icons/apple.svg") :
         name == "bolt" ? @image-url("habit-icons/bolt.svg") :
         name == "brush" ? @image-url("habit-icons/brush.svg") :

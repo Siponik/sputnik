@@ -443,7 +443,7 @@ component HabitBody inherits Rectangle {
                 width: 34px; height: 32px; border-radius: 6px; border-width: 1px;
                 border-color: icon.on ? CK.accent : G.line;
                 background: icon.on ? CK.accent-wash : (ia.has-hover ? G.node-hover : transparent);
-                HabitIcon { width: 23px; height: 23px; name: parent.icon.id; }
+                HabitIcon { name: parent.icon.id; }
                 ia := TouchArea { clicked => { S.c-hicon(parent.icon.id); root.grab-line(); } mouse-cursor: pointer; }
             }
         }
