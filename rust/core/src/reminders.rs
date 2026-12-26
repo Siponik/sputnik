@@ -211,11 +211,35 @@ fn first_line(v: &Value) -> String {
     s(v).split('\n').next().unwrap_or("").chars().take(200).collect()
 }
 
+pub fn birthday_key(event: &Value) -> String {
+    let series = ["iCalUID", "recurringEventId", "id"].iter()
+        .map(|&field| s(&event[field])).find(|v| !v.is_empty()).unwrap_or_default();
+    format!("birthday:{}|{}", s(&event["calId"]), series)
+}
+
+pub fn apply_birthday_edit(event: &mut Value, edit: &Value) {
+    let Some(year) = s(&event["start"]["date"]).get(..4) else { return };
+    let md = s(&edit["md"]);
+    let date = format!("{year}-{md}");
+    // Observe leap birthdays on February 28 in ordinary years.
+    let Some(day) = parse_ymd(&date).or_else(|| {
+        if md == "02-29" { parse_ymd(&format!("{year}-02-28")) } else { None }
+    }) else { return };
+    event["start"]["date"] = json!(ymd(day));
+    event["end"]["date"] = json!(ymd(add_days(day, 1)));
+    event["summary"] = edit["name"].clone();
+    event["description"] = edit["notes"].clone();
+    let pv = &mut event["extendedProperties"]["private"];
+    for (field, value) in o(&edit["props"]) {
+        pv[field] = value.clone();
+    }
+}
+
 /// Имя именинника из названия события: «🎂 Аня», «День рождения: Аня» (контакты Google).
 pub fn bday_name(v: &Value) -> String {
-    let x = rx::first(r"^🎂\s*", &text(v), "");
+    let x = rx::first(r"^[🎂🎁🎉🥳️\s]+", &text(v), "");
     let x = rx::first(r"(?i)^(день рождения|birthday)[:\s–—-]*", &x, "");
-    let x = x.trim();
+    let x = x.trim_matches(|c: char| c.is_whitespace() || "🎂🎁🎉🥳️".contains(c));
     if x.is_empty() { "День рождения".into() } else { x.into() }
 }
 
@@ -228,6 +252,7 @@ pub fn with_bday_defaults(events: &[Value], settings: &Value) -> Vec<Value> {
         .iter()
         .filter_map(|e| {
             let pv = &e["extendedProperties"]["private"];
+            if pv["sputnikR"] == "0" { return None; }
             if t(&pv["sputnikRemind"]) {
                 return (pv["sputnikR"] == "1").then(|| e.clone());
             }
@@ -398,3 +423,22 @@ pub fn habit_win_due<'a>(habits: &'a [Value], log: &Value, sent: &[Value], now: 
         .collect()
 }
 
+
+#[test]
+fn birthday_edit_survives_fresh_occurrences() {
+    let source = json!({"calId":"contacts", "id":"a", "recurringEventId":"series", "eventType":"birthday",
+        "summary":"🎁 День рождения: Аня 🎂", "start":{"date":"2026-03-10"}});
+    assert_eq!(bday_name(&source["summary"]), "Аня");
+    let edit = json!({"name":"Анна", "md":"02-29", "props":{"sputnikR":"0"}, "notes":"Книги"});
+    for (year, expected) in [(2026, "2026-02-28"), (2028, "2028-02-29")] {
+        let mut occurrence = source.clone();
+        occurrence["id"] = json!(format!("a-{year}"));
+        occurrence["start"]["date"] = json!(format!("{year}-03-10"));
+        assert_eq!(birthday_key(&source), birthday_key(&occurrence));
+        apply_birthday_edit(&mut occurrence, &edit);
+        assert_eq!(occurrence["start"]["date"], expected);
+        assert_eq!(occurrence["end"]["date"], format!("{year}-03-01"));
+        assert_eq!(occurrence["summary"], "Анна");
+        assert!(with_bday_defaults(&[occurrence], &json!({})).is_empty());
+    }
+}

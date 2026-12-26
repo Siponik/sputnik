@@ -1,0 +1,36 @@
+export component HolidayIcon inherits Image {
+    in property <string> kind;
+    source:
+        root.kind == "tree" ? @image-url("holidays/tree.svg") :
+        root.kind == "christmas" ? @image-url("holidays/christmas.svg") :
+        root.kind == "egg" ? @image-url("holidays/egg.svg") :
+        root.kind == "tulip" ? @image-url("holidays/tulip.svg") :
+        root.kind == "heart" ? @image-url("holidays/heart.svg") :
+        root.kind == "sprout" ? @image-url("holidays/sprout.svg") :
+        root.kind == "shield" ? @image-url("holidays/shield.svg") :
+        root.kind == "victory" ? @image-url("holidays/victory.svg") :
+        root.kind == "russia" ? @image-url("holidays/russia.svg") :
+        root.kind == "belarus" ? @image-url("holidays/belarus.svg") :
+        root.kind == "book" ? @image-url("holidays/book.svg") :
+        root.kind == "unity" ? @image-url("holidays/unity.svg") :
+        @image-url("holidays/nova.svg");
+}
+
+export global HolidayColors {
+    public pure function tint(kind: string) -> color {
+        return kind == "tree" ? #30544f :
+        kind == "christmas" ? #544832 :
+        kind == "egg" ? #493b61 :
+        kind == "tulip" ? #5b3939 :
+        kind == "heart" ? #5e3546 :
+        kind == "sprout" ? #38533f :
+        kind == "shield" ? #344868 :
+        kind == "victory" ? #594331 :
+        kind == "russia" ? #354661 :
+        kind == "belarus" ? #39544c :
+        kind == "book" ? #473b5c :
+        kind == "unity" ? #594331 :
+        kind == "nova" ? #544832 :
+        #593d50;
+    }
+}

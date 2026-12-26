@@ -39,6 +39,7 @@ pub const FILTERS: [(&str, &str, &str); 4] = [("events", "События", "#A3A
 
 /// Всё, что есть у дня: (минуты начала/конца или None для «весь день», элемент-чип).
 pub struct Item {
+    pub holiday: holidays::Mark,
     pub s: Option<(f64, f64)>,
     pub chip: Chip,
     pub sub: String,
@@ -65,7 +66,8 @@ pub fn day_items(app: &App, u: &Ui, day: &str) -> Vec<Item> {
     for e in app.events_on(day) {
         if !event_visible(app, u, &e) { continue; }
         let bd = App::is_birthday(&e);
-        if !bd && regional.is_some() && !holiday_mark(&e).icon.is_empty() { regional = None; }
+        let holiday = if bd { Default::default() } else { holiday_mark(&e) };
+        if !holiday.icon.is_empty() { regional = None; }
         let chip = event_chip(app,&e);
         let st = cal::local_dt(s(&e["start"]["dateTime"]));
         let en = cal::local_dt(s(&e["end"]["dateTime"]));
@@ -75,10 +77,11 @@ pub fn day_items(app: &App, u: &Ui, day: &str) -> Vec<Item> {
         };
         let sub = match (st, en) { (Some(a0), Some(b0)) => format!("{}–{}", a0.format("%H:%M"), b0.format("%H:%M")), _ => String::new() };
         let src = app.calendars.iter().find(|c| c["id"] == e["calId"]).map(|c| text(&c["summary"])).unwrap_or_default().to_uppercase();
-        out.push(Item { s: span, chip, sub, note: text(&e["description"]), src });
+        out.push(Item { holiday, s: span, chip, sub, note: text(&e["description"]), src });
     }
     if let Some(title) = regional {
         out.push(Item {
+            holiday: holidays::Mark::regional(&REGIONAL.0, day, REGIONAL.1[day].0),
             s: None, sub: String::new(), note: String::new(), src: REGIONAL.0.clone(),
             chip: Chip { title: ss(title), hue: color("gold"), id: ss(format!("holiday:{day}")), ..Default::default() },
         });
@@ -104,6 +107,7 @@ pub fn day_items(app: &App, u: &Ui, day: &str) -> Vec<Item> {
             let ln = app.list_name(&l);
             let src = if sph.is_empty() || sph == ln { ln } else { format!("{sph} · {ln}") }.to_uppercase();
             out.push(Item {
+                holiday: Default::default(),
                 note: text(&t["notes"]),
                 src,
                 s: span,
@@ -117,6 +121,7 @@ pub fn day_items(app: &App, u: &Ui, day: &str) -> Vec<Item> {
         for b in cal::habit_blocks(&hs, app.habit_log(), day, &tdy) {
             let h = &b["h"];
             out.push(Item {
+                holiday: Default::default(),
                 s: Some((n(&b["s"]).unwrap_or(0.0), n(&b["e"]).unwrap_or(30.0))),
                 sub: hb::span_label(h),
                 note: String::new(),
@@ -204,6 +209,7 @@ fn render_year(app: &App, u: &Ui, g: &S, days: &[String], today: &str) {
     // Один обход данных за год. Конец события на весь день не включается.
     let mut busy = vec![false; days.len()];
     let mut birthdays = vec![false; days.len()];
+    let mut titles = vec![String::new(); days.len()];
     let mut marks = vec![holidays::Mark::default(); days.len()];
     let index = |date: &str| days.partition_point(|d| d.as_str() < date);
     for e in &app.events {
@@ -225,13 +231,18 @@ fn render_year(app: &App, u: &Ui, g: &S, days: &[String], today: &str) {
             if holiday.icon.is_empty() {
                 busy[from..to].fill(true);
             } else {
-                for mark in &mut marks[from..to] { mark.add(&holiday); }
+                for i in from..to {
+                    marks[i].add(&holiday);
+                    if marks[i].icon == holiday.icon { titles[i] = text(&e["summary"]); }
+                }
             }
         }
     }
-    for (mark, day) in marks.iter_mut().zip(days) {
+    for (i, (mark, day)) in marks.iter_mut().zip(days).enumerate() {
         if let Some((en, _)) = regional_titles(u, day) {
-            mark.add(&holidays::Mark::regional(&REGIONAL.0, day, en));
+            let local = holidays::Mark::regional(&REGIONAL.0, day, en);
+            mark.add(&local);
+            if mark.icon == local.icon { titles[i] = regional_day(u, day).unwrap_or_default().into(); }
         }
     }
     if on(u, "tasks") {
@@ -250,13 +261,20 @@ fn render_year(app: &App, u: &Ui, g: &S, days: &[String], today: &str) {
     let mut start = 0;
     for month in days.chunk_by(|a, b| a[..7] == b[..7]) {
         let first = pd(&month[0]);
-        let cells = month.iter().enumerate().map(|(i, d)| YearDay {
-            ymd: ss(d.clone()), num: i as i32 + 1,
-            birthday: birthdays[start + i], holiday: ss(marks[start + i].icon),
-            join_left: start + i > 0 && marks[start + i].joins(&marks[start + i - 1]),
-            join_right: start + i + 1 < marks.len() && marks[start + i].joins(&marks[start + i + 1]),
-            today: d == today, sel: d == &u.cal_sel, busy: busy[start + i],
-            habit: habits.iter().any(|h| hb::is_done(log, &h["id"], d)),
+        let cells = month.iter().enumerate().map(|(i, d)| {
+            let col = (first.weekday().num_days_from_monday() as usize + i) % 7;
+            let span = holidays::row_span(&marks[start..start + month.len()], i, col);
+            let end = start + i + span;
+            YearDay {
+                holiday_title: ss(titles[start + i].clone()),
+                span: span as i32,
+                ymd: ss(d.clone()), num: i as i32 + 1,
+                birthday: birthdays[start + i], holiday: ss(marks[start + i].icon),
+                join_left: start + i > 0 && marks[start + i].joins(&marks[start + i - 1]),
+                join_right: span > 0 && end < marks.len() && marks[end - 1].joins(&marks[end]),
+                today: d == today, sel: d == &u.cal_sel, busy: busy[start + i],
+                habit: habits.iter().any(|h| hb::is_done(log, &h["id"], d)),
+            }
         }).collect();
         months.push(YearMonth {
             label: ss(month_up(first.month0() as usize)),

@@ -359,6 +359,7 @@ impl App {
         self.tasks = Value::Object(fresh);
         self.calendars = f.calendars;
         self.events = f.events;
+        self.apply_birthdays();
         self.ev_from = f.from;
         self.ev_to = f.to;
         if !f.inbox.is_null() {
@@ -385,6 +386,7 @@ impl App {
         let r = lay::merge(&self.layer, &remote);
         if r.local_changed {
             self.layer = r.merged.clone();
+            self.apply_birthdays();
             self.writer_layer();
         }
         if r.remote_changed {

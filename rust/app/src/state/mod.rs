@@ -6,6 +6,7 @@ pub mod demo;
 pub mod update;
 pub mod shared;
 mod alerts;
+mod birthdays;
 mod spaces;
 pub mod sync;
 mod production;
@@ -752,20 +753,10 @@ impl App {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub fn create_birthday(&mut self, name: &str, day: &str, year: Option<i64>, remind: &[i64], cal: &str, gift_days: i64, gift_list: Option<String>) {
-        let mut pv = json!({"sputnik": "birthday"});
-        if let Some(y) = year {
-            pv["sputnikYear"] = json!(y.to_string());
-        }
-        if gift_days > 0 {
-            pv["sputnikGift"] = json!(gift_days.to_string());
-            if let Some(g) = &gift_list {
-                pv["sputnikGiftList"] = json!(g);
-            }
-        }
-        extend(pv.as_object_mut().unwrap(), o(&Self::remind_props(remind)));
+    pub fn create_birthday(&mut self, name: &str, day: &str, year: Option<i64>, remind: &[i64], cal: &str, gift_days: i64, notes: &str) {
+        let pv = Self::birthday_props(year, remind, gift_days);
         let next = ymd(add_days(parse_ymd(day).unwrap_or_else(|| hb::now().date()), 1));
-        let body = json!({"summary": format!("🎂 {name}"), "start": {"date": day}, "end": {"date": next}, "recurrence": ["RRULE:FREQ=YEARLY"],
+        let body = json!({"summary": rem::bday_name(&json!(name)), "description": notes, "start": {"date": day}, "end": {"date": next}, "recurrence": ["RRULE:FREQ=YEARLY"],
             "transparency": "transparent", "extendedProperties": {"private": pv}, "reminders": {"useDefault": false}});
         if self.native {
             let mut event = body;

@@ -541,8 +541,8 @@ export component CreateDialog inherits Overlay {
     property <bool> fits: hl.preferred-width < line.width - 4px && S.c-text == line.text;
     function submit(more: bool) {
         if (line.text == "") { line.grab(); return; }
-        S.c-submit(line.text, more);
-        if (more) { line.clear(); line.grab(); }
+        S.c-submit(line.text, more && !S.c-edit-birthday);
+        if (more && !S.c-edit-birthday) { line.clear(); line.grab(); }
     }
     // общие клавиши; bare — строка не в фокусе (можно без Alt)
     function hk(e: KeyEvent, bare: bool) -> bool {
@@ -562,7 +562,7 @@ export component CreateDialog inherits Overlay {
         if (e.text == "4") { S.c-kind-set(3); return true; }
         if (e.text == "l" || e.text == "L" || e.text == "д" || e.text == "Д") {
             if (S.c-kind == 0 || S.c-kind == 2) { S.c-prop("list"); }
-            if (S.c-kind == 1 || S.c-kind == 3) { S.c-prop("cal"); }
+            if (!S.c-edit-birthday && (S.c-kind == 1 || S.c-kind == 3)) { S.c-prop("cal"); }
             return true;
         }
         if (e.text == "d" || e.text == "D" || e.text == "в" || e.text == "В") {
@@ -603,13 +603,19 @@ export component CreateDialog inherits Overlay {
             border-top-left-radius: 12px; border-top-right-radius: 12px;
             background: root.kc;
             animate background { duration: 150ms; }
+            if S.c-edit-birthday: Text {
+                x: 22px; text: @tr("Изменить день рождения"); color: #fff;
+                font-size: 15px; font-weight: 600; vertical-alignment: center;
+            }
             // плашка выбранного вида плавно едет к новому
             Rectangle {
+                visible: !S.c-edit-birthday;
                 x: 12px + S.c-kind * (root.W - 66px) / 4; y: 7px;
                 width: (root.W - 66px) / 4 - 4px; height: 32px; border-radius: 6px; background: G.ink;
                 animate x { duration: G.motion == 0 ? 200ms : 0ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
             }
             for k[i] in [@tr("Задача"), @tr("Событие"), @tr("Привычка"), @tr("День рождения")]: Rectangle {
+                visible: !S.c-edit-birthday;
                 x: 12px + i * (root.W - 66px) / 4;
                 y: 7px;
                 width: (root.W - 66px) / 4 - 4px;
@@ -696,11 +702,11 @@ export component CreateDialog inherits Overlay {
         Rectangle {
             y: root.H - 60px; height: 60px;
             Rectangle { y: 0; height: 1px; background: G.line; }
-            Text { x: 22px; width: root.W - 22px - bl.preferred-width - 40px; text: @tr("Enter — добавить · Esc — закрыть"); font-size: 12px; color: #A3A5AE; vertical-alignment: center; height: parent.height; overflow: elide; }
+            Text { x: 22px; width: root.W - 22px - bl.preferred-width - 40px; text: S.c-edit-birthday ? @tr("Изменения для всех лет сохранятся только в Спутнике.") : @tr("Enter — добавить · Esc — закрыть"); font-size: 12px; color: #A3A5AE; vertical-alignment: center; height: parent.height; overflow: elide; }
             bl := HorizontalLayout {
                 x: root.W - 22px - self.preferred-width; y: 11px; height: 38px;
                 spacing: 10px;
-                Rectangle {
+                if !S.c-edit-birthday: Rectangle {
                     width: mt.preferred-width + 30px;
                     border-radius: 6px; border-width: 1px; border-color: #8A8C96;
                     background: ma.has-hover ? G.node-hover : transparent;
@@ -711,7 +717,7 @@ export component CreateDialog inherits Overlay {
                     width: pt.preferred-width + 34px;
                     border-radius: 6px;
                     background: pa.has-hover ? CK.accent-ink : CK.accent;
-                    pt := Text { text: [@tr("Добавить задачу"), @tr("Добавить событие"), @tr("Добавить привычку"), @tr("Добавить день рождения")][S.c-kind]; font-size: 13.5px; font-weight: 600; color: CK.on-accent; horizontal-alignment: center; vertical-alignment: center; }
+                    pt := Text { text: S.c-edit-birthday ? @tr("Сохранить") : [@tr("Добавить задачу"), @tr("Добавить событие"), @tr("Добавить привычку"), @tr("Добавить день рождения")][S.c-kind]; font-size: 13.5px; font-weight: 600; color: CK.on-accent; horizontal-alignment: center; vertical-alignment: center; }
                     pa := TouchArea { clicked => { root.submit(false); } mouse-cursor: pointer; }
                 }
             }
