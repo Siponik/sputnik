@@ -104,3 +104,33 @@ fn batch_only_marks_visible_scheduled_single_actions() {
     assert!(!h::batch_ready(&json!({"id":"h","goal":{"n":8}}), &empty, day, "all"));
     assert!(!h::batch_ready(&json!({"id":"h","days":[5]}), &empty, day, "all"));
 }
+
+#[test]
+fn day_plan_keeps_partial_and_completed_goals_but_excludes_days_off() {
+    let day = "2026-03-16";
+    let habit = json!({"id":"water", "goal":{"n":3}, "days":[0]});
+    let key = h::log_key(&habit["id"], day);
+    for entry in [json!({"n":1}), json!({"done":true})] {
+        assert!(h::in_day_plan(&habit, &json!({(key.clone()):entry}), day));
+    }
+    for field in ["skip", "rest"] {
+        assert!(!h::in_day_plan(&habit, &json!({(key.clone()):{(field):true}}), day));
+    }
+    assert!(!h::in_day_plan(&habit, &json!({}), "2026-03-17"));
+}
+
+#[test]
+fn excused_day_preserves_daily_streak_and_monthly_total() {
+    h::set_clock(chrono::NaiveDate::from_ymd_opt(2026, 6, 4).unwrap().and_hms_opt(12, 0, 0));
+    let habit = json!({"id":"walk", "createdAt":"2026-06-01"});
+    let log = json!({
+        (h::log_key(&habit["id"], "2026-06-01")): {"done":true},
+        (h::log_key(&habit["id"], "2026-06-02")): {"skip":true},
+        (h::log_key(&habit["id"], "2026-06-03")): {"done":true},
+    });
+    let row = h::month_row(&habit, &log, 2026, 5);
+    assert_eq!(row["cells"][1]["st"], "k");
+    assert_eq!(row["sched"], 2);
+    assert_eq!(row["pct"], 100);
+    assert_eq!(h::stats(&habit, &log)["streak"], 2);
+}

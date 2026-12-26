@@ -1,5 +1,4 @@
-// «Привычки» по макетам G_Habits и G_HabitsMonth: панель-нода сверху, ряд «Сегодня», карточки 3 в ряд,
-// справа — панель выбранной привычки; «Месяц» — таблица привычка × день с меню дня.
+import { HabitIcon } from "habit-icon.slint";
 import { G } from "theme.slint";
 import { Empty, Sat, Mono, Brackets, Button, Field, DashBox, CSeg, Icon, ScrollView, Pop } from "kit.slint";
 import { S, HabitCard, Opt } from "store.slint";
@@ -8,16 +7,6 @@ component Circ inherits Sat {
     in property <string> text;
     width: 32px; height: 32px;
     c: root.text == "УРА" ? G.green : G.gold;
-}
-
-component Letter inherits Rectangle {
-    in property <string> l;
-    in property <color> hue;
-    width: 18px;
-    height: 18px;
-    border-radius: 4px;
-    background: hue;
-    Text { text: l; font-size: 10.5px; font-weight: 600; color: #1C1D21; horizontal-alignment: center; vertical-alignment: center; }
 }
 
 // Клетка дня: 1 сделано · 2 частично · 0 пропуск · 4 сегодня · 3/5/6 — не по расписанию, не считать, впереди.
@@ -32,10 +21,15 @@ component Cell inherits Rectangle {
     border-width: st == 1 || st == 2 || (st >= 3 && st != 4) ? 0 : 1px;
     border-color: st == 4 ? G.accent : (st == 0 ? (red-miss ? G.red : #3A3B42) : G.line);
     if st == 2: Rectangle { border-radius: 4px; border-width: 1px; border-color: hue; clip: true; Rectangle { y: parent.height / 2; height: parent.height / 2; background: hue; } }
-    if st == 3 || st == 5 || st == 6: DashBox { dash: 3px; c: #4A4B52; }
+    if st == 5: Rectangle {
+        border-radius: 4px; background: G.gold.transparentize(0.82);
+        Text { text: "Ⅱ"; font-size: 11px; font-weight: 700; color: G.gold; horizontal-alignment: center; vertical-alignment: center; }
+    }
+    if st == 3 || st == 6: DashBox { dash: 3px; c: #4A4B52; }
 }
 
 component Card inherits Rectangle {
+    property <bool> excuse-menu;
     in property <HabitCard> h;
     in property <bool> sel;
     height: 206px;
@@ -43,16 +37,20 @@ component Card inherits Rectangle {
     background: G.node;
     border-width: 1px;
     border-color: sel ? G.accent-line : G.line;
-    TouchArea { clicked => { S.habit-pick(h.id); } }
+    TouchArea { clicked => { S.habit-pick(h.id); } mouse-cursor: pointer; }
     Rectangle {
-        height: 34px; y: 0;
-        Letter { x: 12px; y: 8px; l: h.letter; hue: h.hue; }
-        Text { x: 38px; text: h.name; font-size: 13.5px; font-weight: 600; color: G.ink; vertical-alignment: center; height: parent.height; overflow: elide; width: parent.width - 150px; }
-        Text { x: parent.width - self.preferred-width - 12px; text: h.sched-up; font-family: G.mono; font-size: 9px; letter-spacing: 1.2px; color: #8A8C96; vertical-alignment: center; height: parent.height; }
+        height: 38px; y: 0;
+        HabitIcon { x: 12px; y: 10px; name: h.icon; }
+        Text { x: 38px; text: h.name; font-size: 13.5px; font-weight: 600; color: G.ink; vertical-alignment: center; height: parent.height; overflow: elide; width: max(0px, parent.width - 44px - schedule.preferred-width - 42px); }
+        schedule := Text { x: parent.width - self.preferred-width - 40px; text: h.sched-up; font-family: G.mono; font-size: 9px; letter-spacing: 1.2px; color: #8A8C96; vertical-alignment: center; height: parent.height; }
+        if !h.done && !h.off: Button {
+            x: parent.width - 34px; y: 5px; width: 28px; height: 28px; compact: true;
+            text: "•••"; clicked => { root.excuse-menu = !root.excuse-menu; }
+        }
         Rectangle { y: parent.height - 1px; height: 1px; background: G.line; }
     }
     HorizontalLayout {
-        x: 14px; y: 42px; height: 56px;
+        x: 14px; y: 46px; height: 56px;
         spacing: 10px;
         alignment: start;
         Text { text: h.streak; font-size: 50px; font-weight: 200; color: h.streak == 0 ? #6E7079 : G.ink; vertical-alignment: center; }
@@ -71,10 +69,18 @@ component Card inherits Rectangle {
             color: i == h.now-i ? G.accent : #7A7C86; horizontal-alignment: center;
         }
     }
-    Text { x: 14px; y: 168px; height: 20px; text: h.foot; font-family: G.mono; font-size: 9.5px; letter-spacing: 1.2px; color: h.foot-hi ? G.gold : #8A8C96; vertical-alignment: center; }
-    Rectangle {
+    if h.goal > 1 && !h.off: Rectangle {
+        x: 14px; y: 149px; width: parent.width - 28px; height: 4px;
+        border-radius: 2px; background: G.line;
+        Rectangle {
+            x: 0px; width: parent.width * (h.done ? 1.0 : clamp(h.count / max(1, h.goal), 0.0, 1.0));
+            border-radius: 2px; background: h.hue;
+        }
+    }
+    Text { x: 14px; y: 168px; width: max(0px, action.x - 20px); overflow: elide; height: 20px; text: h.excused ? @tr("Ⅱ  ДЕНЬ ИСКЛЮЧЁН") : h.foot; font-family: G.mono; font-size: 9.5px; letter-spacing: 1.2px; color: h.excused || h.foot-hi ? G.gold : #8A8C96; vertical-alignment: center; }
+    action := Rectangle {
         x: parent.width - self.width - 14px; y: 162px;
-        width: h.goal > 1 && !h.done ? 42px : bt.preferred-width + 30px;
+        width: h.goal > 1 && !h.done && !h.excused ? 42px : bt.preferred-width + 30px;
         height: 30px;
         border-radius: 15px;
         background: h.done ? h.hue : (ba.has-hover ? G.node-hover : transparent);
@@ -82,13 +88,25 @@ component Card inherits Rectangle {
         border-width: h.done ? 0 : 1px;
         border-color: h.hue;
         bt := Text {
-            text: h.done ? @tr("✓ Сделано") : (h.goal > 1 ? "+1" : @tr("Отметить"));
+            text: h.excused ? @tr("Отменить") : h.done ? @tr("✓ Сделано") : (h.goal > 1 ? "+1" : @tr("Отметить"));
             font-size: 13px; font-weight: 500;
             color: h.done ? #1C1D21 : G.ink;
             horizontal-alignment: center; vertical-alignment: center;
         }
-        ba := TouchArea { clicked => { S.habit-tap(h.id); } mouse-cursor: pointer; }
+        ba := TouchArea { clicked => { if h.excused { S.habit-excuse(h.id, false); } else { S.habit-tap(h.id); } } mouse-cursor: pointer; }
     }
+    if root.excuse-menu && !h.done && !h.off: Rectangle {
+        x: 8px; y: 39px; width: parent.width - 16px; height: 68px;
+        border-width: 1px; border-color: G.line; border-radius: 8px;
+        background: G.node-hover;
+        Button {
+            x: 5px; y: 4px; width: parent.width - 10px; height: 34px;
+            text: @tr("Ⅱ  Не было возможности");
+            clicked => { root.excuse-menu = false; S.habit-excuse(h.id, true); }
+        }
+        Text { x: 10px; y: 42px; width: parent.width - 20px; overflow: elide; text: @tr("Серия сохранится. День не считаем."); font-size: 11.5px; color: #a3a5ae; }
+    }
+
 }
 
 component Panel inherits Rectangle {
@@ -98,7 +116,7 @@ component Panel inherits Rectangle {
     border-color: G.line;
     clip: true;
     Rectangle {
-        height: 34px; y: 0;
+        height: 38px; y: 0;
         background: S.hp-hue.mix(#1C1D21, 0.5);
         Text { x: 13px; width: parent.width - 150px; overflow: elide; text: @tr("{} · ПАНЕЛЬ", S.hp-name); font-family: G.mono; font-size: 10.5px; font-weight: 600; letter-spacing: 1.4px; color: #fff; vertical-alignment: center; height: parent.height; }
         Text { x: parent.width - self.preferred-width - 46px; text: S.hp-sched; font-family: G.mono; font-size: 10px; letter-spacing: 1.2px; color: #ffffffc0; vertical-alignment: center; height: parent.height; }
@@ -152,11 +170,11 @@ component Panel inherits Rectangle {
                 width: parent.cw - 4px;
                 height: 26px;
                 border-radius: 4px;
-                background: c.hint == "done" ? c.hue : transparent;
+                background: c.hint == "done" ? c.hue : c.hint == "excused" ? G.gold.transparentize(0.82) : transparent;
                 animate background { duration: G.motion == 2 ? 0ms : G.fast; }
                 border-width: c.hint == "done" ? 0 : 1px;
                 border-color: c.hint == "today" ? G.accent : (c.hint == "miss" ? G.red.transparentize(0.4) : #3A3B42);
-                Text { text: c.id; font-family: G.mono; font-size: 9.5px; color: c.hint == "done" ? #1C1D21 : (c.hint == "fut" || c.hint == "off" ? #7A7C86 : G.ink); horizontal-alignment: center; vertical-alignment: center; }
+                Text { text: c.hint == "excused" ? "Ⅱ" : c.id; font-family: G.mono; font-size: 9.5px; color: c.hint == "excused" ? G.gold : c.hint == "done" ? #1C1D21 : (c.hint == "fut" || c.hint == "off" ? #7A7C86 : G.ink); horizontal-alignment: center; vertical-alignment: center; }
             }
         }
         if S.hp-stats.length >= 3: Rectangle {
@@ -201,49 +219,63 @@ component Panel inherits Rectangle {
 }
 
 component Toolbar inherits Rectangle {
-    in property <bool> month;
     height: 48px;
     border-radius: 8px;
     background: G.node;
     border-width: 1px;
     border-color: G.line;
-    HorizontalLayout {
-        padding-left: 12px;
-        spacing: 10px;
-        alignment: start;
-        Circ { y: 8px; text: "ФЛАГ"; }
-        Text { text: @tr("ПРИВЫЧКИ"); font-family: G.mono; font-size: 10.5px; font-weight: 600; letter-spacing: 1.6px; color: G.ink; vertical-alignment: center; }
-        Text { text: month ? S.hm-title : S.habit-meta; font-family: G.mono; font-size: 9.5px; letter-spacing: 1.2px; color: #8A8C96; vertical-alignment: center; }
-        Rectangle { width: 1px; height: 24px; y: 12px; background: G.line; }
-        if !month: HorizontalLayout {
-            spacing: 8px;
-            for p in S.parts: Rectangle {
-                y: 10px; height: 28px;
-                width: pl.preferred-width + 24px;
-                border-radius: 6px;
-                border-width: 1px;
-                border-color: p.on ? G.accent : G.line;
-                background: p.on ? G.accent-wash : (pa.has-hover ? G.node-hover : transparent);
-                animate background { duration: G.motion == 2 ? 0ms : G.fast; }
-                pl := Text { text: p.label.to-uppercase(); font-family: G.mono; font-size: 10px; font-weight: 600; letter-spacing: 1.2px; color: p.on ? G.ink : #A3A5AE; horizontal-alignment: center; vertical-alignment: center; }
-                pa := TouchArea { clicked => { S.habit-part(p.id); } mouse-cursor: pointer; }
+    ScrollView {
+        x: 0px; width: max(0px, parent.width - 268px); height: 48px;
+        content-width: filters.preferred-width; content-height: 48px;
+        filters := HorizontalLayout { x: 0px;
+            height: 48px; width: self.preferred-width;
+            padding-left: 12px;
+            spacing: 10px;
+            alignment: start;
+            if root.width >= 950px: Circ { y: 8px; text: "ФЛАГ"; }
+            if root.width >= 950px: Text { text: @tr("ПРИВЫЧКИ"); font-family: G.mono; font-size: 10.5px; font-weight: 600; letter-spacing: 1.6px; color: G.ink; vertical-alignment: center; }
+            Text { text: S.habit-meta; font-family: G.mono; font-size: 9.5px; letter-spacing: 1.2px; color: #8A8C96; vertical-alignment: center; }
+            Rectangle { width: 1px; height: 24px; y: 12px; background: G.line; }
+            HorizontalLayout {
+                spacing: 8px;
+                for p in S.parts: Rectangle {
+                    y: 10px; height: 28px;
+                    width: pl.preferred-width + 16px;
+                    border-radius: 6px;
+                    border-width: 1px;
+                    border-color: p.on ? G.accent : G.line;
+                    background: p.on ? G.accent-wash : (pa.has-hover ? G.node-hover : transparent);
+                    animate background { duration: G.motion == 2 ? 0ms : G.fast; }
+                    pl := Text { text: p.label.to-uppercase(); font-family: G.mono; font-size: 10px; font-weight: 600; letter-spacing: 1.2px; color: p.on ? G.ink : #A3A5AE; horizontal-alignment: center; vertical-alignment: center; }
+                    pa := TouchArea { clicked => { S.habit-part(p.id); } mouse-cursor: pointer; }
+                }
             }
         }
     }
+    Rectangle {
+        x: parent.width - 44px; y: 8px; width: 32px; height: 32px;
+        border-radius: 6px; background: add.has-hover ? G.accent.brighter(0.13) : G.accent;
+        accessible-role: button;
+        accessible-label: @tr("Создать привычку");
+        accessible-action-default => { S.create(""); }
+        Rectangle { width: 14px; height: 2px; background: G.bg; }
+        Rectangle { width: 2px; height: 14px; background: G.bg; }
+        add := TouchArea { mouse-cursor: pointer; clicked => { S.create(""); } }
+    }
     CSeg {
-        x: parent.width - 12px - self.width; y: 8px;
-        width: 134px;
-        items: [@tr("СЕГОДНЯ"), @tr("МЕСЯЦ")];
-        current: month ? 1 : 0;
-        picked(i) => { S.habit-mode-set(i == 1 ? "month" : "today"); }
+        x: parent.width - 54px - self.width; y: 8px;
+        width: 202px;
+        items: [@tr("СЕГОДНЯ"), @tr("МЕСЯЦ"), @tr("ГОД")];
+        current: S.habit-mode == "year" ? 2 : S.habit-mode == "month" ? 1 : 0;
+        picked(i) => { S.habit-mode-set(i == 2 ? "year" : i == 1 ? "month" : "today"); }
     }
 }
 
-component MonthTable inherits Rectangle {
-    property <length> name-w: 220px;
-    property <length> pw: 26px;
-    property <length> pct-x: self.width - 60px;
-    property <length> cpitch: min(30px, (self.pct-x - self.name-w - 20px) / max(1, S.month-days.length));
+component PeriodTable inherits Rectangle {
+    property <bool> year: S.habit-mode == "year";
+    property <length> name-w: 180px;
+    property <length> pct-x: self.width - 118px;
+    property <length> cpitch: (self.pct-x - self.name-w - 8px) / max(1, S.month-days.length);
     property <string> m-id;
     property <int> m-day: -1;
     property <string> m-name;
@@ -252,13 +284,22 @@ component MonthTable inherits Rectangle {
     border-radius: 12px;
     background: G.node;
     border-width: 1px;
-    border-color: G.accent-line;
+    border-color: G.line;
     clip: true;
     Rectangle {
-        height: 34px; y: 0;
-        background: #7A6620;
-        Text { x: 13px; text: @tr("ПРИВЫЧКА × ДЕНЬ"); font-family: G.mono; font-size: 10.5px; font-weight: 600; letter-spacing: 1.4px; color: #fff; vertical-alignment: center; height: parent.height; }
-        Text { x: parent.width - self.preferred-width - 13px; text: @tr("SPACE — ОТМЕТИТЬ · X — ПРОПУСК · O — НЕ СЧИТАТЬ"); font-family: G.mono; font-size: 9.5px; letter-spacing: 1.2px; color: #ffffffc0; vertical-alignment: center; height: parent.height; }
+        height: 38px; y: 0;
+        background: G.node;
+        Text { x: 16px; width: 151px; height: 38px; text: S.hm-title; font-size: 18px; font-weight: 600; color: G.ink; vertical-alignment: center; }
+        Button { x: 170px; y: 6px; width: 28px; height: 26px; compact: true; text: "‹"; clicked => { root.m-day = -1; S.habit-period-step(-1); } }
+        Button { x: 204px; y: 6px; width: 28px; height: 26px; compact: true; text: "›"; enabled: S.hm-can-next; clicked => { root.m-day = -1; S.habit-period-step(1); } }
+        Text { x: parent.width - 200px; width: 184px; height: 38px; text: S.hm-total; font-size: 14px; color: G.gold; horizontal-alignment: right; vertical-alignment: center; }
+
+    }
+    if S.hm-today > 0: Rectangle {
+        x: root.name-w + (S.hm-today - 1) * root.cpitch; y: 40px;
+        width: root.cpitch; height: 40px + 47px * S.habit-month.length;
+        border-radius: 5px; background: G.accent.transparentize(0.93);
+        border-width: 1px; border-color: G.accent.transparentize(0.68);
     }
     Rectangle {
         y: 34px; height: 46px;
@@ -268,48 +309,61 @@ component MonthTable inherits Rectangle {
             width: root.cpitch;
             property <bool> we: i < S.hm-wd.length && (S.hm-wd[i] == @tr("СБ") || S.hm-wd[i] == @tr("ВС"));
             Text { y: 10px; width: parent.width; text: i < S.hm-wd.length ? S.hm-wd[i] : ""; font-family: G.mono; font-size: 8.5px; color: parent.we ? G.gold : #7A7C86; horizontal-alignment: center; }
-            Text { y: 22px; width: parent.width; text: d; font-family: G.mono; font-size: 10.5px; font-weight: i + 1 == S.hm-today ? 700 : 400; color: i + 1 == S.hm-today ? G.accent : #A3A5AE; horizontal-alignment: center; }
+            Text { y: root.year ? 15px : 22px; width: parent.width; text: d; font-family: G.mono; font-size: 10.5px; font-weight: i + 1 == S.hm-today ? 700 : 400; color: i + 1 == S.hm-today ? G.accent : #A3A5AE; horizontal-alignment: center; }
         }
-        Text { x: root.pct-x; width: 40px; text: "%"; font-family: G.mono; font-size: 9px; color: #8A8C96; vertical-alignment: center; height: parent.height; horizontal-alignment: center; }
+        Text { x: root.pct-x; width: 104px; text: @tr("ИТОГ"); font-family: G.mono; font-size: 9px; color: #8A8C96; vertical-alignment: center; height: parent.height; horizontal-alignment: center; }
         Rectangle { y: parent.height - 1px; height: 1px; background: G.line; }
     }
     for r[k] in S.habit-month: Rectangle {
         y: 80px + k * 47px; height: 47px;
-        Letter { x: 14px; y: 14px; l: r.icon; hue: r.hue; }
-        Text { x: 42px; text: r.name; font-size: 13.5px; font-weight: 600; color: G.ink; vertical-alignment: center; height: parent.height; overflow: elide; width: root.name-w - 50px; }
+        HabitIcon { x: 14px; y: 14.5px; name: r.icon; }
+        Text { x: 36px; text: r.name; font-size: 13.5px; font-weight: 600; color: G.ink; vertical-alignment: center; height: parent.height; overflow: elide; width: root.name-w - 44px; }
         for st[i] in r.cells: Rectangle {
-            x: root.name-w + i * root.cpitch + (root.cpitch - 20px) / 2;
-            y: 13px; width: 20px; height: 20px;
-            Cell { st: st == 6 ? 3 : st; hue: r.hue; red-miss: true; }
-            if root.m-id == r.id && root.m-day == i + 1: Rectangle { x: -2px; y: -2px; width: 24px; height: 24px; border-radius: 5px; border-width: 1.5px; border-color: G.ink; }
-            TouchArea {
+            property <length> cell-w: root.year ? root.cpitch - 8px : 20px;
+            x: root.name-w + i * root.cpitch + (root.cpitch - self.cell-w) / 2;
+            y: root.year ? 8px : 13px; width: self.cell-w; height: root.year ? 31px : 20px;
+            if !root.year: Cell { st: st; hue: r.hue; red-miss: true; }
+            if root.year: Rectangle {
+                border-radius: 5px;
+                background: st < 0 ? G.bg : r.hue.transparentize(0.9 - st * 0.0065);
+                Text { text: st < 0 ? "" : st + "%"; font-size: 12px; color: G.ink; horizontal-alignment: center; vertical-alignment: center; }
+                if r.excused[i]: Text { x: 4px; width: 8px; text: "Ⅱ"; font-size: 9px; color: G.gold; vertical-alignment: center; }
+            }
+            if !root.year && root.m-id == r.id && root.m-day == i + 1: Rectangle { x: -2px; y: -2px; width: 24px; height: 24px; border-radius: 5px; border-width: 1.5px; border-color: G.ink; }
+            if root.year || (st != 5 && st != 6): TouchArea {
                 mouse-cursor: pointer;
                 clicked => {
+                    if root.year { S.habit-month-open(i); return; }
                     root.m-id = r.id; root.m-day = i + 1; root.m-name = r.name;
                     root.m-x = root.name-w + i * root.cpitch;
                     root.m-y = 80px + k * 47px + 40px;
                 }
             }
         }
-        Text { x: root.pct-x; width: 40px; text: k < S.hm-pct.length ? S.hm-pct[k] : ""; font-family: G.mono; font-size: 11px; color: k < S.hm-pct.length && S.hm-pct[k] == "100" ? G.gold : #A3A5AE; horizontal-alignment: center; vertical-alignment: center; height: parent.height; }
+        Text { x: root.pct-x; width: 104px; text: r.summary; font-family: G.mono; font-size: 11px; color: r.hue; horizontal-alignment: center; vertical-alignment: center; height: parent.height; }
         Rectangle { y: parent.height - 1px; height: 1px; background: G.line-soft; }
     }
     // легенда
-    HorizontalLayout {
+    if root.year: Text {
+        x: 14px; y: 90px + S.habit-month.length * 47px; height: 22px;
+        text: @tr("Ⅱ  Есть исключённые дни · Нажми на ячейку, чтобы открыть месяц");
+        font-size: 12px; color: #a3a5ae;
+    }
+    if !root.year: HorizontalLayout {
         x: 14px; y: 80px + S.habit-month.length * 47px + 10px; height: 22px;
         spacing: 8px;
         alignment: start;
-        for l[i] in [@tr("сделано"), @tr("не всё"), @tr("пропуск"), @tr("не по расписанию"), @tr("сегодня")]: HorizontalLayout {
+        for l[i] in [@tr("сделано"), @tr("не всё"), @tr("пропуск"), @tr("не по расписанию"), @tr("сегодня"), @tr("не было возможности")]: HorizontalLayout {
             spacing: 6px;
-            Cell { y: 4px; width: 14px; height: 14px; st: [1, 2, 0, 3, 4][i]; hue: G.gold; red-miss: true; }
+            Cell { y: 4px; width: 14px; height: 14px; st: [1, 2, 0, 3, 4, 5][i]; hue: G.gold; red-miss: true; }
             Text { text: l; font-size: 12px; color: #A3A5AE; vertical-alignment: center; }
             Rectangle { width: 8px; }
         }
     }
     // меню дня
-    if root.m-day > 0: Pop {
-        x: min(root.m-x, root.width - 250px); y: root.m-y;
-        width: 240px; height: 196px;
+    if !root.year && root.m-day > 0: Pop {
+        x: min(root.m-x, root.width - 250px); y: min(root.m-y, root.height - 123px);
+        width: 240px; height: 119px;
         border-radius: 8px;
         background: G.node;
         border-width: 1px;
@@ -326,7 +380,7 @@ component MonthTable inherits Rectangle {
         VerticalLayout {
             y: 36px; height: parent.height - 40px;
             padding-left: 6px; padding-right: 6px;
-            for it[i] in [{ t: @tr("Сделано"), k: "SPACE", s: "done", c: G.gold }, { t: @tr("Пропуск"), k: "X", s: "none", c: G.red }, { t: @tr("Не считать этот день"), k: "O", s: "skip", c: #8A8C96 }, { t: @tr("Очистить"), k: "DEL", s: "none", c: #00000000 }]: Rectangle {
+            for it[i] in [{ t: @tr("Сделано"), k: "SPACE", s: "done", c: G.gold }, { t: @tr("Очистить"), k: "DEL", s: "none", c: #00000000 }]: Rectangle {
                 height: 36px;
                 border-radius: 5px;
                 background: ia.has-hover ? G.node-hover : transparent;
@@ -344,55 +398,56 @@ component MonthTable inherits Rectangle {
     }
 }
 
+component PeriodActivity inherits Rectangle {
+    property <bool> year: S.habit-mode == "year";
+    property <length> pitch: (self.width - 52px) / (self.year ? 54 : max(1, S.month-days.length));
+    border-radius: 8px; background: G.node; border-width: 1px; border-color: G.line;
+    Text { x: 16px; y: 14px; text: root.year ? @tr("Активность за год") : @tr("Выполнено по дням"); font-size: 16px; font-weight: 600; color: G.ink; }
+    Text { x: parent.width - 365px; y: 17px; width: 348px; horizontal-alignment: right; text: @tr("Дней со всеми отметками  {}", S.hm-full); font-size: 12px; color: G.gold; }
+    if root.year: Rectangle {
+        for label[i] in [@tr("ПН"), @tr("СР"), @tr("ПТ"), @tr("ВС")]: Text {
+            x: 10px; y: 62px + i * 36px; width: 18px; height: 15px;
+            text: label; font-size: 9px; color: #a3a5ae; vertical-alignment: center;
+        }
+        for m[i] in S.month-days: Text {
+            x: 34px + floor((S.hm-month-starts[i] + S.hm-start) / 7) * root.pitch;
+            y: 43px; text: m; font-family: G.mono; font-size: 10px; color: #a3a5ae;
+        }
+        for d[i] in S.hm-activity: Rectangle {
+            x: 34px + floor((i + S.hm-start) / 7) * root.pitch;
+            y: 62px + mod(i + S.hm-start, 7) * 18px;
+            width: min(15px, root.pitch - 3px); height: 15px; border-radius: 3px;
+            background: d < 0 ? G.bg : G.accent.transparentize(0.88 - d * 0.80);
+        }
+    }
+    if !root.year: Rectangle {
+        for d[i] in S.hm-activity: Rectangle {
+            x: 24px + i * root.pitch; y: 44px; width: root.pitch; height: 146px;
+            Text { y: 0; width: parent.width; text: S.hm-counts[i]; font-size: 10px; color: #a3a5ae; horizontal-alignment: center; }
+            Rectangle {
+                x: 4px; y: 18px; width: parent.width - 8px; height: 103px; border-radius: 4px; background: G.bg;
+                for hue[index] in S.hm-colors[i]: Rectangle {
+                    y: parent.height - (index + 1) * self.height;
+                    height: parent.height / max(1, S.habit-month.length);
+                    border-radius: min(3px, self.height / 2); background: hue;
+                }
+            }
+            Text { y: 125px; width: parent.width; text: S.month-days[i]; font-size: 10px; color: i + 1 == S.hm-today ? G.accent : #a3a5ae; horizontal-alignment: center; }
+        }
+    }
+}
+
 export component HabitsPage inherits Rectangle {
     property <length> mx: 8px;
     property <length> pw: S.hp-id == "" ? 0px : 380px;
     property <length> aw: self.width - 2 * root.mx - root.pw - 8px;
-    // узкое окно (масштаб 125–150 %) — карточки в 2 колонки, а не сплющенные 3
-    property <int> cols: root.aw < 720px ? 2 : 3;
+    property <int> cols: root.aw < 478px ? 1 : (root.aw < 720px ? 2 : 3);
     property <length> cw: (root.aw - (root.cols - 1) * 18px) / root.cols;
-    property <int> sel-i: 0;
-    Toolbar { x: root.mx; y: 8px; width: parent.width - 2 * root.mx; month: S.habit-mode == "month"; }
+    Toolbar { x: root.mx; y: 8px; width: parent.width - 2 * root.mx; }
 
-    if S.habit-mode != "month": Rectangle {
-        // Отводим место по фактической ширине кнопок, включая перевод.
-        HorizontalLayout {
-            x: root.mx; y: 64px; width: root.aw; height: 40px;
-            spacing: 10px;
-            padding-right: batch-actions.width + 10px;
-            Text { height: 30px; text: @tr("СЕГОДНЯ"); font-family: G.mono; font-size: 10px; letter-spacing: 1.4px; color: G.gold; vertical-alignment: center; }
-            ScrollView {
-                horizontal-stretch: 1;
-                height: 40px;
-                content-height: 40px;
-                content-width: hc.preferred-width;
-                hc := HorizontalLayout {
-                    height: 28px; spacing: 10px;
-                    for h in S.habits: Rectangle {
-                        visible: !h.off;
-                        width: h.off ? 0 : ht.preferred-width + 26px;
-                        border-radius: 15px;
-                        background: h.done ? h.hue : transparent;
-                        animate background { duration: G.motion == 2 ? 0ms : G.fast; }
-                        border-width: h.done ? 0 : 1px;
-                        border-color: h.hue;
-                        ht := Text { text: (h.done ? "✓ " : "") + h.name; font-size: 13px; color: h.done ? #1C1D21 : G.ink; horizontal-alignment: center; vertical-alignment: center; }
-                        TouchArea { clicked => { S.habit-tap(h.id); } mouse-cursor: pointer; }
-                    }
-                }
-            }
-        }
-        batch-actions := HorizontalLayout {
-            x: root.mx + root.aw - self.preferred-width; y: 64px; height: 30px;
-            width: self.preferred-width; spacing: 8px;
-            if S.habit-can-revert: Button { compact: true; text: @tr("Отменить"); clicked => { S.habit-revert(); } }
-            if S.habit-ready > 0: Button {
-                compact: true; text: @tr("Отметить разовые ({})", S.habit-ready);
-                clicked => { S.habit-all(); }
-            }
-        }
+    if S.habit-mode == "today": Rectangle {
         ScrollView {
-            x: root.mx - 8px; y: 108px; width: root.aw + 16px; height: parent.height - 108px;
+            x: root.mx - 8px; y: 60px; width: root.aw + 16px; height: parent.height - 60px;
             Rectangle {
                 x: 0; y: 0; width: root.aw + 16px;
                 property <length> bottom: S.habits.length == 0 ? 132px : 8px + ceil(S.habits.length / root.cols) * 222px;
@@ -412,7 +467,7 @@ export component HabitsPage inherits Rectangle {
                 }
                 if S.habits.length == 0: Empty {
                     x: 8px; y: 8px; width: root.aw; height: 114px; pose: "hi";
-                    text: S.habit-filtered ? @tr("В этом фильтре нет привычек. Выбери «Все».") : @tr("Введи первую привычку ниже или открой «Создать» для настройки расписания.");
+                    text: S.habit-filtered ? @tr("В этом фильтре нет привычек. Выбери «Все».") : @tr("Нажми «+», чтобы создать привычку.");
                 }
                 // совет енота
                 if S.habit-tip != "": DashBox {
@@ -421,52 +476,22 @@ export component HabitsPage inherits Rectangle {
                     Circ { x: 12px; y: 14px; width: 44px; height: 44px; border-radius: 22px; text: "УРА"; }
                     Text { x: 70px; width: parent.width - 84px; text: S.habit-tip; font-size: 13px; color: G.ink; wrap: word-wrap; vertical-alignment: center; height: parent.height; }
                 }
-                Field {
-                    x: S.habits.length == 0 ? (parent.width - self.width) / 2 : 8px; y: parent.bottom + (S.habit-tip != "" ? 96px : 10px); width: min(root.aw, 720px);
-                    placeholder: @tr("＋ Новая привычка · «чтение 20 минут вечером» · Enter");
-                    accepted(t) => { if (t != "") { S.habit-add(t); self.clear(); } }
-                }
+
             }
         }
-        if S.hp-id != "": Panel { x: parent.width - root.mx - root.pw; y: 108px; width: root.pw; height: parent.height - 116px; }
+        if S.hp-id != "": Panel { x: parent.width - root.mx - root.pw; y: 68px; width: root.pw; height: parent.height - 76px; }
     }
 
-    // «Месяц» с большим числом привычек — прокрутка вниз, итоги не уходят за край
-    if S.habit-mode == "month": ms := ScrollView {
-        y: 56px;
-        height: parent.height - 56px;
-        content-width: self.visible-width;
-        content-height: max(self.visible-height, 28px + 80px + S.habit-month.length * 47px + 44px + 20px + 84px + 16px);
-        Rectangle {
-        width: ms.content-width;
-        height: ms.content-height;
-        MonthTable {
-            x: root.mx; y: 8px; width: parent.width - 2 * root.mx;
-            height: 80px + S.habit-month.length * 47px + 44px;
+    if S.habit-mode != "today": period := ScrollView {
+        x: root.mx; y: 68px; width: parent.width - 2 * root.mx; height: parent.height - 76px;
+        content-width: max(self.visible-width, S.habit-mode == "year" ? 1004px : 1040px);
+        content-height: max(self.visible-height, 140px + S.habit-month.length * 47px + 220px);
+        PeriodTable {
+            x: 0; y: 0; width: period.content-width; height: 124px + S.habit-month.length * 47px;
         }
-        Brackets { x: root.mx; y: 8px; width: parent.width - 2 * root.mx; height: 80px + S.habit-month.length * 47px + 44px; }
-        for i in min(3, S.hm-sum.length / 2): Rectangle {
-            property <length> w4: (parent.width - 2 * root.mx - 3 * 16px) / 4;
-            x: root.mx + i * (self.w4 + 16px);
-            y: 28px + 80px + S.habit-month.length * 47px + 44px + 20px;
-            width: self.w4; height: 84px;
-            border-radius: 8px;
-            background: G.node;
-            border-width: 1px;
-            border-color: G.line;
-            Rectangle { x: 16px; y: 22px; width: 8px; height: 8px; border-radius: 2px; background: [G.gold, G.green, G.red][i]; }
-            Text { x: 38px; y: 14px; text: S.hm-sum[i * 2]; font-size: 13.5px; font-weight: 600; color: G.ink; }
-            Text { x: 38px; y: 36px; text: S.hm-sum[i * 2 + 1]; font-size: 12.5px; color: #A3A5AE; wrap: word-wrap; width: parent.width - 50px; }
+        PeriodActivity {
+            x: 0; y: 136px + S.habit-month.length * 47px;
+            width: period.content-width; height: 204px;
         }
-        DashBox {
-            property <length> w4: (parent.width - 2 * root.mx - 3 * 16px) / 4;
-            x: root.mx + 3 * (self.w4 + 16px);
-            y: 28px + 80px + S.habit-month.length * 47px + 44px + 20px;
-            width: self.w4; height: 72px;
-            c: #8A7430;
-            Circ { x: 12px; y: 14px; width: 44px; height: 44px; border-radius: 22px; text: "ФЛАГ"; }
-            Text { x: 70px; width: parent.width - 80px; text: @tr("Клик по клетке — меню дня. Задним числом можно отметить любой день месяца."); font-size: 12.5px; color: G.ink; wrap: word-wrap; vertical-alignment: center; height: parent.height; }
-        }
-    }
     }
 }
