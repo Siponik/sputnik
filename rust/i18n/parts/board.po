@@ -1266,3 +1266,12 @@ msgstr "CLICK A MONTH TO OPEN IT"
 
 msgid "Праздники · {}"
 msgstr "Holidays · {}"
+
+msgid "Проверь год рождения"
+msgstr "Check the birth year"
+
+msgid "Изменить день рождения"
+msgstr "Edit birthday"
+
+msgid "Изменения для всех лет сохранятся только в Спутнике."
+msgstr "Changes apply to all years in Sputnik only."

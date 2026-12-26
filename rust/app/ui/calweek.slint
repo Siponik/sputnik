@@ -1,9 +1,10 @@
+import { HolidayIcon, HolidayColors } from "holiday.slint";
 // Неделя календаря по макету G_CalWeek / G_CalRules (п. 47): видны часы с делами (по умолчанию 09–19), ничего не сжато;
 // что за краем — чипы «↑ раньше / ↓ позже» в своей колонке. Дела в одно время — один блок «N ДЕЛ» со строками внутри,
 // длинная привычка — золотой фон. Наведение на дело — всплывашка. Задачи со временем тянутся мышью.
 // Все расчёты (часы, высоты, группы) — в Rust: sputnik_core::calweek.
 import { G } from "theme.slint";
-import { CSeg, FormActions, DashBox, ScrollView, Field } from "kit.slint";
+import { Tip, CSeg, FormActions, DashBox, ScrollView, Field } from "kit.slint";
 import { S, Day, Block, Chip, CalTip, BlockRow } from "store.slint";
 
 // Значок дела: задача — кружок, событие — черта слева (рисует блок), привычка — квадрат, сделанное — галочка.
@@ -172,10 +173,15 @@ export component Week inherits Rectangle {
         y: 0;
         width: root.colw;
         height: root.head-h;
-        background: ha.has-hover ? G.node-hover : transparent;
+        background: ha.has-hover ? G.node-hover : d.holiday != "" ? HolidayColors.tint(d.holiday) : transparent;
         animate background { duration: G.motion == 2 ? 0ms : G.fast; }
-        Text { text: d.label; font-family: G.mono; font-size: 11px; font-weight: 600; letter-spacing: 1.6px; color: d.today ? G.accent : (d.sel ? G.ink : #B5B7C0); horizontal-alignment: center; vertical-alignment: center; }
+        if d.holiday != "" && parent.width >= 76px: HolidayIcon {
+            kind: d.holiday; width: 16px; height: 16px;
+            x: (parent.width - 74px) / 2; y: (parent.height - self.height) / 2;
+        }
+        Text { x: d.holiday != "" && parent.width >= 76px ? 18px : 0px; width: parent.width - self.x; text: d.label; font-family: G.mono; font-size: 11px; font-weight: 600; letter-spacing: 1.6px; color: d.today ? G.accent : (d.sel ? G.ink : #B5B7C0); horizontal-alignment: center; vertical-alignment: center; }
         if d.sel && !d.today: Rectangle { y: parent.height - 2px; height: 2px; x: 12px; width: parent.width - 24px; background: G.accent-line; }
+        if d.holiday-title != "": Tip { width: 100%; height: 100%; text: d.holiday-title; on: ha.has-hover; }
         ha := TouchArea { clicked => { S.cal-pick(d.ymd); } }
     }
     Rectangle { y: root.head-h - 1px; height: 1px; background: G.line-soft; }

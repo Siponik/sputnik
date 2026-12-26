@@ -250,7 +250,7 @@ fn project(app: &App, sp: &str, today: &str) -> Sections {
         } else {
             when
         };
-        upcoming.push(meter(row("event", &key, s(&e["summary"]), &caption), n, d));
+        upcoming.push(meter(row("event", &key, &App::event_title(&e), &caption), n, d));
     }
     upcoming.sort_by(|a, b| a.hint.as_str().cmp(b.hint.as_str()));
     upcoming.truncate(5);

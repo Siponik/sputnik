@@ -6326,3 +6326,12 @@ msgstr "Days fully completed  {}"
 
 msgid "ИТОГ"
 msgstr "TOTAL"
+
+msgid "Проверь год рождения"
+msgstr "Check the birth year"
+
+msgid "Изменить день рождения"
+msgstr "Edit birthday"
+
+msgid "Изменения для всех лет сохранятся только в Спутнике."
+msgstr "Changes apply to all years in Sputnik only."

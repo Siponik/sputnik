@@ -81,6 +81,24 @@ impl Mark {
     }
 }
 
+/// Paint each connected stretch once, splitting it at week and month boundaries.
+pub fn row_span(month: &[Mark], i: usize, column: usize) -> usize {
+    if column > 0 && i > 0 && month[i].joins(&month[i - 1]) {
+        return 0;
+    }
+    1 + month[i + 1..].iter().take(6 - column).take_while(|m| month[i].joins(m)).count()
+}
+
+#[test]
+fn january_ribbons() {
+    let days = calendar("RU");
+    let marks: Vec<_> = (1..=9).map(|d| {
+        let day = format!("2026-01-{d:02}");
+        Mark::regional("RU", &day, days[day.as_str()].0)
+    }).collect();
+    assert_eq!((0..9).map(|i| row_span(&marks, i, (3+i)%7)).collect::<Vec<_>>(), [4,0,0,0,2,0,1,2,0]);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

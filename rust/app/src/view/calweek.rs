@@ -112,7 +112,13 @@ pub fn render(app: &App, u: &Ui, g: &S) -> Vec<(String, Vec<Item>)> {
         let all_tips: Vec<CalTip> = order.iter().map(|&i| tip(d, ad[i])).collect();
         let dl = cal::day_label(d);
         let (hl, hd) = super::calendar::habits_line(app, d);
-        Day { ymd: ss(d.clone()), label: ss(super::calendar::short_up(d)), num: ss(dl["n"].to_string()), today: *d == tdy, sel: *d == u.cal_sel,
+        let mut mark = sputnik_core::holidays::Mark::default();
+        let mut holiday_title = slint::SharedString::default();
+        for item in its.iter().filter(|item| !item.holiday.icon.is_empty()) {
+            mark.add(&item.holiday);
+            if mark.icon == item.holiday.icon { holiday_title = item.chip.title.clone(); }
+        }
+        Day { holiday_title, holiday: ss(mark.icon), ymd: ss(d.clone()), label: ss(super::calendar::short_up(d)), num: ss(dl["n"].to_string()), today: *d == tdy, sel: *d == u.cal_sel,
             more: all.len().saturating_sub(1) as i32, all: model(all), blocks: model(blocks), habits: ss(hl), load: 0.0, in_month: true, hdots: model(hd),
             all_tips: model(all_tips), bg: model(bg), up: ss(fb.map(|f| cw::chip_text(true, nb, f)).unwrap_or_default()), down: ss(fa.map(|f| cw::chip_text(false, na, f)).unwrap_or_default()),
             up_h: fb.map(|f| (f / 60.0).floor() as i32).unwrap_or(-1), down_h: fa.map(|f| ((f + 60.0) / 60.0).ceil() as i32).unwrap_or(-1) }

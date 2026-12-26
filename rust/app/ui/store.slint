@@ -33,9 +33,9 @@ export struct Block { title: string, sub: string, y: float, h: float, x: float, 
 // длинная привычка — фон дня (п. 47); top/bot — видны ли начало и конец
 export struct WkBg { y: float, h: float, text: string, top: bool, bot: bool }
 export struct Label { text: string, y: float, small: bool }
-export struct YearDay { join-left: bool, join-right: bool, birthday: bool, holiday: string, ymd: string, num: int, busy: bool, habit: bool, today: bool, sel: bool }
+export struct YearDay { span: int, join-left: bool, join-right: bool, birthday: bool, holiday: string, holiday-title: string, ymd: string, num: int, busy: bool, habit: bool, today: bool, sel: bool }
 export struct YearMonth { label: string, offset: int, days: [YearDay] }
-export struct Day { ymd: string, label: string, num: string, today: bool, sel: bool, all: [Chip], blocks: [Block], habits: string, load: float, more: int, in-month: bool, hdots: [int], all-tips: [CalTip], bg: [WkBg], up: string, down: string, up-h: int, down-h: int }
+export struct Day { holiday: string, holiday-title: string, ymd: string, label: string, num: string, today: bool, sel: bool, all: [Chip], blocks: [Block], habits: string, load: float, more: int, in-month: bool, hdots: [int], all-tips: [CalTip], bg: [WkBg], up: string, down: string, up-h: int, down-h: int }
 export struct SphList { id: string, name: string, letter: string, count: int, info: string, overdue: int, today: int }
 export struct SphMember { email: string, name: string, letter: string, hue: color, owner: bool }
 export struct SphCard { hue: color, finished: int, nearest: string, due: string, task-id: string, task-list: string, open-count: int, overview: bool, in-sidebar: bool, id: string, name: string, head: color, aside: string, shared: bool, owner: bool, people: string, members: [string], lists: [SphList], overdue: int, today: int }
@@ -566,6 +566,7 @@ export global S {
 
     // ---------- Создать ----------
     in property <bool> create-open;
+    in-out property <bool> c-edit-birthday;
     in-out property <int> c-kind;              // 0 задача · 1 событие · 2 привычка · 3 день рождения
     in property <string> c-text;
     in property <[string]> c-understood;  // привычка: что понято из строки

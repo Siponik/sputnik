@@ -1298,7 +1298,7 @@ pub fn wire(w: &AppWindow) {
         c.m.repeat = Some(if r.is_empty() { Value::Null } else { json!({"every": str_(&r)}) });
     }));
     g.on_c_notes_set(|t| act(|_, u| if let Some(c) = u.create.as_mut() { c.notes = str_(&t) }));
-    g.on_c_kind_set(|k| act(|_, u| if let Some(c) = u.create.as_mut() { c.kind = k; c.remind = None; c.popen.clear(); }));
+    g.on_c_kind_set(|k| act(|_, u| if let Some(c) = u.create.as_mut().filter(|c| c.birthday.is_none()) { c.kind = k; c.remind = None; c.popen.clear(); }));
     g.on_c_dest_set(|d| act(|_, u| if let Some(c) = u.create.as_mut() { c.dest = Some(str_(&d)); c.labels.clear(); c.who = None; c.watcher = None; }));
     g.on_c_cal_set(|d| act(|_, u| if let Some(c) = u.create.as_mut() { c.cal = Some(str_(&d)) }));
     g.on_c_dur_set(|d| act(|_, u| if let Some(c) = u.create.as_mut() {
@@ -1444,7 +1444,7 @@ pub fn wire(w: &AppWindow) {
     g.on_c_dismiss(|t| act(|app, u| {
         if let Some(mut c) = u.create.take() {
             c.text = str_(&t);
-            if !c.text.trim().is_empty() {
+            if c.birthday.is_none() && !c.text.trim().is_empty() {
                 submit(app, &c);
             }
         }
@@ -1453,7 +1453,7 @@ pub fn wire(w: &AppWindow) {
         let Some(mut c) = u.create.clone() else { return };
         c.text = str_(&t);
         if submit(app, &c) {
-            if more {
+            if more && c.birthday.is_none() {
                 // «и ещё»: список и срок остаются, остальное — с чистого листа
                 c.text.clear();
                 c.notes.clear();
@@ -2152,9 +2152,18 @@ fn submit(app: &mut App, c: &Create) -> bool {
                 app.say(t!("Нужна дата: «Мама 12 марта» или кнопка «Выбрать…»"));
                 return false;
             };
+            let year = cr::bday_year(&c.year);
+            if !c.year.trim().is_empty() && year.is_none() {
+                app.say(t!("Проверь год рождения"));
+                return false;
+            }
+            if let Some(e) = &c.birthday {
+                app.edit_birthday(e, &title, day, year, &mins, c.gift.unwrap_or(0), &c.notes);
+                return true;
+            }
             let cal = cal_of(app, c);
             if cal.is_empty(){app.say(t!("Выбери календарь в составе пространства"));return false;}
-            app.create_birthday(&title, day, cr::bday_year(&c.year), &mins, &cal, c.gift.unwrap_or(7), None);
+            app.create_birthday(&title, day, year, &mins, &cal, c.gift.unwrap_or(7), &c.notes);
             true
         }
         1 => {

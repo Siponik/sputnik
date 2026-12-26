@@ -30,6 +30,20 @@ pub fn progress(app: &App, record: &Value) -> (usize, usize) {
 
 pub fn open_event(app: &App, u: &mut Ui, id: &str) {
     if let Some(e) = app.events.iter().find(|e| key(e) == id) {
+        if App::is_birthday(e) && e["start"]["date"].is_string() {
+            let pv = &e["extendedProperties"]["private"];
+            let mut c = super::dialogs::Create {
+                kind: 3, birthday: Some(e.clone()), text: App::event_title(e),
+                notes: text(&e["description"]), year: text(&pv["sputnikYear"]),
+                gift: Some(s(&pv["sputnikGift"]).parse().unwrap_or(0)),
+                cal: Some(text(&e["calId"])),
+                remind: pv["sputnikRemind"].as_str().map(|r| r.split(',').filter_map(|m| m.parse().ok()).collect()),
+                ..Default::default()
+            };
+            c.m.when = Some(sputnik_core::compose::Picked { day: Some(text(&e["start"]["date"])), slot: None });
+            u.create = Some(c);
+            return;
+        }
         u.relation = Some(("eventLinks".into(), id.into(), sphere(app, e).into()));
         u.relation_q.clear();
     }
@@ -64,7 +78,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     let rec = &app.layer[section][id];
     let event = app.events.iter().find(|e| key(e) == *id);
     let title = event
-        .map(|e| text(&e["summary"]))
+        .map(|e| App::event_title(&e))
         .unwrap_or_else(|| id.clone());
     g.set_rel_title(ss(title));
     g.set_rel_event(section == "eventLinks");

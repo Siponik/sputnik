@@ -20,6 +20,7 @@ fn label_rich(labels: &[Opt]) -> slint::StyledText {
 /// Состояние окна «Создать».
 #[derive(Clone, Default)]
 pub struct Create {
+    pub birthday: Option<Value>,
     pub kind: i32,
     pub text: String,
     pub dest: Option<String>,
@@ -56,6 +57,11 @@ pub struct Create {
 
 /// Итог строки и выбранного руками (название без дат, срок, приоритет, повтор).
 pub fn resolved(c: &Create) -> Value {
+    if c.birthday.is_some() {
+        let mut x = cr2::resolve("", 3, &c.m, 60, hb::now().date());
+        x["title"] = json!(c.text.trim());
+        return x;
+    }
     cr2::resolve(&c.text, c.kind, &c.m, if c.dur == 0 { 60 } else { c.dur }, hb::now().date())
 }
 
@@ -267,6 +273,7 @@ pub fn default_mins(app: &App, kind: i32) -> Vec<i64> {
 
 fn create(app: &App, c: &Create, g: &S) {
     g.set_create_open(true);
+    g.set_c_edit_birthday(c.birthday.is_some());
     g.set_c_kind(c.kind);
     g.set_c_text(ss(c.text.clone()));
     g.set_c_notes(ss(c.notes.clone()));
@@ -291,6 +298,7 @@ fn create(app: &App, c: &Create, g: &S) {
     g.set_c_reps(model([("", t!("нет")), ("day", t!("каждый день")), ("weekdays", t!("по будням")), ("week", t!("каждую неделю")), ("month", t!("каждый месяц"))].iter().map(|(id, l)| opt(*id, *l, every == *id)).collect()));
     let hint = match c.kind {
         2 => t!("Привычка: цель («8 стаканов»), частота («по будням», «3 раза в неделю») и часть дня («утром»).").to_string(),
+        3 if c.birthday.is_some() => t!("Изменения для всех лет сохранятся только в Спутнике.").into(),
         3 => t!("Имя и дата: «Мама 12 марта». Каждый год, задача «Подарок» заведётся сама.").into(),
         1 => t!("Событие в Google Календаре: день и время словами — «в пт 14:00» — или кнопкой «Выбрать…» (Alt+D).").into(),
         _ => {
@@ -412,6 +420,7 @@ fn props(app: &App, c: &Create, g: &S, x: &Value, dest: &str, mins: &[i64], ever
             r.hue = list_hue(app, &hid);
             vec![r]
         }
+        3 if c.birthday.is_some() => vec![row("remind", t!("Напомнить"), lead)],
         3 => vec![cal_row(app), row("remind", t!("Напомнить"), if day.is_empty() { String::new() } else { lead })],
         _ => {
             let mut rows = vec![
