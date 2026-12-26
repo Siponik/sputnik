@@ -1,0 +1,27 @@
+export component HabitIcon inherits Image {
+    in property <string> name;
+    source: name == "apple" ? @image-url("habit-icons/apple.svg") :
+        name == "bolt" ? @image-url("habit-icons/bolt.svg") :
+        name == "brush" ? @image-url("habit-icons/brush.svg") :
+        name == "camera" ? @image-url("habit-icons/camera.svg") :
+        name == "chat" ? @image-url("habit-icons/chat.svg") :
+        name == "code" ? @image-url("habit-icons/code.svg") :
+        name == "coffee" ? @image-url("habit-icons/coffee.svg") :
+        name == "edit" ? @image-url("habit-icons/edit.svg") :
+        name == "fire" ? @image-url("habit-icons/fire.svg") :
+        name == "focus" ? @image-url("habit-icons/focus.svg") :
+        name == "heart" ? @image-url("habit-icons/heart.svg") :
+        name == "leaf" ? @image-url("habit-icons/leaf.svg") :
+        name == "lotus" ? @image-url("habit-icons/lotus.svg") :
+        name == "music" ? @image-url("habit-icons/music.svg") :
+        name == "pill" ? @image-url("habit-icons/pill.svg") :
+        name == "read" ? @image-url("habit-icons/read.svg") :
+        name == "shoe" ? @image-url("habit-icons/shoe.svg") :
+        name == "sun" ? @image-url("habit-icons/sun.svg") :
+        name == "theme" ? @image-url("habit-icons/theme.svg") :
+        name == "timer" ? @image-url("habit-icons/timer.svg") :
+        name == "wallet" ? @image-url("habit-icons/wallet.svg") :
+        name == "water" ? @image-url("habit-icons/water.svg") :
+        name == "weights" ? @image-url("habit-icons/weights.svg") :
+        @image-url("habit-icons/star.svg");
+}

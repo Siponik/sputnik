@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
+<defs><linearGradient id="t" x1=".2" y1="0" x2=".8" y2="1"><stop stop-color="#59c9bf"/><stop offset="1" stop-color="#59c9bf" stop-opacity=".68"/></linearGradient><clipPath id="crop"><path d="M50 10A40 40 0 1 0 90 50H79A29 29 0 1 1 50 21ZM50 30A20 20 0 1 0 70 50H60A10 10 0 1 1 50 40ZM46 49L69 26V16L83 3V17H97L83 31H74L51 54Z"/></clipPath></defs>
+<path d="M50 10A40 40 0 1 0 90 50H79A29 29 0 1 1 50 21ZM50 30A20 20 0 1 0 70 50H60A10 10 0 1 1 50 40ZM46 49L69 26V16L83 3V17H97L83 31H74L51 54Z" fill="url(#t)"/>
+<g clip-path="url(#crop)"><path d="M51 54L83 17H97L83 31H74Z" fill="#172036" opacity=".38"/><path d="M0 75Q78 92 75 0H100V100H0Z" fill="#141c36" opacity=".28"/></g>
+<path d="M18 45Q21 24 43 17" stroke="white" opacity=".58" stroke-width="5" stroke-linecap="round" fill="none"/></svg>

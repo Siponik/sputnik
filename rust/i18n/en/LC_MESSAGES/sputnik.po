@@ -6297,8 +6297,32 @@ msgstr "CLICK A MONTH TO OPEN IT"
 msgid "Праздники · {}"
 msgstr "Holidays · {}"
 
-msgid "Показать все"
-msgstr "Show all"
+msgid "Ⅱ  ДЕНЬ ИСКЛЮЧЁН"
+msgstr "Ⅱ  DAY EXCUSED"
 
-msgid "На сегодня в этом списке ничего не осталось."
-msgstr "Nothing left on this list today."
+msgid "Ⅱ  Не было возможности"
+msgstr "Ⅱ  Couldn’t do it"
+
+msgid "Серия сохранится. День не считаем."
+msgstr "Your streak stays. This day is excluded."
+
+msgid "Нажми «+», чтобы создать привычку."
+msgstr "Click + to create a habit."
+
+msgid "Ⅱ  Есть исключённые дни · Нажми на ячейку, чтобы открыть месяц"
+msgstr "Ⅱ  Excused days · Click a cell to open the month"
+
+msgid "не было возможности"
+msgstr "excused"
+
+msgid "Активность за год"
+msgstr "Activity this year"
+
+msgid "Выполнено по дням"
+msgstr "Daily completions"
+
+msgid "Дней со всеми отметками  {}"
+msgstr "Days fully completed  {}"
+
+msgid "ИТОГ"
+msgstr "TOTAL"

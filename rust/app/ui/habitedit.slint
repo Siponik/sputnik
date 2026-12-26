@@ -2,9 +2,10 @@
 // «Когда» и заметка; справа «Свойства» строками «название — значение». Подвала нет:
 // правки пишутся в слой сразу (серия не сбрасывается), высота окна — по содержимому.
 // Окно «Создать» (dialogs.slint) не тронуто — оно в другой ветке.
+import { HabitIcon } from "habit-icon.slint";
 import { G } from "theme.slint";
 import { Brackets, Field, Icon, Chev, Overlay, ScrollInput, Catch, Pop } from "kit.slint";
-import { S } from "store.slint";
+import { S, Opt } from "store.slint";
 
 component Cap inherits Text {
     font-family: G.mono;
@@ -201,13 +202,14 @@ export component HabitEditDialog inherits Overlay {
                 spacing: 8px;
                 alignment: start;
                 Cap { text: @tr("ЗНАЧОК"); }
-                HorizontalLayout {
+                for row in 4: HorizontalLayout {
                     spacing: 6px; alignment: start;
-                    for ic in S.he-icons: Rectangle {
+                    for col in min(6, max(0, S.he-icons.length - row * 6)): Rectangle {
+                        property <Opt> icon: S.he-icons[row * 6 + col];
                         width: 32px; height: 32px; border-radius: 8px; border-width: 1px;
-                        border-color: ic.on ? S.he-hue : G.line; background: ic.on ? S.he-hue.transparentize(0.84) : (ia.has-hover ? G.node-hover : transparent);
-                        Icon { x: 8px; y: 8px; width: 16px; height: 16px; name: ic.id; c: ic.on ? S.he-hue : G.ink; }
-                        ia := TouchArea { clicked => { S.he-icon-set(ic.id); keys.focus(); } mouse-cursor: pointer; }
+                        border-color: icon.on ? S.he-hue : G.line; background: icon.on ? S.he-hue.transparentize(0.84) : (ia.has-hover ? G.node-hover : transparent);
+                        HabitIcon { width: 23px; height: 23px; name: parent.icon.id; }
+                        ia := TouchArea { clicked => { S.he-icon-set(parent.icon.id); keys.focus(); } mouse-cursor: pointer; }
                     }
                 }
                 Cap { text: @tr("КАК ЧАСТО"); }
@@ -346,7 +348,7 @@ export component HabitEditDialog inherits Overlay {
             Rectangle {
                 height: 34px; y: 0;
                 Rectangle { x: 12px; y: 8px; width: 18px; height: 18px; border-radius: 4px; background: S.he-hue;
-                    Icon { x: 2px; y: 2px; width: 14px; height: 14px; name: S.he-icon == "" ? "habits" : S.he-icon; c: #1C1D21; }
+                    HabitIcon { x: 2px; y: 2px; width: 14px; height: 14px; name: S.he-icon; }
                 }
                 Text { x: 38px; text: S.he-name; font-size: 13.5px; font-weight: 600; color: G.ink; vertical-alignment: center; height: parent.height; overflow: elide; width: parent.width - 100px; }
                 Text { x: parent.width - self.preferred-width - 12px;

@@ -462,12 +462,14 @@ fn week_stats(h: &Value, log: &Value) -> Value {
         if ymd(add_days(mon, 6)) < cr && c.0 == 0 {
             break;
         }
+        if c.1 == 7 { continue; }
         if c.0 as f64 >= week_need(h, c.1) { streak += 1 } else { break }
     }
     let (mut best, mut run) = (0, 0);
     for w in (0..=104).rev() {
         let mon = add_days(mon0, -7 * w);
         let c = week_count(h, log, mon);
+        if c.1 == 7 { continue; }
         if c.0 as f64 >= week_need(h, c.1) {
             run += 1;
             best = best.max(run);
