@@ -101,21 +101,48 @@ export component TodayOrbit inherits Rectangle {
     property <bool> show-undated;
     Timer { interval: 1000ms; running: root.seconds > 0 && !root.paused; triggered => { root.seconds -= 1; } }
     function select-row(r:TaskRow, m:string) { root.selected = r; root.mode = m; }
-    ScrollView {
-        content-width: max(940px,self.visible-width);
-        content-height: max(722px,self.visible-height);
+    page := ScrollView {
+        property <bool> narrow: self.visible-width < 1180px;
+        property <length> margin: clamp(self.visible-width * 0.016, 14px, 36px);
+        content-width: self.visible-width;
+        content-height: max(self.visible-height, body.required-height + 2 * self.margin);
         body := Rectangle {
-            width: min(1510px,parent.width - 36px); height: parent.height - 24px;
-            property <length> side: self.width * 0.26;
-            property <length> right-x: self.width - self.side;
+            x: (page.visible-width - self.width) / 2; y: page.margin;
+            width: min(2160px, page.visible-width - 2 * page.margin);
+            height: page.content-height - 2 * page.margin;
+            property <length> gap: clamp(self.width * 0.012, 12px, 24px);
+            property <length> top: 48px;
+            property <length> side: page.narrow ? clamp(self.width * 0.40, 260px, 400px) :
+                clamp(self.width * 0.23, 250px, 460px);
+            property <length> dial-x: self.side + self.gap;
+            property <length> right-x: page.narrow ? self.dial-x : self.width - self.side;
+            property <length> dial-lane: (page.narrow ? self.width : self.right-x - self.gap) - self.dial-x;
+            property <length> right-width: self.width - self.right-x;
             property <bool> late: S.overdue.length > 0;
-            property <length> task-y: late ? 216px : 72px;
-            property <length> event-y: self.height - 144px;
-            Text { x: 0; y: 8px; height: 34px; text: S.today-label; color: G.ink; font-size: 23px; font-weight: 600; }
-            Cap { x: body.side; width: body.width - 2 * body.side; y: 12px; height: 26px; text: @tr("ОРБИТА ДНЯ  ·  09–18"); horizontal-alignment: center; }
-            Button { x: parent.width - self.width; y: 8px; text: @tr("Сборка дня"); compact: true; clicked => { root.classic(); } }
+            property <length> task-y: self.top + (self.late ? 130px + self.gap : 0px);
+            property <length> event-height: clamp(40px + S.today-events.length * 32px, 54px, 140px);
+            property <length> task-height: clamp((root.adding ? 84px : 40px)
+                + (max(0, S.overdue.length - 1) + S.today.length + (root.show-undated ? S.undated.length : 0)) * 52px + 34px,
+                144px, max(144px, self.height - self.task-y - self.gap - self.event-height));
+            property <length> event-y: self.task-y + self.task-height + self.gap;
+            property <length> dial-top: self.top + (!page.narrow && root.mode == "move" && self.late ? 66px : 0px);
+            property <length> narrow-dial: min(self.dial-lane, clamp(page.visible-height * 0.53, 260px, 430px));
+            property <length> dial-size: page.narrow ? self.narrow-dial :
+                min(self.dial-lane, 800px, self.height - self.dial-top - 38px);
+            property <length> dial-y: page.narrow ? self.dial-top :
+                self.dial-top + (self.height - self.dial-top - self.dial-size - 38px) / 2;
+            property <length> legend-y: self.dial-y + self.dial-size + 4px;
+            property <length> schedule-y: page.narrow ? self.top + self.narrow-dial + 34px + self.gap : self.top;
+            property <length> schedule-height: root.mode == "" ? 136px : 184px;
+            property <length> habits-y: self.schedule-y + self.schedule-height + self.gap;
+            property <length> habits-height: clamp(40px + S.today-habits.length * 56px, 54px, 264px);
+            property <length> free-y: self.habits-y + self.habits-height + self.gap;
+            property <length> required-height: max(self.task-y + 144px + self.gap + self.event-height, self.free-y + 158px);
+            Text { x: 0; y: 0; width: body.side; height: 34px; text: S.today-label; color: G.ink; font-size: 23px; font-weight: 600; overflow: elide; }
+            Cap { x: body.dial-x; width: body.dial-lane; y: 4px; height: 26px; text: @tr("ОРБИТА ДНЯ  ·  09–18"); horizontal-alignment: center; visible: !page.narrow; }
+            Button { x: parent.width - self.width; y: 0; width: 140px; height: 30px; text: @tr("Сборка дня"); compact: true; clicked => { root.classic(); } }
             if body.late: Card {
-                x: 0; y: 72px; width: body.side; height: 130px; tint: #813e39;
+                x: 0; y: body.top; width: body.side; height: 130px; tint: #813e39;
                 title: @tr("ПРОСРОЧЕНО") + "  ·  " + S.overdue.length;
                 property <TaskRow> first-row: S.overdue[0];
                 Text { x: 12px; y: 42px; width: parent.width - 24px; text: parent.first-row.title; color: G.ink; font-size: 15px; overflow: elide; }
@@ -135,7 +162,7 @@ export component TodayOrbit inherits Rectangle {
                 }
             }
             Card {
-                x: 0; y: body.task-y; width: body.side; height: body.event-y - body.task-y - 14px;
+                x: 0; y: body.task-y; width: body.side; height: body.task-height;
                 title: @tr("ЗАДАЧИ") + "  ·  " + S.today.length; tint: G.head-main;
                 Button { x: parent.width - 100px; y: 2px; width: 96px; height: 29px; text: @tr("+ Задача"); compact: true; ghost: true;
                     clicked => { root.adding = true; input-field.grab(); } }
@@ -159,9 +186,9 @@ export component TodayOrbit inherits Rectangle {
                 }
             }
             Card {
-                x: 0; y: body.event-y; height: 140px; width: body.side; tint: #304f7d;
+                x: 0; y: body.event-y; height: body.event-height; width: body.side; tint: #304f7d;
                 title: @tr("СОБЫТИЯ") + "  ·  " + S.today-events.length;
-                ScrollView { y: 36px; height: 100px;
+                ScrollView { y: 36px; height: parent.height - 40px;
                     VerticalLayout { alignment: start;
                         for ev in S.today-events: Rectangle { height: 32px;
                             Cap { x: 12px; width: 68px; text: ev.time; color: G.blue; }
@@ -172,8 +199,8 @@ export component TodayOrbit inherits Rectangle {
                 }
             }
             // The connector has its own lane above the entire dial, including hour labels.
-            if root.mode == "move" && body.late: Rectangle {
-                x: body.side; y: 69px; width: body.width - 2 * body.side; height: 66px;
+            if !page.narrow && root.mode == "move" && body.late: Rectangle {
+                x: body.side; y: body.top; width: body.right-x - body.side; height: 66px;
                 property <float> w: self.width / 1px;
                 property <color> hue: root.mode == "move" ? G.red : G.accent;
                 property <bool> drawn;
@@ -192,19 +219,19 @@ export component TodayOrbit inherits Rectangle {
                 }
             }
             Dial {
-                width: min(body.width - 2 * body.side - 32px,body.height - 232px); height: self.width;
-                y: (body.height - self.height + 112px) / 2;
+                width: body.dial-size; height: self.width;
+                x: body.dial-x + (body.dial-lane - self.width) / 2; y: body.dial-y;
                 phase: root.phase; seconds: root.seconds; paused: root.paused; task: root.focus-title;
                 toggle => { root.paused = !root.paused; }
             }
-            HorizontalLayout { y: body.height - 46px; height: 30px; alignment: center; spacing: 12px;
+            HorizontalLayout { x: body.dial-x; y: body.legend-y; width: body.dial-lane; height: 30px; alignment: center; spacing: 12px;
                 Text { text: @tr("● События"); color: G.blue; font-size: 12px; }
                 Text { text: @tr("● Задачи"); color: G.accent; font-size: 12px; }
                 Text { text: @tr("● Свободно"); color: G.green; font-size: 12px; }
             }
 
             Card {
-                x: body.right-x; width: body.side; y: 72px; height: 190px;
+                x: body.right-x; width: body.right-width; y: body.schedule-y; height: body.schedule-height;
                 title: root.mode == "move" ? @tr("ПЕРЕНЕСТИ") : root.mode == "plan" ? @tr("НАЙТИ ВРЕМЯ") : S.orbit-conflict != "" ? @tr("ПЕРЕСЕЧЕНИЕ") : @tr("РАСПИСАНИЕ");
                 tint: root.mode == "move" || (root.mode == "" && S.orbit-conflict != "") ? #813e39 : #304f7d;
                 Text { x: 12px; y: 44px; width: parent.width - 24px; height: 45px; font-size: 15px; color: G.ink; wrap: word-wrap; overflow: elide;
@@ -213,10 +240,10 @@ export component TodayOrbit inherits Rectangle {
                 if root.mode == "move": Button { y: 94px; width: parent.width - 22px; text: @tr("На завтра"); clicked => { S.card-menu(root.selected.list-id,root.selected.id,"tomorrow"); root.mode = ""; } }
                 if root.mode == "plan": Button { y: 94px; width: parent.width - 22px; text: @tr("Запланировать") + "  ·  " + root.duration; clicked => { S.orbit-action("plan",root.selected.list-id,root.selected.id,root.duration); root.mode = ""; } }
                 if root.mode != "": Button { y: 140px; width: parent.width - 22px; text: @tr("Другая дата"); clicked => { S.orbit-action("date",root.selected.list-id,root.selected.id,0); root.mode = ""; } }
-                if root.mode == "": Button { y: 115px; width: parent.width - 22px; text: @tr("Открыть расписание"); clicked => { S.go(1); } }
+                if root.mode == "": Button { y: 92px; width: parent.width - 22px; text: @tr("Открыть расписание"); clicked => { S.go(1); } }
             }
             Card {
-                x: body.right-x; width: body.side; y: 278px; height: body.height - 466px;
+                x: body.right-x; width: body.right-width; y: body.habits-y; height: body.habits-height;
                 title: @tr("ПРИВЫЧКИ") + "  ·  " + S.habits-done + " / " + S.today-habits.length; tint: #726032;
                 ScrollView { y: 36px; height: parent.height - 40px;
                     VerticalLayout { alignment: start;
@@ -235,7 +262,7 @@ export component TodayOrbit inherits Rectangle {
                 }
             }
             Card {
-                x: body.right-x; width: body.side; y: body.height - 172px; height: 168px;
+                x: body.right-x; width: body.right-width; y: body.free-y; height: 158px;
                 title: @tr("СВОБОДНО ПОДРЯД"); tint: #285248;
                 Text { y: 42px; height: 24px; horizontal-alignment: center; text: S.orbit-best == "" ? @tr("Нет окон") : S.orbit-best; color: G.ink; font-size: 17px; }
                 GSeg { y: 74px; items: ["30","60","90","120"]; current: root.duration / 30 - 1; picked(i) => { root.duration = (i + 1) * 30; } }

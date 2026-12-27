@@ -6335,3 +6335,87 @@ msgstr "Edit birthday"
 
 msgid "Изменения для всех лет сохранятся только в Спутнике."
 msgstr "Changes apply to all years in Sputnik only."
+
+msgid "+ Задача"
+msgstr "+ Task"
+
+msgid "Без даты"
+msgstr "No date"
+
+msgid "Выбранное время занято. Выбери другое окно."
+msgstr "That time is taken. Choose another slot."
+
+msgid "Другая дата"
+msgstr "Another date"
+
+msgid "ЗАДАЧИ"
+msgstr "TASKS"
+
+msgid "Занять"
+msgstr "Book"
+
+msgid "Запланировать"
+msgstr "Schedule"
+
+msgid "НАЙТИ ВРЕМЯ"
+msgstr "FIND TIME"
+
+msgid "На сегодня всё"
+msgstr "Nothing else today"
+
+msgid "Нет окон"
+msgstr "No free slots"
+
+msgid "Нет подходящего окна"
+msgstr "No matching time slot"
+
+msgid "ОРБИТА ДНЯ  ·  09–18"
+msgstr "DAY ORBIT  ·  09–18"
+
+msgid "Орбита дня"
+msgstr "Day orbit"
+
+msgid "Открыть расписание"
+msgstr "Open schedule"
+
+msgid "ПЕРЕНЕСТИ"
+msgstr "RESCHEDULE"
+
+msgid "ПЕРЕСЕЧЕНИЕ"
+msgstr "CONFLICT"
+
+msgid "ПРОСРОЧЕНО"
+msgstr "OVERDUE"
+
+msgid "Пауза"
+msgstr "Pause"
+
+msgid "Перенести"
+msgstr "Reschedule"
+
+msgid "Продолжить"
+msgstr "Resume"
+
+msgid "РАСПИСАНИЕ"
+msgstr "SCHEDULE"
+
+msgid "СВОБОДНО ПОДРЯД"
+msgstr "FREE TIME"
+
+msgid "СОБЫТИЯ"
+msgstr "EVENTS"
+
+msgid "Сборка дня"
+msgstr "Day planner"
+
+msgid "мин"
+msgstr "min"
+
+msgid "● Задачи"
+msgstr "● Tasks"
+
+msgid "● Свободно"
+msgstr "● Free"
+
+msgid "● События"
+msgstr "● Events"
