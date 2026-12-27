@@ -1,4 +1,5 @@
 //! Действия окна → App. Каждое действие сразу меняет память (и очередь в Google), потом окно перерисовывается.
+use chrono::Datelike;
 use super::dialogs::{cal_of, default_mins, dest_of, lead_mins, Create};
 use super::*;
 use sputnik_core::{create as cr, habits as hb, route, search, today as td, when};
@@ -794,53 +795,48 @@ pub fn wire(w: &AppWindow) {
 
     // ---------- Привычки ----------
     g.on_habit_pick(|id| act(|_, u| u.habit_sel = str_(&id)));
-    g.on_habit_all(|| act(|app, u| {
-        let day = today_s();
-        let mut batch = Vec::new();
-        for h in app.space_habits() {
-            if !hb::batch_ready(&h, app.habit_log(), &day, &u.habit_part) { continue; }
-            let key = hb::log_key(&h["id"], &day);
-            let old = &app.habit_log()[key.as_str()];
-            let before = json!({"done": false, "skip": old["skip"] == true,
-                "rest": old["rest"] == true, "n": old["n"].as_i64().unwrap_or(0)});
-            app.toggle_habit(&h);
-            let after = app.habit_log()[key.as_str()].clone();
-            batch.push(super::habits::BatchMark { day: day.clone(), key, before, after });
-        }
-        if !batch.is_empty() { u.habit_batch = batch; }
+    g.on_habit_mode_set(|m| act(|_, u| {
+        u.habit_mode = str_(&m);
+        u.habit_period = 0;
     }));
-    g.on_habit_revert(|| act(|app, u| {
-        let today = today_s();
-        let habits = app.space_habits();
-        for mark in std::mem::take(&mut u.habit_batch) {
-            if mark.reversible(&today, app.habit_log(), &habits) {
-                app.touch("log", &mark.key, mark.before);
-            }
-        }
-    }));
-    g.on_habit_mode_set(|m| act(|_, u| u.habit_mode = str_(&m)));
     g.on_habit_part(|p| act(|_, u| u.habit_part = str_(&p)));
-    g.on_habit_cell(|id, day| act(|app, _| {
-        let Some(h) = habit_by(app, &id) else { return };
-        let nd = hb::now().date();
-        let d = format!("{}{:02}", &sputnik_core::dates::ymd(nd)[..8], day);
-        if d > today_s() {
-            return;
-        }
-        let st = hb::day_state(&h, app.habit_log(), &d, None);
-        let next = match st { "d" => "skip", "k" => "none", _ => "done" };
-        app.set_habit_day(&h, &d, next);
+    g.on_habit_period_step(|step| act(|_, u| {
+        let span = if u.habit_mode == "year" { 12 } else { 1 };
+        u.habit_period = (u.habit_period + step.clamp(-1, 1) * span).clamp(-1200, 0);
     }));
-    g.on_habit_day_set(|id, day, st| act(|app, _| {
-        let Some(h) = habit_by(app, &id) else { return };
-        let nd = hb::now().date();
-        let d = format!("{}{:02}", &sputnik_core::dates::ymd(nd)[..8], day);
-        if d > today_s() {
-            return;
+    g.on_habit_month_open(|month| act(|_, u| {
+        if u.habit_mode != "year" || !(0..12).contains(&month) { return; }
+        let date = super::habits::period_date(u.habit_period);
+        let now = hb::now().date();
+        let offset = (date.year() - now.year()) * 12 + month - now.month0() as i32;
+        if offset <= 0 {
+            u.habit_period = offset;
+            u.habit_mode = "month".into();
         }
+    }));
+    g.on_habit_excuse(|id, excuse| act(|app, u| {
+        if u.tab != 3 || u.habit_mode != "today" { return; }
+        let Some(h) = habit_by(app, &id) else { return };
+        let day = today_s();
+        let log = app.habit_log();
+        let state = hb::day_state(&h, log, &day, None);
+        if (excuse && matches!(state, "w" | "p") && hb::in_day_plan(&h, log, &day))
+            || (!excuse && state == "k")
+        {
+            // Сохраняем сделанные повторения: при отмене они снова видны.
+            let count = hb::count_on(log, &h, &day);
+            app.touch("log", &hb::log_key(&h["id"], &day),
+                json!({"done": false, "skip": excuse, "rest": false, "n": count}));
+        }
+    }));
+    g.on_habit_day_set(|id, day, st| act(|app, u| {
+        if u.habit_mode != "month" || !matches!(st.as_str(), "done" | "none") { return; }
+        let Some(h) = habit_by(app, &id) else { return };
+        let Some(date) = super::habits::period_date(u.habit_period).with_day(day as u32) else { return };
+        let d = sputnik_core::dates::ymd(date);
+        if d > today_s() || hb::is_off(app.habit_log(), &h["id"], &d) { return; }
         app.set_habit_day(&h, &d, &str_(&st));
     }));
-    g.on_habit_add(|t| act(|app, _| add_habit(app, &t)));
     g.on_habit_remove(|id| act(|app, u| {
         let Some(h) = habit_by(app, &id) else { return };
         let id = text(&h["id"]);
@@ -2125,30 +2121,7 @@ fn habit_win_base(c: &Create) -> (String, String) {
     }
 }
 
-fn add_habit(app: &mut App, t: &str) {
-    let h = cr::parse_habit(t, &json!({}));
-    let name = text(&h["name"]);
-    if name.trim().is_empty() {
-        return;
-    }
-    let mut f = json!({});
-    match s(&h["freq"]) {
-        "week" => {
-            f["days"] = json!([0, 1, 2, 3, 4, 5, 6]);
-            f["perWeek"] = h["perWeek"].clone();
-        }
-        "days" => f["days"] = h["days"].clone(),
-        _ => f["days"] = json!([0, 1, 2, 3, 4, 5, 6]),
-    }
-    if !h["part"].is_null() {
-        f["part"] = h["part"].clone();
-    }
-    if !h["goal"].is_null() {
-        f["goal"] = h["goal"].clone();
-    }
-    app.add_habit(name.clone(), f, "");
-    app.say(t!("Привычка «{}» заведена", name));
-}
+
 
 /// Создать по виду окна. false — не получилось (окно остаётся).
 fn submit(app: &mut App, c: &Create) -> bool {

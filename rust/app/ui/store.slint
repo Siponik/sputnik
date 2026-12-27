@@ -23,8 +23,8 @@ export struct ArchRow { list-id: string, id: string, title: string, list: string
 export struct InboxRow { list-id: string, id: string, title: string, list: string, when: string }
 export struct AlertRow { id: string, title: string, body: string, when: string, read: bool }
 export struct HabitChip { id: string, name: string, icon: string, hue: color, done: bool, count: int, goal: int }
-export struct HabitCard { id: string, name: string, icon: string, hue: color, streak: int, streak-label: string, line: string, sched: string, done: bool, count: int, goal: int, week: [int], off: bool, sched-up: string, unit-up: string, foot: string, foot-hi: bool, now-i: int, letter: string }
-export struct MonthRow { id: string, name: string, icon: string, hue: color, cells: [int] }
+export struct HabitCard { excused: bool, id: string, name: string, icon: string, hue: color, streak: int, streak-label: string, line: string, sched: string, done: bool, count: int, goal: int, week: [int], off: bool, sched-up: string, unit-up: string, foot: string, foot-hi: bool, now-i: int, letter: string }
+export struct MonthRow { summary: string, excused: [bool], id: string, name: string, icon: string, hue: color, cells: [int] }
 // всплывашка дела в неделе: название, «ЧТ 19 НОЯ · 11:00–13:00 · 2 Ч», «РАБОТА · ЗАКАЗ», заметка
 export struct CalTip { title: string, when: string, src: string, note: string, hue: color }
 export struct BlockRow { chip: Chip, tip: CalTip }
@@ -412,15 +412,9 @@ export global S {
     in property <[Opt]> parts;
     callback habit-mode-set(string);
     callback habit-part(string);
-    callback habit-cell(string, int);          // привычка, день месяца
-    callback habit-add(string);
     callback habit-remove(string);
     callback habit-pick(string);
     callback habit-day-set(string, int, string); // done | skip | none
-    callback habit-all();
-    callback habit-revert();
-    in property <int> habit-ready;
-    in property <bool> habit-can-revert;
     in property <bool> habit-filtered;
     in property <string> habit-meta;           // «6 ПРИВЫЧЕК · СЕГОДНЯ 1 / 5»
     in property <string> hp-id;
@@ -438,9 +432,18 @@ export global S {
     in property <bool> hp-tg;
     in property <bool> hp-winrem;
     in property <string> hm-title;
+    in property <string> hm-total;
+    in property <bool> hm-can-next;
+    in property <[float]> hm-activity;
+    in property <[string]> hm-counts;
+    in property <[[color]]> hm-colors;
+    in property <int> hm-start;
+    in property <[int]> hm-month-starts;
+    in property <int> hm-full;
+    callback habit-period-step(int);
+    callback habit-month-open(int);
+    callback habit-excuse(string, bool);
     in property <[string]> hm-wd;              // дни недели над числами месяца
-    in property <[string]> hm-pct;
-    in property <[string]> hm-sum;             // три карточки итога: заголовок|текст
     in property <int> hm-today;
     // окно правки привычки (G_HabitEdit, #193): правки пишутся в слой сразу, серия не сбрасывается
     in property <bool> he-open;

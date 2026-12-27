@@ -1,3 +1,4 @@
+import { HabitIcon } from "habit-icon.slint";
 import { ListPreview } from "list-preview.slint";
 // Окна поверх: задача, «Создать», поиск, подтверждение.
 import { G } from "theme.slint";
@@ -435,15 +436,16 @@ component HabitBody inherits Rectangle {
         spacing: 8px;
         alignment: start;
         Cap { text: @tr("ЗНАЧОК"); }
-        HorizontalLayout {
+        for row in 4: HorizontalLayout {
             spacing: 6px; alignment: start;
-            for ic in S.c-hicons: Rectangle {
+            for col in min(6, max(0, S.c-hicons.length - row * 6)): Rectangle {
+                property <Opt> icon: S.c-hicons[row * 6 + col];
                 width: 34px; height: 32px; border-radius: 6px; border-width: 1px;
-                border-color: ic.on ? CK.accent : G.line; background: ic.on ? CK.accent-wash : (ia.has-hover ? G.node-hover : transparent);
-                Icon { x: 9px; y: 8px; width: 16px; height: 16px; name: ic.id; c: ic.on ? CK.accent : G.ink; }
-                ia := TouchArea { clicked => { S.c-hicon(ic.id); root.grab-line(); } mouse-cursor: pointer; }
+                border-color: icon.on ? CK.accent : G.line;
+                background: icon.on ? CK.accent-wash : (ia.has-hover ? G.node-hover : transparent);
+                HabitIcon { name: parent.icon.id; }
+                ia := TouchArea { clicked => { S.c-hicon(parent.icon.id); root.grab-line(); } mouse-cursor: pointer; }
             }
-            Text { height: 32px; text: @tr("будет в списке привычек"); font-size: 11.5px; color: #8A8C96; vertical-alignment: center; }
         }
         Cap { text: @tr("КОГДА"); }
         HorizontalLayout {

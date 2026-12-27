@@ -462,12 +462,14 @@ fn week_stats(h: &Value, log: &Value) -> Value {
         if ymd(add_days(mon, 6)) < cr && c.0 == 0 {
             break;
         }
+        if c.1 == 7 { continue; }
         if c.0 as f64 >= week_need(h, c.1) { streak += 1 } else { break }
     }
     let (mut best, mut run) = (0, 0);
     for w in (0..=104).rev() {
         let mon = add_days(mon0, -7 * w);
         let c = week_count(h, log, mon);
+        if c.1 == 7 { continue; }
         if c.0 as f64 >= week_need(h, c.1) {
             run += 1;
             best = best.max(run);
@@ -478,13 +480,17 @@ fn week_stats(h: &Value, log: &Value) -> Value {
     json!({"streak": streak, "best": best, "todayDone": is_done(log, &h["id"], &ymd(today)), "week": cur.0, "cells": [], "months": []})
 }
 
+/// План на день исключает отдых и дни с отметкой «не считать».
+pub fn in_day_plan(h: &Value, log: &Value, day: &str) -> bool {
+    !is_off(log, &h["id"], day) && scheduled_on(h, log, day)
+}
+
 /// Доступность массовой отметки одинакова для счётчика и для действия.
 pub fn batch_ready(h: &Value, log: &Value, day: &str, part: &str) -> bool {
     (part == "all" || part_of(h) == part)
         && goal_n(h) <= 1
-        && scheduled_on(h, log, day)
+        && in_day_plan(h, log, day)
         && !is_done(log, &h["id"], day)
-        && !is_off(log, &h["id"], day)
 }
 
 pub fn scheduled_on(h: &Value, log: &Value, day: &str) -> bool {

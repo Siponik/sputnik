@@ -104,7 +104,7 @@ pub struct Ui {
     /// В окне вопроса — поле ввода с этим текстом; ответ — в `answer`.
     pub ask_field: Option<String>,
     pub answer: String,
-    pub habit_batch: Vec<habits::BatchMark>,
+    pub habit_period: i32,
     pub habit_mode: String,
     pub habit_part: String,
     pub habit_sel: String,

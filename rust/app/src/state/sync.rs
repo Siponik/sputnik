@@ -533,7 +533,7 @@ impl App {
         let day = sputnik_core::dates::ymd(today);
         let habits: Vec<Value> = self.habits().iter()
             .filter(|h| !s(&h["id"]).starts_with("tmp-"))
-            .filter(|h| sputnik_core::habits::scheduled_on(h, self.habit_log(), &day))
+            .filter(|h| sputnik_core::habits::in_day_plan(h, self.habit_log(), &day))
             .take(100).map(|h| {
                 let stats = sputnik_core::habits::stats(h, self.habit_log());
                 json!({"habitId": h["id"], "title": h["name"], "day": day,
