@@ -48,6 +48,17 @@ pub struct Item {
     pub src: String,
 }
 
+/// Keep the same holiday in the week and month headers.
+pub(super) fn header_holiday(items: &[Item]) -> Option<usize> {
+    let mut mark = holidays::Mark::default();
+    let mut selected = None;
+    for (i, item) in items.iter().enumerate().filter(|(_, x)| !x.holiday.icon.is_empty()) {
+        mark.add(&item.holiday);
+        if mark.icon == item.holiday.icon { selected = Some(i); }
+    }
+    selected
+}
+
 pub(super) fn on(u: &Ui, f: &str) -> bool {
     !u.cal_off.iter().any(|x| x == f)
 }
@@ -395,13 +406,18 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
         let per_day = per_day_m();
         let out: Vec<Day> = per_day.iter().map(|(d, items)| {
             // месяц без времени (п. 47): ДР, весь день, по времени, сделанное в конце; «+N ещё» считает окно по высоте клетки
-            let chips: Vec<&Item> = items.iter().filter(|x| x.chip.kind != 2).collect();
+            let header = header_holiday(items);
+            let chips: Vec<&Item> = items.iter().enumerate()
+                .filter_map(|(i, x)| (x.chip.kind != 2 && Some(i) != header).then_some(x)).collect();
             let keys: Vec<(i32, Option<f64>, bool)> = chips.iter().map(|x| (x.chip.kind, x.s.map(|v| v.0), x.chip.done)).collect();
             let all: Vec<Chip> = sputnik_core::calweek::day_order(&keys).into_iter().map(|i| { let mut c = chips[i].chip.clone(); c.time = ss(""); c }).collect();
             let busy: f64 = items.iter().filter(|x| x.chip.kind != 2).filter_map(|x| x.s.map(|(a0, b0)| b0 - a0)).sum();
             let dl = cal::day_label(d);
             let (hl, hd) = if u.cal_sphere.is_empty(){habits_line(app, d)}else{Default::default()};
-            Day { ymd: ss(d.clone()), label: ss(""), num: ss(format!("{:02}", dl["n"].as_u64().unwrap_or(0))), today: *d == tdy, sel: *d == u.cal_sel,
+            Day {
+                holiday: header.map(|i| ss(items[i].holiday.icon)).unwrap_or_default(),
+                holiday_title: header.map(|i| items[i].chip.title.clone()).unwrap_or_default(),
+                ymd: ss(d.clone()), label: ss(""), num: ss(format!("{:02}", dl["n"].as_u64().unwrap_or(0))), today: *d == tdy, sel: *d == u.cal_sel,
                 more: 0, all: model(all), blocks: model(vec![]), habits: ss(hl),
                 load: (busy / 480.0) as f32, in_month: &d[..7] == sel_month, hdots: model(hd), ..Default::default() }
         }).collect();
