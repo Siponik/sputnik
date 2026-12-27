@@ -179,15 +179,26 @@ export component GraphView inherits Rectangle {
         viewbox-width: root.width / 1px;
         viewbox-height: root.height / 1px;
         // подсвеченная связь — цвета точки под мышью (цвет её папки), не акцента
-        stroke: l.near ? l.hue : G.line-strong;
+        stroke: l.hue;
         stroke-width: l.near ? 1.4px : 1px;
-        opacity: l.near ? 0.9 : (S.graph-sel != "" ? 0.22 : 0.4);
+        opacity: (l.near ? 0.9 : (S.graph-focused ? 0.12 : 0.36))
+            * (G.motion == 2 ? 1 : max(0, 1 - l.flight * 6));
         MoveTo { x: (root.width / 2 + (l.x1 - 500) * root.base * root.k + root.ox) / 1px; y: (root.height / 2 + (l.y1 - 500) * root.base * root.k + root.oy) / 1px; }
         LineTo { x: (root.width / 2 + (l.x2 - 500) * root.base * root.k + root.ox) / 1px; y: (root.height / 2 + (l.y2 - 500) * root.base * root.k + root.oy) / 1px; }
     }
     for d in S.graph-dots: Rectangle {
-        property <length> cx: root.width / 2 + (d.x - 500) * root.base * root.k + root.ox;
-        property <length> cy: root.height / 2 + (d.y - 500) * root.base * root.k + root.oy;
+        property <length> target-x: root.width / 2 + (d.x - 500) * root.base * root.k + root.ox;
+        property <length> target-y: root.height / 2 + (d.y - 500) * root.base * root.k + root.oy;
+        // Полёт только на экране. Симуляция и камера продолжают работать в координатах графа.
+        property <float> remaining: G.motion == 2 ? 0 : d.flight;
+        property <float> travel: remaining * remaining * remaining;
+        property <length> dx: root.width / 2 + d.sx * (root.width / 2 + 2 * rr) - target-x;
+        property <length> dy: root.height / 2 + d.sy * (root.height / 2 + 2 * rr) - target-y;
+        // Дуга меняет направление в конце полёта. Амплитуда затухает до появления связей.
+        property <float> phase: max(0, (remaining - 0.17) / 0.83);
+        property <float> bend: (d.sx > 0 ? 1 : -1) * 1.65 * phase * phase * (1 - phase) * (phase - 0.4);
+        property <length> cx: target-x + travel * dx - bend * clamp(dy, -560px, 560px);
+        property <length> cy: target-y + travel * dy + bend * clamp(dx, -560px, 560px);
         property <length> rr: d.r * 1px * min(2, max(1, root.k * 0.7)) + (d.cur ? 3px : 0) + (da.has-hover ? 2px : 0);
         x: cx - rr;
         y: cy - rr;
@@ -195,8 +206,28 @@ export component GraphView inherits Rectangle {
         height: rr * 2;
         border-radius: rr;
         // базовый цвет — приглушённый тон папки, яркий — у точки под мышью, выбранной и её соседей
-        background: d.missing ? transparent : (d.cur || d.near || da.has-hover ? d.hue : d.hue.mix(#8E9099, 0.45));
-        opacity: d.dim ? 0.45 : 1;
+        background: d.missing ? transparent : (d.cur || d.near || da.has-hover ? d.hue : d.hue.mix(#8E9099, 0.88));
+        opacity: d.dim ? 0.32 : 1;
+        animate opacity { duration: G.motion == 2 ? 0ms : 140ms; }
+        if !d.missing && remaining > 0 && remaining < 0.36: Rectangle {
+            // Короткое свечение в момент посадки.
+            property <float> pulse: 1 - abs(remaining / 0.18 - 1);
+            width: rr * (4 + 3 * pulse); height: self.width;
+            x: rr - self.width / 2; y: rr - self.height / 2;
+            border-radius: self.width / 2;
+            opacity: pulse * 0.55;
+            background: @radial-gradient(circle, d.hue 0%, d.hue.transparentize(1) 100%);
+        }
+        if !d.missing && (d.hub || d.cur || da.has-hover): Rectangle {
+            x: -rr; y: -rr; width: 4 * rr; height: self.width;
+            border-radius: self.width / 2;
+            background: @radial-gradient(circle, d.hue.transparentize(0.65) 0%, d.hue.transparentize(1) 100%);
+        }
+        if !d.missing: Rectangle {
+            x: rr * 0.42; y: rr * 0.36;
+            width: rr * 0.54; height: self.width; border-radius: self.width / 2;
+            background: #FFFFFF99;
+        }
         border-width: d.cur ? 2px : (d.missing ? 1px : 0);
         border-color: d.cur ? G.accent-ink : G.dim;
         property <bool> hov: da.has-hover;
@@ -205,6 +236,7 @@ export component GraphView inherits Rectangle {
             if (self.hov) { root.hov-t = d.title; root.hov-x = self.cx; root.hov-y = self.cy + self.rr; } else if (root.hov-t == d.title) { root.hov-t = ""; }
         }
         da := TouchArea {
+            enabled: travel < 0.001;
             mouse-cursor: self.pressed && root.dragging ? MouseCursor.grabbing : MouseCursor.pointer;
             // тянуть точку — соседи идут следом (живой граф)
             moved => {
@@ -219,8 +251,10 @@ export component GraphView inherits Rectangle {
             pointer-event(e) => { if (e.button == PointerEventButton.left && e.kind == PointerEventKind.up && root.dragging) { S.graph-hold("", 0, 0); }
                 if (d.path != "" && e.button == PointerEventButton.right && e.kind == PointerEventKind.down) { S.menu-ctx("note", d.path, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y); } }
         }
-        // подписи — только при сильном приближении; подпись точки под мышью — отдельно, поверх всего
-        if root.k >= 2.4 && !da.has-hover: Text {
+        // В обзоре подписываем только крупные узлы и выбранную заметку.
+        if (root.k >= 2.4 || (root.k >= 0.8 && (d.hub || d.cur) && !d.dim)) && travel < 0.005 && !da.has-hover: Text {
+            width: root.k >= 2.4 ? self.preferred-width : min(140px, self.preferred-width);
+            overflow: elide;
             x: (parent.width - self.preferred-width) / 2;
             y: parent.height + 3px;
             text: d.title;

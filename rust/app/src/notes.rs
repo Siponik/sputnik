@@ -47,6 +47,8 @@ pub struct Notes {
     pub sim: Option<sputnik_core::graph::Sim>,
     /// Когда началась пересборка графа (точки появляются по времени).
     pub grow_t: Option<std::time::Instant>,
+    /// Момент появления по индексу узла, независимо от фильтров и порядка строк Slint.
+    pub arrivals: Vec<Option<(std::time::Instant, bool)>>,
 }
 
 /// Разбор заметки через pulldown-cmark (MIT): [[ссылки]] в любой форме ([[Имя]], [[Имя|подпись]], [[Имя#раздел]]),
@@ -429,10 +431,12 @@ impl Notes {
         if !fresh {
             sm.place(&mut self.graph.0);
         }
+        self.grow_t = None;
+        self.arrivals.clear();
         self.sim = Some(sm);
     }
 
-    /// «Пересобрать граф»: раскладка заново, с нуля — точки снова разлетаются из центра.
+    /// «Пересобрать граф»: раскладка заново, с нуля — точки прилетают с краёв.
     pub fn graph_rebuild(&mut self) {
         let mut sm = sputnik_core::graph::Sim::new(self.graph.0.len(), &self.graph.1, self.graph_opts.forces, &[]);
         sm.steps = 220.0;
@@ -442,8 +446,11 @@ impl Notes {
             sm.map = old.map;
         }
         self.sim = Some(sm);
+        self.arrivals = vec![None; self.graph.0.len()];
         self.grow_t = Some(std::time::Instant::now());
     }
+
+    pub const FLIGHT: f32 = 0.86;
 
     /// Шаг живой раскладки (кадр анимации). false — замерло.
     pub fn graph_step(&mut self) -> bool {
@@ -462,10 +469,31 @@ impl Notes {
                 self.grow_t = None;
             }
         }
-        for _ in 0..4 {
+        let steps = if sm.growing() && sm.held.is_none() { 1 } else { 4 };
+        for _ in 0..steps {
             live |= sm.tick();
         }
         live |= sm.growing();
+        if !self.arrivals.is_empty() {
+            let now = std::time::Instant::now();
+            let mut flying = false;
+            for (i, start) in self.arrivals.iter_mut().enumerate() {
+                if sm.visible(i) {
+                    let (time, landed) = start.get_or_insert((now, false));
+                    let age = now.duration_since(*time).as_secs_f32();
+                    if !*landed && age >= Self::FLIGHT * 0.72 {
+                        *landed = true;
+                        sm.land(i);
+                        live = true;
+                    }
+                    flying |= age < Self::FLIGHT;
+                }
+            }
+            if !flying && !sm.growing() {
+                self.arrivals.clear();
+            }
+            live |= flying;
+        }
         // камера подстраивается плавно и не дёргается; пока точки появляются или точку тянут — стоит на месте
         if sm.held.is_none() && !sm.growing() {
             let old = sm.map;
@@ -475,7 +503,8 @@ impl Notes {
                 sm.map = (old.0 + (sm.map.0 - old.0) * k, old.1 + (sm.map.1 - old.1) * k, old.2 + (sm.map.2 - old.2) * k);
             }
         }
-        sm.place(&mut self.graph.0);
+        let blend = if self.arrivals.is_empty() { 1.0 } else { 0.18 };
+        sm.place_blended(&mut self.graph.0, blend);
         live
     }
 

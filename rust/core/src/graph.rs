@@ -262,6 +262,34 @@ impl Sim {
         self.rank.get(i).is_none_or(|&r| r < self.shown)
     }
 
+    /// Направление старта совпадает с краем, откуда точка прилетает в интерфейсе.
+    pub fn entry_direction(i: usize) -> (f64, f64) {
+        (i as f64 * 2.399963229728653).sin_cos()
+    }
+
+    /// Передаём импульс в скорости симуляции. Дальше работают обычные пружины и трение.
+    pub fn land(&mut self, i: usize) {
+        if i >= self.nb.len() || !self.visible(i) || self.held.is_some_and(|h| h.0 == i) {
+            return;
+        }
+        let (sx, sy) = Self::entry_direction(i);
+        let impulse = self.dist.min(55.0) * 0.16;
+        self.vx[i] -= sx * impulse;
+        self.vy[i] -= sy * impulse;
+        let share = impulse * 0.55 / (self.nb[i].len().max(1) as f64).sqrt();
+        for &j in &self.nb[i] {
+            if self.rank[j] >= self.rank[i] || self.held.is_some_and(|h| h.0 == j) {
+                continue;
+            }
+            let dx = self.x[j] - self.x[i];
+            let dy = self.y[j] - self.y[i];
+            let length = dx.hypot(dy).max(1.0);
+            self.vx[j] += (dx / length - sx) * share;
+            self.vy[j] += (dy / length - sy) * share;
+        }
+        self.reheat(0.28);
+    }
+
     pub fn tick(&mut self) -> bool {
         let n = self.x.len();
         if self.shown < n {
@@ -274,11 +302,11 @@ impl Sim {
                     let at = self.nb.get(i).and_then(|v| v.iter().find(|&&j| self.rank[j] < before)).copied();
                     let a = r as f64 * 2.399;
                     let (bx, by) = at.map(|j| (self.x[j], self.y[j])).unwrap_or((0.0, 0.0));
-                    self.x[i] = bx + 6.0 * a.cos();
-                    self.y[i] = by + 6.0 * a.sin();
+                    self.x[i] = bx + self.dist * 0.82 * a.cos();
+                    self.y[i] = by + self.dist * 0.82 * a.sin();
                 }
             }
-            self.alpha = self.alpha.max(0.7);
+            self.alpha = self.alpha.max(0.38);
         }
         if n == 0 || (self.alpha <= 0.001 && self.held.is_none()) {
             return false;
@@ -290,6 +318,9 @@ impl Sim {
         let (x, y, vx, vy) = (&mut self.x, &mut self.y, &mut self.vx, &mut self.vy);
         let alpha = self.alpha;
         for &(a, b, st, bias) in &self.lk {
+            if self.rank[a] >= self.shown || self.rank[b] >= self.shown {
+                continue;
+            }
             let mut dx = x[b] + vx[b] - x[a] - vx[a];
             let mut dy = y[b] + vy[b] - y[a] - vy[a];
             if dx == 0.0 && dy == 0.0 {
@@ -304,8 +335,9 @@ impl Sim {
             vx[a] += fx * (1.0 - bias);
             vy[a] += fy * (1.0 - bias);
         }
-        let q = Quad::build(x, y);
+        let q = Quad::build(x, y, &self.rank, self.shown);
         for i in 0..n {
+            if self.rank[i] >= self.shown { continue; }
             let (fx, fy) = q.force(x[i], y[i], i, self.charge * alpha);
             vx[i] += fx;
             vy[i] += fy;
@@ -364,10 +396,21 @@ impl Sim {
 
     /// Поставить точки на лист 0…1000.
     pub fn place(&self, nodes: &mut [GNode]) {
+        self.place_blended(nodes, 1.0);
+    }
+
+    /// Сглаживаем только вывод при сборке, не меняя координаты пружин.
+    pub fn place_blended(&self, nodes: &mut [GNode], blend: f64) {
         let (cx, cy, s) = self.map;
         for (i, p) in nodes.iter_mut().enumerate().take(self.x.len()) {
-            p.x = 500.0 + (self.x[i] - cx) * s;
-            p.y = 500.0 + (self.y[i] - cy) * s;
+            let x = 500.0 + (self.x[i] - cx) * s;
+            let y = 500.0 + (self.y[i] - cy) * s;
+            if blend >= 1.0 || self.held.is_some() {
+                (p.x, p.y) = (x, y);
+            } else {
+                p.x += (x - p.x) * blend;
+                p.y += (y - p.y) * blend;
+            }
         }
     }
 
@@ -419,7 +462,7 @@ struct Cell {
 }
 
 impl Quad {
-    fn build(x: &[f64], y: &[f64]) -> Quad {
+    fn build(x: &[f64], y: &[f64], rank: &[usize], shown: usize) -> Quad {
         let (mut x0, mut x1, mut y0, mut y1) = (f64::MAX, f64::MIN, f64::MAX, f64::MIN);
         for i in 0..x.len() {
             x0 = x0.min(x[i]);
@@ -430,6 +473,7 @@ impl Quad {
         let size = (x1 - x0).max(y1 - y0).max(1.0) + 1.0;
         let mut q = Quad { cells: vec![Cell::new(x0, y0, size)] };
         for i in 0..x.len() {
+            if rank[i] >= shown { continue; }
             q.insert(0, i, x[i], y[i], 0);
         }
         q
@@ -522,6 +566,29 @@ mod tests {
         let d = |a: &GNode, b: &GNode| ((a.x - b.x).powi(2) + (a.y - b.y).powi(2)).sqrt();
         assert!(d(&ns[0], &ns[1]) < d(&ns[0], &ns[2]));
         assert_eq!(neighbors(&es, 1), vec![0]);
+    }
+
+    #[test]
+    fn arrival_moves_neighbor_and_settles() {
+        let edges = [(0, 1), (0, 2)];
+        let mut sm = Sim::new(3, &edges, Forces::default(), &[]);
+        sm.grow(&edges);
+        sm.grow_to(2.0);
+        sm.tick();
+        let before = (sm.vx[0], sm.vy[0]);
+        sm.land(1);
+        assert_ne!(before, (sm.vx[0], sm.vy[0]));
+        assert_eq!((sm.vx[2], sm.vy[2]), (0.0, 0.0));
+        sm.grow_to(3.0);
+        sm.held = Some((0, 5.0, 8.0));
+        sm.tick();
+        sm.land(2);
+        sm.tick();
+        assert_eq!((sm.x[0], sm.y[0]), (5.0, 8.0));
+        sm.held = None;
+        for _ in 0..400 { sm.tick(); }
+        assert!(!sm.tick());
+        assert!(sm.x.iter().chain(&sm.y).all(|x| x.is_finite()));
     }
 
     #[test]

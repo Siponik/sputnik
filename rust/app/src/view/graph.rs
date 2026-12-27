@@ -55,6 +55,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     let cur = ns.iter().position(|x| x.id == sel_id);
     // подсветка: точка под мышью (как в Obsidian), иначе выбранная
     let hl = if u.graph_hover.is_empty() { cur } else { ns.iter().position(|x| x.id == u.graph_hover).or(cur) };
+    g.set_graph_focused(hl.is_some());
     let near: Vec<usize> = hl.map(|c| gr::neighbors(es, c)).unwrap_or_default();
     // что видно: группы, «без связей», локальный граф
     let mut vis: Vec<bool> = ns.iter().map(|x| {
@@ -83,10 +84,14 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     let px = |p: &gr::GNode| (500.0 + (p.x - cx) * sc, 500.0 + (p.y - cy) * sc);
     let q = u.graph_q.trim().to_lowercase().replace('ё', "е");
     let hit = |i: usize| q.is_empty() || ns[i].label.to_lowercase().replace('ё', "е").contains(&q);
-    // подписи: самые связанные, выбранная и соседи
+    // подписи: самые связанные и выбранная
     let mut by_deg: Vec<usize> = (0..ns.len()).filter(|&i| vis[i] && !ns[i].tag && !ns[i].file).collect();
     by_deg.sort_by(|a, b| ns[*b].degree.cmp(&ns[*a].degree));
     let named: Vec<usize> = by_deg.into_iter().take(7).filter(|&i| ns[i].degree >= 3).collect();
+    let now = std::time::Instant::now();
+    let flight = |i: usize| app.notes.arrivals.get(i).copied().flatten().map_or(0.0, |(start, _)| {
+        (1.0 - now.duration_since(start).as_secs_f32() / crate::notes::Notes::FLIGHT).max(0.0)
+    });
     let mut dots = vec![];
     let mut nd = 0;
     // пересборка: ещё не появившиеся точки и их связи не рисуем
@@ -95,6 +100,11 @@ pub fn render(app: &App, u: &Ui, g: &S) {
             *v = *v && sm.visible(i);
         }
     }
+    let node_hue = |i: usize| {
+        let p = &ns[i];
+        if p.tag || p.file { hex(0x8A8C96) } else if p.missing { hex(0x62646E) } else { hue_of(&p.id) }
+    };
+    let hues: Vec<_> = (0..ns.len()).map(node_hue).collect();
     for (i, p) in ns.iter().enumerate() {
         if !vis[i] {
             continue;
@@ -104,27 +114,37 @@ pub fn render(app: &App, u: &Ui, g: &S) {
         }
         let (x, y) = px(p);
         let on = Some(i) == hl || near.contains(&i);
-        let hue = if p.tag || p.file { hex(0x8A8C96) } else if p.missing { hex(0x62646E) } else { hue_of(&p.id) };
+        let hue = hues[i];
+        // Золотой угол распределяет старты по периметру без случайных скачков между кадрами.
+        let remaining = flight(i);
+        let (sx, sy) = if remaining > 0.0 {
+            let (x, y) = gr::Sim::entry_direction(i);
+            (x as f32, y as f32)
+        } else { (0.0, 0.0) };
+        let norm = sx.abs().max(sy.abs()).max(0.001);
         dots.push(GDot {
+            flight: remaining, sx: sx / norm, sy: sy / norm,
             x: x as f32, y: y as f32, r: (gr::radius(p.degree) * if u.graph_local { 1.3 } else { 1.0 }) as f32, title: ss(p.label.clone()),
             path: ss(if p.missing || p.tag || p.file { String::new() } else { p.id.clone() }), missing: p.missing,
             near: near.contains(&i), cur: Some(i) == cur, hue,
-            dim: (cur.is_some() && !on) || !hit(i), label: named.contains(&i) || on || (!q.is_empty() && hit(i)) || u.graph_local, id: ss(p.id.clone()),
+            dim: ((cur.is_some() || (q.is_empty() && hl.is_some())) && !on) || !hit(i), hub: named.contains(&i),
+            label: named.contains(&i) || on || (!q.is_empty() && hit(i)) || u.graph_local, id: ss(p.id.clone()),
         });
     }
     // цвет подсвеченных связей — цвет самой точки (её папки), как у точки на графе
-    let hl_hue = hl.map(|i| { let p = &ns[i]; if p.tag || p.file { hex(0x8A8C96) } else if p.missing { hex(0x62646E) } else { hue_of(&p.id) } }).unwrap_or(hex(0x8A8C96));
     let mut lines = vec![];
     for &(a, b) in es.iter() {
         if !vis[a] || !vis[b] {
             continue;
         }
         let ((xa, ya), (xb, yb)) = (px(&ns[a]), px(&ns[b]));
-        lines.push(GLine { x1: xa as f32, y1: ya as f32, x2: xb as f32, y2: yb as f32, near: hl.is_some_and(|c| a == c || b == c), hue: hl_hue });
+        let focus = hl.filter(|&c| a == c || b == c);
+        let hue = hues[focus.unwrap_or(if ns[a].degree >= ns[b].degree { a } else { b })];
+        lines.push(GLine { flight: flight(a).max(flight(b)), x1: xa as f32, y1: ya as f32, x2: xb as f32, y2: yb as f32, near: focus.is_some(), hue });
     }
     g.set_graph_info(ss(format!("{} · {}", super::spheres::plural(nd, "ЗАМЕТКА", "ЗАМЕТКИ", "ЗАМЕТОК"), super::spheres::plural(lines.len(), "СВЯЗЬ", "СВЯЗИ", "СВЯЗЕЙ"))));
     g.set_graph_dots(keep(&DOTS, dots));
-    g.set_graph_live(app.notes.sim.as_ref().is_some_and(|sm| sm.alpha > 0.001 || sm.held.is_some()));
+    g.set_graph_live(!app.notes.arrivals.is_empty() || app.notes.sim.as_ref().is_some_and(|sm| sm.alpha > 0.001 || sm.held.is_some()));
     g.set_graph_lines(keep(&LINES, lines));
     // кадр живого графа — только точки и связи, панель не трогаем
     if FRAME.with(|f| f.get()) {
