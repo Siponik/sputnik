@@ -1,8 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="-50 -50 100 100" style="overflow:visible">
- <defs><clipPath id="cropm3"><circle r="30"/></clipPath><clipPath id="frontm3"><path transform="rotate(-21)" d="M-58 0H58V20H-58Z"/></clipPath>
- <linearGradient id="tm3" x1=".2" y1="0" x2=".8" y2="1"><stop stop-color="#e8c65a"/><stop offset="1" stop-color="#e8c65a" stop-opacity=".65"/></linearGradient></defs>
- <g clip-path="url(#cropm3)"><circle r="30" fill="url(#tm3)"/>
- <g transform="rotate(12)" fill="#172036" opacity=".32"><path d="M-40-14Q-9-23 40-7L40-1Q-9-16-40-9ZM-40-3Q-12-11 40 4V16Q-12 1-40 8ZM-40 15Q-14 8 40 24V28Q-14 13-40 20Z"/></g>
- <path d="M-27 13A30 30 0 0 0 14-27A30 30 0 1 1-27 13Z" fill="#141c36" opacity=".28"/>
- <path d="M-25-10A27 27 0 0 1-6-26" stroke="#fff" stroke-opacity=".48" stroke-width="2" fill="none" stroke-linecap="round"/></g>
- </svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="-50 -50 100 100">
+  <title>Saturn</title>
+  <defs>
+    <clipPath id="disc"><circle r="30" /></clipPath>
+    <radialGradient id="light" cx="33%" cy="28%" r="74%">
+      <stop stop-color="#fff3c9" />
+      <stop offset=".62" stop-color="#dfbd76" />
+      <stop offset="1" stop-color="#9a7951" />
+    </radialGradient>
+    <radialGradient id="shade" cx="31%" cy="26%" r="83%">
+      <stop offset=".47" stop-color="#181a36" stop-opacity="0" />
+      <stop offset="1" stop-color="#181a36" stop-opacity=".42" />
+    </radialGradient>
+  </defs>
+  <ellipse rx="46" ry="13" transform="rotate(-20)" fill="none" stroke="#ba985f" stroke-width="7" />
+  <ellipse rx="46" ry="13" transform="rotate(-20)" fill="none" stroke="#f2d89e" stroke-width="2" />
+  <g clip-path="url(#disc)">
+    <circle r="30" fill="url(#light)" />
+    <path d="M-35-14Q0-3 35-14V-8Q0 3-35-8ZM-35 5Q0 15 35 5V13Q0 22-35 13Z" fill="#b3925e" opacity=".66" />
+    <circle r="30" fill="url(#shade)" />
+  </g>
+  <g transform="rotate(-20)" fill="none">
+    <path d="M-46 0A46 13 0 0 0 46 0" stroke="#dfbd80" stroke-width="7" />
+    <path d="M-46 0A46 13 0 0 0 46 0" stroke="#fff0bd" stroke-width="2" />
+  </g>
+</svg>

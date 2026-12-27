@@ -1,28 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 100 100">
   <defs>
-    <radialGradient id="g" cx=".29" cy=".19" r=".83">
-      <stop stop-color="#fff8b6" />
-      <stop offset=".57" stop-color="#f1cc60" />
-      <stop offset="1" stop-color="#c98538" />
+    <radialGradient id="g" cx="37%" cy="33%" r="67%">
+      <stop stop-color="#fff9c6" />
+      <stop offset=".54" stop-color="#ffc469" />
+      <stop offset="1" stop-color="#df8847" />
     </radialGradient>
-    <radialGradient id="v" cx=".29" cy=".19" r=".83">
-      <stop stop-color="#ecdeff" />
-      <stop offset=".57" stop-color="#b598f1" />
-      <stop offset="1" stop-color="#6753a9" />
+    <radialGradient id="cool" cx="37%" cy="33%" r="67%">
+      <stop stop-color="#f8f6ff" />
+      <stop offset=".54" stop-color="#c6bdff" />
+      <stop offset="1" stop-color="#8d80d8" />
     </radialGradient>
-    <clipPath id="disc">
-      <circle r="40" />
-    </clipPath>
   </defs>
-  <g transform="translate(46 55) scale(0.9)" clip-path="url(#disc)">
-    <circle cx="0" cy="0" r="40" fill="url(#g)" />
-    <path d="M-44-13Q-17 1 0-14T44-25L44-12Q26-16 4-1T-44 1M-44 12Q-13 30 8 12T44 10L45 22Q27 14 9 27T-43 26" fill="#272349" opacity="0.2" />
-    <path d="M-38 12Q-15 33 12 13T20-36A40 40 0 1 1-38 12" fill="#241c4b" opacity="0.18" />
-    <path d="M-33-10Q-29-30-7-34Q-24-26-33-10" fill="#fff6dc" opacity="0.85" />
-  </g>
-  <g transform="translate(79 26) scale(0.375)" clip-path="url(#disc)">
-    <circle cx="0" cy="0" r="40" fill="url(#v)" />
-    <path d="M-38 12Q-15 33 12 13T20-36A40 40 0 1 1-38 12" fill="#241c4b" opacity="0.18" />
-    <path d="M-33-10Q-29-30-7-34Q-24-26-33-10" fill="#fff6dc" opacity="0.85" />
-  </g>
+
+  <path d="M32 10Q38 30 55 35Q38 40 32 60Q26 40 9 35Q26 30 32 10Z" fill="url(#g)" />
+  <circle cx="32" cy="35" r="12" fill="url(#g)" />
+  <path d="M69 30Q75 55 94 63Q75 69 69 90Q62 69 43 63Q62 55 69 30Z" fill="url(#cool)" />
+  <circle cx="69" cy="63" r="14" fill="url(#cool)" />
+  <path d="M15 53Q20 72 39 79M58 19Q76 18 86 38" fill="none" stroke="#c8b7ed" stroke-opacity=".68" stroke-width="4" stroke-linecap="round" />
 </svg>

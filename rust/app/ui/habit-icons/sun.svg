@@ -1,5 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
-<defs><linearGradient id="t" x1=".2" y1="0" x2=".8" y2="1"><stop stop-color="#e8c65a"/><stop offset="1" stop-color="#e8c65a" stop-opacity=".68"/></linearGradient><clipPath id="crop"><path d="M50 23A27 27 0 1 1 49 23ZM45 3H55V17H45ZM45 83H55V97H45ZM3 45H17V55H3ZM83 45H97V55H83ZM13 20L20 13L30 23L23 30ZM70 77L77 70L87 80L80 87ZM70 23L80 13L87 20L77 30ZM13 80L23 70L30 77L20 87Z"/></clipPath></defs>
-<path d="M50 23A27 27 0 1 1 49 23ZM45 3H55V17H45ZM45 83H55V97H45ZM3 45H17V55H3ZM83 45H97V55H83ZM13 20L20 13L30 23L23 30ZM70 77L77 70L87 80L80 87ZM70 23L80 13L87 20L77 30ZM13 80L23 70L30 77L20 87Z" fill="url(#t)"/>
-<g clip-path="url(#crop)"><path d="M22 48Q40 62 77 40V49Q47 71 22 57Z" fill="#172036" opacity=".38"/><path d="M0 75Q78 92 75 0H100V100H0Z" fill="#141c36" opacity=".28"/></g>
-<path d="M33 44Q36 34 46 32" stroke="white" opacity=".58" stroke-width="5" stroke-linecap="round" fill="none"/></svg>
+  <defs>
+    <linearGradient id="color" x1="13%" y1="8%" x2="82%" y2="94%">
+      <stop stop-color="#fff1bc" />
+      <stop offset=".48" stop-color="#f2d36e" />
+      <stop offset="1" stop-color="#c38742" />
+    </linearGradient>
+    <clipPath id="shape"><path d="M50 23A27 27 0 1 1 49 23ZM45 3H55V17H45ZM45 83H55V97H45ZM3 45H17V55H3ZM83 45H97V55H83ZM13 20L20 13L30 23L23 30ZM70 77L77 70L87 80L80 87ZM70 23L80 13L87 20L77 30ZM13 80L23 70L30 77L20 87Z" /></clipPath>
+  </defs>
+  <path d="M50 23A27 27 0 1 1 49 23ZM45 3H55V17H45ZM45 83H55V97H45ZM3 45H17V55H3ZM83 45H97V55H83ZM13 20L20 13L30 23L23 30ZM70 77L77 70L87 80L80 87ZM70 23L80 13L87 20L77 30ZM13 80L23 70L30 77L20 87Z" fill="url(#color)" />
+  <g clip-path="url(#shape)">
+    <path d="M22 48Q40 62 77 40V49Q47 71 22 57Z" fill="#242542" opacity=".23" />
+    <path d="M33 44Q36 34 46 32" fill="none" stroke="#fff9ee" stroke-opacity=".65" stroke-width="4" stroke-linecap="round" />
+  </g>
+</svg>

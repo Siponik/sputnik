@@ -6216,38 +6216,38 @@ msgstr "Edit workspace"
 msgid "Солнце"
 msgstr "Sun"
 
-msgid "Сатурн"
-msgstr "Saturn"
+msgid "Квазар"
+msgstr "Quasar"
 
 msgid "Сверхновая"
 msgstr "Supernova"
 
-msgid "Луна"
-msgstr "Moon"
+msgid "Белый карлик"
+msgstr "White dwarf"
 
-msgid "Комета"
-msgstr "Comet"
+msgid "Протозвезда"
+msgstr "Protostar"
 
 msgid "Двойная звезда"
 msgstr "Binary star"
 
-msgid "Марс"
-msgstr "Mars"
+msgid "Красный гигант"
+msgstr "Red giant"
 
-msgid "Океан"
-msgstr "Ocean"
+msgid "Голубой гигант"
+msgstr "Blue giant"
 
-msgid "Затмение"
-msgstr "Eclipse"
+msgid "Чёрная дыра"
+msgstr "Black hole"
 
-msgid "Созвездие"
-msgstr "Constellation"
+msgid "Звёздное скопление"
+msgstr "Star cluster"
 
 msgid "Пульсар"
 msgstr "Pulsar"
 
-msgid "Ось"
-msgstr "Axis"
+msgid "Галактика"
+msgstr "Galaxy"
 
 msgid "Сначала сохрани заметку"
 msgstr "Save the note first"
