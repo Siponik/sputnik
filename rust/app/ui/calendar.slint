@@ -400,10 +400,6 @@ export component CalendarPage inherits Rectangle {
                 current: S.cal-mode == "year" ? 2 : S.cal-mode == "month" ? 1 : 0;
                 picked(i) => { root.mp-open = false; root.sh-open = false; S.cal-mode-set(i == 2 ? "year" : i == 1 ? "month" : "week"); }
             }
-            IconBtn { y: 10px; icon: root.collapsed ? "prev" : "next";
-                tip: root.collapsed ? @tr("Показать план дня") : @tr("Скрыть план дня");
-                clicked => { S.set-toggle("hideDay", S.hide-day ? "off" : "on"); }
-            }
             // что показывать: точки включённых типов, клик — список с галочками
             Rectangle {
                 y: 10px; width: shl.preferred-width + 24px; height: 28px;
@@ -438,8 +434,8 @@ export component CalendarPage inherits Rectangle {
         Rectangle {
             height: 34px; y: 0;
             background: G.head-main;
-            Text { x: 13px; width: parent.width - 26px; text: S.cal-head; font-family: G.mono; font-size: 11px; font-weight: 600; letter-spacing: 1.6px; color: #ffffff; vertical-alignment: center; height: parent.height; overflow: elide; }
-            Text { x: parent.width - self.preferred-width - 13px; text: S.cal-head-r; font-family: G.mono; font-size: 10px; letter-spacing: 1.4px; color: #ffffffc0; vertical-alignment: center; height: parent.height; }
+            Text { x: 13px; width: max(0px, period-count.x - self.x - 8px); text: S.cal-head; font-family: G.mono; font-size: 11px; font-weight: 600; letter-spacing: 1.6px; color: #ffffff; vertical-alignment: center; height: parent.height; overflow: elide; }
+            period-count := Text { x: parent.width - self.preferred-width - (root.collapsed ? 39px : 13px); text: S.cal-head-r; font-family: G.mono; font-size: 10px; letter-spacing: 1.4px; color: #ffffffc0; vertical-alignment: center; height: parent.height; }
         }
         Rectangle {
             y: 34px; height: parent.height - 34px;
@@ -480,8 +476,8 @@ export component CalendarPage inherits Rectangle {
         Rectangle {
             height: 34px; y: 0;
             background: G.head-main;
-            Text { x: 13px; width: parent.width - 26px; text: S.day-head; font-family: G.mono; font-size: 11px; font-weight: 600; letter-spacing: 1.6px; color: #ffffff; vertical-alignment: center; height: parent.height; overflow: elide; }
-            Text { x: parent.width - self.preferred-width - 13px; text: S.day-count; font-family: G.mono; font-size: 10px; letter-spacing: 1.4px; color: #ffffffc0; vertical-alignment: center; height: parent.height; }
+            Text { x: 13px; width: max(0px, day-total.x - self.x - 8px); text: S.day-head; font-family: G.mono; font-size: 11px; font-weight: 600; letter-spacing: 1.6px; color: #ffffff; vertical-alignment: center; height: parent.height; overflow: elide; }
+            day-total := Text { x: parent.width - self.preferred-width - 39px; text: S.day-count; font-family: G.mono; font-size: 10px; letter-spacing: 1.4px; color: #ffffffc0; vertical-alignment: center; height: parent.height; }
         }
         ScrollView {
             y: 34px; height: parent.height - 34px;
@@ -520,6 +516,15 @@ export component CalendarPage inherits Rectangle {
                 }
             }
         }
+    }
+
+    if !root.form: IconBtn {
+        x: (root.collapsed ? main.x + main.width : panel.x + panel.width) - self.width - 5px;
+        y: main.y + (34px - self.height) / 2;
+        on-header: true;
+        icon: root.collapsed ? "prev" : "next";
+        tip: root.collapsed ? @tr("Показать план дня") : @tr("Скрыть план дня");
+        clicked => { S.set-toggle("hideDay", S.hide-day ? "off" : "on"); }
     }
 
     // ---------- форма «добавить на этот день» (G_CalAdd) ----------
