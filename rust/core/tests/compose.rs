@@ -28,6 +28,7 @@ fn title_has_no_dates() {
         assert_eq!(x["title"], title, "{s}");
         assert_eq!(x["day"].as_str(), day, "{s}");
         assert_eq!(x["slot"]["s"].as_str(), time, "{s}");
+        assert_eq!(x["slot"]["e"].as_str(), time, "{s}");
     }
 }
 
@@ -193,4 +194,20 @@ fn time_input() {
     assert_eq!(c::time_input("-15", "", "14:07").as_deref(), Some("13:45"));
     assert_eq!(c::time_input("h17", "09:30", "").as_deref(), Some("17:30"));
     assert_eq!(c::time_input("m45", "", "").as_deref(), Some("09:45"));
+}
+
+#[test]
+fn same_input_different_intent() {
+    let m = Manual {
+        when: Some(Picked {
+            day: Some("2026-11-13".into()),
+            slot: Some(("14:00".into(), "14:00".into())),
+        }),
+        ..Default::default()
+    };
+    let task = c::resolve("Сдать макет", 0, &m, 60, today());
+    let event = c::resolve("Встреча", 1, &m, 45, today());
+    assert_eq!(task["slot"], json!({"s":"14:00","e":"14:00"}));
+    assert_eq!(event["slot"], json!({"s":"14:00","e":"14:45"}));
+    assert!(c::resolve("Отпуск", 1, &m, -1, today())["slot"].is_null());
 }

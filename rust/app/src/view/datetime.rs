@@ -35,16 +35,15 @@ pub fn open(app: &App, l: &str, id: &str) -> Option<Dp> {
     let t0 = app.task(l, id)?;
     let lt = app.lt(id);
     let day = NaiveDate::parse_from_str(&day10(&t0["due"]), "%Y-%m-%d").ok();
-    let (hour, min, dur) = match (lt["slot"]["s"].as_str(), lt["slot"]["e"].as_str()) {
-        (Some(a0), e) => {
+    let (hour, min) = match lt["slot"]["s"].as_str() {
+        Some(a0) => {
             let st = cr::to_min(a0);
-            let d = e.map(|b0| cr::to_min(b0) - st).filter(|x| *x > 0).unwrap_or(0);
-            (Some((st / 60) as u32), (st % 60) as u32, d)
+            (Some((st / 60) as u32), (st % 60) as u32)
         }
-        _ => (None, 0, 0),
+        _ => (None, 0),
     };
     let base = day.unwrap_or_else(|| hb::now().date());
-    let mut d = Dp { task: (l.into(), id.into()), title: text(&t0["title"]), day, hour, min, dur, month: first(base), said: String::new(), for_create: false, drop: "", ..Default::default() };
+    let mut d = Dp { task: (l.into(), id.into()), title: text(&t0["title"]), day, hour, min, dur: 0, month: first(base), said: String::new(), for_create: false, drop: "", ..Default::default() };
     d.start = picked(&d);
     Some(d)
 }
@@ -166,7 +165,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     // занятые часы выбранного дня — по событиям календаря
     let mut busy = vec![0; 24];
     if let Some(day) = d.day {
-        for e in app.events_on(&day.format("%Y-%m-%d").to_string()) {
+        for e in app.busy_events(&day.format("%Y-%m-%d").to_string()) {
             let (Some(a0), Some(b0)) = (sputnik_core::calendar::local_dt(s(&e["start"]["dateTime"])), sputnik_core::calendar::local_dt(s(&e["end"]["dateTime"]))) else { continue };
             let (h0, h1) = (a0.hour(), if b0.date() > a0.date() { 24 } else { b0.hour() + (b0.minute() > 0) as u32 });
             for h in h0..h1.min(24) {
@@ -178,6 +177,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     g.set_dp_hour(d.hour.map(|h| h as i32).unwrap_or(-1));
     g.set_dp_min(d.min as i32);
     g.set_dp_exact(ss(d.hour.map(|h| hhmm(h as i64 * 60 + d.min as i64)).unwrap_or_default()));
+    g.set_dp_event(d.for_create && u.create.as_ref().is_some_and(|c| c.kind == 1));
     g.set_dp_dur(d.dur as i32);
     let end = d.hour.map(|h| hhmm(h as i64 * 60 + d.min as i64 + 120)).unwrap_or_default();
     g.set_dp_dur_long(ss(if end.is_empty() { t!("2 часа").into() } else { t!("2 часа · до {}", end) }));

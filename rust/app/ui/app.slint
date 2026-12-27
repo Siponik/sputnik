@@ -25,6 +25,7 @@ import { ListSettings } from "listset.slint";
 import { ProfileDialog, NewSpaceDialog, SpaceEditor } from "space-forms.slint";
 import { CtxMenu } from "menu.slint";
 import { Templates } from "templates.slint";
+import { Planner } from "planner.slint";
 import { TaskDialog } from "taskwin.slint";
 export { S }
 export { G }
@@ -165,6 +166,7 @@ export component AppWindow inherits Window {
         enabled: S.signed-in;
         // Ctrl зажат или нет — для перехода по ссылкам Ctrl+кликом
         capture-key-pressed(e) => {
+            if (S.plan-visible && e.text == Key.Escape) { S.plan-action("cancel",-1,"","",""); return accept; }
             if (S.sph-editor != "" && e.text == Key.Escape) {
                 if (S.confirm != "") { S.confirm-no(); } else { S.sph-dismiss(); }
                 return accept;
@@ -215,6 +217,7 @@ export component AppWindow inherits Window {
         }
         capture-key-released(e) => { if ((e.text == Key.Control || e.text == Key.ControlR)) { S.ctrl-held = false; if (root.cycling) { root.choose-space(); return accept; } } reject }
         key-pressed(e) => {
+            if (S.plan-visible) { return accept; }
             if (S.board-filters-open) { return reject; }
             if (S.flow-tab != "") {
                 if (e.text == Key.Escape) { S.flow("close","",""); return accept; }
@@ -664,6 +667,7 @@ export component AppWindow inherits Window {
                 TouchArea { clicked => { S.alerts-read-all(); } mouse-cursor: pointer; }
             }
         }
+        if S.plan-visible: Planner { z: 90; }
         if S.confirm != "": Confirm { }
         }
     }

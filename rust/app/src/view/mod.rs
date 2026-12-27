@@ -35,6 +35,7 @@ mod space_dialog;
 mod spaces;
 mod today;
 mod wire;
+mod planner;
 
 use sputnik_core::t;
 use crate::state::App;
@@ -47,6 +48,7 @@ use std::cell::RefCell;
 /// Состояние экрана (не данные): открытый раздел, список доски, день календаря, открытые окна.
 #[derive(Default)]
 pub struct Ui {
+    planner: Option<planner::Planner>,
     /// Команда меню правки строки заметки и её номер.
     pub ed_cmd: (String, i32),
     /// Куда встать в таблице заметки после её правки.
@@ -349,6 +351,7 @@ fn render_page(app: &App) {
         if app.flags.need_login {
             return;
         }
+        planner::render(app,&u,&g);
         if u.tab != 2 {
             if u.sphere_editor.take().is_some() { g.set_sph_editor(ss("")); }
             g.set_board_card_grabbed(false);
@@ -576,7 +579,8 @@ pub fn today_s() -> String {
 pub fn due_text(t: &Value, slot: &Value) -> (String, bool) {
     let due = day10(&t["due"]);
     let x = sputnik_core::stickers::due_label(&due, &today_s(), slot, false);
-    (text(&x["text"]), x["cls"] == "late")
+    let passed = due == today_s() && slot["s"].as_str().is_some_and(|st| st < sputnik_core::habits::now().format("%H:%M").to_string().as_str());
+    (text(&x["text"]), passed || x["cls"] == "late")
 }
 
 /// Время «ЧЧ:ММ» по местным часам из мс.

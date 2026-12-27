@@ -93,14 +93,14 @@ pub fn render(app: &App, u: &Ui, g: &S) -> Vec<(String, Vec<Item>)> {
                 let (it, x) = (&its[c[0]], &w[c[0]]);
                 let (y, h) = gr.place(x.s, x.e);
                 let r = row(d, it);
-                Block { title: it.chip.title.clone(), sub: ss(if cw::show_time(x.s) { cal::from_min(x.s as i64) } else { String::new() }),
+                Block { session: it.session, title: it.chip.title.clone(), sub: ss(if cw::show_time(x.s) { cal::from_min(x.s as i64) } else { String::new() }),
                     y: y as f32, h: h as f32, x: 0.0, w: 1.0, hue: it.chip.hue, done: it.chip.done, kind: it.chip.kind,
                     list_id: it.chip.list_id.clone(), id: it.chip.id.clone(), one: cw::one_line(x), tip: r.tip, rows: model(vec![]), more: 0 }
             } else {
                 let (y, h) = gr.place(s, e.max(s + 30.0));
                 let (shown, more) = cw::stack_fit(h, c.len());
                 let rows: Vec<BlockRow> = c.iter().take(shown).map(|&i| row(d, &its[i])).collect();
-                Block { title: ss(cw::stack_head(c.len(), s, e.max(s + 30.0))), sub: ss(""), y: y as f32, h: h as f32, x: 0.0, w: 1.0,
+                Block { session: -1, title: ss(cw::stack_head(c.len(), s, e.max(s + 30.0))), sub: ss(""), y: y as f32, h: h as f32, x: 0.0, w: 1.0,
                     hue: crate::view::color("accent"), done: false, kind: 4, list_id: ss(""), id: ss(format!("stack{}", c[0])), one: false,
                     tip: CalTip::default(), rows: model(rows), more: more as i32 }
             }

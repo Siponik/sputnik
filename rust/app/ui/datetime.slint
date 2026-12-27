@@ -95,7 +95,7 @@ export component DatePicker inherits Node {
             Rectangle { width: 1px; background: G.line; }
             VerticalLayout {
                 spacing: 8px;
-                Mono { text: @tr("ВРЕМЯ · СЕРАЯ ПОЛОСКА — ЧАС УЖЕ ЗАНЯТ"); }
+                Mono { text: S.dp-event ? @tr("ВРЕМЯ НАЧАЛА") : @tr("СРОК СДАЧИ · ВРЕМЯ"); }
                 HourRow { label: @tr("НОЧЬ"); from: 0; }
                 HourRow { label: @tr("УТРО"); from: 6; }
                 HourRow { label: @tr("ДЕНЬ"); from: 12; }
@@ -106,8 +106,8 @@ export component DatePicker inherits Node {
                     Mono { text: @tr("  ИЛИ ТОЧНО"); vertical-alignment: center; }
                     Field { width: 80px; height: 28px; mono: true; placeholder: @tr("чч:мм"); text: S.dp-exact; accepted(t) => { S.dp-exact-set(t); } }
                 }
-                Mono { text: @tr("ДО"); }
-                HorizontalLayout { spacing: 4px; alignment: start;
+                if S.dp-event: Mono { text: @tr("ДО"); }
+                if S.dp-event: HorizontalLayout { spacing: 4px; alignment: start;
                     Chip { text: @tr("БЕЗ КОНЦА"); on: S.dp-dur == 0; clicked => { S.dp-dur-set(0); } }
                     Chip { text: @tr("30 МИН"); on: S.dp-dur == 30; clicked => { S.dp-dur-set(30); } }
                     Chip { text: @tr("1 ЧАС"); on: S.dp-dur == 60; clicked => { S.dp-dur-set(60); } }

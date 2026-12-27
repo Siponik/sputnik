@@ -71,7 +71,17 @@ pub fn resolve(text: &str, kind: i32, m: &Manual, dur: i64, today: NaiveDate) ->
         }
     };
     let day = if kind != 0 && day.is_none() && kind != 3 { Some(tdy.clone()) } else { day };
-    let slot = if kind == 3 { None } else { slot };
+    // Keep the legacy pair for sync, but never infer a work interval from a deadline.
+    let slot = match kind {
+        0 => slot.map(|(s,_)| (s.clone(),s)),
+        1 if dur < 0 => None,
+        1 => slot.map(|(s,e)| {
+            let end = if e == s { cr::add_min(&s, if dur > 0 { dur } else { 60 }) } else { e };
+            (s,end)
+        }),
+        3 => None,
+        _ => slot,
+    };
     let priority = m.prio.unwrap_or_else(|| p["priority"].as_i64().unwrap_or(0));
     let repeat = match &m.repeat {
         Some(r) => r.clone(),

@@ -6335,3 +6335,204 @@ msgstr "Edit birthday"
 
 msgid "Изменения для всех лет сохранятся только в Спутнике."
 msgstr "Changes apply to all years in Sputnik only."
+
+msgid "Свободный день — енот дремлет"
+msgstr "A free day"
+
+msgid "Править сферу"
+msgstr "Edit sphere"
+
+msgid "календарь: листать, сегодня, неделя, месяц"
+msgstr "calendar: browse, today, week, month"
+
+msgid "ВРЕМЯ НАЧАЛА"
+msgstr "START TIME"
+
+msgid "СРОК СДАЧИ · ВРЕМЯ"
+msgstr "DEADLINE · TIME"
+
+msgid "СРОК СДАЧИ"
+msgstr "DEADLINE"
+
+msgid "СОБЫТИЕ"
+msgstr "EVENT"
+
+msgid "ПЛАН РАБОТЫ"
+msgstr "WORK PLAN"
+
+msgid "День в планах · без бронирования времени"
+msgstr "Planned day · no time reserved"
+
+msgid "ДД.ММ.ГГГГ"
+msgstr "DD.MM.YYYY"
+
+msgid "Рабочие сессии · занимают время в календаре"
+msgstr "Work sessions · reserve calendar time"
+
+msgid "Время не выделено"
+msgstr "No time reserved"
+
+msgid " · после срока"
+msgstr " · after deadline"
+
+msgid "Изменить"
+msgstr "Edit"
+
+msgid "＋ Выделить время"
+msgstr "＋ Reserve time"
+
+msgid "Дата · начало · окончание"
+msgstr "Date · start · end"
+
+msgid "B3  РАСПИСАНИЕ СВОБОДНО"
+msgstr "B3  SCHEDULE FREE"
+
+msgid "B3  РАСПИСАНИЕ · {}"
+msgstr "B3  SCHEDULE · {}"
+
+msgid "B4  БЛИЖАЙШИЕ СРОКИ"
+msgstr "B4  UPCOMING DEADLINES"
+
+msgid "План · {}"
+msgstr "Plan · {}"
+
+msgid "План {} · сессий {}"
+msgstr "Plan {} · sessions {}"
+
+msgid "Срок сдачи · {} {}"
+msgstr "Deadline · {} {}"
+
+msgid "Укажите дату и время в пределах дня. Конец должен быть позже начала."
+msgstr "Enter the date and times within one day. End must be after start."
+
+msgid "Проверьте дату плана"
+msgstr "Check the planned date"
+
+msgid "Задача недоступна"
+msgstr "Task unavailable"
+
+msgid "Работа запланирована после срока сдачи"
+msgstr "Work scheduled after deadline"
+
+msgid "Время события изменено"
+msgstr "Event rescheduled"
+
+msgid "Не удалось перенести событие · {}"
+msgstr "Could not reschedule event · {}"
+
+msgid " · нет сессий"
+msgstr " · no sessions"
+
+msgid "План · "
+msgstr "Plan · "
+
+msgid "Работа · "
+msgstr "Work · "
+
+msgid "До {}"
+msgstr "Due {}"
+
+msgid "Срок · {}"
+msgstr "Due · {}"
+
+msgid "План на завтра · срок сохранён"
+msgstr "Planned for tomorrow · deadline unchanged"
+
+msgid "＋ Запланировать работу"
+msgstr "＋ Plan work"
+
+msgid "Сессия"
+msgstr "Session"
+
+msgid "В план · со временем займёт 1 час"
+msgstr "Plan · enter a time to reserve 1 hour"
+
+msgid "Проверьте время в календаре"
+msgstr "Check the calendar time"
+
+msgid "+ Задача"
+msgstr "+ Task"
+
+msgid "Без даты"
+msgstr "Undated"
+
+msgid "Выбранное время занято. Выбери другое окно."
+msgstr "Time already booked. Choose another slot."
+
+msgid "Другая дата"
+msgstr "Another date"
+
+msgid "ЗАДАЧИ"
+msgstr "TASKS"
+
+msgid "Занять"
+msgstr "Reserve"
+
+msgid "Запланировать"
+msgstr "Schedule"
+
+msgid "НАЙТИ ВРЕМЯ"
+msgstr "FIND TIME"
+
+msgid "На сегодня всё"
+msgstr "Done for today"
+
+msgid "Нет окон"
+msgstr "No slots"
+
+msgid "Нет подходящего окна"
+msgstr "No suitable time slot"
+
+msgid "ОРБИТА ДНЯ  ·  09–18"
+msgstr "DAY ORBIT  ·  09–18"
+
+msgid "Орбита дня"
+msgstr "Day orbit"
+
+msgid "Открыть расписание"
+msgstr "Open schedule"
+
+msgid "ПЕРЕНЕСТИ"
+msgstr "MOVE"
+
+msgid "ПЕРЕСЕЧЕНИЕ"
+msgstr "OVERLAP"
+
+msgid "ПРОСРОЧЕНО"
+msgstr "OVERDUE"
+
+msgid "Пауза"
+msgstr "Pause"
+
+msgid "Перенести"
+msgstr "Move"
+
+msgid "Продолжить"
+msgstr "Resume"
+
+msgid "РАСПИСАНИЕ"
+msgstr "SCHEDULE"
+
+msgid "СВОБОДНО ПОДРЯД"
+msgstr "CONTINUOUS FREE TIME"
+
+msgid "СОБЫТИЯ"
+msgstr "EVENTS"
+
+msgid "Сборка дня"
+msgstr "Day overview"
+
+msgid "мин"
+msgstr "min"
+
+msgid "● Задачи"
+msgstr "● Tasks"
+
+msgid "● Свободно"
+msgstr "● Free"
+
+msgid "● События"
+msgstr "● Events"
+
+msgid "Изменить время"
+msgstr "Edit time"

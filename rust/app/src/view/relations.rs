@@ -90,6 +90,11 @@ pub fn render(app: &App, u: &Ui, g: &S) {
         cal.and_then(|c| app.shared.sphere_rec(c))
             .is_some_and(|r| file.is_some_and(|f| r["f"][format!("doc-{f}")] == true)),
     );
+    g.set_rel_timed(event.is_some_and(|e| {
+        let local = sputnik_core::calendar::local_dt;
+        matches!((local(s(&e["start"]["dateTime"])),local(s(&e["end"]["dateTime"]))),
+            (Some(a),Some(b)) if a.date() == b.date() && a < b)
+    }));
     g.set_rel_external(event.is_some_and(|e| e["htmlLink"].is_string()));
     g.set_rel_spaces(model(options(app, sp)));
     let mut tasks = vec![];
@@ -157,6 +162,10 @@ pub fn wire(g: &S) {
             let rec = &app.layer[section.as_str()][id.as_str()];
             match cmd.as_str() {
                 "close" => u.relation = None,
+                "time" => {
+                    let key = id.clone();
+                    super::planner::open_event(app,u,&key);
+                }
                 "external" => {
                     if let Some(link) = app
                         .events

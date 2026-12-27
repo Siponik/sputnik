@@ -80,17 +80,12 @@ fn remind_toggle(app: &mut App, id: &str, m: &str) {
     app.set_task(id, json!({"remind": r}));
 }
 
-/// Время задачи: пусто — весь день; иначе новое начало с прежней длительностью. Без даты — на сегодня.
+/// Точное время сдачи. Без даты — на сегодня.
 fn time_set(app: &mut App, l: &str, id: &str, t: &str) {
     let Some(tk) = app.task(l, id).cloned() else { return };
     if t.is_empty() { app.set_task(id, json!({"slot": null})); return; }
-    let mm = |x: &str| x.split_once(':').and_then(|(h, m)| Some(h.parse::<i64>().ok()? * 60 + m.parse::<i64>().ok()?));
-    let slot = &app.lt(id)["slot"];
-    let dur = match (slot["s"].as_str().and_then(mm), slot["e"].as_str().and_then(mm)) { (Some(a0), Some(b0)) if b0 > a0 => b0 - a0, _ => 0 };
-    let st = mm(t).unwrap_or(0);
-    let en = (st + dur).min(24 * 60 - 1);
     let day = { let d = day10(&tk["due"]); if d.is_empty() { crate::view::today_s() } else { d } };
-    app.schedule(l, &tk, &day, json!({"s": t, "e": format!("{:02}:{:02}", en / 60, en % 60)}));
+    app.schedule(l, &tk, &day, json!({"s": t}));
 }
 
 fn str_(x: &slint::SharedString) -> String {
@@ -147,6 +142,7 @@ fn fit_screen(w: &slint::Weak<AppWindow>) {
 
 pub fn wire(w: &AppWindow) {
     let g = w.global::<S>();
+    super::planner::wire(&g);
 
     // ---------- оболочка ----------
     // своя рамка окна (no-frame): перетаскивание, свернуть, развернуть, закрыть
@@ -268,7 +264,9 @@ pub fn wire(w: &AppWindow) {
     }));
     g.on_quick_full(|t| act(|_, u| {
         u.quick.clear();
-        u.create = Some(Create { text: str_(&t), cur: cur_list(u), ..Default::default() });
+        let mut c = Create { text: str_(&t), cur: cur_list(u), ..Default::default() };
+        if super::dialogs::resolved(&c)["day"].is_null() { c.plan = json!({"planDay":today_s()}); }
+        u.create = Some(c);
     }));
     g.on_toggle(|l, id| act(|app, _| {
         if let Some(t) = task_of(app, &l, &id) {
@@ -517,7 +515,7 @@ pub fn wire(w: &AppWindow) {
         let l = str_(&l);
         let view = super::board::view_of(app, &l);
         let p = route::parse_line(&t, hb::now().date(), &json!({}));
-        let x = td::task_from(&p, &today_s(), &l, &json!({}));
+        let x = td::quick_task(&p, &today_s(), &l, false);
         let mut patch = if x["layer"].is_object() { x["layer"].clone() } else { json!({}) };
         if !x["slot"].is_null() {
             patch["slot"] = x["slot"].clone();
@@ -714,10 +712,11 @@ pub fn wire(w: &AppWindow) {
         match what.as_str() {
             "dup" => app.duplicate(&l, &t),
             "del" => app.remove(&l, &t),
-            "today" => app.set_due(&l, &t, Some(&today_s())),
+            "today" => app.set_task(&id, json!({"planDay":today_s()})),
             "tomorrow" => {
                 let d = sputnik_core::dates::ymd(sputnik_core::dates::add_days(sputnik_core::dates::parse_ymd(&today_s()).unwrap(), 1));
-                app.set_due(&l, &t, Some(&d));
+                app.set_task(&id, json!({"planDay":d}));
+                app.say(t!("План на завтра · срок сохранён"));
             }
             _ => {}
         }
@@ -767,26 +766,36 @@ pub fn wire(w: &AppWindow) {
     g.on_cal_add(|d, tm, title, ev| act(|app, u| {
         let day = if d.is_empty() { u.cal_sel.clone() } else { str_(&d) };
         let tm = tm.trim().replace('.', ":");
-        let time = if tm.is_empty() { None } else { Some(if tm.len() <= 2 { format!("{:0>2}:00", tm) } else { format!("{:0>5}", tm) }) };
+        let time = if tm.is_empty() { None } else {
+            let Some(st) = sputnik_core::compose::time_input(&tm,"","00:00") else {
+                app.say(t!("Проверьте время в календаре"));
+                return;
+            };
+            Some(st)
+        };
         let minutes = u.add_minutes.take().filter(|_| tm == u.add_time).unwrap_or(60);
         add_on_day(app, &day, time.map(|st| { let en = cr::add_min(&st, minutes); (st, en) }), &title, ev, &u.cal_sphere);
         u.add_time.clear();
     }));
-    g.on_cal_drop(|l, id, d, y| act(|app, u| {
+    g.on_cal_drop(|index, l, id, d, y| act(|app, u| {
         let Some(t) = task_of(app, &l, &id) else { return };
+        let mut blocks = sputnik_core::planning::sessions(app.lt(&id)).to_vec();
+        let Some(b) = blocks.get_mut(index as usize) else { return };
         if y < 0.0 {
-            app.schedule(&l, &t, &d, Value::Null);
+            blocks.remove(index as usize);
+            app.set_task(&id, json!({"planDay":d.as_str(),"sessions":blocks}));
             return;
         }
-        let slot = &app.lt(&id)["slot"];
-        let len = match (slot["s"].as_str(), slot["e"].as_str()) {
-            (Some(a0), Some(b0)) => (cr::to_min(b0) - cr::to_min(a0)).max(15),
-            _ => 60,
-        };
-        let m = super::calweek::min_at(app, u, y as f64);
+        let len = cr::to_min(s(&b["e"])) - cr::to_min(s(&b["s"]));
+        let m = super::calweek::min_at(app, u, y as f64).min(1439-len);
         let st = sputnik_core::calendar::from_min(m);
-        let en = sputnik_core::calendar::from_min((m + len).min(1439));
-        app.schedule(&l, &t, &d, json!({"s": st, "e": en}));
+        let en = sputnik_core::calendar::from_min(m + len);
+        let Some(new) = sputnik_core::planning::session(&d,&st,&en) else { return };
+        *b = new;
+        if sputnik_core::planning::after_due(b,&day10(&t["due"]),s(&app.lt(&id)["slot"]["s"])) {
+            app.say(t!("Работа запланирована после срока сдачи"));
+        }
+        app.set_task(&id,json!({"sessions":blocks}));
     }));
     super::team::wire(&g);
     super::dashboard::wire(&g);
@@ -1117,7 +1126,10 @@ pub fn wire(w: &AppWindow) {
                 return;
             }
             if d.for_create {
-                if let Some(c) = u.create.as_mut() { c.m.when = Some(super::datetime::picked(&d)); }
+                if let Some(c) = u.create.as_mut() {
+                    if c.kind == 1 && d.hour.is_some() { c.dur = d.dur; }
+                    c.m.when = Some(super::datetime::picked(&d));
+                }
             } else {
                 super::datetime::apply(app, &d);
             }
@@ -1209,10 +1221,7 @@ pub fn wire(w: &AppWindow) {
         match (w.day, w.time) {
             (day, Some(tm)) => {
                 let day = day.unwrap_or_else(today_s);
-                let old = &app.lt(&id)["slot"];
-                let len = match (old["s"].as_str(), old["e"].as_str()) { (Some(a0), Some(b0)) => (cr::to_min(b0) - cr::to_min(a0)).max(15), _ => 60 };
-                let en = cr::add_min(&tm, len);
-                app.schedule(&l, &tk, &day, json!({"s": tm, "e": en}));
+                app.schedule(&l, &tk, &day, json!({"s": tm}));
             }
             (Some(day), None) => app.schedule(&l, &tk, &day, if w.all_day { Value::Null } else { app.lt(&id)["slot"].clone() }),
             (None, None) => app.say(t!("Не понял срок — напиши «завтра», «пт 15:00» или «25.11»")),
@@ -1319,7 +1328,7 @@ pub fn wire(w: &AppWindow) {
         let x = super::dialogs::resolved(c);
         let t = str_(&t);
         let day = x["day"].as_str().map(|d| d.to_string()).or_else(|| (!t.is_empty()).then(today_s));
-        c.m.when = Some(sputnik_core::compose::Picked { day, slot: (!t.is_empty()).then(|| (t.clone(), t)) });
+        c.m.when = Some(sputnik_core::compose::Picked { day, slot: (!t.is_empty()).then(|| { let end = if c.kind == 1 { cr::add_min(&t, if c.dur > 0 { c.dur } else { 60 }) } else { t.clone() }; (t,end) }) });
     }));
     g.on_c_strip_set(|d| act(|_, u| if let Some(c) = u.create.as_mut() {
         let x = super::dialogs::resolved(c);
@@ -2184,7 +2193,7 @@ fn submit(app: &mut App, c: &Create) -> bool {
             }
             let p = &x["parsed"];
             let tdy = today_s();
-            let from = td::task_from(p, &tdy, &dest, &json!({}));
+            let from = td::quick_task(p, &tdy, &dest, false);
             let mut patch = if from["layer"].is_object() { from["layer"].clone() } else { json!({}) };
             patch["labels"] = json!(c.labels.iter().filter(|id| a(&app.board(&dest)["labels"]).iter().any(|label| s(&label["id"]) == id.as_str())).collect::<Vec<_>>());
             if dest.starts_with("sh:") {
@@ -2197,6 +2206,8 @@ fn submit(app: &mut App, c: &Create) -> bool {
             if x["slot"].is_object() {
                 patch["slot"] = x["slot"].clone();
             }
+            patch["sessions"] = json!(sputnik_core::planning::sessions(&c.plan));
+            patch["planDay"] = c.plan["planDay"].clone();
             let due = x["day"].as_str();
             if due.is_some() {
                 let r = sputnik_core::reminders::mins_to_rule(&mins.iter().map(|m| json!(m)).collect::<Vec<_>>());
@@ -2359,6 +2370,12 @@ fn around(body: &str, q: &str) -> String {
 
 /// Задача (список угадывается по названию) или событие в основном календаре на день, со временем или без.
 pub fn add_on_day(app: &mut App, day: &str, slot: Option<(String, String)>, title: &str, ev: bool, sphere:&str) {
+    if let Some((st,en)) = &slot {
+        if sputnik_core::planning::session(day,st,en).is_none() {
+            app.say(t!("Проверьте время в календаре"));
+            return;
+        }
+    }
     if ev {
         let cal = cal_of(app, &Create::default());
         if cal.is_empty(){app.say(t!("Выбери календарь в составе пространства"));return;}
@@ -2370,13 +2387,14 @@ pub fn add_on_day(app: &mut App, day: &str, slot: Option<(String, String)>, titl
         let Some(dest)=r.iter().map(|x|text(&x["listId"])).find(|id|accepts(id)).or_else(||app.space_boards().iter().map(|l|text(&l["id"])).find(|id|accepts(id))) else {app.say(t!("Сначала создай список в этой сфере"));return};
         let mut patch = json!({});
         if let Some((st, en)) = slot {
-            patch["slot"] = json!({"s": st, "e": en});
+            patch["sessions"] = json!([{"day":day,"s":st,"e":en}]);
+        } else { patch["planDay"] = json!(day);
         }
         let rr = sputnik_core::reminders::default_rule(app.settings());
         if !rr.is_null() {
             patch["remind"] = rr;
         }
-        app.add_task(&dest, title, Some(day), patch, None, "");
+        app.add_task(&dest, title, None, patch, None, "");
         app.say(t!("Задача на {} → {}", sputnik_core::calendar::when_label(day), app.list_name(&dest)));
     }
 }

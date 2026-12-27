@@ -21,6 +21,7 @@ fn label_rich(labels: &[Opt]) -> slint::StyledText {
 #[derive(Clone, Default)]
 pub struct Create {
     pub birthday: Option<Value>,
+    pub plan: Value,
     pub kind: i32,
     pub text: String,
     pub dest: Option<String>,
@@ -109,8 +110,7 @@ pub fn reminds_of(r: &Value) -> (Vec<Opt>, i32) {
 /// Время задачи для поля: начало и подпись «12:30–13:30».
 pub fn time_of(slot: &Value) -> (String, String) {
     let st = slot["s"].as_str().unwrap_or("");
-    let en = slot["e"].as_str().unwrap_or(st);
-    (st.to_string(), if st.is_empty() || en == st { st.to_string() } else { format!("{st}–{en}") })
+    (st.to_string(), st.to_string())
 }
 
 pub fn lead_mins(r: &Value) -> Vec<i64> {
@@ -331,7 +331,7 @@ fn create(app: &App, c: &Create, g: &S) {
     // событие: свободно ли
     let free = match (c.kind, x["day"].as_str(), x["slot"]["s"].as_str(), x["slot"]["e"].as_str()) {
         (1, Some(day), Some(st), Some(en)) => {
-            let f = cr::free_check(&app.events_on(day), day, &json!({"s": st, "e": en}));
+            let f = cr::free_check(&app.busy_events(day), day, &json!({"s": st, "e": en}));
             if f["clash"].is_string() { t!("⚠ пересекается с «{}»", text(&f["clash"])) } else if f["until"].is_string() { t!("свободно до {}", text(&f["until"])) } else { t!("весь вечер свободен").into() }
         }
         _ => String::new(),

@@ -43,6 +43,7 @@ export component Relations inherits Overlay {
             if !S.rel-event && S.rel-drive: GBtn { text: @tr("Права в Drive"); clicked => { S.knowledge("drive",""); } }
             if !S.rel-event && !S.rel-drive: Text { text: @tr("Файл ещё не синхронизирован с Drive"); color: G.muted; font-size: 12px; vertical-alignment: center; }
             if !S.rel-event && S.rel-drive && S.rel-team: GBtn { text: S.rel-published ? @tr("Убрать ссылку") : @tr("Показать команде"); clicked => { S.knowledge("publish",""); } }
+            if S.rel-event && S.rel-timed: GBtn { text: @tr("Изменить время"); clicked => { S.rel-action("time",""); } }
             if S.rel-external: GBtn { text: @tr("Открыть в Google Calendar"); clicked => { S.rel-action("external",""); } }
             Rectangle {}
             GBtn { text: @tr("Готово"); kind: "acc"; clicked => { root.close(); } }

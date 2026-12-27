@@ -264,12 +264,16 @@ component TaskBody inherits Rectangle {
         x: 0; y: 0;
         width: root.LW; height: root.height;
         spacing: 8px;
-        Cap { text: @tr("КОГДА"); }
+        HorizontalLayout {
+            height: 26px;
+            Cap { text: @tr("СРОК СДАЧИ"); }
+            CChip { text: S.c-plan; clicked => { S.plan-open(true); } }
+        }
         HorizontalLayout {
             height: 36px; spacing: 8px;
             z: wdate1.open || wtime0.open || reminder.open ? 20 : 0;
             // время — то же поле, что у события: ввод с клавиатуры, быстрые варианты, колесо ±15 мин
-            wtime0 := TimeBox { width: 112px; val: S.c-time; clearable: true; picked(t) => { S.c-time-set(t); root.grab-line(); } }
+            wtime0 := TimeBox { width: 112px; empty: @tr("Без времени"); val: S.c-time; clearable: true; picked(t) => { S.c-time-set(t); root.grab-line(); } }
             wdate1 := DateBox { dated: root.dated; }
             reminder := ReminderBox { }
         }
