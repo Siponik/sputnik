@@ -404,6 +404,46 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     g.set_dash_rows(model(rows));
 }
 pub fn wire(g: &S) {
+    g.on_orbit_action(|action,list,id,minutes| act(|app,u| {
+        let (l,id)=(list.as_str(),id.as_str());
+        let today=today_s();
+        let now=cal::now_min();
+        let duration=i64::from(minutes.clamp(15,120));
+        if action.as_str()=="date" {
+            u.dp=super::datetime::open(app,l,id);
+            return;
+        }
+        let slots=today::day_slots(app,&today);
+        let busy=slots.iter().map(|x|(x.0,x.1)).collect();
+        if action.as_str()=="now" {
+            let Some(task)=app.task(l,id).cloned() else {return};
+            if now+duration>1439 || slots.iter().any(|x|x.0<now+duration && x.1>now) {
+                app.say(t!("Выбранное время занято. Выбери другое окно.").to_string());
+                u.dp=super::datetime::open(app,l,id);
+                return;
+            }
+            app.schedule(l,&task,&today,json!({"s":cal::from_min(now),"e":cal::from_min(now+duration)}));
+            return;
+        }
+        let (_,free)=dash::load(540,1080,busy);
+        let Some((a,_))=free.into_iter().map(|(a,b)|(a.max((now+14)/15*15),b))
+            .filter(|(a,b)|b-a>=duration).max_by_key(|(a,b)|(b-a,-a)) else {
+            app.say(t!("Нет подходящего окна").to_string());
+            return;
+        };
+        if !id.is_empty() {
+            if let Some(task)=app.task(l,id).cloned() {
+                app.schedule(l,&task,&today,json!({"s":cal::from_min(a),"e":cal::from_min(a+duration)}));
+            }
+        } else {
+            u.tab=1;
+            u.cal_sphere.clear();
+            u.cal_sel=today;
+            u.cal_draft=None;
+            u.add_minutes=Some(duration);
+            u.add_time=cal::from_min(a);
+        }
+    }));
     g.on_dash(|action, key| {
         act(|app, u| {
             let key = key.as_str();

@@ -52,6 +52,7 @@ pub fn toggle_pick(app:&mut App,key:&str){
 
 pub fn render(app: &App, u: &Ui, g: &S) {
     let tdy = today_s();
+    orbit(app,g,&tdy);
     let items = app.today_items();
     let featured = day_picks(app,&tdy);
     let (mut over, mut now) = (vec![], vec![]);
@@ -294,4 +295,73 @@ pub fn habit_chip(h: &Value, log: &Value, day: &str) -> HabitChip {
         count: hb::count_on(log, h, day) as i32,
         goal: hb::goal_n(h) as i32,
     }
+}
+
+use sputnik_core::calendar as orbit_cal;
+
+pub(super) fn day_slots(app: &App, day: &str) -> Vec<(i64,i64,i32,String)> {
+    let mut slots = Vec::new();
+    for x in calendar::day_items(app,&Ui::default(),day) {
+        if x.chip.kind == 2 || (x.chip.kind == 1 && s(&app.lt(x.chip.id.as_str())["slot"]["e"]).is_empty()) {
+            continue;
+        }
+        if let Some((a,b)) = x.s {
+            slots.push((a as i64,b as i64,x.chip.kind,x.chip.title.to_string()));
+        }
+    }
+    slots.sort_by_key(|x| x.0);
+    slots
+}
+
+fn orbit(app:&App,g:&S,day:&str) {
+    use crate::DayArc;
+    let now = orbit_cal::now_min();
+    g.set_orbit_minute(now as i32);
+    g.set_orbit_clock(ss(orbit_cal::from_min(now)));
+    let slots = day_slots(app,day);
+    let mut next = String::new();
+    let mut conflict = String::new();
+    let mut until = 0;
+    let mut arcs = vec![];
+    let range = |a,b| format!("{}–{}",orbit_cal::from_min(a),orbit_cal::from_min(b));
+    for (a,b,k,title) in &slots {
+        if *b > now && next.is_empty() {
+            next = format!("{}  ·  {}",range(*a,*b),title);
+        }
+        let (a,b) = ((*a).max(540),(*b).min(1080));
+        if a >= b {continue;}
+        arcs.push(DayArc {start:a as i32,end:b as i32,kind:*k,label:ss(title.clone())});
+        if a < until {
+            let label=range(a,b.min(until));
+            if conflict.is_empty() {conflict=label.clone();}
+            arcs.push(DayArc {start:a as i32,end:b.min(until) as i32,kind:3,label:ss(label)});
+        }
+        until=until.max(b);
+    }
+    let (_,free)=sputnik_core::dashboard::load(540,1080,slots.iter().map(|x|(x.0,x.1)).collect());
+    let mut best=String::new();
+    let mut longest=0;
+    for (a,b) in free {
+        let a=a.max((now+14)/15*15);
+        if b-a < 15 {continue;}
+        let label=range(a,b);
+        if b-a>longest {longest=b-a;best=label.clone();}
+        arcs.push(DayArc {start:a as i32,end:b as i32,kind:2,label:ss(label)});
+    }
+    g.set_day_arcs(model(arcs));
+    g.set_orbit_best(ss(best));
+    g.set_orbit_next(ss(next));
+    g.set_orbit_conflict(ss(conflict));
+    let mut undated=vec![];
+    for l in app.space_boards() {
+        let id=text(&l["id"]);
+        if app.ll(&id)["quiet"]==true {continue;}
+        for x in app.tasks_of(&id) {
+            if App::top(x) && !App::is_done(x) && day10(&x["due"]).is_empty()
+                && (!id.starts_with("sh:") || app.mine(x)) {
+                undated.push(row(app,&id,x));
+            }
+        }
+    }
+    g.set_undated(model(undated));
 }

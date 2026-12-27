@@ -7,6 +7,7 @@ export struct Chip { title: string, hue: color, done: bool, kind: int, list-id: 
 export struct TeamStep { title:string, who:string, due:string, done:bool, change:bool, optional:bool }
 export struct DashRow { section:string, kind:string, key:string, title:string, hint:string, percent:int, hidden:bool, fold:bool }
 export struct DeadlineDay { date: string, label: string, count: int, peak: int }
+export struct DayArc { start: int, end: int, kind: int, label: string }
 export struct ProgressSlice { key: string, title: string, count: int, path: string }
 export struct DashBlock { heading: DashRow, entries: [DashRow], lane: int, port: int, map-up: bool, map-down: bool }
 export struct Opt { id: string, label: string, hint: string, hue: color, on: bool }
@@ -118,6 +119,14 @@ export global S {
     // ---------- Сегодня ----------
     in property <string> today-label;
     in property <[TaskRow]> today;
+    in property <[DayArc]> day-arcs;
+    in property <[TaskRow]> undated;
+    in property <string> orbit-clock;
+    in property <int> orbit-minute;
+    in property <string> orbit-best;
+    in property <string> orbit-next;
+    in property <string> orbit-conflict;
+    callback orbit-action(string, string, string, int);
     in property <[TaskRow]> overdue;
     in property <[SrcNode]> today-src;
     in property <[Wire]> today-wires;
