@@ -208,7 +208,8 @@ component Month inherits Rectangle {
 component DayLine inherits Rectangle {
     in property <Chip> c;
     in property <bool> next;
-    height: 40px;
+    in property <string> holiday;
+    height: max(40px, tl.height + 22px + (c.time == "" ? 0px : 18px));
     border-radius: next ? 6px : 0;
     border-width: next ? 1px : 0;
     border-color: G.accent;
@@ -226,13 +227,22 @@ component DayLine inherits Rectangle {
         TouchArea { clicked => { S.toggle(c.list-id, c.id); } mouse-cursor: pointer; }
     }
     if c.kind == 3: Image { source: @image-url("holidays/birthday.svg"); x: 9px; y: 12px; width: 16px; height: 16px; }
-    if c.kind != 1 && c.kind != 3: Rectangle { x: 10px; y: 13px; width: 14px; height: 14px; border-radius: 3px; border-width: 1px; border-color: #55575F; }
-    Text { x: 34px; text: c.time; font-family: G.mono; font-size: 11px; color: next ? G.accent : #8A8C96; vertical-alignment: center; height: parent.height; }
+    if holiday != "": HolidayIcon { kind: root.holiday; x: 8px; y: 11px; width: 18px; height: 18px; }
+    if c.kind == 0 && holiday == "": Icon { name: "event"; x: 9px; y: 12px; width: 16px; height: 16px; c: root.c.hue; }
     tl := Text {
-        x: 84px; width: parent.width - 110px;
-        text: c.title;
-        font-size: 13px; color: c.done ? G.dim : G.ink; vertical-alignment: center; height: parent.height; overflow: elide;
-        Rectangle { visible: c.done; y: parent.height / 2 + 1px; height: 1px; width: min(parent.width, tl.preferred-width); background: G.dim; }
+        x: 34px; y: 11px; width: max(1px, parent.width - 60px);
+        height: max(18px, self.preferred-height);
+        text: c.title; wrap: word-wrap;
+        font-size: 13px; color: c.done ? G.dim : G.ink; vertical-alignment: center;
+        if c.done && tl.height <= 19px: Rectangle {
+            y: parent.height / 2 + 1px; height: 1px; width: min(parent.width, tl.preferred-width); background: G.dim;
+        }
+    }
+    if c.time != "": Rectangle {
+        x: tl.x; y: tl.y + tl.height + 3px; height: 15px; width: tl.width;
+        property <color> tone: root.next ? G.accent : G.muted;
+        Icon { name: "clock"; y: 2px; x: 0; width: 11px; height: 11px; c: parent.tone; }
+        Text { x: 16px; text: root.c.time; font-family: G.mono; font-size: 11px; color: parent.tone; vertical-alignment: center; }
     }
     Rectangle { x: parent.width - 16px; y: 17px; width: 6px; height: 6px; border-radius: 1.5px; background: c.hue; }
     if !next: Rectangle { x: 0; y: parent.height - 1px; height: 1px; background: G.line-soft; }
@@ -487,7 +497,7 @@ export component CalendarPage inherits Rectangle {
                 padding: 12px;
                 padding-top: 10px;
                 spacing: 0;
-                for c[i] in S.day-items: DayLine { c: c; next: i == S.day-next; }
+                for item[i] in S.day-items: DayLine { c: item.chip; holiday: item.holiday; next: i == S.day-next; }
                 if S.day-items.length == 0: Text { height: 48px; text: @tr("Свободный день"); color: G.muted; font-size: 13px; vertical-alignment: center; }
                 Rectangle { height: 10px; }
                 Rectangle { height: 1px; background: G.accent-line; }

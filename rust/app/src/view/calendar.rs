@@ -438,7 +438,7 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
     let dl = cal::day_label(&u.cal_sel);
     g.set_day_title(ss(format!("{}, {}", text(&dl["weekday"]), text(&dl["title"]))));
     let rel = if u.cal_sel == tdy { t!(" · СЕГОДНЯ").to_string() } else if u.cal_sel == (pd(&tdy) + chrono::Duration::days(1)).format("%Y-%m-%d").to_string() { t!(" · ЗАВТРА").into() } else { String::new() };
-    g.set_day_head(ss(format!("{}{}", short_up(&u.cal_sel), rel)));
+    g.set_day_head(ss(format!("{} {}{}", short_up(&u.cal_sel), month3_up(sd.month0() as usize), rel)));
     let mut items = day_items(app, u, &u.cal_sel);
     // привычки дня — отдельным разделом
     let log = app.habit_log();
@@ -462,10 +462,17 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
     g.set_day_next(next.map(|x| x as i32).unwrap_or(-1));
     g.set_day_items(model(items.into_iter().map(|x| {
         let mut c = x.chip;
-        if c.time.is_empty() || x.s.is_none() {
-            c.time = ss(t!("ДЕНЬ"));
-        }
-        c
+        c.time = match x.s {
+            None => Default::default(),
+            Some((start, end)) if c.kind == 0 && !x.sub.is_empty() =>
+                ss(format!("{}–{}", cal::from_min(start as i64), cal::from_min(end as i64))),
+            Some(_) if c.kind == 1 => match x.sub.split_once('–') {
+                Some((start, end)) if !end.is_empty() && end != start => ss(x.sub),
+                _ => c.time,
+            },
+            _ => c.time,
+        };
+        crate::DayEntry { chip: c, holiday: ss(x.holiday.icon) }
     }).collect()));
     g.set_add_time(ss(u.add_time.clone()));
 }

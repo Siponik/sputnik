@@ -33,6 +33,7 @@ export struct Block { title: string, sub: string, y: float, h: float, x: float, 
 // длинная привычка — фон дня (п. 47); top/bot — видны ли начало и конец
 export struct WkBg { y: float, h: float, text: string, top: bool, bot: bool }
 export struct Label { text: string, y: float, small: bool }
+export struct DayEntry { chip: Chip, holiday: string }
 export struct YearDay { span: int, join-left: bool, join-right: bool, birthday: bool, holiday: string, holiday-title: string, ymd: string, num: int, busy: bool, habit: bool, today: bool, sel: bool }
 export struct YearMonth { label: string, offset: int, days: [YearDay] }
 export struct Day { holiday: string, holiday-title: string, ymd: string, label: string, num: string, today: bool, sel: bool, all: [Chip], blocks: [Block], habits: string, load: float, more: int, in-month: bool, hdots: [int], all-tips: [CalTip], bg: [WkBg], up: string, down: string, up-h: int, down-h: int }
@@ -316,7 +317,7 @@ export global S {
     in property <float> now-y;
     in property <int> now-col;
     in property <string> day-title;
-    in property <[Chip]> day-items;
+    in property <[DayEntry]> day-items;
     in property <[Opt]> cal-filters;
     in property <[Opt]> cal-spheres;
     in property <string> cal-sphere-label;
