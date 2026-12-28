@@ -8,7 +8,11 @@ pub fn row(app: &App, list: &str, t: &Value) -> TaskRow {
     let (when, late) = due_text(t, &l["slot"]);
     let subs = app.subtasks(list, s(&t["id"]));
     let sub = if subs.is_empty() { String::new() } else { format!("{}/{}", subs.iter().filter(|x| App::is_done(x)).count(), subs.len()) };
-    let when = if when.is_empty() { t!("План").to_string() } else {
+    let when = if when.is_empty() {
+        let start = s(&l["planTime"]);
+        if l["planDay"] == today_s() && !start.is_empty() { t!("Начать в {}", start) }
+        else { t!("План").to_string() }
+    } else {
         t!("До {}", when.replace(t!("сегодня, "), "").replace(&t!("просрочено · {}", ""), ""))
     };
     TaskRow {

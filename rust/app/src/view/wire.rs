@@ -142,7 +142,7 @@ fn fit_screen(w: &slint::Weak<AppWindow>) {
 
 pub fn wire(w: &AppWindow) {
     let g = w.global::<S>();
-    super::planner::wire(&g);
+    super::planner::wire(w);
 
     // ---------- оболочка ----------
     // своя рамка окна (no-frame): перетаскивание, свернуть, развернуть, закрыть
@@ -2224,6 +2224,7 @@ fn submit(app: &mut App, c: &Create) -> bool {
             }
             patch["sessions"] = json!(sputnik_core::planning::sessions(&c.plan));
             patch["planDay"] = c.plan["planDay"].clone();
+            patch["planTime"] = c.plan["planTime"].clone();
             let due = x["day"].as_str();
             if due.is_some() {
                 let r = sputnik_core::reminders::mins_to_rule(&mins.iter().map(|m| json!(m)).collect::<Vec<_>>());

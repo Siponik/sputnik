@@ -1,11 +1,10 @@
-import { WorkPlan } from "planner.slint";
 // Окно задачи (G_TaskFull, п.34, 36, 38): большое окно по центру, одно для всех видов доски.
 // Шапка цвета сферы, название, полоса колонок, слева подзадачи и заметка, справа «Когда», «Свойства», «История».
 import { G } from "theme.slint";
 import { Button, Field, SubtaskInput, Overlay, Brackets, Icon, Chev, ScrollInput, ScrollView, Pop, LabelHint, PropertyPicker, LabelPicker } from "kit.slint";
 import { S, Opt, Sub } from "store.slint";
 import { MdNote } from "mdnote.slint";
-import { TimeBox } from "dialogs.slint";
+import { PlannedStart, TimeBox } from "dialogs.slint";
 import { DueDrop } from "datetime.slint";
 
 component Chip inherits Rectangle {
@@ -104,7 +103,7 @@ export component TaskDialog inherits Overlay {
     property <length> top: S.t-cols.length > 1 ? 88px + min(2,rows) * 48px + 6px : 88px;
     property <length> mid-h: root.H - root.top;
     property <length> lw: root.narrow || root.note-full ? root.W - 48px : root.W - 48px - root.RW - 24px;
-    close => { if (work.commit()) { S.t-close(); } }
+    close => { S.t-close(); }
     fs := FocusScope {
         key-pressed(e) => {
             if (e.text == Key.Escape) {
@@ -140,7 +139,7 @@ export component TaskDialog inherits Overlay {
                     for b[i] in ["more", "expand", "close"]: Rectangle {
                         width: 28px;
                         Icon { x: 6px; y: (parent.height - 16px) / 2; width: 16px; height: 16px; name: b; c: ba.has-hover ? #fff : #ffffffb0; }
-                        ba := TouchArea { clicked => { if (i == 0) { root.menu = !root.menu; } else if (i == 1) { root.big = !root.big; } else if (work.commit()) { S.t-close(); } } mouse-cursor: pointer; }
+                        ba := TouchArea { clicked => { if (i == 0) { root.menu = !root.menu; } else if (i == 1) { root.big = !root.big; } else { S.t-close(); } } mouse-cursor: pointer; }
                     }
                 }
             }
@@ -323,28 +322,28 @@ export component TaskDialog inherits Overlay {
                   right-content := VerticalLayout {
                     x: 0; width: parent.width - (root.narrow ? 24px : 22px);
                     spacing: 10px;
-                    // Когда: срок и напоминания чипами
-                    Card {
-                        height: 108px;
-                        // выпадашки времени и даты выходят за карточку — не обрезать и держать над «Свойствами»
+                    PlannedStart { editing-task: true; }
+                    if S.t-due != "" || S.t-time != "": Card {
+                        height: 148px;
                         clip: !(tbx.open || S.dp-drop == "task");
                         z: tbx.open || S.dp-drop == "task" ? 20 : 0;
                         CardHead { y: 0; text: @tr("СРОК СДАЧИ"); }
-                        // время и дата в один ряд, как в макете G_TaskFull: время 140 px, дата — остальное
-                        tbx := TimeBox { x: 10px; y: 30px; width: 140px; height: 34px; z: self.open ? 20 : 0; border-radius: 8px;
-                            val: S.t-time; label: S.t-time-label; empty: @tr("Без времени"); clearable: true; picked(t) => { S.t-time-set(t); } }
                         Rectangle {
-                            x: 156px; y: 30px; width: parent.width - 166px; height: 34px;
+                            x: 10px; y: 30px; width: parent.width - 20px; height: 34px;
                             z: S.dp-drop == "task" ? 30 : 0;
-                            border-radius: 8px; border-width: 1px; border-color: da.has-hover ? G.accent : G.accent-line; background: G.bg;
-                            Icon { x: 10px; y: 10px; width: 14px; height: 14px; name: "calendar"; c: G.muted; }
-                            Text { x: 32px; width: parent.width - 60px; text: S.t-due-label == "" ? @tr("Без срока") : S.t-due-label; font-size: 13px; color: S.t-due-label == "" ? G.muted : G.ink; vertical-alignment: center; height: parent.height; overflow: elide; }
+                            border-radius: 6px; border-width: 1px; border-color: da.has-hover || S.dp-drop == "task" ? G.accent : G.line; background: G.bg;
+                            Icon { x: 12px; y: 10px; width: 14px; height: 14px; name: "calendar"; c: G.muted; }
+                            Text { x: 32px; width: parent.width - 60px; text: S.t-due == "" ? @tr("Без срока") : S.t-due-label; font-size: 13px; color: S.t-due == "" ? G.muted : G.ink; vertical-alignment: center; height: parent.height; overflow: elide; }
                             Chev { x: parent.width - 20px; y: 14px; c: G.muted; }
                             da := TouchArea { clicked => { if (S.dp-drop == "task") { S.dp-cancel(); } else { S.drop = 0; S.dp-open-task(); } } mouse-cursor: pointer; }
-                            if S.dp-open && S.dp-drop == "task": DueDrop { x: parent.width - self.width; y: parent.height + 4px; }
+                            if S.dp-open && S.dp-drop == "task": DueDrop { x: 0; y: parent.height + 4px; }
+                        }
+                        tbx := TimeBox {
+                            x: 10px; y: 70px; width: parent.width - 20px; height: 34px; z: self.open ? 20 : 0;
+                            accent: G.accent; on-accent: G.on-accent; val: S.t-time; empty: @tr("Без времени"); clearable: true; picked(t) => { S.t-time-set(t); }
                         }
                         HorizontalLayout {
-                            x: 10px; y: 72px; height: 26px; width: parent.width - 20px; spacing: 0; alignment: start;
+                            x: 10px; y: 112px; height: 26px; width: parent.width - 20px; spacing: 0; alignment: start;
                             Rectangle { width: 22px; Icon { x: 0; y: 6px; width: 14px; height: 14px; name: "bell"; c: G.muted; } }
                             // первые два чипа, остальные прячутся в «+N» — ряд не вылезает за край
                             for r in S.t-reminds: Rectangle {
@@ -355,7 +354,6 @@ export component TaskDialog inherits Overlay {
                             Chip { text: S.t-remind-n > 2 ? "+" + (S.t-remind-n - 2) : "＋"; on: root.reminders-open; clicked => { root.reminders-open = !root.reminders-open; } }
                         }
                     }
-                    work := WorkPlan { }
                     // Свойства: строки с выпадающими списками
                     Card {
                         height: properties.preferred-height + 12px;
