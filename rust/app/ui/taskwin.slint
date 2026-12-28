@@ -4,7 +4,7 @@ import { G } from "theme.slint";
 import { Button, Field, SubtaskInput, Overlay, Brackets, Icon, Chev, ScrollInput, ScrollView, Pop, LabelHint, PropertyPicker, LabelPicker } from "kit.slint";
 import { S, Opt, Sub } from "store.slint";
 import { MdNote } from "mdnote.slint";
-import { TimeBox } from "dialogs.slint";
+import { PlannedStart, TimeBox } from "dialogs.slint";
 import { DueDrop } from "datetime.slint";
 
 component Chip inherits Rectangle {
@@ -322,19 +322,13 @@ export component TaskDialog inherits Overlay {
                   right-content := VerticalLayout {
                     x: 0; width: parent.width - (root.narrow ? 24px : 22px);
                     spacing: 10px;
-                    deadline := Card {
-                        property <bool> show-fields;
-                        property <bool> expanded: self.show-fields || S.t-due != "" || S.t-time != "";
-                        height: self.expanded ? 148px : 48px;
+                    PlannedStart { editing-task: true; }
+                    if S.t-due != "" || S.t-time != "": Card {
+                        height: 148px;
                         clip: !(tbx.open || S.dp-drop == "task");
                         z: tbx.open || S.dp-drop == "task" ? 20 : 0;
-                        if !deadline.expanded: Button {
-                            x: 10px; y: 8px; compact: true; text: @tr("+ Срок сдачи");
-                            clicked => { deadline.show-fields = true; }
-                        }
-                        if deadline.expanded: CardHead { y: 0; text: @tr("СРОК СДАЧИ"); }
+                        CardHead { y: 0; text: @tr("СРОК СДАЧИ"); }
                         Rectangle {
-                            visible: deadline.expanded;
                             x: 10px; y: 30px; width: parent.width - 20px; height: 34px;
                             z: S.dp-drop == "task" ? 30 : 0;
                             border-radius: 6px; border-width: 1px; border-color: da.has-hover || S.dp-drop == "task" ? G.accent : G.line; background: G.bg;
@@ -345,12 +339,11 @@ export component TaskDialog inherits Overlay {
                             if S.dp-open && S.dp-drop == "task": DueDrop { x: 0; y: parent.height + 4px; }
                         }
                         tbx := TimeBox {
-                            visible: deadline.expanded;
                             x: 10px; y: 70px; width: parent.width - 20px; height: 34px; z: self.open ? 20 : 0;
                             accent: G.accent; on-accent: G.on-accent; val: S.t-time; empty: @tr("Без времени"); clearable: true; picked(t) => { S.t-time-set(t); }
                         }
                         HorizontalLayout {
-                            visible: deadline.expanded; x: 10px; y: 112px; height: 26px; width: parent.width - 20px; spacing: 0; alignment: start;
+                            x: 10px; y: 112px; height: 26px; width: parent.width - 20px; spacing: 0; alignment: start;
                             Rectangle { width: 22px; Icon { x: 0; y: 6px; width: 14px; height: 14px; name: "bell"; c: G.muted; } }
                             // первые два чипа, остальные прячутся в «+N» — ряд не вылезает за край
                             for r in S.t-reminds: Rectangle {

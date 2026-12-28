@@ -6585,8 +6585,18 @@ msgstr "Check end date"
 msgid "Удалить событие из Спутника?"
 msgstr "Remove event from Sputnik?"
 
-msgid "+ Срок сдачи"
-msgstr "+ Due date"
 
 msgid "Несколько дней"
 msgstr "Multiple days"
+
+msgid "+ Запланировать начало"
+msgstr "+ Plan start"
+
+msgid "Выбрать дату"
+msgstr "Choose a date"
+
+msgid "Убрать запланированное начало"
+msgstr "Clear planned start"
+
+msgid "Начать в {}"
+msgstr "Start at {}"

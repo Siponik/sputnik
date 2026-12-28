@@ -79,32 +79,39 @@ component Box inherits Rectangle {
 // Поле даты со своим выпадающим календарём (не большое окно «Срок»).
 component DateBox inherits Box {
     in property <bool> dated: true;
+    in property <string> label: S.c-day;
+    in property <string> month: S.c-cal-month;
+    in property <[DpCell]> cells: S.c-cal;
+    callback step(int);
+    callback pick(string);
+    step(i) => { S.c-cal-step(i); }
+    pick(d) => { S.c-strip-set(d); }
     property <int> my;
     out property <bool> open: root.my > 0 && S.drop == root.my;
     function toggle() { if (root.open) { S.drop = 0; } else { if (S.c-popen != "") { S.c-prop(S.c-popen); } S.drop-n += 1; root.my = S.drop-n; S.drop = root.my; } }
     border-color: root.open ? CK.accent : G.line;
     Icon { x: 12px; y: (parent.height - 14px) / 2; width: 14px; height: 14px; name: "calendar"; c: #A3A5AE; }
-    Text { x: 36px; width: max(0px, parent.width - 60px); text: S.c-day; font-size: 13.5px; font-weight: 600; color: root.dated ? G.ink : #8A8C96; vertical-alignment: center; height: parent.height; overflow: elide; }
+    Text { x: 36px; width: max(0px, parent.width - 60px); text: root.label; font-size: 13.5px; font-weight: 600; color: root.dated ? G.ink : #8A8C96; vertical-alignment: center; height: parent.height; overflow: elide; }
     Chev { x: parent.width - 20px; y: (parent.height - 10px) / 2; }
     TouchArea { clicked => { root.toggle(); } mouse-cursor: pointer; }
     // клик мимо закрывает выпадающий список
     if root.open: TouchArea { x: -4000px; y: -4000px; width: 8000px; height: 8000px; z: 19; clicked => { S.drop = 0; } }
     if root.open: PickerPopup {
-        x: 0; y: parent.height + 4px; height: 74px + ceil(S.c-cal.length / 7) * 32px; z: 20;
-        Text { x: 12px; y: 0; height: 40px; text: S.c-cal-month; font-size: 13.5px; font-weight: 600; color: G.ink; vertical-alignment: center; }
+        x: 0; y: parent.height + 4px; height: 74px + ceil(root.cells.length / 7) * 32px; z: 20;
+        Text { x: 12px; y: 0; height: 40px; text: root.month; font-size: 13.5px; font-weight: 600; color: G.ink; vertical-alignment: center; }
         for st[k] in [-1, 1]: Rectangle {
             x: parent.width - 70px + k * 30px; y: 8px; width: 26px; height: 24px; border-radius: 5px;
             border-width: 1px; border-color: G.line; background: sa.has-hover ? G.node-hover : transparent;
             Text { text: st < 0 ? "‹" : "›"; color: G.ink; font-size: 14px; horizontal-alignment: center; vertical-alignment: center; }
-            sa := TouchArea { clicked => { S.c-cal-step(st); } mouse-cursor: pointer; }
+            sa := TouchArea { clicked => { root.step(st); } mouse-cursor: pointer; }
         }
         for d[i] in [@tr("ПН"), @tr("ВТ"), @tr("СР"), @tr("ЧТ"), @tr("ПТ"), @tr("СБ"), @tr("ВС")]: Text {
             x: 10px + i * 42px; y: 44px; width: 42px; text: d; font-family: G.mono; font-size: 9.5px; color: #8A8C96; horizontal-alignment: center;
         }
-        for c[i] in S.c-cal: PickerCell {
+        for c[i] in root.cells: PickerCell {
             x: 10px + mod(i, 7) * 42px; y: 64px + floor(i / 7) * 32px; width: 40px; height: 30px;
             label: c.n; selected: c.sel; marked: c.today; muted: c.other; accent: CK.accent; on-accent: CK.on-accent;
-            clicked => { S.c-strip-set(c.day); S.drop = 0; }
+            clicked => { root.pick(c.day); S.drop = 0; }
         }
     }
 }
@@ -250,22 +257,60 @@ component PropsPanel inherits ScrollView {
     }
 }
 
+export component PlannedStart inherits Rectangle {
+    in property <bool> editing-task;
+    property <bool> expanded;
+    property <bool> show-fields: self.expanded || S.plan-date != "";
+    out property <bool> popup-open: date-row.open || time-row.open;
+    height: self.show-fields ? 122px : 30px;
+    z: self.popup-open ? 20 : 0;
+    if !root.show-fields: Button {
+        x: 0; compact: true; text: @tr("+ Запланировать начало");
+        clicked => { root.expanded = true; }
+    }
+    date-row := HorizontalLayout {
+        out property <bool> open: date-field.open;
+        visible: root.show-fields; x: 0; y: 0; height: 36px; spacing: 6px;
+        z: self.open ? 20 : 0;
+        date-field := DateBox {
+            label: S.plan-date == "" ? @tr("Выбрать дату") : S.plan-date;
+            dated: S.plan-date != "";
+            month: S.plan-month; cells: S.plan-cells;
+            step(i) => { S.plan-month-step(i); }
+            pick(d) => { S.plan-set(d, S.plan-time); }
+        }
+        if S.plan-date != "": Button {
+            width: 36px; compact: true; text: "×"; accessible-label: @tr("Убрать запланированное начало");
+            clicked => { S.plan-set("", ""); root.expanded = false; }
+        }
+    }
+    if root.show-fields: HorizontalLayout {
+        x: 0; y: 43px; height: 32px; spacing: 6px; alignment: start;
+        Button { compact: true; text: @tr("Сегодня"); clicked => { S.plan-set(S.plan-today, S.plan-time); } }
+        Button { compact: true; text: @tr("Завтра"); clicked => { S.plan-set(S.plan-tomorrow, S.plan-time); } }
+    }
+    time-row := TimeBox {
+        visible: root.show-fields; x: 0; y: 83px; width: min(168px, parent.width); height: 36px;
+        z: self.open ? 20 : 0;
+        empty: @tr("Без времени"); val: S.plan-time; clearable: true;
+        accent: root.editing-task ? G.accent : CK.accent;
+        on-accent: root.editing-task ? G.on-accent : CK.on-accent;
+        picked(t) => { S.plan-set(S.plan-date == "" ? S.plan-today : S.plan-date, t); }
+    }
+}
+
 // Тело окна задачи (§18–19): «Когда», полоса дней, «Попадёт», подзадачи и заметка; справа «Свойства».
 component TaskBody inherits Rectangle {
     callback sub-focus;
     callback grab-line;
     property <length> LW: self.width - 248px - 22px;
     property <bool> dated: S.c-day != @tr("Без срока");
-    property <bool> show-fields;
-    property <bool> expanded: self.show-fields || self.dated || S.c-time != "";
+    property <bool> expanded: self.dated || S.c-time != "";
     lv := VerticalLayout {
         x: 0; y: 0;
         width: root.LW; height: root.height;
         spacing: 8px;
-        if !root.expanded: HorizontalLayout {
-            alignment: start;
-            Button { compact: true; text: @tr("+ Срок сдачи"); clicked => { root.show-fields = true; } }
-        }
+        PlannedStart { }
         if root.expanded: Cap { text: @tr("СРОК СДАЧИ"); }
         if root.expanded: HorizontalLayout {
             height: 36px; spacing: 8px;
@@ -277,7 +322,7 @@ component TaskBody inherits Rectangle {
             spacing: 6px; alignment: start;
             for q in S.c-quick: CChip {
                 text: q.label; on: q.on;
-                clicked => { S.c-quick-set(q.id); if (q.id == "none") { root.show-fields = false; } root.grab-line(); }
+                clicked => { S.c-quick-set(q.id); root.grab-line(); }
             }
         }
         if root.expanded: HorizontalLayout {

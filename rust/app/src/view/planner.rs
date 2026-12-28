@@ -1,105 +1,104 @@
-//! Shared inline controls for the task draft and task details.
+//! Planned task starts are separate from deadlines and calendar sessions.
 use super::*;
-use sputnik_core::planning::*;
+use chrono::{Datelike, Duration, NaiveDate, NaiveTime};
+use sputnik_core::planning::day;
 
-fn display(day: &str) -> String {
-    sputnik_core::dates::parse_ymd(day)
-        .map(|d| d.format("%d.%m.%Y").to_string())
-        .unwrap_or_default()
+pub(super) fn month(
+    today: NaiveDate,
+    selected: Option<NaiveDate>,
+    offset: i32,
+) -> (String, Vec<crate::DpCell>) {
+    let base = selected.unwrap_or(today);
+    let month = base.year() * 12 + base.month0() as i32 + offset;
+    let first_of = |m: i32| {
+        NaiveDate::from_ymd_opt(m.div_euclid(12), m.rem_euclid(12) as u32 + 1, 1)
+            .unwrap_or(today)
+    };
+    let first = first_of(month);
+    let start = first - Duration::days(first.weekday().num_days_from_monday() as i64);
+    let weeks = ((first_of(month + 1) - start).num_days() + 6) / 7;
+    let cells = (0..weeks * 7)
+        .map(|i| start + Duration::days(i))
+        .map(|date| crate::DpCell {
+            n: date.day() as i32,
+            day: ss(date.to_string()),
+            other: date.month() != first.month(),
+            today: date == today,
+            sel: Some(date) == selected,
+        })
+        .collect();
+    (sputnik_core::i18n::month_year(first.month0() as usize, first.year()), cells)
 }
 
 pub fn render(app: &App, u: &Ui, g: &S) {
-    let (l, due, time, key) = if let Some(c) = &u.create {
+    let (plan, key) = if let Some(c) = &u.create {
         if c.kind != 0 {
             return;
         }
-        let x = dialogs::resolved(c);
-        (
-            &c.plan,
-            text(&x["day"]),
-            text(&x["slot"]["s"]),
-            String::from("draft"),
-        )
-    } else if let Some((list, id)) = &u.task {
-        let Some(t) = app.task(list, id) else { return };
-        let l = app.lt(id);
-        (l, day10(&t["due"]), text(&l["slot"]["s"]), id.clone())
+        (&c.plan, "draft")
+    } else if let Some((_, id)) = &u.task {
+        (app.lt(id), id.as_str())
     } else {
         g.set_plan_key(ss(""));
         return;
     };
-    g.set_plan_key(ss(key));
-    g.set_plan_today(ss(display(&today_s())));
-    g.set_plan_tomorrow(ss((sputnik_core::habits::now().date()
-        + chrono::Duration::days(1))
-    .format("%d.%m.%Y")
-    .to_string()));
-    g.set_plan_date(ss(display(s(&l["planDay"]))));
-    g.set_plan_rows(model(
-        sessions(l)
-            .iter()
-            .map(|b| {
-                let mut row = dialogs::opt(
-                    display(s(&b["day"])),
-                    text(&b["s"]),
-                    after_due(b, &due, &time),
-                );
-                row.hint = ss(text(&b["e"]));
-                row
-            })
-            .collect(),
-    ));
+    if g.get_plan_key().as_str() != key {
+        g.set_plan_month_offset(0);
+        g.set_plan_key(ss(key));
+    }
+    let today = sputnik_core::habits::now().date();
+    let selected = sputnik_core::dates::parse_ymd(s(&plan["planDay"]));
+    g.set_plan_today(ss(today.to_string()));
+    g.set_plan_tomorrow(ss((today + Duration::days(1)).to_string()));
+    g.set_plan_date(ss(selected.map(|d| d.format("%d.%m.%Y").to_string()).unwrap_or_default()));
+    g.set_plan_time(ss(if selected.is_some() { s(&plan["planTime"]) } else { "" }));
+    let (label, cells) = month(today, selected, g.get_plan_month_offset());
+    g.set_plan_month(ss(label));
+    g.set_plan_cells(model(cells));
 }
 
-pub fn wire(g: &S) {
-    g.on_plan_action(|action, index, date, start, end| {
-        let mut ok = false;
+pub fn wire(window: &AppWindow) {
+    let g = window.global::<S>();
+    let weak = window.as_weak();
+    g.on_plan_month_step(move |step| {
+        if let Some(window) = weak.upgrade() {
+            let g = window.global::<S>();
+            g.set_plan_month_offset((g.get_plan_month_offset() + step.signum()).clamp(-1200, 1200));
+            let today = sputnik_core::habits::now().date();
+            let selected = day(g.get_plan_date().as_str())
+                .as_deref()
+                .and_then(sputnik_core::dates::parse_ymd);
+            let (label, cells) = month(today, selected, g.get_plan_month_offset());
+            g.set_plan_month(ss(label));
+            g.set_plan_cells(model(cells));
+        }
+    });
+    let weak = window.as_weak();
+    g.on_plan_set(move |date, time| {
+        let start_day = day(date.as_str());
+        if !date.is_empty() && start_day.is_none() {
+            return;
+        }
+        let start_time = if start_day.is_some() && !time.is_empty() {
+            let Ok(t) = NaiveTime::parse_from_str(time.as_str(), "%H:%M") else { return };
+            Some(t.format("%H:%M").to_string())
+        } else {
+            None
+        };
+        if let Some(window) = weak.upgrade() {
+            let g = window.global::<S>();
+            g.set_plan_month_offset(0);
+        }
+        let patch = json!({"planDay": start_day, "planTime": start_time});
         act(|app, u| {
-            let mut plan = if let Some(c) = &u.create {
-                c.plan.clone()
-            } else if let Some((_, id)) = &u.task {
-                app.lt(id).clone()
-            } else {
-                return;
-            };
-            let patch = if action == "day" {
-                let d = day(&date);
-                if !date.is_empty() && d.is_none() {
-                    return;
+            if let Some(c) = u.create.as_mut() {
+                if c.kind == 0 {
+                    c.plan["planDay"] = patch["planDay"].clone();
+                    c.plan["planTime"] = patch["planTime"].clone();
                 }
-                json!({"planDay":d})
-            } else {
-                let mut blocks = sessions(&plan).to_vec();
-                if action == "remove" {
-                    if index < 0 || index as usize >= blocks.len() {
-                        return;
-                    }
-                    blocks.remove(index as usize);
-                } else {
-                    let Some(b) = session(&date, &start, &end) else {
-                        return;
-                    };
-                    if index == -1 {
-                        blocks.push(b);
-                    } else if let Some(old) = blocks.get_mut(index as usize) {
-                        *old = b;
-                    } else {
-                        return;
-                    }
-                    blocks.sort_by_key(|v| (text(&v["day"]), text(&v["s"])));
-                }
-                json!({"sessions":blocks})
-            };
-            if let Some(c) = &mut u.create {
-                for (k, v) in o(&patch) {
-                    plan[k] = v.clone();
-                }
-                c.plan = plan;
             } else if let Some((_, id)) = &u.task {
                 app.set_task(id, patch);
             }
-            ok = true;
         });
-        ok
     });
 }

@@ -84,8 +84,12 @@ export global S {
     in-out property <string> plan-date;
     in-out property <string> plan-today;
     in-out property <string> plan-tomorrow;
-    in-out property <[Opt]> plan-rows;
-    callback plan-action(string, int, string, string, string) -> bool;
+    in-out property <string> plan-time;
+    in-out property <string> plan-month;
+    in-out property <int> plan-month-offset;
+    in-out property <[DpCell]> plan-cells;
+    callback plan-month-step(int);
+    callback plan-set(string, string);
     // ---------- оболочка ----------
     in-out property <int> tab: 0;              // 0 Сегодня · 1 Календарь · 2 Доска · 3 Привычки · 4 Знания · 5 Настройки
     in property <bool> signed-in;
