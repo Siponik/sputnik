@@ -131,7 +131,31 @@ export component SolarMap inherits Rectangle {
             ArcTo { radius-x: 48; radius-y: 48; sweep: true; large-arc: progress > 0.5;
                 x: 50 + 48 * sin(progress * 360deg); y: 50 - 48 * cos(progress * 360deg); }
         }
-        Planet { width: parent.width * 1.32; height: self.width; hue: parent.card.hue; }
+        property <float> focus-level: root.pinned == card.id ? 1 : lit ? 0.42 : 0;
+        animate focus-level { duration:G.mid; easing:ease-out; }
+        property <float> arrival: G.motion == 0 && !born ? 0 : 1;
+        property <bool> born;
+        Timer { interval: 16ms; running:!parent.born; triggered => { parent.born=true; } }
+        animate arrival { duration:G.motion == 0 ? 350ms : 0ms; easing:ease-out; }
+        if self.arrival < 1: Rectangle {
+            property <float> phase-in: parent.arrival;
+            property <color> tint: parent.card.hue;
+            for j in 10: Rectangle {
+                x:parent.width/2 + parent.width*(1.3-phase-in)*cos(j*36deg + phase-in*50deg);
+                y:parent.height/2 + parent.width*(1.3-phase-in)*sin(j*36deg + phase-in*50deg);
+                width:3px; height:3px; border-radius:1.5px; background:tint; opacity:1-phase-in;
+            }
+        }
+        Planet { width: parent.width * 1.32; height:self.width; hue:parent.card.hue;
+            transform-scale-x:G.motion == 0 ? (0.65 + 0.35*parent.arrival)*(1 + 0.22*parent.focus-level) : 1;
+            transform-scale-y:self.transform-scale-x; opacity:parent.arrival; }
+        if self.lit && G.motion == 0: Rectangle {
+            width:parent.width * 1.42; height:self.width; border-radius:self.width/2;
+            border-width:1px; border-color:parent.card.hue.with-alpha(0.52);
+            property <angle> angle-now:root.paused ? 0deg : mod(animation-tick(),3200ms)/3200ms * 360deg;
+            Rectangle { width:6px; height:6px; border-radius:3px; background:G.ink;
+                x:parent.width/2*(1+cos(angle-now))-3px; y:parent.height/2*(1+sin(angle-now))-3px; }
+        }
         property <bool> label-above: root.small && self.y + self.height < root.cy
             && abs(self.x + self.width / 2 - root.cx) < halo.width / 2 + 68px;
         Text { y: parent.label-above ? -22px : parent.height + 4px;

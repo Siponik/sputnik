@@ -1,3 +1,4 @@
+import { ReturnCard } from "motion.slint";
 import { SpaceIcon } from "space-icon.slint";
 import { QuickLook } from "quick-look.slint";
 import { Orbit } from "orbit.slint";
@@ -101,7 +102,7 @@ export component AppWindow inherits Window {
     // имена и иконки разделов по id (0 Сегодня · 1 Календарь · 2 Сферы · 3 Привычки · 4 Знания)
     // смена раздела (каталог G_Motion): новый раздел въезжает на 12 px со стороны направления и проявляется,
     // 220 мс. «Минимум» — только проявление 120 мс, «выкл» — сразу.
-    property <color> space-color: S.space-tint;
+    property <color> space-color: G.accent;
     animate space-color { duration: G.motion == 2 ? 0ms : 180ms; }
     property <string> current-space: S.space-key;
     changed current-space => {
@@ -341,6 +342,11 @@ export component AppWindow inherits Window {
                         animate background { duration: G.motion == 2 ? 0ms : G.fast; }
                         SpaceIcon {
                             name: S.space-icon; c: G.ink;
+                            property <string> workspace:S.workspace-title + S.space-icon;
+                            property <angle> turn;
+                            changed workspace => { if (G.motion == 0) { self.turn += 360deg; } }
+                            transform-rotation:self.turn;
+                            animate transform-rotation { duration:G.motion == 0 ? 400ms : 0ms; easing:ease-out; }
                             width: 32px; x: 3px; y: 3px;
                             stroke-width: S.space-icon == "sputnik" ? 3px : 2.2px;
                         }
@@ -530,6 +536,7 @@ export component AppWindow inherits Window {
         }
 
         if S.peek-open: QuickLook {}
+        ReturnCard { }
         if S.task-open: TaskDialog { }
         if S.board-filters-open: BoardFilters { active-tab <=> S.filter-section; }
         if S.flow-tab != "" && !S.ls-open: FlowPanel { }

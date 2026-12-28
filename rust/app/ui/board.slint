@@ -1,10 +1,11 @@
+import { Flight } from "motion.slint";
 import { Planet } from "planet.slint";
 import { TaskAvatars } from "kit.slint";
 import { StickerFace } from "sticker-face.slint";
 // «Доска»: слева списки по сферам, справа доска выбранного списка в одном из четырёх видов:
 // канбан (колонки, перетаскивание), конвейер (строка = ассет, дорожка этапов), стикеры (метки), список.
 import { G } from "theme.slint";
-import { RightDivider, Sat, Node, Mono, Button, Pill, Check, Field, Empty, IconBtn, Seg, Link, Brackets, Icon, Chev, ScrollView, Socket, Wire, Pop, Catch, GSeg, Tip } from "kit.slint";
+import { RightDivider, Sat, Node, Mono, Button, Pill, Check, Field, Empty, IconBtn, Seg, Link, Brackets, Icon, Chev, ScrollView, Pop, Catch, GSeg, Tip } from "kit.slint";
 import { S, Opt, Card, Column, PipeRow, SideRow } from "store.slint";
 import { BoardDialog } from "board-dialog.slint";
 import { GBtn } from "spheres.slint";
@@ -387,6 +388,11 @@ component Kanban inherits Rectangle {
     property <string> drag-title;
     property <length> gx;
     property <length> gy;
+    property <int> drag-source: -1;
+    property <int> selected-col: -1;
+    property <int> previous-col: -1;
+    property <int> from-col: dragging ? drag-source : fly-on ? previous-col : -1;
+    property <int> to-col: dragging ? drop-col : fly-on ? selected-col : -1;
     property <int> drop-col: -1;      // колонка под курсором
     property <int> drop-i;        // место в ней (0 — перед первой)
     fl := Flickable {
@@ -416,6 +422,7 @@ component Kanban inherits Rectangle {
                     border-radius: 8px;
                     background: G.node;
                     border-width: 1px;
+                    animate border-color { duration: G.fast; }
                     border-color: drop-here ? G.accent : hot ? G.accent-line : G.line;
                     Rectangle {
                         x: 0; y: 0; height: 30px;
@@ -450,7 +457,7 @@ component Kanban inherits Rectangle {
                                 property <length> me-x: self.absolute-position.x - root.absolute-position.x;
                                 property <length> me-y: self.absolute-position.y - root.absolute-position.y;
                                 property <bool> me: c.sel;
-                                function report() { if (c.sel) { if (col.done && k >= 2) { root.open-done = col.id; } if (c.title == root.sel-title && (me-x != root.sel-x || me-y != root.sel-y)) { root.prev-x = root.sel-x; root.prev-y = root.sel-y; } root.sel-x = me-x; root.sel-y = me-y; root.sel-h = self.height; root.sel-title = c.title; } }
+                                function report() { if (c.sel) { if (col.done && k >= 2) { root.open-done = col.id; } if (c.title == root.sel-title && (me-x != root.sel-x || me-y != root.sel-y)) { root.previous-col = root.selected-col; root.prev-x = root.sel-x; root.prev-y = root.sel-y; } root.selected-col = ci; root.sel-x = me-x; root.sel-y = me-y; root.sel-h = self.height; root.sel-title = c.title; } }
                                 init => { report(); }
                                 changed me => { report(); }
                                 changed me-x => { report(); }
@@ -559,7 +566,7 @@ component Kanban inherits Rectangle {
                                     Text { text: @tr("Подзадачи") + "  " + c.sub-done + "/" + c.sub-total; color: #CED0D8; font-size: 12px; vertical-alignment: center; overflow: elide; }
                                     Rectangle {
                                         min-width: 24px; horizontal-stretch: 1; height: 5px; y: 8px; border-radius: 2.5px; background: #50515A;
-                                        Rectangle { x: 0; width: parent.width * c.sub-done / max(1, c.sub-total); border-radius: 2.5px; background: G.green; }
+                                        Rectangle { x: 0; animate width { duration: G.mid; easing: ease-out; } width: parent.width * c.sub-done / max(1, c.sub-total); border-radius: 2.5px; background: G.green; }
                                     }
                                 }
                                 ca := TouchArea {
@@ -581,7 +588,7 @@ component Kanban inherits Rectangle {
                                             } else if (self.mouse-x >= 0px && self.mouse-x <= self.width && self.mouse-y >= 0px && self.mouse-y <= self.height) {
                                                 // Обрабатываем клик до обновления модели колонок, пока карточка ещё существует.
                                                 if ((self.mouse-y >= 6px && self.mouse-y <= 16px + ct.preferred-height && self.mouse-x <= ct.x + ct.width) || (c.tracks.length > 0 && self.mouse-y >= tracks-y && self.mouse-y < tracks-y + 9px + c.tracks.length * row-h)) {
-                                                    S.open-task(c.list-id, c.id);
+                                                    Flight.open(c.list-id, c.id,parent.absolute-position.x,parent.absolute-position.y,parent.width,parent.height);
                                                 } else {
                                                     S.card-select(S.board-id, c.id);
                                                 }
@@ -593,7 +600,7 @@ component Kanban inherits Rectangle {
                                     moved => {
                                         if (!S.board-card-grabbed) { return; }
                                         if (!root.dragging && (abs(self.mouse-x - self.pressed-x) > 6px || abs(self.mouse-y - self.pressed-y) > 6px)) {
-                                            root.drop-col = -1;
+                                            root.drag-source = ci; root.drop-col = -1;
                                             root.dragging = true;
                                             root.drag-id = c.id;
                                             root.drag-title = c.title;
@@ -647,22 +654,30 @@ component Kanban inherits Rectangle {
                     }
                 }
                 if hot: Brackets { x: 0; y: 0; width: root.colw; height: nd.height; }
-                // провод к следующей колонке через зазор 28 px на высоте шапки; сокеты сидят центром на краях нод
-                // провод цвета колонки-источника (G_Kanban); кольцо рисует следующая колонка, чтобы оно лежало поверх её края
-                if ci < S.columns.length - 1: Rectangle {
-                    property <color> hu: head == #3D3E45 ? #A3A5AE : col.hue;
-                    x: root.colw - 5px; y: 10px; width: root.gap + 10px; height: 10px;
-                    Wire { x: 0; y: 0; width: parent.width; height: 10px; viewbox-width: parent.width / 1px; viewbox-height: 10; x1: 5; y1: 5; x2: parent.width / 1px - 5; y2: 5; k: 10; hue: hu; }
-                    Socket { x: 0; y: 0; hue: hu; ring: false; }
+                // Only the gaps crossed by the current move respond.
+                if ci < S.columns.length - 1: Path {
+                    property <bool> active: root.from-col >= 0 && root.to-col >= 0
+                        && ci >= min(root.from-col, root.to-col) && ci < max(root.from-col, root.to-col);
+                    property <float> direction: active && root.to-col < root.from-col ? -1 : 1;
+                    property <float> phase: active ? 1 : 0;
+                    animate phase, direction { duration: G.mid; easing: ease-out; }
+                    x: root.colw + (G.motion == 0 ? direction * 4px * sin(phase * 180deg) : 0px);
+                    y: 0; width: root.gap; height: 30px;
+                    viewbox-width: 28; viewbox-height: 30;
+                    stroke: active ? G.accent : #777984;
+                    animate stroke { duration: G.fast; }
+                    stroke-width: 2px; stroke-line-cap: round;
+                    MoveTo { x: 14 - 2.5 * direction; y: 10; }
+                    LineTo { x: 14 + 2.5 * direction; y: 15; }
+                    LineTo { x: 14 - 2.5 * direction; y: 20; }
                 }
-                if ci > 0: Socket { x: -5px; y: 10px; hue: S.columns[ci - 1].limit > 0 ? G.accent : ci == 1 ? #A3A5AE : S.columns[ci - 1].hue; }
             }
         }
     }
     // призрак перелёта по ←/→
     if root.fly-on: Rectangle {
         x: root.fly-x; y: root.fly-y; width: root.colw - 20px; height: root.sel-h;
-        animate x, y { duration: root.snap ? 0ms : 220ms; easing: ease-out; }
+        animate x, y { duration: root.snap || G.motion == 2 ? 0ms : G.motion == 1 ? 100ms : 220ms; easing: ease-out; }
         border-radius: 8px; background: G.node-hover; border-width: 1px; border-color: G.accent;
         drop-shadow-blur: 14px; drop-shadow-color: #0008;
         Text { x: 10px; y: 11px; width: parent.width - 20px; text: root.sel-title; color: G.ink; font-size: 13.5px; wrap: word-wrap; }
@@ -733,7 +748,7 @@ component Stickers inherits Rectangle {
                         done: it.card.done; pinned: it.card.pin; selected: it.card.sel; overdue: it.card.overdue;
                         moving: me; hovered: sa.has-hover;
                         title-hot: sa.has-hover && !root.dragging && sa.mouse-y >= 14px && sa.mouse-y <= 24px + face.title-height && sa.mouse-x <= self.width - 14px;
-                        toggle => { S.toggle(it.card.list-id, it.card.id); }
+                        toggle => { Flight.check(it.card.list-id,it.card.id,it.card.title,it.card.done,self.absolute-position.x,self.absolute-position.y,self.width,self.height); }
                         pin => { S.pin-card(S.board-id, it.card.id); }
                         sa := TouchArea {
                             mouse-cursor: pointer;
@@ -761,7 +776,7 @@ component Stickers inherits Rectangle {
                             // клик по названию открывает, по остальному месту — выбирает
                             clicked => {
                                 if (!root.dropped) {
-                                    if (self.mouse-y >= 14px && self.mouse-y <= 24px + face.title-height) { S.open-task(it.card.list-id, it.card.id); }
+                                    if (self.mouse-y >= 14px && self.mouse-y <= 24px + face.title-height) { Flight.open(it.card.list-id, it.card.id,parent.absolute-position.x,parent.absolute-position.y,parent.width,parent.height); }
                                     else { S.card-select(S.board-id, it.card.id); }
                                 }
                             }
@@ -836,15 +851,15 @@ component ListView inherits Rectangle {
                         Rectangle { x: 14px; y: 15px; width: 6px; height: 6px; border-radius: 3px; background: sec.hue; }
                         Text { x: 28px; text: sec.name; font-size: 13px; color: #A3A5AE; vertical-alignment: center; height: parent.height; }
                     }
-                    for c in sec.cards: Rectangle {
+                    for c in sec.cards: list-row := Rectangle {
                         height: 45px;
                         background: ra.has-hover ? G.node-hover : transparent;
                         animate background { duration: G.motion == 2 ? 0ms : G.fast; }
-                        ra := TouchArea { clicked => { S.open-task(c.list-id, c.id); } mouse-cursor: pointer; }
+                        ra := TouchArea { clicked => { Flight.open(c.list-id, c.id,parent.absolute-position.x,parent.absolute-position.y,parent.width,parent.height); } mouse-cursor: pointer; }
                         Rectangle {
                             x: 12px; y: 15px; width: 14px; height: 14px; border-radius: 3px;
                             border-width: 1px; border-color: #8A8C96;
-                            TouchArea { clicked => { S.toggle(c.list-id, c.id); } mouse-cursor: pointer; }
+                            TouchArea { clicked => { Flight.check(c.list-id,c.id,c.title,c.done,list-row.absolute-position.x,list-row.absolute-position.y,list-row.width,list-row.height); } mouse-cursor: pointer; }
                         }
                         HorizontalLayout {
                             x: 38px; width: parent.width - 52px;
@@ -859,7 +874,7 @@ component ListView inherits Rectangle {
                             if c.sub-total > 0: Rectangle {
                                 width: 90px;
                                 Rectangle { x: 0; y: 21px; height: 3px; border-radius: 1.5px; background: #45464D; }
-                                Rectangle { x: 0; y: 21px; width: parent.width * c.sub-done / c.sub-total; height: 3px; border-radius: 1.5px; background: G.violet; }
+                                Rectangle { x: 0; y: 21px; animate width { duration: G.mid; easing: ease-out; } width: parent.width * c.sub-done / c.sub-total; height: 3px; border-radius: 1.5px; background: G.violet; }
                             }
                             if c.sub-total > 0: Text { text: @tr("УРОК {}/{}", c.sub-done, c.sub-total); font-family: G.mono; font-size: 10px; letter-spacing: 1.2px; color: #8A8C96; vertical-alignment: center; width: 76px; }
                             Text { text: c.due == @tr("БЕЗ СРОКА") ? "—" : c.due; font-family: G.mono; font-size: 10.5px; letter-spacing: 1.2px; color: c.overdue ? G.red : #8A8C96; vertical-alignment: center; horizontal-alignment: right; width: 110px; }
@@ -932,7 +947,7 @@ component Gallery inherits Rectangle {
                     border-width: 1px;
                     border-color: ga.has-hover ? G.accent-line : G.line;
                     clip: true;
-                    ga := TouchArea { clicked => { S.open-task(r.list-id, r.id); } mouse-cursor: pointer; }
+                    ga := TouchArea { clicked => { Flight.open(r.list-id, r.id,parent.absolute-position.x,parent.absolute-position.y,parent.width,parent.height); } mouse-cursor: pointer; }
                     Rectangle {
                         x: 0; y: 0; height: 180px;
                         background: G.accent-wash;

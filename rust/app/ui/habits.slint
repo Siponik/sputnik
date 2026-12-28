@@ -1,3 +1,4 @@
+import { Response } from "kit.slint";
 import { HabitIcon } from "habit-icon.slint";
 import { G } from "theme.slint";
 import { Empty, Sat, Mono, Brackets, Button, Field, DashBox, CSeg, Icon, ScrollView, Pop } from "kit.slint";
@@ -40,7 +41,11 @@ component Card inherits Rectangle {
     TouchArea { clicked => { S.habit-pick(h.id); } mouse-cursor: pointer; }
     Rectangle {
         height: 38px; y: 0;
-        HabitIcon { x: 12px; y: 10px; name: h.icon; }
+        pulse := Response { value: h.id + "/" + h.count + "/" + (h.done ? "1" : "0"); }
+        HabitIcon {
+            transform-scale-x: G.motion == 0 ? 1 + 0.18 * sin(pulse.amount * 180deg) : 1;
+            transform-scale-y: self.transform-scale-x;
+            x: 12px; y: 10px; name: h.icon; }
         Text { x: 38px; text: h.name; font-size: 13.5px; font-weight: 600; color: G.ink; vertical-alignment: center; height: parent.height; overflow: elide; width: max(0px, parent.width - 44px - schedule.preferred-width - 42px); }
         schedule := Text { x: parent.width - self.preferred-width - 40px; text: h.sched-up; font-family: G.mono; font-size: 9px; letter-spacing: 1.2px; color: #8A8C96; vertical-alignment: center; height: parent.height; }
         if !h.done && !h.off: Button {
@@ -49,19 +54,34 @@ component Card inherits Rectangle {
         }
         Rectangle { y: parent.height - 1px; height: 1px; background: G.line; }
     }
-    HorizontalLayout {
-        x: 14px; y: 46px; height: 56px;
-        spacing: 10px;
-        alignment: start;
-        Text { text: h.streak; font-size: 50px; font-weight: 200; color: h.streak == 0 ? #6E7079 : G.ink; vertical-alignment: center; }
-        Text { text: h.unit-up; font-family: G.mono; font-size: 9.5px; letter-spacing: 1.4px; color: #A3A5AE; vertical-alignment: center; y: 6px; }
+    property <bool> counted: h.goal > 1 && !h.off && !h.excused;
+    streak-change := Response { value: h.id + "/" + h.streak; }
+    Rectangle {
+        x:14px; y:42px; height:40px; width:max(0px,action.x - 24px); clip:true;
+        Text { text: root.counted ? h.count + " / " + h.goal : h.streak + "  " + h.unit-up;
+            font-size:root.counted ? 23px : 16px; font-weight:600; color:G.ink;
+            x:0; y: G.motion == 0 ? 6px * streak-change.amount : 0px;
+            width:parent.width; height:parent.height; vertical-alignment:center; overflow:elide; }
     }
     for st[i] in h.week: Rectangle {
         x: 14px + i * (parent.width - 28px - 20px) / 6;
-        y: 106px;
+        y: 113px;
         width: 20px;
         height: 34px;
-        Cell { x: 0; y: 0; st: st; hue: h.hue; }
+        property <float> settled: st == 1 ? 1 : 0;
+        animate settled { duration:G.mid; easing:ease-out; }
+        Cell { x:0; y:0; st:st; hue:h.hue;
+            transform-scale-x: G.motion == 0 ? 1 + 0.22*sin(parent.settled*180deg) : 1;
+            transform-scale-y:self.transform-scale-x; }
+        if i == h.now-i && G.motion == 0 && self.settled > 0 && self.settled < 1: Rectangle {
+            width:20px; height:20px; y:0;
+            property <float> burst:parent.settled;
+            for k in 8: Rectangle {
+                x:8.5px + (12px + 9px*burst)*cos(k*45deg);
+                y:8.5px + (12px + 9px*burst)*sin(k*45deg);
+                width:3px; height:3px; border-radius:1.5px; background:h.hue; opacity:1-burst;
+            }
+        }
         Text {
             y: 24px; width: 20px;
             text: [@tr("ПН"), @tr("ВТ"), @tr("СР"), @tr("ЧТ"), @tr("ПТ"), @tr("СБ"), @tr("ВС")][i];
@@ -69,17 +89,24 @@ component Card inherits Rectangle {
             color: i == h.now-i ? G.accent : #7A7C86; horizontal-alignment: center;
         }
     }
-    if h.goal > 1 && !h.off: Rectangle {
-        x: 14px; y: 149px; width: parent.width - 28px; height: 4px;
-        border-radius: 2px; background: G.line;
+    if root.counted: Rectangle {
+        x:14px; y:89px; width:parent.width - 28px; height:5px;
+        border-radius:2.5px; background:G.line; clip:true;
         Rectangle {
-            x: 0px; width: parent.width * (h.done ? 1.0 : clamp(h.count / max(1, h.goal), 0.0, 1.0));
-            border-radius: 2px; background: h.hue;
+            x:0px; width:parent.width * (h.done ? 1 : clamp(h.count / max(1,h.goal),0,1));
+            background:h.done ? G.green : h.hue;
+            animate width, background { duration:G.mid; easing:ease-out; }
+        }
+        for j in (h.goal <= 16 ? max(0,h.goal - 1) : 0): Rectangle {
+            x:(j+1)*parent.width/max(1,h.goal) - 2px; width:4px; background:G.node;
         }
     }
-    Text { x: 14px; y: 168px; width: max(0px, action.x - 20px); overflow: elide; height: 20px; text: h.excused ? @tr("Ⅱ  ДЕНЬ ИСКЛЮЧЁН") : h.foot; font-family: G.mono; font-size: 9.5px; letter-spacing: 1.2px; color: h.excused || h.foot-hi ? G.gold : #8A8C96; vertical-alignment: center; }
+    Rectangle { y:158px; x:14px; height:1px; width:parent.width - 28px; background:G.line; }
+    Text { x:14px; y:166px; width:parent.width - 28px; height:30px; overflow:elide;
+        text:h.excused ? @tr("Ⅱ  ДЕНЬ ИСКЛЮЧЁН") : (root.counted ? h.streak + " " + h.unit-up + (h.foot == "" ? "" : "   ·   ") : "") + h.foot;
+        color:h.excused || h.foot-hi ? G.gold : G.muted; font-family:G.mono; font-size:10px; vertical-alignment:center; }
     action := Rectangle {
-        x: parent.width - self.width - 14px; y: 162px;
+        x: parent.width - self.width - 14px; y: 47px;
         width: h.goal > 1 && !h.done && !h.excused ? 42px : bt.preferred-width + 30px;
         height: 30px;
         border-radius: 15px;

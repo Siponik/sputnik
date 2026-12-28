@@ -24,7 +24,7 @@ component Sw inherits Rectangle {
             border-radius: 9px;
             background: o.on ? G.accent : G.line;
             animate background { duration: G.fast; }
-            Rectangle { x: o.on ? 18px : 2px; y: 2px; width: 14px; height: 14px; border-radius: 7px; background: o.on ? G.on-accent : G.muted; animate x { duration: G.fast; } }
+            Rectangle { x: o.on ? 18px : 2px; y: 2px; width: 14px; height: 14px; border-radius: 7px; background: o.on ? G.on-accent : G.muted; animate x { duration: G.mid; easing: cubic-bezier(0.25,0.9,0.35,1.22); } }
         }
     }
     sa := TouchArea { clicked => { root.clicked(); } mouse-cursor: pointer; }
@@ -278,6 +278,14 @@ export component SettingsPage inherits Rectangle {
                         border-color: o.on ? G.ink : (aa.has-hover ? G.ink.with-alpha(0.4) : transparent);
                         aa := TouchArea { clicked => { S.accent-set(o.id); } mouse-cursor: pointer; }
                     }
+                }
+                SRow { label: @tr("ИСТОЧНИК");
+                    OSeg { items: [{id:"off",label:@tr("Единый"),on:!S.accent-by-space},{id:"on",label:@tr("По пространству"),on:S.accent-by-space}];
+                        picked(id) => { S.set-toggle("accentBySpace",id); } }
+                }
+                SRow { label: @tr("ПЕЧАТЬ");
+                    OSeg { items: [{id:"on",label:@tr("Плавная"),on:S.typing-motion},{id:"off",label:@tr("Обычная"),on:!S.typing-motion}];
+                        picked(id) => { S.set-toggle("typingMotion",id); } }
                 }
                 SRow { label: @tr("АНИМАЦИИ"); OSeg { items: S.set-anim; picked(id) => { S.anim-set(id); } }
                     Text { text: @tr("Провода рисуются при открытии экрана"); font-size: 12.5px; color: #A3A5AE; vertical-alignment: center; }

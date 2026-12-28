@@ -341,7 +341,7 @@ fn render(app: &mut App) {
     else { render_page(app); }
 }
 
-fn render_page(app: &App) {
+fn render_page(app: &mut App) {
     let Some(w) = WIN.with(|x| x.borrow().as_ref().and_then(|w| w.upgrade())) else { return };
     UI.with(|u| {
         let Ok(mut u) = u.try_borrow_mut() else { return };

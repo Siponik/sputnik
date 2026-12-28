@@ -1,6 +1,6 @@
 //! Действия окна → App. Каждое действие сразу меняет память (и очередь в Google), потом окно перерисовывается.
 use chrono::Datelike;
-use super::dialogs::{cal_of, default_mins, dest_of, lead_mins, Create};
+use super::dialogs::{default_mins, dest_of, lead_mins, Create};
 use super::*;
 use sputnik_core::{create as cr, habits as hb, route, search, today as td, when};
 
@@ -1309,7 +1309,6 @@ pub fn wire(w: &AppWindow) {
     g.on_c_notes_set(|t| act(|_, u| if let Some(c) = u.create.as_mut() { c.notes = str_(&t) }));
     g.on_c_kind_set(|k| act(|_, u| if let Some(c) = u.create.as_mut().filter(|c| c.birthday.is_none() && c.event.is_none()) { c.kind = k; c.remind = None; c.popen.clear(); }));
     g.on_c_dest_set(|d| act(|_, u| if let Some(c) = u.create.as_mut() { c.dest = Some(str_(&d)); c.labels.clear(); c.who = None; c.watcher = None; }));
-    g.on_c_cal_set(|d| act(|_, u| if let Some(c) = u.create.as_mut() { c.cal = Some(str_(&d)) }));
     g.on_c_end_day_set(|v| act(|_,u| if let Some(c) = &mut u.create { c.end_day = str_(&v); }));
     g.on_c_dur_set(|d| act(|_, u| if let Some(c) = u.create.as_mut() {
         let x = super::dialogs::resolved(c);
@@ -1376,15 +1375,25 @@ pub fn wire(w: &AppWindow) {
         let Some(c) = u.create.as_mut() else { return };
         let v = str_(&v);
         match k.as_str() {
+            "space" if !app.native && c.event.is_none() && c.birthday.is_none() => {
+                if !app.space_names().iter().any(|(id,_)| *id == v) { return; }
+                c.space = Some(v);
+                c.dest = None;
+                c.cur = None;
+                c.col = None;
+                c.who = None;
+                c.watcher = None;
+                c.event_sphere.clear();
+                c.labels.clear();
+            }
             "list" => { c.dest = Some(v); c.col = None; c.labels.clear(); c.who = None; c.watcher = None; }
             "col" => c.col = Some(v),
             "who" | "watcher" if c.kind == 0 => {
-                let (dest, _) = dest_of(app, c);
+                let (dest, _) = super::dialogs::with_destination(app,c,|app| dest_of(app,c));
                 let Some(cal) = sputnik_core::sharedcore::list_key(&dest).and_then(|key| app.shared.cal_of_list(Some(key))) else { return };
                 if !v.is_empty() && !app.shared.people(&cal).iter().any(|p| p["email"] == v && p["joined"] == true) { return; }
                 if k.as_str() == "who" { c.who = Some(v); } else { c.watcher = Some(v); }
             }
-            "cal" => c.cal = Some(v),
             "prio" => c.m.prio = Some(v.parse().unwrap_or(0)),
             "repeat" => c.m.repeat = Some(if v.is_empty() { Value::Null } else { json!({"every": v}) }),
             "remind" => {
@@ -1460,7 +1469,7 @@ pub fn wire(w: &AppWindow) {
     }));
     g.on_c_label_toggle(|id| act(|app, u| if let Some(c) = u.create.as_mut() {
         let id = str_(&id);
-        let (dest, _) = dest_of(app, c);
+        let (dest, _) = super::dialogs::with_destination(app,c,|app| dest_of(app,c));
         if !a(&app.board(&dest)["labels"]).iter().any(|label| s(&label["id"]) == id) { return; }
         if let Some(i) = c.labels.iter().position(|label| label == &id) { c.labels.remove(i); }
         else { c.labels.push(id); }
@@ -1525,7 +1534,7 @@ pub fn wire(w: &AppWindow) {
     g.on_set_toggle(|sec, id| act(|app, _| {
         let id = str_(&id);
         match sec.as_str() {
-            key @ ("compactUi" | "hideDay" | "hideTree" | "hideLinks") =>
+            key @ ("typingMotion" | "accentBySpace" | "compactUi" | "hideDay" | "hideTree" | "hideLinks") =>
                 app.set_setting(key, json!(id == "on")),
             "sphereView" => {
                 app.set_setting("sphereOrbit", json!(id == "orbit"));
@@ -2151,6 +2160,16 @@ fn habit_win_base(c: &Create) -> (String, String) {
 
 /// Создать по виду окна. false — не получилось (окно остаётся).
 fn submit(app: &mut App, c: &Create) -> bool {
+    if let Some(id) = &c.space {
+        if app.native || !app.space_names().iter().any(|(key,_)| key == id) {
+            app.say(t!("Выбери пространство"));
+            return false;
+        }
+    }
+    super::dialogs::with_destination(app,c,|app| submit_here(app,c))
+}
+
+fn submit_here(app: &mut App, c: &Create) -> bool {
     let mins = c.remind.clone().unwrap_or_else(|| default_mins(app, c.kind));
     if c.kind == 2 {
         let h = cr::parse_habit(&c.text, &c.m.off_json());
@@ -2187,9 +2206,7 @@ fn submit(app: &mut App, c: &Create) -> bool {
                 app.edit_birthday(e, &title, day, year, &mins, c.gift.unwrap_or(0), &c.notes);
                 return true;
             }
-            let cal = cal_of(app, c);
-            if cal.is_empty(){app.say(t!("Выбери календарь в составе пространства"));return false;}
-            app.create_birthday(&title, day, year, &mins, &cal, c.gift.unwrap_or(7), &c.notes);
+            app.create_birthday(&title, day, year, &mins, c.gift.unwrap_or(7), &c.notes);
             true
         }
         1 => {

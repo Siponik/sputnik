@@ -36,7 +36,6 @@ pub fn open_event(app: &App, u: &mut Ui, id: &str) {
                 kind: 3, birthday: Some(e.clone()), text: App::event_title(e),
                 notes: text(&e["description"]), year: text(&pv["sputnikYear"]),
                 gift: Some(s(&pv["sputnikGift"]).parse().unwrap_or(0)),
-                cal: Some(text(&e["calId"])),
                 remind: pv["sputnikRemind"].as_str().map(|r| r.split(',').filter_map(|m| m.parse().ok()).collect()),
                 ..Default::default()
             };

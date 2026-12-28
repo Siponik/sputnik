@@ -1,3 +1,4 @@
+import { Flight } from "motion.slint";
 import { TodayOrbit } from "day-orbit.slint";
 // «Сегодня» по макету G_Today (design/system-g/screens): холст 1220 px по центру.
 // Слева «01 · Источники» — ноды списков, «От Claude» и привычек; провода к строкам «Сборки дня» в середине;
@@ -91,7 +92,7 @@ component DayRow inherits Rectangle {
     animate background { duration: G.motion == 2 ? 0ms : G.fast; }
     border-width: next ? 1px : 0;
     border-color: G.accent;
-    ta := TouchArea { clicked => { S.open-task(item.list-id, item.id); } mouse-cursor: pointer; }
+    ta := TouchArea { clicked => { Flight.open(item.list-id, item.id,root.absolute-position.x,root.absolute-position.y,root.width,root.height); } mouse-cursor: pointer; }
     HorizontalLayout {
         y: 0;
         height: 40px;
@@ -99,7 +100,7 @@ component DayRow inherits Rectangle {
         padding-right: 10px;
         spacing: 12px;
         Text { text: n < 10 ? "0" + n : n; font-family: G.mono; font-size: 10.5px; color: next ? G.accent : G.muted; width: 16px; vertical-alignment: center; }
-        Check2 { done: item.done; hot: next; y: 13px; toggled => { S.toggle(item.list-id, item.id); } }
+        Check2 { done: item.done; hot: next; y: 13px; toggled => { Flight.check(item.list-id, item.id,item.title,item.done,root.absolute-position.x,root.absolute-position.y,root.width,root.height); } }
         Text { text: item.when == "" ? @tr("ДЕНЬ") : item.when; font-family: G.mono; font-size: 11.5px; width: 98px; color: item.overdue ? G.red : (next ? G.accent-ink : #8A8C96); vertical-alignment: center; overflow: elide; }
         Text {
             text: (item.prio == 1 ? "!!! " : "") + item.title;
@@ -130,7 +131,7 @@ component DayRow inherits Rectangle {
         height: 30px;
         width: 220px;
         spacing: 8px;
-        Button { text: @tr("Открыть"); primary: true; compact: true; clicked => { S.open-task(item.list-id, item.id); } }
+        Button { text: @tr("Открыть"); primary: true; compact: true; clicked => { Flight.open(item.list-id, item.id,root.absolute-position.x,root.absolute-position.y,root.width,root.height); } }
         Button { text: @tr("На завтра"); compact: true; clicked => { S.card-menu(item.list-id, item.id, "tomorrow"); } }
     }
     if !next: Rectangle { x: 10px; width: parent.width - 20px; y: parent.height - 1px; height: 1px; background: G.line-soft; }
@@ -481,7 +482,7 @@ export component TodayPage inherits Rectangle {
                         Text { text: e.title; color: G.ink; font-size: 13px; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
                         }
                         TouchArea { mouse-cursor: pointer; clicked => {
-                            if (e.kind == 1) { S.open-task(e.list-id,e.id); } else { S.open-event(e.id); }
+                            if (e.kind == 1) { Flight.open(e.list-id,e.id,parent.absolute-position.x,parent.absolute-position.y,parent.width,parent.height); } else { S.open-event(e.id); }
                         } }
                     }
                 }
@@ -498,7 +499,7 @@ export component TodayPage inherits Rectangle {
                     y: i * 44px; height: 44px; width: 264px; background: hit.has-hover ? G.node-hover : transparent;
                     Text { x: 12px; y: 3px; width: 244px; text: r.title; font-size: 13px; overflow: elide; color: G.ink; }
                     Text { x: 12px; y: 22px; text: r.when; font-size: 12px; color: r.overdue ? G.red : G.muted; }
-                    hit := TouchArea { mouse-cursor: pointer; clicked => { S.open-task(r.list-id,r.id); } }
+                    hit := TouchArea { mouse-cursor: pointer; clicked => { Flight.open(r.list-id,r.id,parent.absolute-position.x,parent.absolute-position.y,parent.width,parent.height); } }
                 }
             }
         }

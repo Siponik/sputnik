@@ -54,7 +54,7 @@ export component SelMenu inherits Rectangle {
     TouchArea { }
     row := HorizontalLayout {
         x: 6px; spacing: 2px; alignment: start; padding-top: 5px; padding-bottom: 5px;
-        IconBtn { icon: "trash"; tip: @tr("Удалить"); clicked => { root.palette = false; S.cv-key("delete", 0, 0); } }
+        IconBtn { icon: "trash"; tip: @tr("Удалить"); clicked => { root.palette = false; S.delete-selection(); } }
         IconBtn { icon: "accent"; tip: @tr("Цвет"); on: root.palette; clicked => { root.palette = !root.palette; } }
         IconBtn { icon: "focus"; tip: @tr("Приблизить к выделенному"); clicked => { root.zoom(); } }
         if S.cv-sel-kind == "edge": IconBtn { icon: "next"; tip: @tr("Стрелка"); clicked => { S.cv-key("arrow", 0, 0); } }

@@ -36,6 +36,31 @@ component StickerFontFit inherits Rectangle {
 }
 
 export component CanvasView inherits Rectangle {
+    pure function curve(a:float,b:float,c:float,d:float,t:float) -> float {
+        let v = 1 - t;
+        return v*v*v*a + 3*v*v*t*b + 3*v*t*t*c + t*t*t*d;
+    }
+    property <int> removal:S.wire-removal;
+    property <duration> removed-at;
+    changed removal => { if (G.motion == 0) { root.removed-at=animation-tick(); retract.restart(); } }
+    retract := Timer { interval:220ms; running:false; triggered => { self.running=false; } }
+    if retract.running && G.motion == 0: Path {
+        // Left part of the original cubic, split at t.
+        property <CvEdge> old:S.removed-wire;
+        property <float> t:clamp(1-(animation-tick()-root.removed-at)/220ms,0,1);
+        x:0; y:0; width:root.width; height:root.height;
+        viewbox-width:self.width/1px; viewbox-height:self.height/1px;
+        stroke: G.accent.with-alpha(t); stroke-width:2px;
+        MoveTo { x:root.sx(old.ax)/1px; y:root.sy(old.ay)/1px; }
+        CubicTo {
+            control-1-x:root.sx(old.ax*(1-t)+old.c1x*t)/1px;
+            control-1-y:root.sy(old.ay*(1-t)+old.c1y*t)/1px;
+            control-2-x:root.sx(old.ax*(1-t)*(1-t)+2*t*(1-t)*old.c1x+t*t*old.c2x)/1px;
+            control-2-y:root.sy(old.ay*(1-t)*(1-t)+2*t*(1-t)*old.c1y+t*t*old.c2y)/1px;
+            x:root.sx(root.curve(old.ax,old.c1x,old.c2x,old.bx,t))/1px;
+            y:root.sy(root.curve(old.ay,old.c1y,old.c2y,old.by,t))/1px;
+        }
+    }
     // камера
     in-out property <float> k <=> CvCam.k;
     in-out property <length> ox <=> CvCam.ox;
@@ -141,7 +166,7 @@ export component CanvasView inherits Rectangle {
         key-pressed(e) => {
             if (S.cv-edit != "") { return reject; }
             if (e.text == " ") { root.space = true; return accept; }
-            if (e.text == Key.Delete || e.text == Key.Backspace) { S.cv-key("delete", 0, 0); return accept; }
+            if (e.text == Key.Delete || e.text == Key.Backspace) { S.delete-selection(); return accept; }
             if (e.text == Key.Escape) { root.picking = false; root.gif-open = false; root.insert-menu = ""; root.tool = "select"; S.cv-key("esc", 0, 0); return accept; }
             if (e.text == "!") { root.fit(); return accept; }
             if (e.modifiers.control) {
@@ -248,13 +273,28 @@ export component CanvasView inherits Rectangle {
         Path {
             x: 0; y: 0; width: root.width; height: root.height;
             viewbox-width: root.width / 1px; viewbox-height: root.height / 1px;
-            stroke: e.sel ? parent.c.mix(#ffffff, 0.55) : parent.c;
+            stroke: e.active ? G.accent : parent.c;
+            animate stroke { duration:G.fast; }
             stroke-width: e.sel ? 3.5px : (root.k < 0.35 ? 1px : 1.5px); stroke-line-cap: round;
             MoveTo { x: root.sx(e.ax + dax) / 1px; y: root.sy(e.ay + day) / 1px; }
             CubicTo {
                 control-1-x: root.sx(e.c1x + dax) / 1px; control-1-y: root.sy(e.c1y + day) / 1px;
                 control-2-x: root.sx(e.c2x + dbx) / 1px; control-2-y: root.sy(e.c2y + dby) / 1px;
                 x: root.sx(e.bx + dbx) / 1px; y: root.sy(e.by + dby) / 1px;
+            }
+        }
+        if e.active && G.motion == 0 && root.k >= 0.35: Rectangle {
+            property <duration> start;
+            init => { self.start=animation-tick(); trail.running=true; }
+            trail := Timer { running:false; interval:470ms; triggered => { self.running=false; } }
+            if trail.running: Rectangle {
+                property <float> p:clamp((animation-tick()-parent.start)/470ms,0,1);
+                property <float> u:e.reverse ? 1-p : p;
+                x:root.sx(root.curve(e.ax+dax,e.c1x+dax,e.c2x+dbx,e.bx+dbx,u))-5px;
+                y:root.sy(root.curve(e.ay+day,e.c1y+day,e.c2y+dby,e.by+dby,u))-5px;
+                width:10px; height:10px; border-radius:5px; background:G.accent;
+                opacity:sin(p*180deg);
+                Rectangle { width:5px; height:5px; border-radius:3px; background:G.ink; }
             }
         }
     }
@@ -317,6 +357,8 @@ export component CanvasView inherits Rectangle {
 
     // группы и ноды (группы первыми — под остальными)
     for n in S.cv-nodes: nd := Rectangle {
+        opacity:n.muted && root.mode == 0 ? 0.56 : 1;
+        animate opacity { duration:G.fast; }
         property <bool> moving: n.mv && root.mode == 3;
         property <float> nw: root.rs-id == n.id ? root.rs-w : n.w;
         // цвет ноды: выделение его не меняет — рамка и уголки того же цвета

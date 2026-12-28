@@ -485,15 +485,6 @@ impl App {
         c["selected"] == true || c["primary"] == true
     }
 
-    /// Календари, куда можно писать.
-    pub fn writable_cals(&self) -> Vec<Value> {
-        self.calendars
-            .iter()
-            .filter(|c| self.in_space(&format!("c:{}",s(&c["id"]))))
-            .filter(|c| (["owner", "writer"].contains(&s(&c["accessRole"])) && self.cal_shown(c)) || c["primary"] == true)
-            .cloned()
-            .collect()
-    }
 
     // ---------- привычки ----------
 
@@ -772,43 +763,51 @@ impl App {
         true
     }
 
-    #[allow(clippy::too_many_arguments)]
-    pub fn create_birthday(&mut self, name: &str, day: &str, year: Option<i64>, remind: &[i64], cal: &str, gift_days: i64, notes: &str) {
-        let pv = Self::birthday_props(year, remind, gift_days);
-        let next = ymd(add_days(parse_ymd(day).unwrap_or_else(|| hb::now().date()), 1));
-        let body = json!({"summary": rem::bday_name(&json!(name)), "description": notes, "start": {"date": day}, "end": {"date": next}, "recurrence": ["RRULE:FREQ=YEARLY"],
-            "transparency": "transparent", "extendedProperties": {"private": pv}, "reminders": {"useDefault": false}});
-        if self.native {
-            let mut event = body;
-            event["calId"] = json!(self.team.current);
-            event["id"] = json!(team::uid());
-            self.events.push(event);
-            self.say(t!("Событие добавлено"));
-            return;
+    pub fn create_birthday(&mut self, name: &str, day: &str, year: Option<i64>, remind: &[i64], gift_days: i64, notes: &str) {
+        let mut props = Self::birthday_props(year, remind, gift_days);
+        let lists = self.space_boards();
+        if let Some(list) = lists.iter().find(|l| self.board(s(&l["id"]))["view"] == "stickers").or_else(|| lists.first()) {
+            props["sputnikGiftList"] = list["id"].clone();
         }
-        let cal = cal.to_string();
-        let c2 = cal.clone();
-        run(move || crate::data::api::create_event(&c2, &body), move |app, r| match r {
-            Ok(mut e) => {
-                e["calId"] = json!(cal);
-                app.events.push(e);
-                app.say(t!("День рождения сохранён"));
-                app.gift_tasks();
-            }
-            Err(e) => app.say(t!("День рождения не сохранился: {}", e)),
-        });
+        let cal = if self.native { self.team.current.clone() } else { format!("sputnik:{}", self.active_space) };
+        let next = ymd(add_days(parse_ymd(day).unwrap_or_else(|| hb::now().date()), 1));
+        let event = json!({"id":team::uid(), "calId":cal, "summary":rem::bday_name(&json!(name)),
+            "description":notes, "start":{"date":day}, "end":{"date":next}, "sputnikRepeat":{"every":"year"},
+            "transparency":"transparent", "extendedProperties":{"private":props}});
+        if self.native {
+            self.events.push(event);
+        } else {
+            self.place_new(format!("c:{cal}"), &self.active_space.clone());
+            self.touch("calendarEvents", &Self::event_key(&event), json!({"event":event}));
+            self.gift_tasks();
+        }
+        self.say(t!("День рождения сохранён"));
     }
 
     /// Подарки ко дням рождения: задача заводится сама, когда подошёл день (settings.gifts — уже заведённые).
     pub fn gift_tasks(&mut self) {
         if self.flags.need_login { return; }
-        let due = sputnik_core::create::gifts_due(&self.events, &today_ymd());
+        let today = today_ymd();
+        let ls = self.board_lists();
+        let birthdays: Vec<_> = self.calendar_events().filter(|e| Self::is_birthday(e))
+            .filter(|e| {
+                let cal = s(&e["calId"]);
+                if !cal.starts_with("sputnik:") { return true; }
+                let target = &e["extendedProperties"]["private"]["sputnikGiftList"];
+                ls.iter().any(|list| {
+                    if list["id"] != *target { return false; }
+                    let key = self.list_sphere(list).map(|id| format!("s:{id}"))
+                        .unwrap_or_else(|| format!("l:{}", s(&list["id"])));
+                    self.space_owner(&key) == self.space_owner(&format!("c:{cal}"))
+                })
+            })
+            .map(|e| sputnik_core::planning::next_birthday(e, &today)).collect();
+        let due = sputnik_core::create::gifts_due(&birthdays, &today);
         for g in due {
             let key = text(&g["key"]);
             if !self.layer["settings"]["gifts"][key.as_str()].is_null() {
                 continue;
             }
-            let ls = self.board_lists();
             let dest = g["listId"].as_str().filter(|id| ls.iter().any(|l| l["id"] == *id)).map(String::from)
                 .or_else(|| ls.iter().find(|l| s(&self.board(s(&l["id"]))["view"]) == "stickers").map(|l| text(&l["id"])))
                 .or_else(|| ls.first().map(|l| text(&l["id"])));
@@ -1388,7 +1387,8 @@ impl App {
         let hour = self.layer["settings"]["remindHour"]["v"].as_str().map(String::from);
         rem::set_default_time(hour.as_deref());
         // свои напоминания событий + дни рождения без них (контакты Google) — по умолчанию из настроек
-        let evs = rem::with_bday_defaults(&self.calendar_events().cloned().collect::<Vec<_>>(), &self.layer["settings"]);
+        let today = today_ymd();
+        let evs = rem::with_bday_defaults(&self.calendar_events().map(|e| sputnik_core::planning::next_birthday(e, &today)).collect::<Vec<_>>(), &self.layer["settings"]);
         let ls = self.board_lists();
         let hl = self.habit_list().unwrap_or(Value::Null);
         let mut items = rem::collect(&ls, &self.tasks, &self.layer["tasks"], &hl, &[], &evs);

@@ -264,6 +264,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
         EDGES.with(|c| *c.borrow_mut() = None);
         g.set_cv_nodes(model(vec![]));
         g.set_cv_edges(model(vec![]));
+        g.set_selected_wire(CvEdge::default());
         g.set_cv_has_gif(false);
         return;
     };
@@ -271,6 +272,14 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     g.set_cv_has_gif(d.nodes.iter().any(|n| n.kind() == "file" && n.file().to_ascii_lowercase().ends_with(".gif")));
     let mv = d.movable(&c.sel);
     let main = if c.sel.len() == 1 { c.sel[0].clone() } else { String::new() };
+    // Compute the one-hop neighbourhood once, outside the per-node bindings.
+    let mut neighbours = std::collections::HashSet::new();
+    if !main.is_empty() {
+        for edge in &d.edges {
+            if edge.from() == main.as_str() { neighbours.insert(edge.to()); }
+            if edge.to() == main.as_str() { neighbours.insert(edge.from()); }
+        }
+    }
     let nodes: Vec<CvNode> = d.nodes.iter().filter(|n| n.is_group()).chain(d.nodes.iter().filter(|n| !n.is_group())).map(|n| {
         let (mut kind, mut title, mut tag, mut rows, mut img, mut missing) = (n.kind().to_string(), n.title(), String::new(), vec![], slint::Image::default(), false);
         let mut page = false;
@@ -366,6 +375,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
             Some((a.first()?.as_f64()?, a.get(1)?.as_f64()?))
         }).collect::<Vec<_>>())).unwrap_or_default();
         CvNode {
+            muted: !neighbours.is_empty() && n.id() != main.as_str() && !neighbours.contains(n.id()) && !n.is_group(),
             id: ss(n.id()), kind: ss(kind), x: n.x() as f32, y: n.y() as f32, w: n.w() as f32, h: n.h() as f32,
             title: ss(title), tag: ss(tag), rows: model(rows), img, missing,
             head, colored: col.is_some(), text: ss(text),
@@ -394,6 +404,8 @@ pub fn render(app: &App, u: &Ui, g: &S) {
                 .or_else(|| (a.kind() == "text").then(|| Color::from_rgb_u8(0xE8, 0xC6, 0x5A)))
         });
         Some(CvEdge {
+            active: c.edge == e.id() || (!main.is_empty() && (main == e.from() || main == e.to())),
+            reverse: main == e.to(),
             id: ss(e.id()), ax: k.a.0 as f32, ay: k.a.1 as f32, c1x: k.c1.0 as f32, c1y: k.c1.1 as f32,
             c2x: k.c2.0 as f32, c2y: k.c2.1 as f32, bx: k.b.0 as f32, by: k.b.1 as f32,
             aid: ss(e.from()), bid: ss(e.to()), aside: aside as i32, bside: bside as i32,
@@ -402,6 +414,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
             color: col.unwrap_or_default(), colored: col.is_some(),
         })
     }).collect();
+    g.set_selected_wire(edges.iter().find(|e| e.sel).cloned().unwrap_or_default());
     keep(&EDGES, edges, |m| g.set_cv_edges(m));
     let b = d.bounds_of(None).unwrap_or((-400.0, -300.0, 400.0, 300.0));
     g.set_cv_bounds(model(vec![b.0 as f32, b.1 as f32, b.2 as f32, b.3 as f32]));

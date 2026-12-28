@@ -299,6 +299,12 @@ export component Week inherits Rectangle {
                     y: b.y * 1px;
                     width: parent.width - 8px;
                     height: b.h * 1px;
+                    property <bool> ready;
+                    Timer { running:!parent.ready; interval:16ms; triggered => { parent.ready=true; } }
+                    transform-origin:{ x:0px,y:0px };
+                    transform-scale-y: b.kind == 0 && !self.ready && G.motion == 0 ? 0.12 : 1;
+                    animate transform-scale-y { duration:G.mid; easing:ease-out; }
+                    animate y, height { duration: G.motion == 0 && !root.dragging ? G.mid : 0ms; easing:ease-out; }
                     border-radius: 5px;
                     background: b.kind == 4 ? G.accent.transparentize(0.92) : (b.done ? #25262B : (b.kind == 2 ? G.gold.transparentize(0.92) : b.hue.transparentize(0.9)));
                     animate background { duration: G.motion == 2 ? 0ms : G.fast; }
@@ -402,6 +408,11 @@ export component Week inherits Rectangle {
                 width: root.colw;
                 height: 1.5px;
                 background: G.accent;
+                if G.motion == 0: Rectangle {
+                    property <float> wave:mod(animation-tick(),2200ms)/2200ms;
+                    width:8px + wave*18px; height:self.width; x:-self.width/2; y:-self.height/2;
+                    border-radius:self.width/2; background:G.accent; opacity:0.36*(1-wave);
+                }
                 Rectangle { x: -4px; y: -3.5px; width: 8px; height: 8px; border-radius: 2px; background: G.accent; }
             }
             if root.dragging: Rectangle {

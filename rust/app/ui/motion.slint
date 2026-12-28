@@ -1,0 +1,64 @@
+import { G } from "theme.slint";
+import { S } from "store.slint";
+
+// Geometry is captured before a synchronous store update can replace a row.
+export global Flight {
+    in-out property <length> left;
+    in-out property <length> top;
+    in-out property <length> w;
+    in-out property <length> h;
+    in-out property <string> key;
+    in-out property <string> title;
+    in-out property <int> serial;
+    in-out property <bool> completing;
+    public function open(list:string,id:string,x:length,y:length,w:length,h:length) {
+        self.left=x; self.top=y; self.w=w; self.h=h; self.key=id;
+        self.completing=false;
+        S.open-task(list,id);
+        if (!S.task-open || S.t-id != id) { self.key=""; }
+    }
+    public function back() {
+        if (self.key != "" && self.key == S.t-id && G.motion == 0) {
+            self.title=S.t-title; self.completing=false; self.serial+=1;
+        }
+        S.t-close();
+    }
+    public function check(list:string,id:string,title:string,done:bool,x:length,y:length,w:length,h:length) {
+        if (!done && G.motion == 0) {
+            self.left=x; self.top=y; self.w=w; self.h=h; self.title=title;
+            self.completing=true; self.serial+=1;
+        }
+        S.toggle(list,id);
+    }
+}
+
+// This overlay has no hit targets. No data mutation waits for an animation.
+export component ReturnCard inherits Rectangle {
+    property <int> request: Flight.serial;
+    property <bool> opened: S.task-open;
+    changed opened => { if (!self.opened) { Flight.key=""; } else { timer.running=false; } }
+    property <duration> start;
+    changed request => { self.start=animation-tick(); timer.restart(); }
+    timer := Timer { interval: 420ms; running: false; triggered => { self.running=false; } }
+    if timer.running && G.motion == 0 && !S.task-open: ghost := Rectangle {
+        property <float> p: clamp((animation-tick()-root.start)/(Flight.completing ? 400ms : 210ms),0,1);
+        property <float> f: Flight.completing ? 0 : (1-p)*(1-p);
+        property <float> shrink: Flight.completing ? clamp((p - 0.53)*2.2,0,1) : 0;
+        x: Flight.left + ((parent.width - min(parent.width * 0.82,1200px))/2 - Flight.left)*f;
+        y: Flight.top + ((parent.height - min(parent.height * 0.86,860px))/2 - Flight.top)*f;
+        width: Flight.w + (min(parent.width * 0.82,1200px) - Flight.w)*f;
+        height: (Flight.h + (min(parent.height * 0.86,860px) - Flight.h)*f)*(1-shrink);
+        clip: true; border-radius: 8px; background: G.node;
+        opacity: min(1,(1-p)*4); border-width: 1px; border-color: Flight.completing ? G.green : G.accent-line;
+        if Flight.completing: Rectangle {
+            x:10px; width:17px; height:17px; border-radius:4px; background:G.green;
+            clip:true;
+            Rectangle { x:0; width:17px*min(1,ghost.p*5); clip:true;
+                Text { x:2px; text:"✓"; color:G.bg; font-size:14px; }
+            }
+        }
+        caption := Text { x: 38px; width:max(0px,parent.width - 48px); text:Flight.title; overflow:elide; color:G.ink; font-size:14px; }
+        if Flight.completing: Rectangle { x:38px; height:1.5px; background:G.green;
+            width:min(caption.preferred-width,caption.width)*clamp((parent.p - 0.12)*2.6,0,1); }
+    }
+}

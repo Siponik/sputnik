@@ -93,3 +93,57 @@ msgstr "Create event"
 
 msgid "Название новой заметки"
 msgstr "New note title"
+
+msgid "ИСТОЧНИК"
+msgstr "SOURCE"
+
+msgid "Единый"
+msgstr "Global"
+
+msgid "По пространству"
+msgstr "By space"
+
+msgid "ПЕЧАТЬ"
+msgstr "TYPING"
+
+msgid "Плавная"
+msgstr "Smooth"
+
+msgid "ВРЕМЯ"
+msgstr "TIME"
+
+msgid "ДАТА РОЖДЕНИЯ"
+msgstr "BIRTH DATE"
+
+msgid "ГОД РОЖДЕНИЯ"
+msgstr "BIRTH YEAR"
+
+msgid "Необязательно"
+msgstr "Optional"
+
+msgid "КОГДА СОЗДАТЬ ЗАДАЧУ «КУПИТЬ ПОДАРОК»"
+msgstr "WHEN TO CREATE THE “BUY A GIFT” TASK"
+
+msgid "15 м"
+msgstr "15 min"
+
+msgid "30 м"
+msgstr "30 min"
+
+msgid "1 ч"
+msgstr "1 hr"
+
+msgid "2 ч"
+msgstr "2 hr"
+
+msgid "Не создавать"
+msgstr "Don’t create"
+
+msgid "Пространство"
+msgstr "Space"
+
+msgid "Выбери пространство"
+msgstr "Choose a space"
+
+msgid "Задача «Подарок …» появится {}"
+msgstr "The gift task will appear on {}"

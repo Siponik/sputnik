@@ -68,7 +68,10 @@ fn workspace_accent(rgb: u32) -> Accent {
 }
 
 pub fn apply_accent(w: &crate::AppWindow, app: &App) {
-    let a = super::spaces::space_rgb(app, &super::spaces::current(app))
+    let by_space = app.setting("accentBySpace") == true;
+    w.global::<S>().set_accent_by_space(by_space);
+    w.global::<S>().set_typing_motion(app.setting("typingMotion") != false);
+    let a = super::spaces::space_rgb(app, &super::spaces::current(app)).filter(|_| by_space)
         .map(workspace_accent).unwrap_or_else(|| base_accent(app));
     let g = w.global::<crate::G>();
     super::set_accent_hex(a.1);

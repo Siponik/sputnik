@@ -58,11 +58,11 @@ export struct NoteRow { path: string, title: string, sub: string, cur: bool }
 export struct MdRow { kind: string, raw: string, md: styled-text, plain: string, top: int, tn: int, block: string, image: image, image-rev: string }
 // Таблица заметки: ячейки по строкам (rows × cols), ширина колонок в em (w, сумма — sum), выравнивание 0–3
 export struct TModel { rows: int, cols: int, head: bool, cells: [MdRow], w: [float], sum: float, align: [int] }
-export struct CvNode { id: string, kind: string, x: float, y: float, w: float, h: float, title: string, tag: string,
+export struct CvNode { muted: bool, id: string, kind: string, x: float, y: float, w: float, h: float, title: string, tag: string,
     rows: [MdRow], img: image, missing: bool, head: color, colored: bool, text: string, sel: bool, mv: bool, main: bool, path: string, page: bool, fill: color,
     shape: string, draw-path: string, draw-w: float, draw-h: float, stroke-width: float, gif-frames: [image], sticker-body: string }
 export struct CvGif { title: string, url: string, preview: image }
-export struct CvEdge { id: string, ax: float, ay: float, c1x: float, c1y: float, c2x: float, c2y: float, bx: float, by: float,
+export struct CvEdge { active: bool, reverse: bool, id: string, ax: float, ay: float, c1x: float, c1y: float, c2x: float, c2y: float, bx: float, by: float,
     aid: string, bid: string, aside: int, bside: int,
     amv: bool, bmv: bool, label: string, sel: bool, arrow: bool, color: color, colored: bool }
 // Строка заметки в режиме «Чтение»: kind — h1/h2/h3/p/li/todo/done/quote/code/hr/img.
@@ -72,6 +72,16 @@ export struct TreeRow { path: string, title: string, kind: string, depth: int, o
 export struct GLine { flight: float, x1: float, y1: float, x2: float, y2: float, near: bool, hue: color }
 
 export global S {
+    in property <CvEdge> selected-wire;
+    in-out property <CvEdge> removed-wire;
+    in-out property <int> wire-removal;
+    public function delete-selection() {
+        if (self.selected-wire.id != "") {
+            self.removed-wire = self.selected-wire;
+            self.wire-removal += 1;
+        }
+        self.cv-key("delete",0,0);
+    }
     in-out property <[TaskRow]> deadlines;
     in-out property <bool> dp-event;
     in-out property <bool> c-edit-event;
@@ -534,7 +544,8 @@ export global S {
     in property <[Opt]> t-cols;
     in property <[Opt]> t-labels;
     in property <int> t-label-count;
-    in property <styled-text> t-label-rich;
+    in property <[Opt]> t-label-selected;
+    in property <[Opt]> t-remind-selected;
     in property <[Sub]> t-subs;
     in property <[Opt]> t-reminds;
     in property <int> t-remind-n;
@@ -575,6 +586,7 @@ export global S {
     callback t-title-set(string);
     callback t-notes-set(string);
     // окно задачи, блок «Заметки»: id — путь заметки, hint — папка
+    in property <[string]> t-note-excerpts;
     in property <[Opt]> t-note-links;
     pure callback t-note-find(string) -> [Opt];
     callback t-note-link(string);
@@ -607,8 +619,8 @@ export global S {
     in property <[Opt]> c-lists;
     in property <[Opt]> c-labels;
     in property <int> c-label-count;
-    in property <styled-text> c-label-rich;
-    in property <[Opt]> c-cals;
+    in property <[Opt]> c-label-selected;
+    in property <[Opt]> c-remind-selected;
     in property <[Opt]> c-durs;
     in property <[Opt]> c-reminds;
     in property <string> c-gift-hint;           // «задача появится 3 ноября в «Дела по дому»»
@@ -853,7 +865,6 @@ export global S {
     callback c-submit(string, bool);           // текст, «и ещё»
     callback c-kind-set(int);
     callback c-dest-set(string);
-    callback c-cal-set(string);
     callback c-dur-set(string);
     callback c-remind(string);
     // виды 1–3 (#195): событие, привычка, день рождения
@@ -893,6 +904,8 @@ export global S {
     in property <[Opt]> set-cals;
     in property <[Opt]> set-remind-task;
     in property <[Opt]> set-accent;          // 6 цветов акцента, on — текущий
+    in property <bool> accent-by-space;
+    in property <bool> typing-motion;
     in property <[Opt]> set-anim;            // полные / минимум / выкл
     in property <[int]> tab-order: [0, 2, 1, 3, 4]; // порядок разделов в шапке
     callback accent-set(string);

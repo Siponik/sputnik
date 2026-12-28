@@ -156,6 +156,24 @@ fn edits_and_deletes_survive_sync() {
 }
 
 /// Resolve a Sputnik series in local time. Its editor always opens the source event.
+// Calendar imports already contain individual occurrences. Only project Sputnik series.
+pub fn next_birthday(event: &Value, today: &str) -> Value {
+    use chrono::Datelike;
+    if event["sputnikRepeat"]["every"] == "year"
+        && event["extendedProperties"]["private"]["sputnik"] == "birthday" {
+        if let (Some(now), Some(first)) = (crate::dates::parse_ymd(today),
+            event["start"]["date"].as_str().and_then(crate::dates::parse_ymd)) {
+            for year in now.year()..=now.year()+1 {
+                let date = first.with_year(year).or_else(|| NaiveDate::from_ymd_opt(year,2,28));
+                if let Some(d) = date.filter(|d| *d >= now) {
+                    if let Some(item) = occurrence(event, &d.to_string()) { return item; }
+                }
+            }
+        }
+    }
+    event.clone()
+}
+
 pub fn occurrence(e: &Value, date: &str) -> Option<Value> {
     use chrono::Datelike;
     let (a, b, slot, _) = event_fields(e)?;
@@ -173,7 +191,10 @@ pub fn occurrence(e: &Value, date: &str) -> Option<Value> {
             "weekdays" => at.weekday().num_days_from_monday() < 5,
             "week" => at.weekday() == start.weekday(),
             "month" => at.day() == start.day(),
-            "year" => at.month() == start.month() && at.day() == start.day(),
+            "year" => at.month() == start.month() && (at.day() == start.day()
+                || (start.month() == 2 && start.day() == 29 && at.day() == 28
+                    && start.with_year(at.year()).is_none()
+                    && e["extendedProperties"]["private"]["sputnik"] == "birthday")),
             _ => false,
         };
         if matches || at == start {
@@ -204,4 +225,18 @@ fn weekly_event_keeps_identity_and_span() {
     assert_eq!(next["id"], "one");
     assert_eq!(next["start"]["date"], "2026-06-09");
     assert_eq!(next["end"]["date"], "2026-06-11");
+}
+
+#[test]
+fn birthday_recurrence_preserves_series_and_observes_leap_day() {
+    let v = json!({"id":"b","calId":"sputnik:personal","sputnikRepeat":{"every":"year"},
+        "start":{"date":"2024-02-29"},"end":{"date":"2024-03-01"},
+        "extendedProperties":{"private":{"sputnik":"birthday","sputnikGift":"7"}}});
+    let next = next_birthday(&v, "2026-12-30");
+    assert_eq!(next["start"]["date"], "2027-02-28");
+    assert_eq!(next["end"]["date"], "2027-03-01");
+    assert_eq!(event_key(&v),event_key(&next));
+    assert_eq!(next_birthday(&v,"2028-02-28")["start"]["date"],"2028-02-29");
+    assert_eq!(next_birthday(&v,"2028-02-29")["start"]["date"],"2028-02-29");
+    assert_eq!(next["extendedProperties"]["private"]["sputnikGift"], "7");
 }

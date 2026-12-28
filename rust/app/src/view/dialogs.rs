@@ -3,23 +3,10 @@ use super::*;
 use crate::{Opt, Sub};
 use sputnik_core::{compose as cr2, create as cr, habits as hb, reminders as rem, route, when};
 
-fn label_rich(labels: &[Opt]) -> slint::StyledText {
-    let plain = labels.iter().map(|label| label.label.as_str()).collect::<Vec<_>>().join(", ");
-    let markup = labels.iter().map(|label| {
-        let mut name = String::new();
-        for ch in label.label.chars() {
-            if "\\`*_[]<>#!-+.()&{}|~".contains(ch) { name.push('\\'); }
-            name.push(ch);
-        }
-        let hue = label.hue.to_argb_u8();
-        format!("<font color=\"#{:02X}{:02X}{:02X}\">●</font> {}", hue.red, hue.green, hue.blue, name)
-    }).collect::<Vec<_>>().join(", ");
-    slint::StyledText::from_markdown(&markup).unwrap_or_else(|_| slint::StyledText::from_plain_text(&plain))
-}
-
 /// Состояние окна «Создать».
 #[derive(Clone, Default)]
 pub struct Create {
+    pub space: Option<String>,
     pub birthday: Option<Value>,
     pub event: Option<Value>,
     pub end_day: String,
@@ -30,7 +17,6 @@ pub struct Create {
     pub dest: Option<String>,
     /// Список, на доске которого открыли окно: он «Куда» по умолчанию.
     pub cur: Option<String>,
-    pub cal: Option<String>,
     pub dur: i64,
     pub remind: Option<Vec<i64>>,
     /// Выбранное кнопками: срок, приоритет, повтор, возвращённые в название куски.
@@ -120,7 +106,21 @@ pub fn lead_mins(r: &Value) -> Vec<i64> {
     rem::rules_of(r).iter().filter(|x| x["kind"] == "lead").filter_map(|x| x["min"].as_i64()).collect()
 }
 
-pub fn render(app: &App, u: &mut Ui, g: &S) {
+// Render and submit the draft in the same space without switching the board behind it.
+pub(super) fn with_destination<T>(app: &mut App, c: &Create, f: impl FnOnce(&mut App) -> T) -> T {
+    if app.native || c.event.is_some() || c.birthday.is_some() { return f(app); }
+    let id = c.space.as_deref().unwrap_or(&app.active_space);
+    // Calendar entries and habits need a concrete owner even in the combined view.
+    let id = if c.kind != 0 && (id.is_empty() || id == "shared") { "personal" } else { id };
+    if id == app.active_space { return f(app); }
+    let id = id.to_string();
+    let previous = std::mem::replace(&mut app.active_space, id);
+    let result = f(app);
+    app.active_space = previous;
+    result
+}
+
+pub fn render(app: &mut App, u: &mut Ui, g: &S) {
     // окно задачи
     match u.task.clone().and_then(|(l, id)| app.task(&l, &id).cloned().map(|t0| (l, t0))) {
         Some((l, t0)) => task(app, u, g, &l, &t0),
@@ -131,7 +131,7 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
     }
     // «Создать»
     match u.create.clone() {
-        Some(c) => create(app, &c, g),
+        Some(c) => with_destination(app, &c, |app| create(app, &c, g)),
         None => g.set_create_open(false),
     }
     // поиск
@@ -175,6 +175,13 @@ fn task(app: &App, u: &mut Ui, g: &S, list: &str, t0: &Value) {
         let rec=&app.layer["noteLinks"][&note.path];
         if rec["sphere"].is_string() && app.sphere_of(list).as_deref()==rec["sphere"].as_str() && a(&rec["tasks"]).contains(&pair) && !linked.contains(&i){linked.push(i)}
     }
+    g.set_t_note_excerpts(strings(linked.iter().map(|&index| {
+        let note = &app.notes.notes[index];
+        if !note.path.ends_with(".md") { return String::new(); }
+        crate::notes::body_without_front(&note.body).lines().map(str::trim)
+            .find(|line| !line.is_empty() && !line.starts_with('#') && *line != "---")
+            .unwrap_or_default().chars().take(140).collect::<String>()
+    }).collect()));
     g.set_t_note_links(model(linked.into_iter().map(|i| {
         let n = &app.notes.notes[i];
         let f = super::notes::folder(&n.path);
@@ -207,8 +214,9 @@ fn task(app: &App, u: &mut Ui, g: &S, list: &str, t0: &Value) {
         on: a(&l["labels"]).iter().any(|id| id == &label["id"]),
     }).collect();
     let task_selected: Vec<crate::Opt> = task_labels.iter().filter(|label| label.on).cloned().collect();
-    g.set_t_label_rich(label_rich(&task_selected));
+
     g.set_t_label_count(task_selected.len() as i32);
+    g.set_t_label_selected(model(task_selected));
     g.set_t_labels(model(task_labels));
     let cols = app.columns(list);
     let cur = app.col_of(t0, &cols.iter().map(|c| c.0.clone()).collect::<Vec<_>>());
@@ -232,6 +240,7 @@ fn task(app: &App, u: &mut Ui, g: &S, list: &str, t0: &Value) {
         Opt { id: ss(path), label: ss(title), hint: ss(""), hue: color(""), on: false }
     }).collect()));
     let (rv, k) = reminds_of(&l["remind"]);
+    g.set_t_remind_selected(model(rv.iter().filter(|o| o.on).cloned().collect()));
     g.set_t_reminds(model(rv));
     g.set_t_remind_n(k);
     let every = s(&l["repeat"]["every"]);
@@ -262,11 +271,6 @@ pub fn dest_of(app: &App, c: &Create) -> (String, String) {
         Some(x) => (text(&x["listId"]), text(&x["why"])),
         None => (lists.first().map(|l| text(&l["id"])).unwrap_or_default(), String::new()),
     }
-}
-
-pub fn cal_of(app: &App, c: &Create) -> String {
-    let cals=app.writable_cals();
-    c.cal.clone().filter(|id|cals.iter().any(|c|c["id"]==*id)).or_else(||cals.iter().find(|x| t(&x["primary"])).or_else(||cals.first()).map(|x|text(&x["id"]))).unwrap_or_default()
 }
 
 pub fn default_mins(app: &App, kind: i32) -> Vec<i64> {
@@ -301,7 +305,7 @@ fn create(app: &App, c: &Create, g: &S) {
     // срок
     g.set_c_when(ss(cr2::when_label(&x["day"], &x["slot"], tdy)));
     let q = cr2::quick_of(&x["day"], tdy);
-    g.set_c_quick(model(cr2::quick_days(tdy).iter().filter(|d| c.kind == 0 || d.0 != "none").map(|(id, l, _)| opt(*id, *l, *id == q)).collect()));
+    g.set_c_quick(model(cr2::quick_days(tdy).iter().filter(|d| d.0 != "mon" && (c.kind == 0 || d.0 != "none")).map(|(id, l, _)| opt(*id, *l, *id == q)).collect()));
     let every = s(&x["repeat"]["every"]);
     g.set_c_reps(model([("", t!("нет")), ("day", t!("каждый день")), ("weekdays", t!("по будням")), ("week", t!("каждую неделю")), ("month", t!("каждый месяц"))].iter().map(|(id, l)| opt(*id, *l, every == *id)).collect()));
     let hint = match c.kind {
@@ -324,14 +328,12 @@ fn create(app: &App, c: &Create, g: &S) {
             hue: color(&sputnik_core::templates::col_color(label)), on: c.labels.contains(&id) }
     }).collect();
     let create_selected: Vec<crate::Opt> = create_labels.iter().filter(|label| label.on).cloned().collect();
-    g.set_c_label_rich(label_rich(&create_selected));
+
     g.set_c_label_count(create_selected.len() as i32);
+    g.set_c_label_selected(model(create_selected));
     g.set_c_labels(model(create_labels));
-    let cal = cal_of(app, c);
-    g.set_c_cals(model(app.writable_cals().iter().map(|x| Opt { id: ss(text(&x["id"])), label: ss(text(&x["summaryOverride"]).max(text(&x["summary"]))), hint: ss(""),
-        hue: color(s(&x["backgroundColor"])), on: x["id"] == cal.as_str() }).collect()));
     let dur = if x["slot"].is_null() { -1 } else if c.dur == 0 { 60 } else { c.dur };
-    g.set_c_durs(model([(15, t!("15 мин")), (30, t!("30 мин")), (60, t!("1 час")), (120, t!("2 часа")), (-1, t!("весь день"))].iter().map(|(m, l)| opt(m.to_string(), *l, *m == dur)).collect()));
+    g.set_c_durs(model([(15, t!("15 м")), (30, t!("30 м")), (60, t!("1 ч")), (120, t!("2 ч")), (-1, t!("Весь день"))].iter().map(|(m, l)| opt(m.to_string(), *l, *m == dur)).collect()));
     let leads = if c.kind == 3 { &rem::BDAY_LEADS[..] } else { &rem::LEADS[..] };
     let mins = c.remind.clone().unwrap_or_else(|| default_mins(app, c.kind));
     // у дня рождения — все варианты (их пять), у остальных — первые и выбранные
@@ -351,7 +353,7 @@ fn create(app: &App, c: &Create, g: &S) {
     // событие: место; день рождения: год и «подарок заранее»; привычка: значок, частота, окно и часть дня
     g.set_c_place(ss(c.place.clone()));
     g.set_c_year(ss(c.year.clone()));
-    g.set_c_gift(model([(0i64, t!("Не надо")), (3, t!("За 3 дня")), (7, t!("За неделю")), (14, t!("За 2 недели")), (30, t!("За месяц"))].iter().map(|(n2, l)| opt(n2.to_string(), *l, c.gift.unwrap_or(7) == *n2)).collect()));
+    g.set_c_gift(model([(0i64, t!("Не создавать")), (1, t!("За день")), (3, t!("За 3 дня")), (7, t!("За неделю")), (14, t!("За 2 недели")), (30, t!("За месяц"))].iter().map(|(n2, l)| opt(n2.to_string(), *l, c.gift.unwrap_or(7) == *n2)).collect()));
     g.set_c_gift_hint(ss(gift_hint(app, c)));
     let h0 = habit.clone().unwrap_or_else(|| json!({}));
     let fr = cr::habit_freq_of(&h0, &c.hfreq);
@@ -376,7 +378,8 @@ fn props(app: &App, c: &Create, g: &S, x: &Value, dest: &str, mins: &[i64], ever
     let day = x["day"].as_str().unwrap_or("");
     g.set_c_time(ss(x["slot"]["s"].as_str().unwrap_or("")));
     g.set_c_day(ss(match sputnik_core::dates::parse_ymd(day) {
-        Some(d) => { let l = cr::short_day(day); let _ = d; let mut ch = l.chars(); ch.next().map(|f| f.to_uppercase().collect::<String>() + ch.as_str()).unwrap_or_default() }
+        Some(_) if c.kind == 3 => cr::day_month(day),
+        Some(_) => { let l = cr::short_day(day); let mut ch = l.chars(); ch.next().map(|f| f.to_uppercase().collect::<String>() + ch.as_str()).unwrap_or_default() }
         None => t!("Без срока").into(),
     }));
     g.set_c_times(strings(cr2::times()));
@@ -400,17 +403,10 @@ fn props(app: &App, c: &Create, g: &S, x: &Value, dest: &str, mins: &[i64], ever
         let mut ch = l.chars();
         ch.next().map(|f| f.to_lowercase().collect::<String>() + ch.as_str()).unwrap_or_default()
     };
+    g.set_c_remind_selected(model(leads.iter().filter(|l| mins.contains(&l.0)).map(|l| opt(l.0.to_string(), lab(l.1), true)).collect()));
     let lead = leads.iter().filter(|l| mins.contains(&l.0)).map(|l| lab(l.1)).collect::<Vec<_>>().join(", ");
     let row = |id: &str, l: &str, v: String| { let on = !v.is_empty(); Opt { id: ss(id), label: ss(l), hint: ss(if on { v } else { "—".into() }), hue: color("accent"), on } };
-    let cal = cal_of(app, c);
-    let cal_row = |app: &App| {
-        let cals = app.writable_cals();
-        let c0 = cals.iter().find(|x| text(&x["id"]) == cal);
-        let mut r = row("cal", t!("Календарь"), c0.map(|x| text(&x["summaryOverride"]).max(text(&x["summary"]))).unwrap_or_else(|| t!("Основной").into()));
-        r.hue = c0.map(|x| color(s(&x["backgroundColor"]))).unwrap_or_else(|| color("clay"));
-        r
-    };
-    g.set_c_props(model(match c.kind {
+    let mut rows = match c.kind {
         1 => vec![row("remind", t!("Напомнить"), lead),
             row("repeat", t!("Повтор"), sputnik_core::repeat::repeat_label(&x["repeat"]))],
         2 => {
@@ -419,8 +415,7 @@ fn props(app: &App, c: &Create, g: &S, x: &Value, dest: &str, mins: &[i64], ever
             r.hue = list_hue(app, &hid);
             vec![r]
         }
-        3 if c.birthday.is_some() => vec![row("remind", t!("Напомнить"), lead)],
-        3 => vec![cal_row(app), row("remind", t!("Напомнить"), if day.is_empty() { String::new() } else { lead })],
+        3 => vec![row("remind", t!("Напомнить"), lead)],
         _ => {
             let mut rows = vec![
                 { let mut r = row("list", t!("Список"), app.list_name(dest)); r.hue = list_hue(app, dest); r },
@@ -440,15 +435,30 @@ fn props(app: &App, c: &Create, g: &S, x: &Value, dest: &str, mins: &[i64], ever
             }
             rows
         },
-    }));
+    };
+    if c.kind == 0 {
+        rows.push(row("remind", t!("Напомнить"), leads.iter().filter(|l| mins.contains(&l.0)).map(|l| lab(l.1)).collect::<Vec<_>>().join(", ")));
+    }
+    if c.event.is_none() && c.birthday.is_none() && !app.native {
+        let name = app.space_names().into_iter().find(|(id,_)| id == &app.active_space)
+            .map(|(_,name)| name).unwrap_or_default();
+        let mut space = row("space", t!("Пространство"), name);
+        space.hue = super::spaces::tint(app, &super::spaces::current(app));
+        rows.insert(0, space);
+    }
+    g.set_c_props(model(rows));
     g.set_c_popen(ss(c.popen.clone()));
     g.set_c_popts(model(match c.popen.as_str() {
+        "space" => app.space_names().into_iter()
+            .filter(|(id,_)| c.kind == 0 || (!id.is_empty() && id != "shared")).map(|(id,name)| Opt {
+            hue: super::spaces::tint(app, &format!("switch:{id}")), on: id == app.active_space,
+            id: ss(id), label: ss(name), hint: ss(""),
+        }).collect(),
         "list" if c.kind == 2 => {
             let hid = app.habit_list().map(|l| text(&l["id"])).unwrap_or_default();
             app.lists.iter().filter(|l| sputnik_core::templates::is_habit_list(l, &app.layer)).map(|l| Opt { id: ss(text(&l["id"])), label: ss(text(&l["title"])), hint: ss(""), hue: list_hue(app, &text(&l["id"])), on: text(&l["id"]) == hid }).collect()
         }
         "list" => list_opts(app, dest),
-        "cal" => app.writable_cals().iter().map(|x| Opt { id: ss(text(&x["id"])), label: ss(text(&x["summaryOverride"]).max(text(&x["summary"]))), hint: ss(""), hue: color(s(&x["backgroundColor"])), on: x["id"] == cal.as_str() }).collect(),
         "col" => cols.iter().map(|(k, _)| Opt { id: ss(text(&k["id"])), label: ss(text(&k["name"])), hint: ss(""), hue: color(&sputnik_core::templates::col_color(k)), on: Some(text(&k["id"])) == col }).collect(),
         "prio" => [(1, t!("!!! Высокий")), (2, t!("!! Средний")), (3, t!("! Низкий")), (0, t!("Нет"))].iter().map(|(n, l)| opt(n.to_string(), *l, prio == *n)).collect(),
         "remind" => leads.iter().filter(|x| c.kind == 3 || x.0 != 5).map(|x| opt(x.0.to_string(), lab(x.1), mins.contains(&x.0))).collect(),
@@ -545,7 +555,9 @@ fn gift_hint(app: &App, c: &Create) -> String {
     if c.kind != 3 || days == 0 {
         return t!("Задачу заводить не буду").into();
     }
-    let _ = app;
+    if !app.native && c.birthday.is_none() && app.space_boards().is_empty() {
+        return t!("Сначала создай список на «Доске»").into();
+    }
     let x = resolved(c);
     let Some(day) = x["day"].as_str() else { return t!("Задача «Подарок …» появится за {} дн. до дня рождения", days) };
     // ближайший день рождения: прошёл в этом году — берём следующий
@@ -556,7 +568,7 @@ fn gift_hint(app: &App, c: &Create) -> String {
         day = format!("{}{}", y + 1, &day[4..]);
     }
     let from = cr::gift_date(&day, days);
-    t!("Задача «Подарок …» появится {} — сама, в список со стикерами", cr::day_month(&from))
+    t!("Задача «Подарок …» появится {}", cr::day_month(&from))
 }
 
 pub(super) fn task_people(app: &App, list: &str, l: &Value, g: &S, pipe: bool) {

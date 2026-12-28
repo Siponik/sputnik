@@ -235,7 +235,9 @@ fn render_year(app: &App, u: &Ui, g: &S, days: &[String], today: &str) {
         if !event_visible(app, u, e) { continue; }
         if e["sputnikRepeat"]["every"].is_string() {
             for (i,d) in days.iter().enumerate() {
-                if sputnik_core::planning::occurrence(e,d).is_some() { busy[i] = true; }
+                if sputnik_core::planning::occurrence(e,d).is_some() {
+                    if App::is_birthday(e) { birthdays[i] = true; } else { busy[i] = true; }
+                }
             }
             continue;
         }

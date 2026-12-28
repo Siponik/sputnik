@@ -39,6 +39,12 @@ impl App {
             for event in self.events.iter_mut().filter(|item| rem::birthday_key(item) == key) {
                 rem::apply_birthday_edit(event, &edit);
             }
+        } else if s(&e["calId"]).starts_with("sputnik:") {
+            let id = Self::event_key(e);
+            let mut original = self.layer["calendarEvents"][&id]["event"].clone();
+            if !original.is_object() { return; }
+            rem::apply_birthday_edit(&mut original, &edit);
+            self.touch("calendarEvents", &id, json!({"event":original}));
         } else {
             self.set_setting(&key, edit);
             self.apply_birthdays();
