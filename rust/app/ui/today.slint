@@ -100,7 +100,7 @@ component DayRow inherits Rectangle {
         spacing: 12px;
         Text { text: n < 10 ? "0" + n : n; font-family: G.mono; font-size: 10.5px; color: next ? G.accent : G.muted; width: 16px; vertical-alignment: center; }
         Check2 { done: item.done; hot: next; y: 13px; toggled => { S.toggle(item.list-id, item.id); } }
-        Text { text: item.when == "" ? @tr("ДЕНЬ") : item.when; font-family: G.mono; font-size: 11.5px; width: 42px; color: item.overdue ? G.red : (next ? G.accent-ink : G.muted); vertical-alignment: center; overflow: elide; }
+        Text { text: item.when == "" ? @tr("ДЕНЬ") : item.when; font-family: G.mono; font-size: 11.5px; width: 98px; color: item.overdue ? G.red : (next ? G.accent-ink : #8A8C96); vertical-alignment: center; overflow: elide; }
         Text {
             text: (item.prio == 1 ? "!!! " : "") + item.title;
             font-size: 14px;
@@ -154,7 +154,9 @@ export component TodayPage inherits Rectangle {
         width: sv.content-width - 16px;
         property <bool> compact: self.width < 1080px;
         property <bool> single: self.width < 570px;
-        property <length> output-h: S.today-events.length == 0 ? 322px : 342px + min(42px + S.today-events.length * 26px, 172px);
+        property <length> deadlines-y: 362px + min(42px + S.today-events.length * 26px,172px);
+        property <length> deadlines-h: S.deadlines.length == 0 ? 0px : min(42px + S.deadlines.length * 44px,218px);
+        property <length> output-h: deadlines-y + deadlines-h;
         property <length> output-y: compact ? main.height + 80px : 0px;
         property <length> source-y: output-y + (single ? output-h + 24px : 0px);
         property <length> content-h: max(source-y + S.source-height * 1px, output-y + output-h + 20px, main.height + 80px);
@@ -456,7 +458,7 @@ export component TodayPage inherits Rectangle {
             }
             Sock { x: -6px; y: 41px; fill: G.ink; }
         }
-        if S.today-events.length > 0: Rectangle {
+        Rectangle {
             x: cv.r0; y: cv.output-y + 342px; width: cv.rail-w; height: min(30px + 12px + S.today-events.length * 26px, 172px);
             border-radius: 8px;
             background: G.node;
@@ -465,7 +467,7 @@ export component TodayPage inherits Rectangle {
             Rectangle {
                 x: 0; y: 0; height: 30px; border-radius: 7px; background: #2F4F86;
                 Rectangle { y: 23px; height: 7px; background: parent.background; }
-                Text { x: 12px; width: parent.width - 24px; text: @tr("B3  ВСТРЕЧИ · {}", S.today-events.length); font-family: G.mono; font-size: 10.5px; font-weight: 500; letter-spacing: 1.5px; color: #ffffff; vertical-alignment: center; overflow: elide; }
+                Text { x: 12px; width: parent.width - 24px; text: S.today-events.length == 0 ? @tr("B3  РАСПИСАНИЕ СВОБОДНО") : @tr("B3  РАСПИСАНИЕ · {}", S.today-events.length); font-family: G.mono; font-size: 10.5px; font-weight: 500; letter-spacing: 1.5px; color: #ffffff; vertical-alignment: center; overflow: elide; }
             }
             ScrollView {
                 y: 36px; height: parent.height - 36px; width: parent.width;
@@ -473,14 +475,30 @@ export component TodayPage inherits Rectangle {
                 evl := VerticalLayout {
                     padding-left: 12px; padding-right: 12px;
                     for e in S.today-events: Rectangle { height: 26px;
-                    HorizontalLayout {
-                        height: 26px;
+                        HorizontalLayout {
                         spacing: 10px;
                         Text { text: e.time; font-family: G.mono; font-size: 11px; width: 60px; vertical-alignment: center; color: e.hue; }
                         Text { text: e.title; color: G.ink; font-size: 13px; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                        }
+                        TouchArea { mouse-cursor: pointer; clicked => {
+                            if (e.kind == 1) { S.open-task(e.list-id,e.id); } else { S.open-event(e.id); }
+                        } }
                     }
-                    TouchArea { mouse-cursor: pointer; clicked => { S.open-event(e.id); } }
-                    }
+                }
+            }
+        }
+        if S.deadlines.length > 0: Rectangle {
+            x: cv.r0; y: cv.output-y + cv.deadlines-y; width: cv.rail-w; height: cv.deadlines-h;
+            border-radius: 8px; background: G.node; border-width: 1px; border-color: G.line;
+            Text { x: 12px; y: 9px; text: @tr("B4  БЛИЖАЙШИЕ СРОКИ"); color: G.accent; font-family: G.mono; font-size: 11px; }
+            ScrollView {
+                y: 32px; height: parent.height - 36px; width: parent.width;
+                content-height: S.deadlines.length * 44px;
+                for r[i] in S.deadlines: Rectangle {
+                    y: i * 44px; height: 44px; width: 264px; background: hit.has-hover ? G.node-hover : transparent;
+                    Text { x: 12px; y: 3px; width: 244px; text: r.title; font-size: 13px; overflow: elide; color: G.ink; }
+                    Text { x: 12px; y: 22px; text: r.when; font-size: 12px; color: r.overdue ? G.red : G.muted; }
+                    hit := TouchArea { mouse-cursor: pointer; clicked => { S.open-task(r.list-id,r.id); } }
                 }
             }
         }

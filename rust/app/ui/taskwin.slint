@@ -1,7 +1,7 @@
 // Окно задачи (G_TaskFull, п.34, 36, 38): большое окно по центру, одно для всех видов доски.
 // Шапка цвета сферы, название, полоса колонок, слева подзадачи и заметка, справа «Когда», «Свойства», «История».
 import { G } from "theme.slint";
-import { Field, SubtaskInput, Overlay, Brackets, Icon, Chev, ScrollInput, ScrollView, Pop, LabelHint, PropertyPicker, LabelPicker } from "kit.slint";
+import { Button, Field, SubtaskInput, Overlay, Brackets, Icon, Chev, ScrollInput, ScrollView, Pop, LabelHint, PropertyPicker, LabelPicker } from "kit.slint";
 import { S, Opt, Sub } from "store.slint";
 import { MdNote } from "mdnote.slint";
 import { TimeBox } from "dialogs.slint";
@@ -327,10 +327,10 @@ export component TaskDialog inherits Overlay {
                         // выпадашки времени и даты выходят за карточку — не обрезать и держать над «Свойствами»
                         clip: !(tbx.open || S.dp-drop == "task");
                         z: tbx.open || S.dp-drop == "task" ? 20 : 0;
-                        CardHead { y: 0; text: @tr("КОГДА"); }
+                        CardHead { y: 0; text: @tr("СРОК СДАЧИ"); }
                         // время и дата в один ряд, как в макете G_TaskFull: время 140 px, дата — остальное
                         tbx := TimeBox { x: 10px; y: 30px; width: 140px; height: 34px; z: self.open ? 20 : 0; border-radius: 8px;
-                            val: S.t-time; label: S.t-time-label; empty: @tr("Весь день"); clearable: true; picked(t) => { S.t-time-set(t); } }
+                            val: S.t-time; label: S.t-time-label; empty: @tr("Без времени"); clearable: true; picked(t) => { S.t-time-set(t); } }
                         Rectangle {
                             x: 156px; y: 30px; width: parent.width - 166px; height: 34px;
                             z: S.dp-drop == "task" ? 30 : 0;
@@ -353,6 +353,7 @@ export component TaskDialog inherits Overlay {
                             Chip { text: S.t-remind-n > 2 ? "+" + (S.t-remind-n - 2) : "＋"; on: root.reminders-open; clicked => { root.reminders-open = !root.reminders-open; } }
                         }
                     }
+                    Button { text: S.t-plan; clicked => { S.plan-open(false); } }
                     // Свойства: строки с выпадающими списками
                     Card {
                         height: properties.preferred-height + 12px;

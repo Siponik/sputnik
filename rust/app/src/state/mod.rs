@@ -416,7 +416,7 @@ impl App {
                     if day10(&x["completed"]) == td || (!due.is_empty() && due == td) {
                         out.push((id.clone(), x.clone()));
                     }
-                } else if !due.is_empty() && due <= td {
+                } else if (!due.is_empty() && due <= td) || sputnik_core::planning::planned(self.lt(s(&x["id"])), &td) {
                     out.push((id.clone(), x.clone()));
                 }
             }
@@ -438,7 +438,7 @@ impl App {
         for l in self.space_boards() {
             let id = text(&l["id"]);
             for x in self.tasks_of(&id) {
-                if Self::top(x) && day10(&x["due"]) == day {
+                if Self::top(x) && (day10(&x["due"]) == day || sputnik_core::planning::planned(self.lt(s(&x["id"])), day)) {
                     out.push((id.clone(), x.clone()));
                 }
             }
@@ -695,6 +695,43 @@ impl App {
         rem::iso(rem::local(dt))
     }
 
+    /// Update only the selected occurrence's interval. Keep Google's other fields intact.
+    pub fn move_event(&mut self, event: &Value, block: &Value) {
+        let cal = text(&event["calId"]);
+        let id = text(&event["id"]);
+        let day = s(&block["day"]);
+        let body = json!({"start":{"dateTime":Self::local_iso(day,s(&block["s"]))},
+                          "end":{"dateTime":Self::local_iso(day,s(&block["e"]))}});
+        if self.native {
+            if let Some(old) = self.events.iter_mut().find(|x| x["calId"] == cal && x["id"] == id) {
+                old["start"] = body["start"].clone();
+                old["end"] = body["end"].clone();
+                self.say(t!("Время события изменено"));
+            }
+            return;
+        }
+        let (c,i) = (cal.clone(),id.clone());
+        run(move || crate::data::api::patch_event(&c,&i,&body), move |app,r| match r {
+            Ok(mut e) => {
+                e["calId"] = json!(cal);
+                if let Some(old) = app.events.iter_mut().find(|x| x["calId"] == cal && x["id"] == id) { *old = e; }
+                app.say(t!("Время события изменено"));
+            }
+            Err(e) => app.say(t!("Не удалось перенести событие · {}",e)),
+        });
+    }
+
+    pub fn busy_events(&self, day: &str) -> Vec<Value> {
+        let mut events = self.events_on(day);
+        for (_,t) in self.tasks_on(day) {
+            for b in sputnik_core::planning::sessions(self.lt(s(&t["id"]))).iter().filter(|b| b["day"] == day) {
+                events.push(json!({"summary":t["title"],"start":{"dateTime":Self::local_iso(day,s(&b["s"]))},
+                    "end":{"dateTime":Self::local_iso(day,s(&b["e"]))}}));
+            }
+        }
+        events
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn create_event(&mut self, title: &str, day: &str, slot: Option<(String, String)>, notes: &str, remind: &[i64], cal: &str,
         location: &str, recurrence: Value, label_list: &str, labels: &[String], sphere:&str) {
@@ -702,7 +739,8 @@ impl App {
         match &slot {
             Some((st, en)) => {
                 body["start"] = json!({"dateTime": Self::local_iso(day, st)});
-                body["end"] = json!({"dateTime": Self::local_iso(day, en)});
+                let end_day = if en < st { ymd(add_days(parse_ymd(day).unwrap_or_else(|| hb::now().date()), 1)) } else { day.to_string() };
+                body["end"] = json!({"dateTime": Self::local_iso(&end_day, en)});
             }
             None => {
                 body["start"] = json!({"date": day});
@@ -1210,16 +1248,18 @@ impl App {
     }
 
     pub fn set_due(&mut self, list: &str, t: &Value, day: Option<&str>) {
+        if day.is_none() { self.set_task(s(&t["id"]), json!({"slot":null})); }
         let due = day.filter(|d| !d.is_empty()).and_then(ymd_to_due);
         self.send(list, s(&t["id"]), json!({ "due": due }));
     }
 
-    /// Задача → новый день и время (перетаскивание в календаре). slot None — «весь день».
+    /// Редактирование срока. Не меняет план или рабочие сессии.
     pub fn schedule(&mut self, list: &str, t: &Value, day: &str, slot: Value) {
         if day10(&t["due"]) != day {
             self.set_due(list, t, Some(day));
         }
-        self.set_task(s(&t["id"]), json!({ "slot": slot }));
+        let point = slot["s"].as_str().map(|st| json!({"s":st,"e":st}));
+        self.set_task(s(&t["id"]), json!({ "slot": point }));
     }
 
     pub fn rename(&mut self, list: &str, t: &Value, title: &str) {
@@ -1295,6 +1335,7 @@ impl App {
         if !patch.is_object() {
             patch = json!({});
         }
+        if let Some(st) = patch["slot"]["s"].as_str() { patch["slot"]["e"] = json!(st); }
         if s(&self.board(list)["view"]) == "stickers" {
             if a(&patch["labels"]).is_empty() && !s(&patch["topic"]).is_empty() {
                 let topics = sputnik_core::stickers::topics_of(self.ll(list));
@@ -1338,7 +1379,7 @@ impl App {
             None => route::route(text_, &ls, &self.layer, &self.tasks, None, now_ms()).first().map(|r| text(&r["listId"]))
                 .or_else(|| ls.first().map(|l| text(&l["id"]))),
         }?;
-        let x = today::task_from(&p, &ymd(td), &dest, &json!({}));
+        let x = today::quick_task(&p, &ymd(td), &dest, no_date_today);
         let mut patch = if x["layer"].is_object() { x["layer"].clone() } else { json!({}) };
         if !x["slot"].is_null() {
             patch["slot"] = x["slot"].clone();
@@ -1349,8 +1390,8 @@ impl App {
                 patch["remind"] = r;
             }
         }
-        let due = if no_date_today { x["due"].as_str().map(String::from) } else { p["day"].as_str().map(String::from) };
-        self.add_task(&dest, &title, due.as_deref(), patch, None, "");
+        let due = x["due"].as_str();
+        self.add_task(&dest, &title, due, patch, None, "");
         Some((dest, title))
     }
 

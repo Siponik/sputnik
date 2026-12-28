@@ -78,7 +78,7 @@ fn card(app: &App, list: &str, t: &Value, sel: &str) -> Card {
         id: ss(id),
         title: ss(text(&t["title"])),
         hue: list_hue(app, list),
-        due: ss(if due.is_empty() { t!("БЕЗ СРОКА").to_string() } else { due.replace(&t!("просрочено · {}", ""), "").replace(&t!("сегодня, {}", ""), "").to_uppercase() }),
+        due: ss(if due.is_empty() { t!("БЕЗ СРОКА").to_string() } else { t!("До {}", due.replace(&t!("просрочено · {}", ""), "").replace(&t!("сегодня, {}", ""), "")).to_uppercase() }),
         overdue: late && !App::is_done(t),
         prio: n(&l["priority"]).unwrap_or(0.0) as i32,
         subs: ss(if subs.is_empty() { String::new() } else { format!("{}/{}", subs.iter().filter(|x| App::is_done(x)).count(), subs.len()) }),

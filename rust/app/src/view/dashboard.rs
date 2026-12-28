@@ -403,6 +403,14 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     g.set_dash_blocks(model(blocks));
     g.set_dash_rows(model(rows));
 }
+fn reserve(app: &mut App, task: &Value, day: &str, mut block: Value) {
+    let id = s(&task["id"]);
+    let mut sessions = sputnik_core::planning::sessions(app.lt(id)).to_vec();
+    block["day"] = json!(day);
+    sessions.push(block);
+    app.set_task(id,json!({"sessions":sessions}));
+}
+
 pub fn wire(g: &S) {
     g.on_orbit_action(|action,list,id,minutes| act(|app,u| {
         let (l,id)=(list.as_str(),id.as_str());
@@ -410,7 +418,7 @@ pub fn wire(g: &S) {
         let now=cal::now_min();
         let duration=i64::from(minutes.clamp(15,120));
         if action.as_str()=="date" {
-            u.dp=super::datetime::open(app,l,id);
+            u.task=Some((l.to_string(),id.to_string()));
             return;
         }
         let slots=today::day_slots(app,&today);
@@ -419,10 +427,10 @@ pub fn wire(g: &S) {
             let Some(task)=app.task(l,id).cloned() else {return};
             if now+duration>1439 || slots.iter().any(|x|x.0<now+duration && x.1>now) {
                 app.say(t!("Выбранное время занято. Выбери другое окно.").to_string());
-                u.dp=super::datetime::open(app,l,id);
+                u.task=Some((l.to_string(),id.to_string()));
                 return;
             }
-            app.schedule(l,&task,&today,json!({"s":cal::from_min(now),"e":cal::from_min(now+duration)}));
+            reserve(app,&task,&today,json!({"s":cal::from_min(now),"e":cal::from_min(now+duration)}));
             return;
         }
         let (_,free)=dash::load(540,1080,busy);
@@ -433,7 +441,7 @@ pub fn wire(g: &S) {
         };
         if !id.is_empty() {
             if let Some(task)=app.task(l,id).cloned() {
-                app.schedule(l,&task,&today,json!({"s":cal::from_min(a),"e":cal::from_min(a+duration)}));
+                reserve(app,&task,&today,json!({"s":cal::from_min(a),"e":cal::from_min(a+duration)}));
             }
         } else {
             u.tab=1;

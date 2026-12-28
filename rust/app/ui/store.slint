@@ -30,7 +30,7 @@ export struct MonthRow { summary: string, excused: [bool], id: string, name: str
 export struct CalTip { title: string, when: string, src: string, note: string, hue: color }
 export struct BlockRow { chip: Chip, tip: CalTip }
 // блок недели: kind 0 событие · 1 задача · 2 привычка · 3 ДР · 4 «N дел» (rows, more — «+N ещё»); one — в одну строку
-export struct Block { title: string, sub: string, y: float, h: float, x: float, w: float, hue: color, done: bool, kind: int, list-id: string, id: string, one: bool, tip: CalTip, rows: [BlockRow], more: int }
+export struct Block { session: int, title: string, sub: string, y: float, h: float, x: float, w: float, hue: color, done: bool, kind: int, list-id: string, id: string, one: bool, tip: CalTip, rows: [BlockRow], more: int }
 // длинная привычка — фон дня (п. 47); top/bot — видны ли начало и конец
 export struct WkBg { y: float, h: float, text: string, top: bool, bot: bool }
 export struct Label { text: string, y: float, small: bool }
@@ -72,6 +72,22 @@ export struct TreeRow { path: string, title: string, kind: string, depth: int, o
 export struct GLine { flight: float, x1: float, y1: float, x2: float, y2: float, near: bool, hue: color }
 
 export global S {
+    in-out property <bool> rel-timed;
+    in-out property <[TaskRow]> deadlines;
+    in-out property <bool> dp-event;
+    in-out property <string> c-plan;
+    in-out property <string> t-plan;
+    in-out property <bool> plan-visible;
+    in-out property <bool> plan-event;
+    in-out property <string> plan-title;
+    in-out property <string> plan-date;
+    in-out property <string> plan-today;
+    in-out property <string> plan-tomorrow;
+    in-out property <string> plan-due;
+    in-out property <string> plan-error;
+    in-out property <[Opt]> plan-rows;
+    callback plan-open(bool);
+    callback plan-action(string, int, string, string, string);
     // ---------- оболочка ----------
     in-out property <int> tab: 0;              // 0 Сегодня · 1 Календарь · 2 Доска · 3 Привычки · 4 Знания · 5 Настройки
     in property <bool> signed-in;
@@ -363,7 +379,7 @@ export global S {
     callback cal-filter(string);
     callback cal-sphere-pick(string);
     callback cal-add(string, string, string, bool); // день, время, название, событие?
-    callback cal-drop(string, string, string, float); // список, задача, день, y в сетке (−1 — весь день)
+    callback cal-drop(int, string, string, string, float); // список, задача, день, y в сетке (−1 — весь день)
     // добавление кликом (п. 48): наведение спрашивает, куда встанет рамка; протяжка/клик — черновик; окно рядом
     pure callback cal-snap(float) -> float;          // y под курсором → y начала (шаг 15 мин)
     pure callback cal-time-at(float) -> string;      // y → «17:00»

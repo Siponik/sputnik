@@ -1,0 +1,75 @@
+import { S } from "store.slint";
+import { G } from "theme.slint";
+import { Button, Field, ScrollView } from "kit.slint";
+
+export component Planner inherits Rectangle {
+    background: #0009;
+    property <int> editing: -1;
+    property <bool> adding: S.plan-event;
+    TouchArea { }
+    Rectangle {
+        width: min(532px, parent.width - 24px);
+        height: min(S.plan-event ? 296px : 498px, parent.height - 24px);
+        x: (parent.width - self.width)/2;
+        y: (parent.height - self.height)/2;
+        background: G.node;
+        border-radius: 12px;
+        border-width: 1px;
+        border-color: G.line;
+        VerticalLayout {
+            padding: 20px; spacing: 10px;
+            Text { text: S.plan-event ? @tr("СОБЫТИЕ") : @tr("ПЛАН РАБОТЫ"); color: G.accent; font-family: G.mono; font-size: 11px; }
+            Text { text: S.plan-title == "" ? @tr("Новая задача") : S.plan-title; font-size: 19px; font-weight: 600; color: G.ink; overflow: elide; }
+            if !S.plan-event: Text { text: S.plan-due; color: G.muted; font-size: 13px; }
+            if !S.plan-event: Text { text: @tr("День в планах · без бронирования времени"); color: G.ink; font-size: 13px; }
+            HorizontalLayout {
+                visible: !S.plan-event; height: S.plan-event ? 0px : 34px; spacing: 6px;
+                plan := Field { text: S.plan-date; placeholder: @tr("ДД.ММ.ГГГГ"); }
+                Button { text: @tr("Сегодня"); clicked => { plan.text = S.plan-today; } }
+                Button { text: @tr("Завтра"); clicked => { plan.text = S.plan-tomorrow; } }
+                Button { text: "×"; clicked => { plan.text = ""; } }
+            }
+            if !S.plan-event: Text { text: @tr("Рабочие сессии · занимают время в календаре"); color: G.ink; font-size: 13px; }
+            if !S.plan-event: ScrollView {
+                vertical-stretch: 1;
+                content-height: max(36px, S.plan-rows.length * 38px);
+                if S.plan-rows.length == 0: Text { text: @tr("Время не выделено"); color: G.muted; font-size: 13px; }
+                for b[i] in S.plan-rows: HorizontalLayout {
+                    y: i * 38px; height: 34px; width: parent.width - 12px; spacing: 6px;
+                    Text { text: b.id + "   " + b.label + "–" + b.hint + (b.on ? @tr(" · после срока") : ""); color: b.on ? G.red : G.ink; vertical-alignment: center; font-size: 13px; horizontal-stretch: 1; }
+                    Button { text: @tr("Изменить"); clicked => {
+                        root.editing = i; root.adding = true;
+                        day.text = b.id; start.text = b.label; end.text = b.hint;
+                    } }
+                    Button { text: "×"; clicked => { root.adding = false; root.editing = -1; S.plan-action("remove",i,"","",""); } }
+                }
+            }
+            if !root.adding: Button { text: @tr("＋ Выделить время"); clicked => {
+                root.editing = -1; root.adding = true;
+                day.text = plan.text == "" ? S.plan-today : plan.text;
+                start.text = ""; end.text = ""; start.grab();
+            } }
+            if root.adding: Text { text: @tr("Дата · начало · окончание"); font-size: 12px; color: G.muted; }
+            HorizontalLayout {
+                visible: root.adding; height: root.adding ? 34px : 0px; spacing: 6px;
+                day := Field { text: S.plan-date; placeholder: @tr("ДД.ММ.ГГГГ"); }
+                start := Field { width: 92px; text: S.plan-event ? S.plan-rows[0].label : ""; placeholder: "10:00"; }
+                end := Field { width: 92px; text: S.plan-event ? S.plan-rows[0].hint : ""; placeholder: "11:00"; }
+            }
+            Text { text: S.plan-error; height: 30px; color: G.red; wrap: word-wrap; font-size: 12px; }
+            HorizontalLayout {
+                spacing: 8px; alignment: LayoutAlignment.end;
+
+                Button { text: @tr("Отмена"); clicked => {
+                    if (root.adding && !S.plan-event) { root.adding = false; } else { S.plan-action("cancel",-1,"","",""); }
+                } }
+                Button { primary: true; text: !S.plan-event && root.adding ? @tr("Применить") : @tr("Сохранить"); clicked => {
+                    if (root.adding && !S.plan-event) {
+                        S.plan-action("add",root.editing,day.text,start.text,end.text);
+                        if (S.plan-error == "") { root.adding = false; }
+                    } else { S.plan-action("save",-1,S.plan-event ? day.text : plan.text,start.text,end.text); }
+                } }
+            }
+        }
+    }
+}

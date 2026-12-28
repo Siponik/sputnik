@@ -40,6 +40,7 @@ pub const FILTERS: [(&str, &str, &str); 4] = [("events", "События", "#A3A
 /// Всё, что есть у дня: (минуты начала/конца или None для «весь день», элемент-чип).
 pub struct Item {
     pub holiday: holidays::Mark,
+    pub session: i32,
     pub s: Option<(f64, f64)>,
     pub chip: Chip,
     pub sub: String,
@@ -88,10 +89,10 @@ pub fn day_items(app: &App, u: &Ui, day: &str) -> Vec<Item> {
         };
         let sub = match (st, en) { (Some(a0), Some(b0)) => format!("{}–{}", a0.format("%H:%M"), b0.format("%H:%M")), _ => String::new() };
         let src = app.calendars.iter().find(|c| c["id"] == e["calId"]).map(|c| text(&c["summary"])).unwrap_or_default().to_uppercase();
-        out.push(Item { holiday, s: span, chip, sub, note: text(&e["description"]), src });
+        out.push(Item { session: -1, holiday, s: span, chip, sub, note: text(&e["description"]), src });
     }
     if let Some(title) = regional {
-        out.push(Item {
+        out.push(Item { session: -1,
             holiday: holidays::Mark::regional(&REGIONAL.0, day, REGIONAL.1[day].0),
             s: None, sub: String::new(), note: String::new(), src: REGIONAL.0.clone(),
             chip: Chip { title: ss(title), hue: color("gold"), id: ss(format!("holiday:{day}")), ..Default::default() },
@@ -107,24 +108,25 @@ pub fn day_items(app: &App, u: &Ui, day: &str) -> Vec<Item> {
                 continue;
             }
             let lt = app.lt(s(&t["id"]));
-            let slot = &lt["slot"];
-            let span = slot["s"].as_str().map(|a0| {
-                let sm = cal::to_min(a0) as f64;
-                let em = slot["e"].as_str().map(|b0| cal::to_min(b0) as f64).unwrap_or(sm + 60.0);
-                (sm, em.max(sm + 15.0))
-            });
-            let time = slot["s"].as_str().unwrap_or("").to_string();
             let sph = sphere.map(|x| text(&app.layer["spheres"][x.as_str()]["name"])).unwrap_or_default();
             let ln = app.list_name(&l);
             let src = if sph.is_empty() || sph == ln { ln } else { format!("{sph} · {ln}") }.to_uppercase();
-            out.push(Item {
-                holiday: Default::default(),
-                note: text(&t["notes"]),
-                src,
-                s: span,
-                sub: if time.is_empty() { String::new() } else { format!("{}–{}", time, slot["e"].as_str().unwrap_or("")) },
-                chip: Chip { title: ss(text(&t["title"])), hue: list_hue(app, &l), done: App::is_done(&t), kind: 1, list_id: ss(l.clone()), id: ss(text(&t["id"])), time: ss(time) },
-            });
+            let mut add = |session, span, time: String, prefix: &str| {
+                out.push(Item { holiday: Default::default(), session, note: text(&t["notes"]), src: src.clone(), s: span, sub: if session >= 0 { format!("{}–{}",time,s(&lt["sessions"][session as usize]["e"])) } else { String::new() },
+                    chip: Chip { title: ss(format!("{prefix}{}", text(&t["title"]))), hue: list_hue(app, &l),
+                        done: App::is_done(&t), kind: 1, list_id: ss(l.clone()), id: ss(text(&t["id"])), time: ss(time) } });
+            };
+            let due = day10(&t["due"]) == day;
+            if due {
+                let label = lt["slot"]["s"].as_str().map(|v| t!("До {}",v)).unwrap_or_else(|| t!("Срок").into());
+                add(-1, None, String::new(), &format!("{label} · "));
+            } else if lt["planDay"] == day && !sputnik_core::planning::sessions(lt).iter().any(|b| b["day"] == day) {
+                add(-2, None, String::new(), t!("План · "));
+            }
+            for (i,b) in sputnik_core::planning::sessions(lt).iter().enumerate().filter(|(_,b)| b["day"] == day) {
+                let (st,en) = (s(&b["s"]),s(&b["e"]));
+                add(i as i32, Some((cal::to_min(st) as f64,cal::to_min(en) as f64)), st.into(), t!("Работа · "));
+            }
         }
     }
     if u.cal_sphere.is_empty() && on(u, "habits") {
@@ -132,6 +134,7 @@ pub fn day_items(app: &App, u: &Ui, day: &str) -> Vec<Item> {
         for b in cal::habit_blocks(&hs, app.habit_log(), day, &tdy) {
             let h = &b["h"];
             out.push(Item {
+                session: -1,
                 holiday: Default::default(),
                 s: Some((n(&b["s"]).unwrap_or(0.0), n(&b["e"]).unwrap_or(30.0))),
                 sub: hb::span_label(h),
@@ -375,9 +378,9 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
         let busy: f64 = per_day.iter().flat_map(|(_, it)| it.iter().filter(|x| x.chip.kind != 2).filter_map(|x| x.s.map(|(a0, b0)| b0 - a0))).sum();
         let hrs = (busy / 60.0).round() as i64;
         g.set_cal_head_r(ss(t!("ЗАНЯТО {} Ч", hrs)));
-        let dues = per_day.iter().flat_map(|(_, it)| it.iter().filter(|x| x.chip.kind == 1 && x.s.is_none())).count();
+        let dues = per_day.iter().flat_map(|(_, it)| it.iter().filter(|x| x.chip.kind == 1 && x.session == -1)).count();
         g.set_cal_foot(ss(t!("ЗАГРУЗКА {} Ч · СРОКИ {}", hrs, dues)));
-        let free_day = per_day.iter().position(|(d, it)| d.as_str() >= tdy.as_str() && it.iter().all(|x| x.chip.kind == 2));
+        let free_day = per_day.iter().position(|(d, it)| d.as_str() >= tdy.as_str() && it.iter().all(|x| x.chip.kind == 2 || (x.chip.kind == 1 && x.s.is_none())));
         g.set_free_free(free_day.map(|x| x as i32).unwrap_or(-1));
         if bw.is_object() {
             let (fs, fe) = (n(&bw["s"]).unwrap_or(0.0), n(&bw["e"]).unwrap_or(0.0));
@@ -398,7 +401,7 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
         }
         g.set_cal_rule(ss(t!("ПН — ВС · 7 ДНЕЙ · ВИДНЫ ЧАСЫ С ДЕЛАМИ, ОСТАЛЬНОЕ — ЧИПАМИ")));
         let evs = per_day.iter().flat_map(|(_, it)| it.iter().filter(|x| x.chip.kind == 0)).count();
-        let tks = per_day.iter().flat_map(|(_, it)| it.iter().filter(|x| x.chip.kind == 1)).count();
+        let tks = per_day.iter().flat_map(|(_, it)| it.iter().filter(|x| x.chip.kind == 1).map(|x| x.chip.id.as_str())).collect::<std::collections::HashSet<_>>().len();
         g.set_cal_stamp(model(vec![ss(t!("ЛИСТ · КАЛЕНДАРЬ · НЕДЕЛЯ")), ss(sd_stamp()), ss(t!("СОБЫТИЙ {}", format!("{:02}", evs))), ss(t!("ЗАДАЧ {}", format!("{:02}", tks)))]));
     } else if mode == "year" {
         render_year(app, u, g, &days, &tdy);

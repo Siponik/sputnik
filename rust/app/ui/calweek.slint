@@ -118,6 +118,7 @@ export component Week inherits Rectangle {
     property <bool> dropped;
     property <string> d-list;
     property <string> d-id;
+    property <int> d-session;
     property <string> d-title;
     property <length> gx;
     property <length> gy;
@@ -303,7 +304,7 @@ export component Week inherits Rectangle {
                     animate background { duration: G.motion == 2 ? 0ms : G.fast; }
                     border-width: b.kind == 2 && !b.done ? 0 : 1px;
                     border-color: b.kind == 4 ? G.accent.transparentize(0.5) : (b.done ? G.line : b.hue.transparentize(0.45));
-                    opacity: root.dragging && root.d-id == b.id ? 0.35 : 1;
+                    opacity: root.dragging && root.d-id == b.id && root.d-session == b.session ? 0.35 : 1;
                     clip: true;
                     if b.kind == 2 && !b.done: DashBox { c: G.gold.transparentize(0.25); }
                     // событие календаря — вертикальная черта слева
@@ -369,7 +370,7 @@ export component Week inherits Rectangle {
                             if (e.kind == PointerEventKind.up && root.dragging) {
                                 root.dragging = false;
                                 root.dropped = true;
-                                S.cal-drop(root.d-list, root.d-id, S.days[max(0, min(S.days.length - 1, floor((root.gx - root.gut) / root.colw)))].ymd, root.gy < 0 ? -1 : root.gy / 1px);
+                                S.cal-drop(root.d-session, root.d-list, root.d-id, S.days[max(0, min(S.days.length - 1, floor((root.gx - root.gut) / root.colw)))].ymd, root.gy < 0 ? -1 : root.gy / 1px);
                             }
                         }
                         moved => {
@@ -377,7 +378,7 @@ export component Week inherits Rectangle {
                                 root.dragging = true;
                                 root.tip-on = false;
                                 root.d-list = b.list-id;
-                                root.d-id = b.id;
+                                root.d-session = b.session; root.d-id = b.id;
                                 root.d-title = b.title;
                                 root.d-h = b.h * 1px;
                             }
@@ -489,7 +490,7 @@ export component Week inherits Rectangle {
                 Text { text: S.draft-time; font-family: G.mono; font-size: 10.5px; color: G.muted; vertical-alignment: center; }
                 Rectangle { horizontal-stretch: 1; }
                 CSeg {
-                    width: 154px; items: [@tr("Задача"), @tr("Событие")];
+                    width: 154px; items: [@tr("Сессия"), @tr("Событие")];
                     current: root.add-ev ? 1 : 0;
                     picked(i) => { root.add-ev = i == 1; S.cal-draft-kind(i == 1); nm.grab(); }
                 }

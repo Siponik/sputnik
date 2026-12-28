@@ -8,14 +8,9 @@ pub fn row(app: &App, list: &str, t: &Value) -> TaskRow {
     let (when, late) = due_text(t, &l["slot"]);
     let subs = app.subtasks(list, s(&t["id"]));
     let sub = if subs.is_empty() { String::new() } else { format!("{}/{}", subs.iter().filter(|x| App::is_done(x)).count(), subs.len()) };
-    let when = if when == t!("сегодня") { String::new() } else { when.replace(t!("сегодня, "), "") };
-    // коротко, как в макете: «11:00», «ВЧЕРА», «08.11»
-    let when = match when.strip_prefix(t!("просрочено · {}", "").as_str()) {
-        Some(w) if w.starts_with(t!("вчера")) => t!("вчера").to_string(),
-        Some(_) => { let d = day10(&t["due"]); if d.len() == 10 { format!("{}.{}", &d[8..10], &d[5..7]) } else { d } }
-        None => when,
+    let when = if when.is_empty() { t!("План").to_string() } else {
+        t!("До {}", when.replace(t!("сегодня, "), "").replace(&t!("просрочено · {}", ""), ""))
     };
-    let when = if late || when.len() != 5 { when.to_uppercase() } else { when };
     TaskRow {
         featured: false,
         list_id: ss(list),
@@ -59,7 +54,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     for (l, t) in &items {
         let mut r = row(app, l, t);
         r.featured = !r.done && featured.iter().any(|key|key==r.id.as_str());
-        if !App::is_done(t) && day10(&t["due"]) < tdy { over.push(r) } else { now.push(r) }
+        if r.overdue { over.push(r) } else { now.push(r) }
     }
     let done = items.iter().filter(|x| App::is_done(&x.1)).count();
     g.set_done_count(done as i32);
@@ -227,7 +222,30 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     }
 
     // встречи
-    let evs: Vec<Chip> = app.events_on(&tdy).iter().filter(|e|super::relations::in_space(app,e)).map(|e| event_chip(app,e)).collect();
+    let mut evs: Vec<Chip> = app.events_on(&tdy).iter().filter(|e|super::relations::in_space(app,e)).map(|e| event_chip(app,e)).collect();
+    for (list,t) in app.tasks_on(&tdy) {
+        for b in sputnik_core::planning::sessions(app.lt(s(&t["id"]))).iter().filter(|b| b["day"] == tdy) {
+            evs.push(Chip { title:ss(format!("{} · {}",s(&b["e"]),s(&t["title"]))), time:ss(text(&b["s"])),
+                id:ss(text(&t["id"])), list_id:ss(list.clone()), kind:1, hue:list_hue(app,&list), done:App::is_done(&t) });
+        }
+    }
+    evs.sort_by(|a,b| a.time.as_str().cmp(b.time.as_str()));
+    let tomorrow = (d + chrono::Duration::days(1)).to_string();
+    let mut deadlines = vec![];
+    for day in [&tdy,&tomorrow] {
+        for (list,t) in app.tasks_on(day) {
+            if day10(&t["due"]) != *day || App::is_done(&t) || app.ll(&list)["quiet"] == true || (list.starts_with("sh:") && !app.mine(&t)) { continue; }
+            let l = app.lt(s(&t["id"]));
+            let time = s(&l["slot"]["s"]);
+            let blocks = sputnik_core::planning::sessions(l);
+            let note = if blocks.is_empty() { t!(" · нет сессий") }
+                else if blocks.iter().any(|b| sputnik_core::planning::after_due(b,day,time)) { t!(" · после срока") } else { "" };
+            let mut r = row(app,&list,&t);
+            r.when = ss(format!("{} {time}{note}",if day == &tdy { t!("Сегодня") } else { t!("Завтра") }));
+            deadlines.push(r);
+        }
+    }
+    g.set_deadlines(model(deadlines));
     g.set_today_events(model(evs));
 
     // привычки
@@ -255,7 +273,10 @@ pub fn understood(app: &App, line: &str) -> (Vec<String>, String) {
     }
     let tdy = today_s();
     let p = route::parse_line(line, hb::now().date(), &json!({}));
-    let und: Vec<String> = td::understood(&p, &tdy).iter().map(|x| text(&x["text"])).collect();
+    let und: Vec<String> = td::understood(&p, &tdy).iter().map(|x| {
+        if x["kind"] == "when" && (!p["day"].is_null() || !p["time"].is_null()) { t!("Срок · {}",text(&x["text"])) }
+        else { text(&x["text"]) }
+    }).collect();
     let r = route::route(line, &app.space_boards(), &app.layer, &app.tasks, None, crate::state::now_ms());
     let dest = r.first().map(|x| app.list_name(s(&x["listId"]))).unwrap_or_default();
     (und, dest)
@@ -302,7 +323,7 @@ use sputnik_core::calendar as orbit_cal;
 pub(super) fn day_slots(app: &App, day: &str) -> Vec<(i64,i64,i32,String)> {
     let mut slots = Vec::new();
     for x in calendar::day_items(app,&Ui::default(),day) {
-        if x.chip.kind == 2 || (x.chip.kind == 1 && s(&app.lt(x.chip.id.as_str())["slot"]["e"]).is_empty()) {
+        if x.chip.kind == 2 {
             continue;
         }
         if let Some((a,b)) = x.s {
@@ -357,7 +378,7 @@ fn orbit(app:&App,g:&S,day:&str) {
         let id=text(&l["id"]);
         if app.ll(&id)["quiet"]==true {continue;}
         for x in app.tasks_of(&id) {
-            if App::top(x) && !App::is_done(x) && day10(&x["due"]).is_empty()
+            if App::top(x) && !App::is_done(x) && day10(&x["due"]).is_empty() && !sputnik_core::planning::planned(app.lt(s(&x["id"])),day)
                 && (!id.starts_with("sh:") || app.mine(x)) {
                 undated.push(row(app,&id,x));
             }

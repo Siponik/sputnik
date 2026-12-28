@@ -151,6 +151,15 @@ export component TodayOrbit inherits Rectangle {
                         alignment: start; padding-right: 8px;
                         for overdue-row[j] in S.overdue: Entry { item: overdue-row; height: j == 0 ? 0px : 52px; visible: j != 0; plan => { root.select-row(overdue-row,"move"); } }
                         for task in S.today: Entry { item: task; plan => { root.select-row(task,"plan"); } }
+                        if S.deadlines.length > 0: VerticalLayout {
+                            Cap { text: @tr("Ближайшие сроки"); height: 24px; }
+                            for r in S.deadlines: Rectangle {
+                                height: 44px;
+                                Text { x: 10px; y: 3px; width: parent.width - 18px; text: r.title; color: G.ink; font-size: 13px; overflow: elide; }
+                                Text { x: 10px; y: 22px; text: r.when; color: r.overdue ? G.red : G.muted; font-size: 12px; }
+                                TouchArea { mouse-cursor: pointer; clicked => { S.open-task(r.list-id,r.id); } }
+                            }
+                        }
                         Button { text: @tr("Без даты") + "  ·  " + S.undated.length + (root.show-undated ? "  −" : "  +"); compact: true; clicked => { root.show-undated = !root.show-undated; } }
                         if root.show-undated: VerticalLayout {
                             for task in S.undated: Entry { item: task; undated: true; plan => { root.select-row(task,"plan"); } }
@@ -160,13 +169,13 @@ export component TodayOrbit inherits Rectangle {
             }
             Card {
                 x: 0; y: body.event-y; height: 140px; width: body.side; tint: #304f7d;
-                title: @tr("СОБЫТИЯ") + "  ·  " + S.today-events.length;
+                title: @tr("РАСПИСАНИЕ") + "  ·  " + S.today-events.length;
                 ScrollView { y: 36px; height: 100px;
                     VerticalLayout { alignment: start;
                         for ev in S.today-events: Rectangle { height: 32px;
                             Cap { x: 12px; width: 68px; text: ev.time; color: G.blue; }
                             Text { x: 84px; width: parent.width - 96px; text: ev.title; font-size: 13px; color: G.ink; vertical-alignment: center; overflow: elide; }
-                            TouchArea { mouse-cursor: pointer; clicked => { S.open-event(ev.id); } }
+                            TouchArea { mouse-cursor: pointer; clicked => { if (ev.kind == 1) { S.open-task(ev.list-id,ev.id); } else { S.open-event(ev.id); } } }
                         }
                     }
                 }
