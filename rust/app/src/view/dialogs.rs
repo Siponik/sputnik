@@ -87,7 +87,7 @@ pub fn list_opts(app: &App, cur: &str) -> Vec<Opt> {
 pub fn reminds_of(r: &Value) -> (Vec<Opt>, i32) {
     let mins = lead_mins(r);
     let mut k = 0;
-    let v = rem::LEADS.iter().filter(|x| x.0 != 5 && x.0 != 43200).map(|(m, lab)| {
+    let v = rem::LEADS.iter().map(|(m, lab)| {
         let on = mins.contains(m);
         let mut o = opt(m.to_string(), lead_lab(lab), on);
         if on { o.hint = ss(k.to_string()); k += 1; }
@@ -461,7 +461,7 @@ fn props(app: &App, c: &Create, g: &S, x: &Value, dest: &str, mins: &[i64], ever
         "list" => list_opts(app, dest),
         "col" => cols.iter().map(|(k, _)| Opt { id: ss(text(&k["id"])), label: ss(text(&k["name"])), hint: ss(""), hue: color(&sputnik_core::templates::col_color(k)), on: Some(text(&k["id"])) == col }).collect(),
         "prio" => [(1, t!("!!! Высокий")), (2, t!("!! Средний")), (3, t!("! Низкий")), (0, t!("Нет"))].iter().map(|(n, l)| opt(n.to_string(), *l, prio == *n)).collect(),
-        "remind" => leads.iter().filter(|x| c.kind == 3 || x.0 != 5).map(|x| opt(x.0.to_string(), lab(x.1), mins.contains(&x.0))).collect(),
+        "remind" => leads.iter().map(|x| opt(x.0.to_string(), lab(x.1), mins.contains(&x.0))).collect(),
         "repeat" => [("", t!("нет")), ("day", t!("каждый день")), ("weekdays", t!("по будням")), ("week", t!("каждую неделю")), ("month", t!("каждый месяц")), ("year", t!("каждый год"))].iter().map(|(id, l)| opt(*id, *l, every == *id)).collect(),
         "who" | "watcher" if dest.starts_with("sh:") => {
             let people = sputnik_core::sharedcore::list_key(dest).and_then(|key| app.shared.cal_of_list(Some(key)))

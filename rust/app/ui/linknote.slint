@@ -61,6 +61,7 @@ export component LinkNote inherits Rectangle {
     property <bool> preview: !nb.focused && nb.text != "";
     property <[MdRow]> rows: preview ? S.md-rows(nb.text) : [];
     nb := ScrollInput {
+        paper: G.bg;
         x: 0; y: 0; width: parent.width; height: parent.height - root.lk-h;
         opacity: root.preview ? 0 : 1;
         font-size: root.font-size;

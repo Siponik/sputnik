@@ -1,4 +1,4 @@
-import { ReturnCard } from "motion.slint";
+import { Flight, ReturnCard } from "motion.slint";
 import { SpaceIcon } from "space-icon.slint";
 import { QuickLook } from "quick-look.slint";
 import { Orbit } from "orbit.slint";
@@ -537,7 +537,7 @@ export component AppWindow inherits Window {
 
         if S.peek-open: QuickLook {}
         ReturnCard { }
-        if S.task-open: TaskDialog { }
+        if S.task-open || Flight.returning: TaskDialog { }
         if S.board-filters-open: BoardFilters { active-tab <=> S.filter-section; }
         if S.flow-tab != "" && !S.ls-open: FlowPanel { }
         // черта под активной вкладкой — едет при переключении

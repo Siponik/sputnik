@@ -1,6 +1,6 @@
 // Шаблоны досок (G_Templates): слева список шаблонов, справа правка выбранного.
 import { G } from "theme.slint";
-import { Mono, Button, Node, Field, Brackets, Overlay, Icon, ScrollView } from "kit.slint";
+import { Mono, Button, Node, Field, Brackets, Overlay, Icon, ScrollView, MotionInput } from "kit.slint";
 import { S, Opt } from "store.slint";
 
 component Chip inherits Rectangle {
@@ -96,8 +96,8 @@ export component Templates inherits Overlay {
                     Rectangle {
                         border-radius: 8px; border-width: 1px; border-color: G.line; background: G.bg; clip: true;
                         Rectangle { height: 30px; y: 0; background: c.hue.darker(0.35);
-                            TextInput { x: 10px; width: parent.width - 34px; height: 30px; text: c.label; color: #fff; font-family: G.mono; font-size: 11px; font-weight: 600; vertical-alignment: center;
-                                accepted => { S.tp-col(i, "name", self.text); } edited => { S.tp-col(i, "name", self.text); } }
+                            MotionInput { paper: c.hue.darker(0.35); x: 10px; width: parent.width - 34px; height: 30px; text: c.label; color: #fff; font-family: G.mono; font-size: 11px; font-weight: 600; vertical-alignment: center;
+                                accepted => { S.tp-col(i, "name", self.text); } on-edit => { S.tp-col(i, "name", self.text); } }
                             if !c.on: Small { x: parent.width - 22px; width: 18px; height: 30px; icon: "close"; text: ""; clicked => { S.tp-col(i, "del", ""); } }
                         }
                         Text { x: 10px; y: 40px; text: @tr("Лимит"); color: #A3A5AE; font-size: 12.5px; }

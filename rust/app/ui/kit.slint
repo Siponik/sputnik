@@ -272,6 +272,108 @@ export component Response inherits Rectangle {
     width: 0px; height: 0px;
 }
 
+// Одна буква у нативной каретки. Координаты после ввода учитывают перенос и прокрутку.
+export component MotionInput inherits TextInput {
+    in property <color> paper: transparent;
+    callback handle-key(KeyEvent) -> EventResult;
+    callback on-edit();
+    callback on-caret(length, length);
+    property <int> start;
+    property <string> pending;
+    property <string> previous;
+    property <string> glyph;
+    property <length> caret-x;
+    property <length> caret-y;
+    property <bool> removing;
+    property <int> serial;
+    property <int> reset;
+    property <bool> smooth: S.typing-motion && G.motion == 0 && !self.read-only
+        && self.input-type == InputType.text && self.has-focus;
+    changed smooth => {
+        if (!self.smooth) { self.pending = ""; self.previous = ""; self.glyph = ""; }
+    }
+    // Смещения Slint — байты UTF-8. Не извлекаем весь удалённый фрагмент при массовой правке.
+    function removed(at: int) -> string {
+        let bytes = S.byte-len(root.previous) - S.byte-len(root.text);
+        if (bytes < 1 || bytes > 4) { return ""; }
+        let ch = S.ed-sel(root.previous, at, at + bytes);
+        return ch.character-count == 1 && ch != " " && ch != "\n" && ch != Key.Tab ? ch : "";
+    }
+    handle-key(e) => { reject }
+    key-pressed(e) => {
+        self.pending = "";
+        self.previous = "";
+        if (self.handle-key(e) == accept) { return accept; }
+        if (self.smooth && !e.modifiers.control && !e.modifiers.alt && !e.modifiers.meta
+            && self.anchor-position-byte-offset == self.cursor-position-byte-offset) {
+            self.start = self.cursor-position-byte-offset;
+            if (e.text == Key.Backspace || e.text == Key.Delete) {
+                self.previous = self.text;
+            } else if (e.text.character-count == 1 && e.text != " " && e.text != Key.Return) {
+                self.pending = e.text;
+            }
+        }
+        reject
+    }
+    cursor-position-changed(p) => {
+        if (self.pending == "" && self.previous == "") { self.reset += 1; }
+        self.caret-x = p.x;
+        self.caret-y = p.y;
+        self.on-caret(p.x, p.y);
+    }
+    edited => {
+        let at = self.cursor-position-byte-offset;
+        let erased = self.previous != "";
+        let ch = !self.smooth ? "" : erased ? self.removed(at)
+            : self.pending != "" && at > self.start && S.ed-sel(self.text, self.start, at) == self.pending ? self.pending : "";
+        if (ch != "") {
+            if (self.removing != erased || self.horizontal-alignment != TextHorizontalAlignment.left
+                || self.caret-x >= self.width - 2px) { self.reset += 1; }
+            self.removing = erased;
+            self.glyph = ch;
+            self.serial += 1;
+        } else { self.reset += 1; }
+        self.previous = "";
+        self.pending = "";
+        self.on-edit();
+    }
+    // Три независимых следа только у активного поля. Каретка и правка остаются нативными.
+    if root.smooth: Rectangle {
+        x: 0; y: 0; width: root.width; height: root.height; clip: true;
+        for slot in 3: Rectangle {
+            property <int> tick: root.serial;
+            property <int> generation;
+            property <string> symbol;
+            property <length> end-x;
+            property <bool> erased;
+            changed tick => {
+                if (mod(self.tick, 3) == slot) {
+                    self.generation = root.reset;
+                    self.symbol = root.glyph;
+                    self.erased = root.removing;
+                    self.end-x = root.caret-x;
+                    self.y = root.caret-y;
+                    pulse.running = true;
+                }
+            }
+            pulse := Timer { interval: 16ms; running: false; triggered => { self.running = false; } }
+            property <float> lift: pulse.running ? 1 : 0;
+            animate lift { duration: pulse.running ? 0ms : self.erased ? 135ms : 155ms; easing: cubic-bezier(0.18, 0.72, 0.28, 1); }
+            x: self.erased ? self.end-x : self.end-x - self.width;
+            width: letter.preferred-width; height: letter.preferred-height;
+            visible: self.symbol != "" && self.generation == root.reset && self.lift > 0.01;
+            background: self.erased ? transparent : root.paper;
+            clip: true;
+            letter := Text {
+                x: 0; y: min(4px, root.font-size * 0.21) * (parent.erased ? parent.lift - 1 : parent.lift);
+                text: parent.symbol; font-size: root.font-size; font-family: root.font-family;
+                font-weight: root.font-weight; color: root.color == transparent ? G.ink : root.color;
+                opacity: parent.erased ? 0.64 * parent.lift : root.paper == transparent ? 0.45 * parent.lift : 1 - 0.68 * parent.lift;
+            }
+        }
+    }
+}
+
 export component Field inherits Rectangle {
     in property <bool> password;
     in property <string> placeholder;
@@ -279,6 +381,7 @@ export component Field inherits Rectangle {
     in property <length> font-size: S.compact-ui ? G.control-font-sm : G.control-font;
     in property <bool> mono;
     in property <bool> bare;
+    in property <color> paper: bare ? transparent : G.bg;
     in property <color> ink: G.ink;
     callback accepted(string);
     callback edited(string);
@@ -298,38 +401,6 @@ export component Field inherits Rectangle {
     border-width: bare ? 0 : 1px;
     border-color: ti.has-focus ? G.accent-line : G.line;
     animate border-color { duration: G.fast; }
-    // Only animate a verified single key appended to an unscrolled plain field.
-    property <string> before;
-    property <string> key-text;
-    property <string> appended;
-    property <bool> reveal: focused && S.typing-motion && G.motion == 0 && !password && ink != transparent
-        && appended != "" && appended == ti.text && press.amount > 0.01
-        && ti.cursor-position-byte-offset == ti.anchor-position-byte-offset
-        && measure.preferred-width + 4px < ti.width;
-    press := Response { value: root.appended; speed: 110ms; }
-    measure := Text {
-        visible: false; text: root.appended; font-size: root.font-size;
-        font-family: root.mono ? G.mono : G.sans;
-    }
-    changed focused => { root.appended = ""; root.key-text = ""; }
-    if root.reveal: Rectangle {
-        x: ti.x; width: ti.width; height: ti.height; clip: true;
-        prefix := Text {
-            x: 0; height: parent.height; vertical-alignment: center;
-            text: root.before; color: root.ink; font-size: root.font-size;
-            font-family: root.mono ? G.mono : G.sans;
-        }
-        Text {
-            x: prefix.preferred-width; y: 3px * press.amount; height: parent.height;
-            vertical-alignment: center; text: root.key-text; color: root.ink;
-            font-size: root.font-size; font-family: root.mono ? G.mono : G.sans;
-            opacity: 1 - 0.5 * press.amount;
-        }
-        Rectangle {
-            x: measure.preferred-width - 2px * press.amount;
-            width: 1px; height: root.font-size * 1.15; background: root.ink;
-        }
-    }
     clip: true;
     Text {
         x: bare ? 0 : 10px;
@@ -341,32 +412,24 @@ export component Field inherits Rectangle {
         vertical-alignment: center;
         height: parent.height;
     }
-    ti := TextInput {
+    ti := MotionInput {
         input-type: root.password ? InputType.password : InputType.text;
         x: bare ? 0 : 10px;
         width: parent.width - (bare ? 0 : 20px);
         height: parent.height;
-        color: root.reveal ? transparent : root.ink;
+        color: root.ink;
         font-size: root.font-size;
         font-family: mono ? G.mono : G.sans;
         vertical-alignment: center;
         selection-background-color: G.accent-line;
         accepted => { root.accepted(self.text); }
-        edited => {
-            root.appended = root.key-text != "" && self.text == root.before + root.key-text ? self.text : "";
-            root.edited(self.text);
-        }
-        key-pressed(e) => {
+        paper: root.paper;
+        on-edit => { root.edited(self.text); }
+        handle-key(e) => {
             if (e.text == Key.Escape) { root.escape(); return accept; }
             if (e.text == Key.Return && e.modifiers.shift) { root.shift-enter(self.text); return accept; }
             if (root.arrows && e.text == Key.UpArrow) { root.up(); return accept; }
             if (root.arrows && e.text == Key.DownArrow) { root.down(); return accept; }
-            root.appended = "";
-            if (S.typing-motion && G.motion == 0 && !root.password && !e.modifiers.control && !e.modifiers.alt
-                && !e.modifiers.meta && e.text.character-count == 1 && self.text.character-count < 96) {
-                root.before = self.text;
-                root.key-text = e.text;
-            } else { root.key-text = ""; }
             reject
         }
     }
@@ -404,7 +467,8 @@ export component Overlay inherits Rectangle {
     in property <bool> win-pop: true;
     out property <bool> shown;
     dismiss => { root.close(); }
-    background: root.shown || G.motion == 2 ? #0009 : #0000;
+    in property <bool> backdrop-closing;
+    background: !root.backdrop-closing && (root.shown || G.motion == 2) ? #0009 : #0000;
     animate background { duration: G.motion == 2 ? 0ms : 180ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
     Timer { interval: 1ms; running: !root.shown; triggered => { root.shown = true; } }
     TouchArea { clicked => { root.dismiss(); } }
@@ -658,6 +722,7 @@ export component ScrollInput inherits Flickable {
     in property <length> font-size: 12.5px;
     in property <int> font-weight: 400;
     in property <color> ink: G.ink;
+    in property <color> paper: transparent;
     out property <bool> focused: ti.has-focus;
     callback edited(string);
     callback escape();
@@ -706,13 +771,14 @@ export component ScrollInput inherits Flickable {
             }
         }
     }
-    ti := TextInput {
+    ti := MotionInput {
+        paper: root.paper;
         x: 0; y: 0; width: root.width; height: max(root.height, self.preferred-height + 4px);
         font-size: root.font-size; font-weight: root.font-weight; color: root.ink;
         single-line: false; wrap: word-wrap;
         selection-background-color: G.accent.with-alpha(0.4); selection-foreground-color: #FFFFFF;
-        edited => { root.edited(self.text); }
-        key-pressed(e) => {
+        on-edit => { root.edited(self.text); }
+        handle-key(e) => {
             if (e.text == Key.Escape) { root.escape(); return accept; }
             let format = root.rich-context ? S.ed-shortcut(e.text, e.modifiers.control, e.modifiers.shift, e.modifiers.alt) : "";
             if (format != "") { root.run(format); return accept; }
@@ -720,9 +786,9 @@ export component ScrollInput inherits Flickable {
             reject
         }
         // курсор всегда виден
-        cursor-position-changed(p) => {
-            if (p.y + root.viewport-y < 0) { root.viewport-y = -p.y; }
-            if (p.y + root.font-size * 1.6 + root.viewport-y > root.height) { root.viewport-y = root.height - p.y - root.font-size * 1.6; }
+        on-caret(cx, cy) => {
+            if (cy + root.viewport-y < 0) { root.viewport-y = -cy; }
+            if (cy + root.font-size * 1.6 + root.viewport-y > root.height) { root.viewport-y = root.height - cy - root.font-size * 1.6; }
         }
     }
 }
@@ -759,6 +825,9 @@ component Bar inherits Rectangle {
 }
 
 export component ScrollView inherits Rectangle {
+    public function reveal-row(top: length, h: length) {
+        self.viewport-y = clamp(self.viewport-y, -top, max(-top, self.height - top - h));
+    }
     in property <length> bar-inset: 4px;
     // Keep the viewport reachable when a shorter section replaces the content.
     property <length> scroll-range-y: max(0px, f.viewport-height - f.height);
@@ -861,7 +930,8 @@ export component PropertyChoices inherits ScrollView {
     content-height: root.choices.length * 30px;
     VerticalLayout {
         width: parent.width - (root.choices.length > 6 ? 8px : 0px); spacing: 0;
-        for option in root.choices: Rectangle {
+        for index in root.choices.length: Rectangle {
+            property <Opt> option: root.choices[index];
             height: 30px; border-radius: 6px;
             animate background { duration: G.fast; }
             background: option.on ? root.highlight.transparentize(0.86) : (pa.has-hover ? G.node-hover : transparent);
@@ -876,21 +946,60 @@ export component PropertyChoices inherits ScrollView {
 
 component SelectedTags inherits Rectangle {
     in property <[Opt]> items;
-    property <int> columns: self.width >= 360px ? 3 : 2;
-    height: ceil(items.length / columns) * 29px;
-    for item[i] in root.items: Rectangle {
-        property <length> pitch: root.width / root.columns;
-        x: mod(i,root.columns) * pitch; y: floor(i/root.columns) * 29px;
-        height: 24px; width: min(pitch - 5px, title.preferred-width + 18px);
-        border-radius: 6px; background: item.hue.with-alpha(0.14);
-        animate background, width { duration: G.fast; }
-        response := Response { value: item.id; }
-        opacity: 1 - 0.35 * response.amount;
-        title := Text {
-            x: 9px; width: parent.width - 18px; height: parent.height;
-            vertical-alignment: center; text: item.label; font-size: 12px;
-            color: item.hue.mix(#FFFFFF,0.65); overflow: elide;
+    in property <bool> reminders;
+    property <int> columns: (reminders && self.width >= 268px && first.preferred-width + 16px <= (self.width - 12px) / 3)
+        || self.width >= 360px ? 3 : 2;
+    first := Text { visible: false; font-size: 12px; text: root.items.length > 0 ? root.items[0].label : ""; }
+    property <int> row-count: ceil(items.length / columns);
+    property <int> rows;
+    init => { root.rows = root.row-count; }
+    changed row-count => { root.rows = root.row-count; }
+    height: items.length == 0 ? 0px : ceil(items.length / columns) * 29px + 3px;
+    animate height { duration: G.motion == 2 ? 0ms : G.mid; easing: ease-out; }
+    clip: true;
+    for row in root.rows: HorizontalLayout {
+        x: 0; y: row * 29px; width: root.width; height: 24px;
+        alignment: start; spacing: 6px;
+        property <int> count: clamp(root.items.length - row * root.columns, 0, root.columns);
+        property <int> cells;
+        init => { self.cells = self.count; }
+        changed count => { self.cells = self.count; }
+        for col in self.cells: Rectangle {
+            property <Opt> tag: root.items[row * root.columns + col];
+            start := Timer { interval: 16ms; running: G.motion != 2; triggered => { self.running = false; } }
+            property <float> progress: start.running ? 0 : 1;
+            animate progress { duration: G.motion == 2 ? 0ms : G.mid; easing: ease-out; }
+            width: min((root.width + 6px) / root.columns - 6px, title.preferred-width + 16px);
+            border-radius: 6px; background: self.tag.hue.with-alpha(0.14);
+            animate background, width { duration: G.motion == 2 ? 0ms : G.fast; }
+            response := Response { value: parent.tag.id; }
+            opacity: self.progress * (1 - 0.35 * response.amount);
+            title := Text {
+                x: 8px; y: G.motion == 0 ? 3px * (1 - parent.progress + response.amount) : 0px;
+                width: parent.width - 16px; height: parent.height;
+                vertical-alignment: center; text: parent.tag.label; font-size: 12px;
+                color: parent.tag.hue.mix(#FFFFFF,0.65); overflow: elide;
+            }
         }
+    }
+}
+
+// Содержимое выходит из-под заголовка и возвращается под него при закрытии.
+component PropertyDrawer inherits Rectangle {
+    in property <bool> open;
+    in property <length> full-height;
+    property <float> progress: open ? 1 : 0;
+    animate progress {
+        duration: G.motion == 2 ? 0ms : G.motion == 1 ? 140ms : 280ms;
+        easing: cubic-bezier(0.33, 0, 0.2, 1);
+    }
+    height: (full-height + 6px) * progress;
+    clip: true;
+    Rectangle {
+        x: 8px; width: parent.width - 16px; height: root.full-height;
+        y: 3px - (G.motion == 0 ? min(24px, root.full-height * 0.35) * (1 - root.progress) : 0px);
+        opacity: root.progress;
+        @children
     }
 }
 
@@ -909,14 +1018,22 @@ export component PropertyPicker inherits Rectangle {
     callback toggle();
     callback picked(string);
     in property <[Opt]> selected;
-    property <length> options-h: min(6, choices.length) * 30px;
-    height: 32px + tags.height + (open ? options-h + 6px : 0px);
+    // В форме создания общий список меняется сразу при переходе к другому свойству.
+    // Последние варианты видны до конца сворачивания, но уже не принимают клики.
+    property <[Opt]> last-options;
+    changed choices => { if (self.open) { self.last-options = self.choices; } }
+    changed open => { if (self.open) { self.last-options = self.choices; } }
+    property <[Opt]> shown-options: open ? choices : last-options;
+    property <length> options-h: min(6, shown-options.length) * 30px;
+    callback reveal();
+    changed height => { if (root.open) { root.reveal(); } }
+    changed y => { if (root.open) { root.reveal(); } }
+    height: 32px + tags.height + drawer.height;
     clip: true;
-    animate height { duration: G.mid; easing: ease-out; }
     choice := Response { value: root.val; }
     Rectangle {
         y: 0; height: 32px;
-        background: header-touch.has-hover ? G.node-hover : transparent;
+        background: root.open ? G.accent.with-alpha(0.065) : header-touch.has-hover ? G.node-hover : transparent;
         animate background { duration: G.motion == 2 ? 0ms : G.fast; }
         Rectangle { y: 0; height: 1px; background: G.line-soft; }
         Icon { x: 10px; y: 8px; width: 15px; height: 15px; name: root.icon; c: G.muted; }
@@ -924,14 +1041,17 @@ export component PropertyPicker inherits Rectangle {
         if root.value-dot != transparent: Rectangle { x: 133px; y: 12px; width: 8px; height: 8px; border-radius: 4px; background: root.value-dot; }
         if root.person.id != "": Avatar { x: 133px; y: 6px; person: root.person; }
         Text { visible: root.selected.length == 0; y: G.motion == 0 ? 4px * choice.amount : 0px; opacity: 1 - 0.45 * choice.amount; x: root.person.id != "" ? 159px : root.value-dot == transparent ? 133px : 147px; width: parent.width - self.x - 28px; text: root.val == "" ? "—" : root.val; font-size: 12.5px; font-weight: root.val == "" ? 400 : 600; color: root.val == "" ? G.dim : G.ink; vertical-alignment: center; height: parent.height; overflow: elide; }
-        Chev { x: parent.width - 20px; y: 13px; up: root.open; c: G.muted; }
+        Chev { x: parent.width - 20px; y: 11px; up: root.open; c: root.open ? G.accent : G.muted; }
         header-touch := TouchArea { clicked => { root.toggle(); } mouse-cursor: pointer; }
     }
-    tags := SelectedTags { x: 10px; y: 32px; width: parent.width - 20px; items: root.selected; }
-    if open: PropertyChoices {
-        y: 35px + tags.height; x: 8px; width: parent.width - 16px; height: root.options-h;
-        show-check: root.show-check; choices: root.choices; highlight: root.highlight; color-choices: root.color-choices; people: root.people;
-        picked(id) => { root.picked(id); }
+    tags := SelectedTags { reminders: root.icon == "bell"; x: 10px; y: 32px; width: parent.width - 20px; items: root.selected; }
+    drawer := PropertyDrawer {
+        y: 32px + tags.height; open: root.open; full-height: root.options-h;
+        if drawer.height > 0px: PropertyChoices {
+            width: parent.width; height: parent.height;
+            show-check: root.show-check; choices: root.shown-options; highlight: root.highlight; color-choices: root.color-choices; people: root.people;
+            picked(id) => { if (root.open) { root.picked(id); } }
+        }
     }
 }
 
@@ -939,39 +1059,48 @@ export component LabelPicker inherits Rectangle {
     in property <[Opt]> choices;
     in property <[Opt]> selected;
     callback picked(string);
-    property <bool> open;
+    in property <bool> open;
+    callback toggle();
     property <length> options-height: min(6, max(1, root.choices.length)) * 30px;
     property <length> header-height: 32px + selected-tags.height;
-    animate height, header-height { duration: G.mid; easing: ease-out; }
-    height: header-height + (open ? options-height + 8px : 0px);
+    callback reveal();
+    changed height => { if (root.open) { root.reveal(); } }
+    changed y => { if (root.open) { root.reveal(); } }
+    height: header-height + drawer.height;
     clip: true;
     Rectangle {
         x: 0; y: 0; width: parent.width; height: root.header-height;
-        Rectangle { x: 0; y: 0; height: 1px; background: G.line; }
+        background: root.open ? G.accent.with-alpha(0.065) : header-touch.has-hover ? G.node-hover : transparent;
+        animate background { duration: G.motion == 2 ? 0ms : G.fast; }
+        Rectangle { x: 0; y: 0; height: 1px; background: G.line-soft; }
         Icon { x: 10px; y: 9px; width: 14px; height: 14px; name: "tag"; c: G.muted; }
         Text { x: 33px; y: 0; text: @tr("Метки"); font-size: 12.5px; color: G.muted; height: 32px; vertical-alignment: center; }
         selected-tags := SelectedTags { x: 10px; y: 32px; width: parent.width - 20px; items: root.selected; }
         if root.selected.length == 0: Text { x: 133px; y: 0; width: parent.width - 161px; text: @tr("Выбрать"); font-size: 12.5px; color: G.muted; height: 32px; vertical-alignment: center; }
-        Chev { x: parent.width - 20px; y: 13px; up: root.open; }
-        header-touch := TouchArea { x: 0; y: 0; height: parent.height; clicked => { root.open = !root.open; } mouse-cursor: pointer; }
+        Chev { x: parent.width - 20px; y: 11px; up: root.open; c: root.open ? G.accent : G.muted; }
+        header-touch := TouchArea { x: 0; y: 0; height: parent.height; clicked => { root.toggle(); } mouse-cursor: pointer; }
     }
-    if root.open: ScrollView {
-        y: root.header-height + 2px; x: 8px; width: parent.width - 16px; height: root.options-height;
-        clip: true;
-        content-height: max(1, root.choices.length) * 30px;
-      VerticalLayout { x: 0; y: 0; width: parent.width - (root.choices.length > 6 ? 8px : 0px); spacing: 0;
-        if root.choices.length == 0: Text { height: 30px; text: @tr("Добавьте метки в настройках списка"); font-size: 11.5px; color: G.muted; vertical-alignment: center; }
-        for label in root.choices: Rectangle {
-            height: 30px; border-radius: 5px;
-            background: label.on ? label.hue.with-alpha(0.13) : la.has-hover ? G.node-hover : transparent;
-            animate background { duration: G.fast; }
-            Rectangle { x: 6px; y: 7px; width: 14px; height: 14px; border-radius: 4px; border-width: 1px; border-color: label.hue; animate background { duration: G.fast; } background: label.on ? label.hue : transparent;
-                if label.on: Icon { x: 2px; y: 2px; width: 10px; height: 10px; name: "check"; c: G.bg; }
+    drawer := PropertyDrawer {
+        y: root.header-height; open: root.open; full-height: root.options-height;
+        if drawer.height > 0px: ScrollView {
+            width: parent.width; height: parent.height;
+            clip: true;
+            content-height: max(1, root.choices.length) * 30px;
+          VerticalLayout { x: 0; y: 0; width: parent.width - (root.choices.length > 6 ? 8px : 0px); spacing: 0;
+            if root.choices.length == 0: Text { height: 30px; text: @tr("Добавьте метки в настройках списка"); font-size: 11.5px; color: G.muted; vertical-alignment: center; }
+            for index in root.choices.length: Rectangle {
+                property <Opt> label: root.choices[index];
+                height: 30px; border-radius: 5px;
+                background: label.on ? label.hue.with-alpha(0.13) : la.has-hover ? G.node-hover : transparent;
+                animate background { duration: G.fast; }
+                Rectangle { x: 6px; y: 7px; width: 14px; height: 14px; border-radius: 4px; border-width: 1px; border-color: label.hue; animate background { duration: G.fast; } background: label.on ? label.hue : transparent;
+                    if label.on: Icon { x: 2px; y: 2px; width: 10px; height: 10px; name: "check"; c: G.bg; }
+                }
+                Text { x: 30px; width: parent.width - 36px; text: label.label; font-size: 12.5px; color: label.on ? G.ink : G.muted; height: parent.height; vertical-alignment: center; overflow: elide; }
+                la := TouchArea { enabled: root.open; clicked => { root.picked(label.id); } mouse-cursor: pointer; }
             }
-            Text { x: 30px; width: parent.width - 36px; text: label.label; font-size: 12.5px; color: label.on ? G.ink : G.muted; height: parent.height; vertical-alignment: center; overflow: elide; }
-            la := TouchArea { clicked => { root.picked(label.id); } mouse-cursor: pointer; }
+          }
         }
-      }
     }
 }
 

@@ -2,7 +2,7 @@ import { Flight } from "motion.slint";
 // Окно задачи (G_TaskFull, п.34, 36, 38): большое окно по центру, одно для всех видов доски.
 // Шапка цвета сферы, название, полоса колонок, слева подзадачи и заметка, справа «Когда», «Свойства», «История».
 import { G } from "theme.slint";
-import { Button, Field, SubtaskInput, Overlay, Brackets, Icon, Chev, ScrollInput, ScrollView, Pop, LabelHint, PropertyPicker, LabelPicker } from "kit.slint";
+import { Button, Field, SubtaskInput, Overlay, Brackets, Icon, Chev, ScrollInput, ScrollView, Pop, LabelHint, PropertyPicker, LabelPicker, MotionInput } from "kit.slint";
 import { S, Opt, Sub } from "store.slint";
 import { MdNote } from "mdnote.slint";
 import { PlannedStart, TimeBox } from "dialogs.slint";
@@ -68,8 +68,13 @@ component StageBar inherits Rectangle {
 export component TaskDialog inherits Overlay {
     property <bool> from-card: G.motion == 0 && Flight.key != "" && Flight.key == S.t-id;
     win-pop: !from-card;
-    property <float> reveal: self.shown || !from-card ? 1 : 0;
-    animate reveal { duration: G.mid; easing: cubic-bezier(0.2,0.8,0.2,1); }
+    backdrop-closing: Flight.returning && !S.task-open;
+    property <float> reveal: !from-card || (self.shown && !self.backdrop-closing) ? 1 : 0;
+    Timer {
+        interval: 300ms; running: root.backdrop-closing;
+        triggered => { Flight.key = ""; Flight.returning = false; }
+    }
+    animate reveal { duration: 300ms; easing: cubic-bezier(0.36,0,0.22,1); }
     property <bool> tracks-folded;
     property <bool> big;          // ⤢ — почти на весь экран
     property <bool> note-full;    // ⤢ у заметки — заметка на всё окно
@@ -105,6 +110,7 @@ export component TaskDialog inherits Overlay {
     property <length> lw: root.narrow || root.note-full ? root.W - 48px : root.W - 48px - root.RW - 24px;
     close => { Flight.back(); }
     fs := FocusScope {
+        capture-key-pressed(e) => { if (root.backdrop-closing) { return accept; } reject }
         key-pressed(e) => {
             if (e.text == Key.Escape) {
                 if (S.flow-tab != "") { S.flow("close","",""); return accept; }
@@ -114,7 +120,7 @@ export component TaskDialog inherits Overlay {
             reject
         }
         win := Rectangle {
-            opacity: 0.24 + 0.76 * root.reveal;
+            opacity: min(1, root.reveal * 2.4);
             transform-origin: { x:self.width/2, y:self.height/2 };
             transform-scale-x: root.reveal + (1-root.reveal)*min(1,Flight.w/self.width);
             transform-scale-y: root.reveal + (1-root.reveal)*min(1,Flight.h/self.height);
@@ -129,10 +135,11 @@ export component TaskDialog inherits Overlay {
             TouchArea { }
             // шапка цвета сферы
             Rectangle {
-                y: 0; height: 36px;
-                border-top-left-radius: 12px; border-top-right-radius: 12px;
+                x: 1px; y: 1px; width: parent.width - 2px; height: 35px;
+                border-top-left-radius: 11px; border-top-right-radius: 11px;
+                clip: true;
                 background: G.bg;
-                Rectangle { x: 0; y: 0; width: 5px; background: S.t-hue; }
+                Rectangle { x: 7px; y: 8px; width: 3px; height: 19px; border-radius: 1.5px; background: S.t-hue; }
                 Text { x: 16px; width: stamp.x - 30px; text: S.t-path; font-family: G.mono; font-size: 10px; font-weight: 600; letter-spacing: 1.4px; color: #fff; vertical-alignment: center; height: parent.height; overflow: elide; }
                 stamp := Text {
                     width: min(parent.width * 0.42, self.preferred-width); x: parent.width - 124px - self.width;
@@ -151,12 +158,13 @@ export component TaskDialog inherits Overlay {
             // заголовок и значок приоритета сразу за ним
             Rectangle {
                 x: 24px; y: 45px; width: parent.width - 48px; height: 34px;
-                ti := TextInput {
+                ti := MotionInput {
+                    paper: G.node;
                     x: 0; width: min(self.preferred-width + 4px, parent.width - 60px); height: parent.height;
                     text: S.t-title; font-size: 24px; font-weight: 600; color: G.ink;
                     single-line: true; vertical-alignment: center;
                     selection-background-color: G.accent-line;
-                    edited => { S.t-title-set(self.text); }
+                    on-edit => { S.t-title-set(self.text); }
                 }
                 if S.t-prio > 0: Rectangle {
                     x: ti.width + 14px; y: 6px; height: 22px; width: pt.preferred-width + 16px;
@@ -349,39 +357,47 @@ export component TaskDialog inherits Overlay {
                     }
                     PlannedStart { z: self.popup-open ? 20 : 0; editing-task: true; }
                     // Свойства: строки с выпадающими списками
-                    Card {
+                    props-card := Card {
                         height: properties.preferred-height + 12px;
                         properties := VerticalLayout {
                             CardHead { text: @tr("СВОЙСТВА"); }
                             PropertyPicker {
                                 icon: "priority"; key: @tr("Приоритет"); val: S.t-prio == 0 ? "" : root.priorities[S.t-prio - 1].label;
                                 choices: root.priorities; open: root.property-open == "priority";
+                                reveal => { right-scroll.reveal-row(props-card.y + properties.y + self.y, self.height); }
                                 toggle => { root.toggle-property("priority"); }
                                 picked(id) => { S.t-prio-set(id.to-float()); root.property-open = ""; }
                             }
                             PropertyPicker {
                                 icon: "repeat"; key: @tr("Повтор"); val: root.repeat-label;
                                 choices: S.t-repeats; open: root.property-open == "repeat";
+                                reveal => { right-scroll.reveal-row(props-card.y + properties.y + self.y, self.height); }
                                 toggle => { root.toggle-property("repeat"); }
                                 picked(id) => { S.t-repeat(id); root.property-open = ""; }
                             }
                             if S.t-shared: PropertyPicker { icon: "share"; key: @tr("Исполнитель"); person: S.t-who; val: self.person.label; choices: S.t-assignees; open: root.property-open == "who";
                                 people: true;
+                                reveal => { right-scroll.reveal-row(props-card.y + properties.y + self.y, self.height); }
                                 toggle => { root.toggle-property("who"); }
                                 picked(id) => { S.t-person-set("who", id); root.property-open = ""; }
                             }
                             if S.t-shared: PropertyPicker { icon: "eye"; key: @tr("Смотритель"); person: S.t-watcher; val: self.person.label; choices: S.t-watchers; open: root.property-open == "watcher";
                                 people: true;
+                                reveal => { right-scroll.reveal-row(props-card.y + properties.y + self.y, self.height); }
                                 toggle => { root.toggle-property("watcher"); }
                                 picked(id) => { S.t-person-set("watcher", id); root.property-open = ""; }
                             }
                             PropertyPicker {
                                 icon: "bell"; key: @tr("Напомнить"); selected: S.t-remind-selected;
                                 choices: S.t-reminds; open: root.property-open == "remind";
+                                reveal => { right-scroll.reveal-row(props-card.y + properties.y + self.y, self.height); }
                                 toggle => { root.toggle-property("remind"); }
                                 picked(id) => { S.t-remind(id); }
                             }
                             LabelPicker {
+                                open: root.property-open == "labels";
+                                toggle => { root.toggle-property("labels"); }
+                                reveal => { right-scroll.reveal-row(props-card.y + properties.y + self.y, self.height); }
                                 choices: S.t-labels; selected: S.t-label-selected;
                                 picked(id) => { S.t-label-toggle(id); }
                             }
@@ -522,8 +538,9 @@ export component TaskDialog inherits Overlay {
                     }
                 }
             }
+            Brackets { x: 0; y: 0; width: parent.width; height: parent.height; opacity: root.reveal; }
         }
-        Brackets { x: win.x; y: win.y; width: win.width; height: win.height; }
+        if root.backdrop-closing: TouchArea { }
     }
     init => { fs.focus(); }
 }

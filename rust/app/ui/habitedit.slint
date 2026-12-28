@@ -248,6 +248,7 @@ export component HabitEditDialog inherits Overlay {
                     TouchArea { clicked => { nt.grab(); } mouse-cursor: text; }
                     Text { x: 10px; y: 38px; width: parent.width - 20px; visible: nt.text == ""; text: @tr("Зачем и как…"); font-size: 12.5px; color: #55575F; wrap: word-wrap; }
                     nt := ScrollInput {
+                        paper: G.bg;
                         x: 10px; y: 38px; width: parent.width - 20px; height: parent.height - 46px;
                         text: S.he-notes;
                         edited(t) => { S.he-notes-set(t); }

@@ -5,7 +5,7 @@
 // (вставить, дублировать, передвинуть, удалить, выровнять, отсортировать). Ширина колонок — по содержимому.
 // Сами правки делает Rust (sputnik_core::mdtable), сюда приходит готовая таблица.
 import { G } from "theme.slint";
-import { Icon, Tip } from "kit.slint";
+import { Icon, Tip, MotionInput } from "kit.slint";
 import { S, MdRow, TModel } from "store.slint";
 
 // Ручка строки (слева) или колонки (сверху): клик — меню строки/колонки.
@@ -125,7 +125,8 @@ component TCell inherits TouchArea {
                 reject
             }
             // раскладка: в прокрутке (ячейка растёт вместе со строкой таблицы, заметка прокручивается)
-            ci := TextInput {
+            ci := MotionInput {
+                paper: root.lit ? G.accent-wash : root.head ? G.bg : G.node;
                 text: root.cell.plain; single-line: false; wrap: word-wrap;
                 font-size: root.fs; font-weight: root.head ? 600 : 400; color: G.ink;
                 horizontal-alignment: root.align == 2 ? TextHorizontalAlignment.center : (root.align == 3 ? TextHorizontalAlignment.right : TextHorizontalAlignment.left);
@@ -135,7 +136,7 @@ component TCell inherits TouchArea {
                     self.focus();
                     if (root.enter-as == 2) { self.select-all(); } else if (root.enter-as == 1) { self.set-selection-offsets(0, 0); } else { self.set-selection-offsets(999999, 999999); }
                 }
-                edited => { root.edited(self.text); }
+                on-edit => { root.edited(self.text); }
                 changed has-focus => { if (!self.has-focus) { root.blur(); } }
             }
         }

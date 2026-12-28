@@ -196,6 +196,11 @@ export component TimeBox inherits Box {
 component PropsPanel inherits ScrollView {
     in property <length> available-height;
     property <length> scroll-y;
+    // Обновление модели с тем же числом строк не должно пересоздавать анимированные поля.
+    property <int> count: S.c-props.length;
+    property <int> rows;
+    init => { root.rows = root.count; }
+    changed count => { root.rows = root.count; }
     property <length> panel-height: properties.preferred-height + 8px;
     width: 314px;
     height: min(root.available-height, root.panel-height);
@@ -213,7 +218,9 @@ component PropsPanel inherits ScrollView {
         properties := VerticalLayout {
             y: 0; alignment: start;
             Cap { height: 32px; text: @tr("   СВОЙСТВА"); vertical-alignment: center; }
-            for p in S.c-props: PropertyPicker {
+            for index in root.rows: PropertyPicker {
+                reveal => { root.reveal-row(self.y, self.height); }
+                property <Opt> p: S.c-props[index];
                 icon: p.id == "space" ? "star" : p.id == "list" ? "board" : p.id == "col" ? "stage" : p.id == "prio" ? "priority" : p.id == "remind" ? "bell" : p.id == "repeat" ? "repeat" : p.id == "who" ? "share" : p.id == "watcher" ? "eye" : "calendar";
                 key: p.label; selected: p.id == "remind" ? S.c-remind-selected : []; val: p.on ? p.hint : ""; value-dot: p.id == "list" || p.id == "space" ? p.hue : transparent;
                 color-choices: p.id == "space" || p.id == "list" || p.id == "col";
@@ -222,6 +229,9 @@ component PropsPanel inherits ScrollView {
                 picked(id) => { S.c-prop-set(p.id, id); }
             }
             if S.c-kind == 0 || S.c-kind == 1: LabelPicker {
+                open: S.c-popen == "labels";
+                toggle => { S.drop = 0; S.c-prop("labels"); }
+                reveal => { root.reveal-row(self.y, self.height); }
                 choices: S.c-labels; selected: S.c-label-selected;
                 picked(id) => { S.c-label-toggle(id); }
             }
@@ -706,7 +716,7 @@ export component CreateDialog inherits Overlay {
             }
             line := Field {
                 x: 16px; width: parent.width - 32px; height: parent.height;
-                bare: true;
+                bare: true; paper: G.bg;
                 ink: root.fits && line.text != "" ? transparent : G.ink;
                 font-size: 17px;
                 text: S.c-text;

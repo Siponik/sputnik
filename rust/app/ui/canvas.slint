@@ -4,7 +4,7 @@
 // двойной клик по пустому — карточка, по карточке — правка, по заметке — открыть. Камера живёт здесь, Rust получает
 // только итоги в единицах холста (экран = мир × k + o).
 import { G, Hues } from "theme.slint";
-import { Icon, Brackets, Socket, DashBox, Field, Sat, ScrollInput } from "kit.slint";
+import { Icon, Brackets, Socket, DashBox, Field, Sat, ScrollInput, MotionInput } from "kit.slint";
 import { S, CvNode, CvEdge, NoteRow } from "store.slint";
 import { MdLine } from "linknote.slint";
 import { ToolBtn, CanvasToolBtn, ZoomBtn, SelMenu, NotePick } from "canvasmenu.slint";
@@ -343,13 +343,14 @@ export component CanvasView inherits Rectangle {
         if S.cv-edit == e.id: Rectangle {
             x: root.sx(mx) - 80px; y: root.sy(my) - 14px; width: 160px; height: 28px;
             background: G.bg; border-radius: 6px; border-width: 1px; border-color: G.accent-line;
-            le := TextInput {
+            le := MotionInput {
+                paper: G.bg;
                 x: 8px; width: parent.width - 16px; height: parent.height;
                 text: e.label; font-size: 12px; color: G.ink; vertical-alignment: center;
                 selection-background-color: G.accent.with-alpha(0.4); selection-foreground-color: #FFFFFF;
                 init => { self.focus(); self.select-all(); }
                 accepted => { S.cv-text(e.id, self.text); fs.focus(); }
-                key-pressed(k) => { if (k.text == Key.Escape) { S.cv-text(e.id, self.text); fs.focus(); return accept; } reject }
+                handle-key(k) => { if (k.text == Key.Escape) { S.cv-text(e.id, self.text); fs.focus(); return accept; } reject }
                 changed has-focus => { if (!self.has-focus && S.cv-edit == e.id) { S.cv-text(e.id, self.text); } }
             }
         }
@@ -631,7 +632,7 @@ export component CanvasView inherits Rectangle {
             height: n.kind == "group" ? 20px * root.k : n.kind == "shape" ? parent.height - 28px : parent.height - self.y - 6px * root.k;
             background: transparent;
             clip: true;
-            if n.kind == "group": TextInput {
+            if n.kind == "group": MotionInput {
                 property <bool> had-focus;
                 width: parent.width; height: parent.height;
                 text: n.text;
@@ -642,12 +643,12 @@ export component CanvasView inherits Rectangle {
                 selection-foreground-color: #FFFFFF;
                 Timer { interval: 1ms; running: !parent.had-focus; triggered => { parent.focus(); parent.select-all(); } }
                 changed has-focus => { if (self.has-focus) { self.had-focus = true; } else if (self.had-focus && S.cv-edit == n.id) { S.cv-text(n.id, self.text); } }
-                key-pressed(e) => {
+                handle-key(e) => {
                     if (e.text == Key.Escape || e.text == Key.Return) { S.cv-text(n.id, self.text); fs.focus(); return accept; }
                     reject
                 }
             }
-            if n.kind == "shape": TextInput {
+            if n.kind == "shape": MotionInput {
                 property <bool> had-focus;
                 width: parent.width; height: parent.height;
                 text: n.text; wrap: word-wrap; horizontal-alignment: center; vertical-alignment: center;
@@ -656,7 +657,7 @@ export component CanvasView inherits Rectangle {
                 selection-foreground-color: #FFFFFF;
                 Timer { interval: 1ms; running: !parent.had-focus; triggered => { parent.focus(); } }
                 changed has-focus => { if (self.has-focus) { self.had-focus = true; } else if (self.had-focus && S.cv-edit == n.id) { S.cv-text(n.id, self.text); } }
-                key-pressed(e) => { if (e.text == Key.Escape) { S.cv-text(n.id, self.text); fs.focus(); return accept; } reject }
+                handle-key(e) => { if (e.text == Key.Escape) { S.cv-text(n.id, self.text); fs.focus(); return accept; } reject }
             }
             // карточка и заметка: markdown целиком, длинный текст листается внутри; Esc или клик мимо — готово
             if n.kind != "group" && n.kind != "shape": si := ScrollInput {

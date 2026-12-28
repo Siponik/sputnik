@@ -66,6 +66,7 @@ component PipeLine inherits Rectangle {
         { id: "2", label: @tr("!! Средний"), on: S.pipe-prio == 2 },
         { id: "3", label: @tr("! Низкий"), on: S.pipe-prio == 3 }];
     property <length> extra: picker == "" ? 0px : 6px + 30px * min(6, picker == "prio" ? 3 : picker == "who" ? S.pipe-assignees.length : S.pipe-watchers.length);
+    animate extra { duration: G.motion == 2 ? 0ms : G.motion == 1 ? 140ms : 280ms; easing: cubic-bezier(0.33, 0, 0.2, 1); }
     property <length> detail-h: rail-y + 366px + extra;
     changed open => { root.picker = ""; root.rpop = false; root.returning = ""; root.comment = ""; }
     property <bool> stacked: self.width < 440px + r.steps.length * 78px;
