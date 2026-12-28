@@ -80,11 +80,8 @@ export component SolarMap inherits Rectangle {
         border-width: core.illustrated ? 0px : 1px; border-color: S.space-tint.brighter(0.28);
         core := SpaceIcon {
             name: S.space-icon;
-            // Keep diagonal details clear of the moving dots for the entire orbit.
-            width: parent.width * (!self.illustrated ? 0.56 :
-                self.name == "comet" ? 0.74 :
-                self.name == "luna" || self.name == "binary" || self.name == "sputnik" ? 0.88 :
-                self.name == "mars" || self.name == "ocean" || self.name == "nova" ? 1.04 : 0.92);
+            // The artwork fits inside the moving halo at every map size.
+            width: parent.width * (self.illustrated ? 0.98 : 0.56);
             c: G.on-accent; stroke-width: self.width * 0.09;
         }
     }

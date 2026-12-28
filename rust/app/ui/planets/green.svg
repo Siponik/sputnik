@@ -1,8 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="-50 -50 100 100" style="overflow:visible">
- <defs><clipPath id="cropm0"><circle r="30"/></clipPath><clipPath id="frontm0"><path transform="rotate(-21)" d="M-58 0H58V20H-58Z"/></clipPath>
- <linearGradient id="tm0" x1=".2" y1="0" x2=".8" y2="1"><stop stop-color="#7fd18c"/><stop offset="1" stop-color="#7fd18c" stop-opacity=".65"/></linearGradient></defs>
- <g clip-path="url(#cropm0)"><circle r="30" fill="url(#tm0)"/>
- <g transform="rotate(-14)" fill="#172036" opacity=".32"><path d="M-39-22Q-20-10 4-23T42-31L37-16Q15-20 1-12T-40-9ZM-40 12Q-10 23 5 12T39 4V10Q25 6 6 20T-40 20Z"/></g>
- <path d="M-27 13A30 30 0 0 0 14-27A30 30 0 1 1-27 13Z" fill="#141c36" opacity=".28"/>
- <path d="M-25-10A27 27 0 0 1-6-26" stroke="#fff" stroke-opacity=".48" stroke-width="2" fill="none" stroke-linecap="round"/></g>
- </svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="-50 -50 100 100">
+  <title>Earth</title>
+  <defs>
+    <clipPath id="disc"><circle r="36" /></clipPath>
+    <radialGradient id="light" cx="33%" cy="28%" r="74%">
+      <stop stop-color="#a5e7ee" />
+      <stop offset=".62" stop-color="#64abc8" />
+      <stop offset="1" stop-color="#385f9b" />
+    </radialGradient>
+    <radialGradient id="shade" cx="31%" cy="26%" r="83%">
+      <stop offset=".47" stop-color="#181a36" stop-opacity="0" />
+      <stop offset="1" stop-color="#181a36" stop-opacity=".42" />
+    </radialGradient>
+  </defs>
+  <g clip-path="url(#disc)">
+    <circle r="36" fill="url(#light)" />
+    <path d="M-39-22L-19-29L-3-24L-1-16L-10-12L-7-6L-16-2L-18 6L-24 0L-23-8L-35-12Z M-18 4L-9 5L0 13L-4 23L-12 33L-16 20L-22 12Z M7-22L20-25L39-14L37-4L25 0L17-5L12 0L7-3L9-9L2-12Z M10 1L21 5L22 15L15 25L8 16L5 7Z M25 18L36 12L41 22L30 26Z" fill="#83d095" />
+    <path d="M-39-6Q-27-13-13-7M5-22Q17-17 33-20M-11 25Q0 20 9 23M21 7Q28 4 38 6" fill="none" stroke="#f0fffc" stroke-width="3.5" stroke-linecap="round" opacity=".73" />
+    <circle r="36" fill="url(#shade)" />
+  </g>
+</svg>

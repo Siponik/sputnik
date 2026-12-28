@@ -1,5 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
-<defs><linearGradient id="t" x1=".2" y1="0" x2=".8" y2="1"><stop stop-color="#6fa2f2"/><stop offset="1" stop-color="#6fa2f2" stop-opacity=".68"/></linearGradient><clipPath id="crop"><path d="M4 34H14V23H29V44H71V23H86V34H96V66H86V77H71V56H29V77H14V66H4Z"/></clipPath></defs>
-<path d="M4 34H14V23H29V44H71V23H86V34H96V66H86V77H71V56H29V77H14V66H4Z" fill="url(#t)"/>
-<g clip-path="url(#crop)"><path d="M4 55H14V34H19V74H4ZM82 23H86V70H82Z" fill="#172036" opacity=".38"/><path d="M0 75Q78 92 75 0H100V100H0Z" fill="#141c36" opacity=".28"/></g>
-<path d="M20 31V56M77 31V49" stroke="white" opacity=".58" stroke-width="5" stroke-linecap="round" fill="none"/></svg>
+  <defs>
+    <linearGradient id="color" x1="13%" y1="8%" x2="82%" y2="94%">
+      <stop stop-color="#c7e9ff" />
+      <stop offset=".48" stop-color="#80b8fa" />
+      <stop offset="1" stop-color="#536bc8" />
+    </linearGradient>
+    <clipPath id="shape"><path d="M7 39Q7 34 12 34H18V28Q18 23 23 23H32Q37 23 37 28V44H63V28Q63 23 68 23H77Q82 23 82 28V34H88Q93 34 93 39V61Q93 66 88 66H82V72Q82 77 77 77H68Q63 77 63 72V56H37V72Q37 77 32 77H23Q18 77 18 72V66H12Q7 66 7 61Z" /></clipPath>
+  </defs>
+  <path d="M7 39Q7 34 12 34H18V28Q18 23 23 23H32Q37 23 37 28V44H63V28Q63 23 68 23H77Q82 23 82 28V34H88Q93 34 93 39V61Q93 66 88 66H82V72Q82 77 77 77H68Q63 77 63 72V56H37V72Q37 77 32 77H23Q18 77 18 72V66H12Q7 66 7 61Z" fill="url(#color)" />
+  <g clip-path="url(#shape)">
+    <path d="M26 32V50M71 32V50" fill="none" stroke="#fff9ee" stroke-opacity=".65" stroke-width="4" stroke-linecap="round" />
+  </g>
+</svg>

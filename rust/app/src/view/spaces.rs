@@ -16,17 +16,17 @@ const LEGACY_ICONS: &[(&str, &str)] = &[
 
 const ICONS: &[(&str, &str)] = &[
     ("sun", "Солнце"),
-    ("saturn", "Сатурн"),
+    ("saturn", "Квазар"),
     ("nova", "Сверхновая"),
-    ("luna", "Луна"),
-    ("comet", "Комета"),
+    ("luna", "Белый карлик"),
+    ("comet", "Протозвезда"),
     ("binary", "Двойная звезда"),
-    ("mars", "Марс"),
-    ("ocean", "Океан"),
-    ("eclipse", "Затмение"),
-    ("cluster", "Созвездие"),
+    ("mars", "Красный гигант"),
+    ("ocean", "Голубой гигант"),
+    ("eclipse", "Чёрная дыра"),
+    ("cluster", "Звёздное скопление"),
     ("pulse", "Пульсар"),
-    ("axis", "Ось"),
+    ("axis", "Галактика"),
 ];
 
 pub(super) fn icon_for(app: &App, id: &str) -> &'static str {

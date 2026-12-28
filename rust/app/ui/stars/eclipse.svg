@@ -1,35 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 100 100">
   <defs>
-    <radialGradient id="g" cx=".29" cy=".19" r=".83">
-      <stop stop-color="#fff6ac" />
-      <stop offset=".57" stop-color="#ffab59" />
-      <stop offset="1" stop-color="#d86446" />
+    <linearGradient id="disk" x1="20%" y1="0%" x2="85%" y2="100%">
+      <stop stop-color="#f8a5ae" />
+      <stop offset=".48" stop-color="#ffe4a5" />
+      <stop offset="1" stop-color="#d47493" />
+    </linearGradient>
+    <radialGradient id="shadow" cx="37%" cy="33%" r="67%">
+      <stop stop-color="#322747" />
+      <stop offset="1" stop-color="#181625" />
     </radialGradient>
-    <radialGradient id="h" cx=".29" cy=".19" r=".83">
-      <stop stop-color="#ffffff" />
-      <stop offset=".57" stop-color="#fff3cf" />
-      <stop offset="1" stop-color="#ffce76" />
-    </radialGradient>
-    <radialGradient id="dark" cx=".29" cy=".19" r=".83">
-      <stop stop-color="#716ba0" />
-      <stop offset=".57" stop-color="#46426a" />
-      <stop offset="1" stop-color="#27243f" />
-    </radialGradient>
-    <clipPath id="disc">
-      <circle r="40" />
-    </clipPath>
   </defs>
-  <g transform="translate(50 50) scale(1.025)" clip-path="url(#disc)">
-    <circle cx="0" cy="0" r="40" fill="url(#g)" />
-    <path d="M-38 12Q-15 33 12 13T20-36A40 40 0 1 1-38 12" fill="#241c4b" opacity="0.18" />
-    <path d="M-33-10Q-29-30-7-34Q-24-26-33-10" fill="#fff6dc" opacity="0.85" />
-  </g>
-  <g transform="translate(44 45) scale(0.85)" clip-path="url(#disc)">
-    <circle cx="0" cy="0" r="40" fill="url(#dark)" />
-    <path d="M-38 12Q-15 33 12 13T20-36A40 40 0 1 1-38 12" fill="#241c4b" opacity="0.18" />
-    <path d="M-33-10Q-29-30-7-34Q-24-26-33-10" fill="#fff6dc" opacity="0.85" />
-  </g>
-  <g transform="translate(75 73) scale(0.4)">
-    <path d="M0-40 Q6-6 40 0 Q6 6 0 40 Q-6 6-40 0 Q-6-6 0-40" fill="url(#h)" opacity="1" />
-  </g>
+  <circle cx="50" cy="50" r="29" fill="url(#shadow)" />
+  <path d="M7 52C15 49 18 42 21 34C32 8 68 7 82 32C86 40 87 49 94 52C82 53 75 47 71 38C61 20 38 22 29 38C24 46 18 51 7 52Z" fill="url(#disk)" />
+  <path d="M6 57C17 58 26 63 32 70C43 83 63 81 72 66C78 56 85 54 94 54C86 59 83 68 78 76C64 97 37 94 23 75C18 67 13 61 6 57Z" fill="url(#disk)" />
 </svg>

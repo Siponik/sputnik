@@ -1,8 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="-50 -50 100 100" style="overflow:visible">
- <defs><clipPath id="cropm7"><circle r="30"/></clipPath><clipPath id="frontm7"><path transform="rotate(-21)" d="M-58 0H58V20H-58Z"/></clipPath>
- <linearGradient id="tm7" x1=".2" y1="0" x2=".8" y2="1"><stop stop-color="#6fb6cf"/><stop offset="1" stop-color="#6fb6cf" stop-opacity=".65"/></linearGradient></defs>
- <g clip-path="url(#cropm7)"><circle r="30" fill="url(#tm7)"/>
- <g transform="rotate(18)" fill="#172036" opacity=".32"><path d="M-34-8Q-28-28-5-21T31-25V-9Q14-2-2-9T-34 4ZM-32 16Q-8 23 3 12T32 1V9Q14 11 11 22T-21 31Z"/></g>
- <path d="M-27 13A30 30 0 0 0 14-27A30 30 0 1 1-27 13Z" fill="#141c36" opacity=".28"/>
- <path d="M-25-10A27 27 0 0 1-6-26" stroke="#fff" stroke-opacity=".48" stroke-width="2" fill="none" stroke-linecap="round"/></g>
- </svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="-50 -50 100 100">
+  <title>Uranus</title>
+  <defs>
+    <clipPath id="disc"><circle r="33" /></clipPath>
+    <radialGradient id="light" cx="33%" cy="28%" r="74%">
+      <stop stop-color="#d4fff0" />
+      <stop offset=".62" stop-color="#8ed8cc" />
+      <stop offset="1" stop-color="#4d9ea7" />
+    </radialGradient>
+    <radialGradient id="shade" cx="31%" cy="26%" r="83%">
+      <stop offset=".47" stop-color="#181a36" stop-opacity="0" />
+      <stop offset="1" stop-color="#181a36" stop-opacity=".42" />
+    </radialGradient>
+  </defs>
+  <ellipse rx="45" ry="13" transform="rotate(76)" fill="none" stroke="#639fa6" stroke-width="3" />
+  <g clip-path="url(#disc)">
+    <circle r="33" fill="url(#light)" />
+    <path d="M-42 7Q-5-6 42 4M-42 15Q-8 3 42 12" transform="rotate(74)" fill="none" stroke="#e4fff2" stroke-width="4" opacity=".40" />
+    <circle r="33" fill="url(#shade)" />
+  </g>
+  <path d="M-45 0A45 13 0 0 0 45 0" transform="rotate(76)" fill="none" stroke="#bcebe2" stroke-width="3" />
+</svg>

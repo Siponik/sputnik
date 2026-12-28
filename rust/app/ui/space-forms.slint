@@ -84,7 +84,7 @@ component SymbolGrid inherits Rectangle {
         accessible-label: item.label;
         border-radius: 9px; border-width: 1px; border-color: selected ? root.tint : G.line;
         background: selected ? root.tint.with-alpha(0.12) : self.hover ? G.node-hover : G.bg;
-        SpaceIcon { name: item.icon; width: 34px; c: parent.selected ? root.tint : G.ink; }
+        SpaceIcon { name: item.icon; width: 40px; c: parent.selected ? root.tint : G.ink; }
         Tip { on: parent.hover; text: item.label; }
         clicked => { root.symbol = item.icon; }
     }

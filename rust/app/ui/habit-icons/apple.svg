@@ -1,5 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
-<defs><linearGradient id="t" x1=".2" y1="0" x2=".8" y2="1"><stop stop-color="#7fd18c"/><stop offset="1" stop-color="#7fd18c" stop-opacity=".68"/></linearGradient><clipPath id="crop"><path d="M50 33C5 6-4 60 28 91Q36 96 50 90Q68 97 76 87C102 50 89 13 50 33ZM49 25Q49 3 77 5Q73 25 49 25Z"/></clipPath></defs>
-<path d="M50 33C5 6-4 60 28 91Q36 96 50 90Q68 97 76 87C102 50 89 13 50 33ZM49 25Q49 3 77 5Q73 25 49 25Z" fill="url(#t)"/>
-<g clip-path="url(#crop)"><path d="M45 29Q54 70 41 94L64 95Q51 72 55 27Z" fill="#172036" opacity=".38"/><path d="M0 75Q78 92 75 0H100V100H0Z" fill="#141c36" opacity=".28"/></g>
-<path d="M23 53Q24 35 37 37" stroke="white" opacity=".58" stroke-width="5" stroke-linecap="round" fill="none"/></svg>
+  <defs>
+    <linearGradient id="color" x1="13%" y1="8%" x2="82%" y2="94%">
+      <stop stop-color="#d4f9a5" />
+      <stop offset=".48" stop-color="#81d99d" />
+      <stop offset="1" stop-color="#3b9074" />
+    </linearGradient>
+    <clipPath id="shape"><path d="M50 32C35 20 13 25 12 49C10 64 24 92 37 92C43 92 46 88 50 88S58 92 64 92C78 92 90 64 88 49C87 25 65 20 50 32ZM49 24C50 12 60 5 75 7C74 19 63 26 49 24Z" /></clipPath>
+  </defs>
+  <path d="M50 32C35 20 13 25 12 49C10 64 24 92 37 92C43 92 46 88 50 88S58 92 64 92C78 92 90 64 88 49C87 25 65 20 50 32ZM49 24C50 12 60 5 75 7C74 19 63 26 49 24Z" fill="url(#color)" />
+  <g clip-path="url(#shape)">
+    <path d="M50 32Q53 49 45 65T49 95H70Q59 75 65 67T66 30Z" fill="#242542" opacity=".23" />
+    <path d="M23 51Q24 38 38 37" fill="none" stroke="#fff9ee" stroke-opacity=".65" stroke-width="4" stroke-linecap="round" />
+  </g>
+</svg>
