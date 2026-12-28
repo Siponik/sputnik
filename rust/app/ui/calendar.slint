@@ -25,101 +25,93 @@ component Sq inherits Rectangle {
 
 
 component Year inherits Rectangle {
-    property <int> cols: self.width >= 700px ? 4 : self.width >= 510px ? 3 : self.width >= 330px ? 2 : 1;
-    property <length> cw: (self.width - 12px) / root.cols;
-    property <length> ch: max(230px, self.height * root.cols / 12);
-    property <length> selected-top: floor(S.cal-m / root.cols) * root.ch;
-    function reveal-month() {
-        let bottom = root.selected-top + root.ch;
-        scroll.viewport-y = min(0px, max(root.height - scroll.viewport-height,
-            min(-root.selected-top, max(scroll.viewport-y, root.height - bottom))));
-    }
-    init => { root.reveal-month(); }
-    changed selected-top => { root.reveal-month(); }
-    changed height => { root.reveal-month(); }
-    scroll := ScrollView {
-        viewport-width: root.width;
-        viewport-height: root.ch * 12 / root.cols;
-        for m[i] in S.cal-year: tile := Rectangle {
-            x: mod(i, root.cols) * root.cw;
-            y: floor(i / root.cols) * root.ch;
-            width: root.cw;
-            height: root.ch;
-            property <length> dx: (self.width - 12px) / 7;
-            property <length> dy: (self.height - 44px) / 6;
-            Rectangle { y: parent.height - 1px; height: 1px; background: G.line-soft; }
-            Rectangle { x: parent.width - 1px; width: 1px; background: G.line-soft; }
-            Rectangle {
-                x: 6px; y: 3px; width: parent.width - 12px; height: 22px;
-                border-radius: 4px;
-                background: heading.has-hover ? G.node-hover : transparent;
-                Text {
-                    text: m.label; font-family: G.mono; font-weight: 600; font-size: 11px; letter-spacing: 1px;
-                    color: heading.has-hover || i == S.cal-m ? G.accent : G.ink;
-                    horizontal-alignment: center; vertical-alignment: center;
-                }
-                heading := TouchArea { mouse-cursor: pointer; clicked => { S.cal-goto(S.cal-y, i); } }
-            }
-            for w[j] in [@tr("ПН"), @tr("ВТ"), @tr("СР"), @tr("ЧТ"), @tr("ПТ"), @tr("СБ"), @tr("ВС")]: Text {
-                x: 6px + j * tile.dx; y: 25px; width: tile.dx; height: 14px;
-                text: w; font-family: G.mono; font-size: 9px; color: G.muted;
+    property <int> cols: 4;
+    property <length> cw: self.width / self.cols;
+    property <length> ch: self.height / 3;
+    for m[i] in S.cal-year: tile := Rectangle {
+        x: mod(i, root.cols) * root.cw;
+        y: floor(i / root.cols) * root.ch;
+        width: root.cw;
+        height: root.ch;
+        property <length> dx: (self.width - 12px) / 7;
+        property <length> heading-height: clamp(self.height * 0.13, 14px, 24px);
+        property <length> weekday-height: clamp(self.height * 0.085, 10px, 16px);
+        property <length> day-top: self.heading-height + self.weekday-height + 4px;
+        property <length> dy: (self.height - self.day-top - 2px) / 6;
+        Rectangle { y: parent.height - 1px; height: 1px; background: G.line-soft; }
+        Rectangle { x: parent.width - 1px; width: 1px; background: G.line-soft; }
+        Rectangle {
+            x: 6px; y: 3px; width: parent.width - 12px; height: tile.heading-height;
+            border-radius: 4px;
+            background: heading.has-hover ? G.node-hover : transparent;
+            Text {
+                text: m.label; font-family: G.mono; font-weight: 600; font-size: clamp(tile.heading-height * 0.58, 9px, 13px); letter-spacing: 1px;
+                color: heading.has-hover || i == S.cal-m ? G.accent : G.ink;
                 horizontal-alignment: center; vertical-alignment: center;
             }
-            for d[k] in m.days: Rectangle {
-                x: 6px + mod(k + m.offset, 7) * tile.dx;
-                y: 39px + floor((k + m.offset) / 7) * tile.dy;
-                width: tile.dx; height: tile.dy;
-                property <bool> festive: d.holiday != "" || d.birthday;
-                property <bool> paired: d.birthday && d.holiday != "";
-                property <length> symbol: paired ? min(13px, (self.width - 3px) / 2) : 14px;
-                if festive && d.span > 0: Rectangle {
-                    x: d.join-left ? 0px : 1px; y: 1px;
-                    width: parent.width * d.span - self.x - (d.join-right ? 0px : 1px);
-                    height: parent.height - 2px;
-                    border-top-left-radius: d.join-left ? 0px : 7px;
-                    border-bottom-left-radius: d.join-left ? 0px : 7px;
-                    border-top-right-radius: d.join-right ? 0px : 7px;
-                    border-bottom-right-radius: d.join-right ? 0px : 7px;
-                    background: HolidayColors.tint(d.holiday);
-                }
-                Rectangle {
-                    border-radius: 6px;
-                    border-width: d.today || d.sel ? 1px : 0;
-                    border-color: G.accent;
-                    background: d.sel ? G.accent-wash : hover.has-hover ? #ffffff12 : transparent;
-                }
-                Text {
-                    y: 1px; height: parent.height - 16px;
-                    text: d.num; font-family: G.mono; font-size: 11px;
-                    font-weight: d.sel || d.today || festive ? 600 : 400;
-                    color: festive ? #fff : d.today || d.sel ? G.accent : G.ink;
-                    horizontal-alignment: center; vertical-alignment: center;
-                }
-                if d.birthday: Image {
-                    source: @image-url("holidays/birthday.svg");
-                    width: parent.symbol; height: self.width;
-                    x: (parent.width - self.width) / 2 - (parent.paired ? self.width / 2 : 0px);
-                    y: parent.height - 16px;
-                }
-                if d.holiday != "": HolidayIcon {
-                    width: parent.symbol; height: self.width;
-                    x: (parent.width - self.width) / 2 + (parent.paired ? self.width / 2 : 0px);
-                    y: parent.height - 16px;
-                    kind: d.holiday;
-                }
-                if d.busy: Rectangle {
-                    x: parent.festive ? max(2px, parent.width / 2 - 13px) : (parent.width - 3px) / 2 - (d.habit ? 3px : 0px);
-                    y: parent.festive ? (parent.height - 17px) / 2 : parent.height - 8px;
-                    width: 3px; height: 3px; border-radius: 1.5px; background: G.accent;
-                }
-                if d.habit: Rectangle {
-                    x: parent.festive ? min(parent.width - 5px, parent.width / 2 + 10px) : (parent.width - 3px) / 2 + (d.busy ? 3px : 0px);
-                    y: parent.festive ? (parent.height - 17px) / 2 : parent.height - 8px;
-                    width: 3px; height: 3px; border-radius: 1.5px; background: G.gold;
-                }
-                if d.holiday-title != "": Tip { width: 100%; height: 100%; text: d.holiday-title; on: hover.has-hover; }
-                hover := TouchArea { mouse-cursor: pointer; clicked => { S.cal-pick(d.ymd); } }
+            heading := TouchArea { mouse-cursor: pointer; clicked => { S.cal-goto(S.cal-y, i); } }
+        }
+        for w[j] in [@tr("ПН"), @tr("ВТ"), @tr("СР"), @tr("ЧТ"), @tr("ПТ"), @tr("СБ"), @tr("ВС")]: Text {
+            x: 6px + j * tile.dx; y: tile.heading-height + 3px; width: tile.dx; height: tile.weekday-height;
+            text: w; font-family: G.mono; font-size: clamp(tile.weekday-height * 0.67, 7px, 10px); color: G.muted;
+            horizontal-alignment: center; vertical-alignment: center;
+        }
+        for d[k] in m.days: Rectangle {
+            x: 6px + mod(k + m.offset, 7) * tile.dx;
+            y: tile.day-top + floor((k + m.offset) / 7) * tile.dy;
+            width: tile.dx; height: tile.dy;
+            property <bool> festive: d.holiday != "" || d.birthday;
+            property <bool> paired: d.birthday && d.holiday != "";
+            property <bool> inline-mark: self.height < 24px;
+            property <length> symbol: min(14px, self.height * 0.44, self.width / (paired ? 3 : 2));
+            if festive && d.span > 0: Rectangle {
+                x: d.join-left ? 0px : 1px; y: 1px;
+                width: parent.width * d.span - self.x - (d.join-right ? 0px : 1px);
+                height: parent.height - 2px;
+                border-top-left-radius: d.join-left ? 0px : 7px;
+                border-bottom-left-radius: d.join-left ? 0px : 7px;
+                border-top-right-radius: d.join-right ? 0px : 7px;
+                border-bottom-right-radius: d.join-right ? 0px : 7px;
+                background: HolidayColors.tint(d.holiday);
             }
+            Rectangle {
+                border-radius: 6px;
+                border-width: d.today || d.sel ? 1px : 0;
+                border-color: G.accent;
+                background: d.sel ? G.accent-wash : hover.has-hover ? #ffffff12 : transparent;
+            }
+            Text {
+                y: 0px; height: parent.inline-mark || !parent.festive ? parent.height : parent.height - parent.symbol;
+                x: 0px; width: parent.inline-mark && parent.festive ? parent.width * 0.64 : parent.width;
+                text: d.num; font-family: G.mono; font-size: clamp(parent.height * 0.63, 7px, 12px);
+                font-weight: d.sel || d.today || festive ? 600 : 400;
+                color: festive ? #fff : d.today || d.sel ? G.accent : G.ink;
+                horizontal-alignment: center; vertical-alignment: center;
+            }
+            if d.birthday: Image {
+                source: @image-url("holidays/birthday.svg");
+                width: parent.symbol; height: self.width;
+                x: parent.inline-mark ? parent.width - self.width * (parent.paired ? 2 : 1) - 1px : (parent.width - self.width) / 2 - (parent.paired ? self.width / 2 : 0px);
+                y: parent.inline-mark ? (parent.height - self.height) / 2 : parent.height - self.height;
+            }
+            if d.holiday != "": HolidayIcon {
+                width: parent.symbol; height: self.width;
+                x: parent.inline-mark ? parent.width - self.width - 1px : (parent.width - self.width) / 2 + (parent.paired ? self.width / 2 : 0px);
+                y: parent.inline-mark ? (parent.height - self.height) / 2 : parent.height - self.height;
+                kind: d.holiday;
+            }
+            if d.busy: Rectangle {
+                x: parent.festive ? max(2px, parent.width / 2 - 13px) : (parent.width - 3px) / 2 - (d.habit ? 3px : 0px);
+                y: parent.height - 4px;
+                width: 3px; height: 3px; border-radius: 1.5px; background: G.accent;
+            }
+            if d.habit: Rectangle {
+                x: parent.festive ? min(parent.width - 5px, parent.width / 2 + 10px) : (parent.width - 3px) / 2 + (d.busy ? 3px : 0px);
+                y: parent.height - 4px;
+                width: 3px; height: 3px; border-radius: 1.5px; background: G.gold;
+            }
+            if d.holiday-title != "": Tip { width: 100%; height: 100%; text: d.holiday-title; on: hover.has-hover; }
+            hover := TouchArea { mouse-cursor: pointer; clicked => { S.cal-pick(d.ymd); } }
         }
     }
 }

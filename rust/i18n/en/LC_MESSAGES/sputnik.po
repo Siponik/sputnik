@@ -6584,3 +6584,9 @@ msgstr "Check end date"
 
 msgid "Удалить событие из Спутника?"
 msgstr "Remove event from Sputnik?"
+
+msgid "+ Срок сдачи"
+msgstr "+ Due date"
+
+msgid "Несколько дней"
+msgstr "Multiple days"
