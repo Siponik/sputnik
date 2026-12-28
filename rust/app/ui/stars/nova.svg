@@ -1,14 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 100 100">
   <defs>
-    <radialGradient id="g" cx="37%" cy="33%" r="67%">
-      <stop stop-color="#fff6d8" />
-      <stop offset=".54" stop-color="#f994d3" />
-      <stop offset="1" stop-color="#a45bb7" />
+    <radialGradient id="y" cx="30%" cy="20%" r="87%">
+      <stop offset="0" stop-color="#fff4bc"/>
+      <stop offset="0.46" stop-color="#ffd568"/>
+      <stop offset="0.86" stop-color="#e79c37"/>
+      <stop offset="1" stop-color="#c26624"/>
+    </radialGradient>
+    <radialGradient id="p" cx="30%" cy="20%" r="87%">
+      <stop offset="0" stop-color="#ffd6fb"/>
+      <stop offset="0.46" stop-color="#ed88cc"/>
+      <stop offset="0.86" stop-color="#9856be"/>
+      <stop offset="1" stop-color="#69277a"/>
     </radialGradient>
   </defs>
-
-  <path d="M49 5L59 32L82 17L69 42L96 48L71 59L84 83L59 67L51 95L40 68L16 83L29 58L4 51L29 41L18 17L41 32Z" fill="url(#g)" />
-  <path d="M49 24Q56 44 76 49Q56 55 51 76Q44 56 24 51Q44 44 49 24Z" fill="#fff1e0" />
-  <circle cx="83" cy="36" r="4" fill="#ffb5d8" />
-  <circle cx="16" cy="65" r="4" fill="#ffb5d8" />
+  <path d="M94.00 50.00L67.55 57.27L81.11 81.11L57.27 67.55L50.00 94.00L42.73 67.55L18.89 81.11L32.45 57.27L6.00 50.00L32.45 42.73L18.89 18.89L42.73 32.45L50.00 6.00L57.27 32.45L81.11 18.89L67.55 42.73Z" fill="url(#p)"/>
+  <path d="M50 14q5.76 30.24 36 36q-30.24 5.76 -36 36q-5.76 -30.24 -36 -36q30.24 -5.76 36 -36Z" fill="url(#y)"/>
+  <path d="M50 33.8q2.592 13.608 16.2 16.2q-13.608 2.592 -16.2 16.2q-2.592 -13.608 -16.2 -16.2q13.608 -2.592 16.2 -16.2Z" fill="#fff6dd"/>
 </svg>

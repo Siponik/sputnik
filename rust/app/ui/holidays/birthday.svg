@@ -1,22 +1,35 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-<defs>
-<linearGradient id="p13" x1=".2" y1="0" x2=".8" y2="1">
-<stop stop-color="#ed8db1"/>
-<stop offset="1" stop-color="#ed8db1" stop-opacity=".86"/>
-</linearGradient>
-<clipPath id="cp13">
-<path d="M4 61L19 13Q47 14 51 44Z"/>
-</clipPath>
-</defs>
-<path d="M4 61L19 13Q47 14 51 44Z" fill="url(#p13)"/>
-<g clip-path="url(#cp13)">
-<g opacity=".19">
-<path d="M0 51Q56 54 46 -5H69V67H0Z" fill="#171f37"/>
-</g>
-<g opacity=".36">
-<path d="M16 38L21 23" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-</g>
-</g>
-<path d="M29 9L34 2M52 30L61 25M42 19Q41 8 53 10L55 4" fill="none" stroke="#e8c65a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="59" cy="15" r="3" fill="#ed8db1"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 100 100">
+  <defs>
+    <radialGradient id="t" cx="30%" cy="20%" r="87%">
+      <stop offset="0" stop-color="#aff6eb"/>
+      <stop offset="0.46" stop-color="#54caca"/>
+      <stop offset="0.86" stop-color="#3786b4"/>
+      <stop offset="1" stop-color="#264786"/>
+    </radialGradient>
+    <radialGradient id="v" cx="30%" cy="20%" r="87%">
+      <stop offset="0" stop-color="#ebd3ff"/>
+      <stop offset="0.46" stop-color="#b298f6"/>
+      <stop offset="0.86" stop-color="#825acf"/>
+      <stop offset="1" stop-color="#4a2981"/>
+    </radialGradient>
+    <radialGradient id="r" cx="30%" cy="20%" r="87%">
+      <stop offset="0" stop-color="#ffcec0"/>
+      <stop offset="0.46" stop-color="#ff8585"/>
+      <stop offset="0.86" stop-color="#d94867"/>
+      <stop offset="1" stop-color="#94204c"/>
+    </radialGradient>
+    <radialGradient id="y" cx="30%" cy="20%" r="87%">
+      <stop offset="0" stop-color="#fff4bc"/>
+      <stop offset="0.46" stop-color="#ffd568"/>
+      <stop offset="0.86" stop-color="#e79c37"/>
+      <stop offset="1" stop-color="#c26624"/>
+    </radialGradient>
+  </defs>
+  <path d="M11 83L31 33L67 69L18 90Q6 95 11 83Z" fill="url(#r)"/>
+  <path d="M21 58L25 48Q31 62 53 75L42 80Q28 71 21 58Z" fill="url(#y)"/>
+  <path d="M31 33C40 24 76 60 67 69C58 78 22 42 31 33Z" fill="url(#v)"/>
+  <path d="M48 44Q63 34 58 22T68 9M58 54Q71 42 89 48" fill="none" stroke="#ffca67" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M82 14q1.76 9.24 11 11q-9.24 1.76 -11 11q-1.76 -9.24 -11 -11q9.24 -1.76 11 -11Z" fill="url(#t)"/>
+  <path d="M13 77L16 70Q22 80 31 84L23 88Q16 84 13 77Z" fill="#ffda74"/>
+  <path d="M26 30Q24 20 17 18" fill="none" stroke="#ad8ef3" stroke-width="5" stroke-linecap="round"/>
 </svg>

@@ -1,14 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 100 100">
   <defs>
-    <radialGradient id="g" cx="37%" cy="33%" r="67%">
-      <stop stop-color="#f4f4ff" />
-      <stop offset=".54" stop-color="#a8a6ff" />
-      <stop offset="1" stop-color="#735ac6" />
+    <radialGradient id="v" cx="30%" cy="20%" r="87%">
+      <stop offset="0" stop-color="#ebd3ff"/>
+      <stop offset="0.46" stop-color="#b298f6"/>
+      <stop offset="0.86" stop-color="#825acf"/>
+      <stop offset="1" stop-color="#4a2981"/>
     </radialGradient>
   </defs>
-
-  <path d="M46 51C59 25 72 13 91 8C86 27 74 40 51 53C39 78 24 88 9 92C13 75 28 60 46 51Z" fill="#827ce2" />
-  <path d="M46 49L84 15Q74 36 54 52L15 86Q23 66 46 49Z" fill="#d1bcff" />
-  <path d="M17 35C25 19 55 26 72 42C87 56 88 72 78 75C63 81 31 64 22 50C39 65 66 74 73 69C79 65 72 52 60 44C45 33 26 27 17 35Z" fill="url(#g)" />
-  <path d="M50 30Q55 45 69 50Q55 56 50 70Q45 56 31 50Q45 45 50 30Z" fill="#f7edff" />
+  <g transform="rotate(-29 50 50)">
+    <path d="M4 50A46 14 0 0 1 96 50" fill="none" stroke="#f4afdc" stroke-width="7" stroke-linecap="butt" stroke-linejoin="round"/>
+  </g>
+  <circle cx="50" cy="50" r="30" fill="url(#v)"/>
+  <clipPath id="disc"><circle cx="50" cy="50" r="30"/></clipPath>
+  <g clip-path="url(#disc)" transform="rotate(-29 50 50)">
+    <path d="M15 33Q50 50 85 33V40Q50 56 15 40Z" fill="#ffe1fc" opacity=".53"/>
+    <path d="M15 56Q50 75 85 56V63Q50 82 15 63Z" fill="#562b9d" opacity=".42"/>
+  </g>
+  <path d="M27 39Q38 15 65 27Q44 23 27 39Z" fill="#fff9df" opacity="0.42"/>
+  <g transform="rotate(-29 50 50)">
+    <path d="M4 50A46 14 0 0 0 96 50" fill="none" stroke="#f4afdc" stroke-width="7" stroke-linecap="butt" stroke-linejoin="round"/>
+  </g>
 </svg>

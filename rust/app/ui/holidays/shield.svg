@@ -1,21 +1,29 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-<defs>
-<linearGradient id="p4" x1=".2" y1="0" x2=".8" y2="1">
-<stop stop-color="#6fa2f2"/>
-<stop offset="1" stop-color="#6fa2f2" stop-opacity=".86"/>
-</linearGradient>
-<clipPath id="cp4">
-<path d="M6 11L32 2L58 11Q60 47 32 62Q4 47 6 11"/>
-</clipPath>
-</defs>
-<path d="M6 11L32 2L58 11Q60 47 32 62Q4 47 6 11" fill="url(#p4)"/>
-<g clip-path="url(#cp4)">
-<g opacity=".19">
-<path d="M0 51Q56 54 46 -5H69V67H0Z" fill="#171f37"/>
-</g>
-<g opacity=".36">
-<path d="M11 23V14L26 9" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-</g>
-</g>
-<path d="M32 14L36 25L48 26L39 34L42 46L32 39L22 46L25 34L16 26L28 25Z" fill="#d4e4ff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 100 100">
+  <defs>
+    <radialGradient id="b" cx="30%" cy="20%" r="87%">
+      <stop offset="0" stop-color="#c0e8ff"/>
+      <stop offset="0.46" stop-color="#75afff"/>
+      <stop offset="0.86" stop-color="#5166cb"/>
+      <stop offset="1" stop-color="#392c8b"/>
+    </radialGradient>
+    <radialGradient id="y" cx="30%" cy="20%" r="87%">
+      <stop offset="0" stop-color="#fff4bc"/>
+      <stop offset="0.46" stop-color="#ffd568"/>
+      <stop offset="0.86" stop-color="#e79c37"/>
+      <stop offset="1" stop-color="#c26624"/>
+    </radialGradient>
+    <radialGradient id="d" cx="30%" cy="20%" r="87%">
+      <stop offset="0" stop-color="#96b2e0"/>
+      <stop offset="0.46" stop-color="#465285"/>
+      <stop offset="0.86" stop-color="#252747"/>
+      <stop offset="1" stop-color="#17142d"/>
+    </radialGradient>
+  </defs>
+  <path d="M46 8Q50 6 54 8Q68 16 86 19Q90 70 50 94Q10 70 14 19Q32 16 46 8Z" fill="url(#b)"/>
+  <path d="M50 17Q67 26 79 26Q79 63 50 85Q21 63 21 26Q33 26 50 17Z" fill="url(#d)"/>
+  <g transform="translate(27 24) scale(.46)">
+    <path d="M44 13Q50 1 56 13L65 32L86 35Q99 37 89 47L74 62L78 83Q80 95 69 89L50 79L31 89Q20 95 22 83L26 62L11 47Q1 37 14 35L35 32Z" fill="url(#y)"/>
+  </g>
+  <path d="M50 17Q67 26 79 26Q79 63 50 85Z" fill="#86c8ff" opacity=".24"/>
+  <path d="M50 30L56 43L68 45L50 50L32 45L44 43Z" fill="#fff3b3" opacity=".57"/>
 </svg>

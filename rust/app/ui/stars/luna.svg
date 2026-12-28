@@ -1,12 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 100 100">
   <defs>
-    <radialGradient id="g" cx="37%" cy="33%" r="67%">
-      <stop stop-color="#ffffff" />
-      <stop offset=".54" stop-color="#def5ff" />
-      <stop offset="1" stop-color="#9baee8" />
+    <radialGradient id="w" cx="30%" cy="20%" r="87%">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.46" stop-color="#d9e6fa"/>
+      <stop offset="0.86" stop-color="#91a5ca"/>
+      <stop offset="1" stop-color="#515379"/>
+    </radialGradient>
+    <radialGradient id="i" cx="30%" cy="20%" r="87%">
+      <stop offset="0" stop-color="#d4fbff"/>
+      <stop offset="0.46" stop-color="#86ddff"/>
+      <stop offset="0.86" stop-color="#5583ed"/>
+      <stop offset="1" stop-color="#3844a2"/>
     </radialGradient>
   </defs>
-
-  <path d="M50 8Q55 35 66 40Q73 45 92 50Q73 55 66 60Q55 65 50 92Q45 65 34 60Q27 55 8 50Q27 45 34 40Q45 35 50 8Z" fill="url(#g)" />
-  <path d="M50 29Q54 46 72 50Q54 54 50 71Q46 54 28 50Q46 46 50 29Z" fill="#ffffff" />
+  <path d="M58 10A41 41 0 1 0 90 60A34 34 0 0 1 58 10Z" fill="url(#w)"/>
+  <path d="M73 12q2.88 15.12 18 18q-15.12 2.88 -18 18q-2.88 -15.12 -18 -18q15.12 -2.88 18 -18Z" fill="url(#i)"/>
+  <path d="M73 21.9q1.296 6.804 8.1 8.1q-6.804 1.296 -8.1 8.1q-1.296 -6.804 -8.1 -8.1q6.804 -1.296 8.1 -8.1Z" fill="#fff6dd"/>
+  <path d="M15 54Q31 82 77 73Q60 89 40 85Q19 79 15 54Z" fill="#7874c8" opacity=".32"/>
 </svg>

@@ -1,21 +1,32 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="-50 -50 100 100">
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 100 100">
   <title>Earth</title>
   <defs>
-    <clipPath id="disc"><circle r="36" /></clipPath>
-    <radialGradient id="light" cx="33%" cy="28%" r="74%">
-      <stop stop-color="#a5e7ee" />
-      <stop offset=".62" stop-color="#64abc8" />
-      <stop offset="1" stop-color="#385f9b" />
+    <clipPath id="disc">
+      <circle cx="50" cy="50" r="39"/>
+    </clipPath>
+    <radialGradient id="light" cx="31%" cy="24%" r="80%">
+      <stop offset="0" stop-color="#ffffee" stop-opacity="0.6"/>
+      <stop offset="0.48" stop-color="#fff8eb" stop-opacity="0.08"/>
+      <stop offset="0.66" stop-color="#102c70" stop-opacity="0.08"/>
+      <stop offset="0.86" stop-color="#102c70" stop-opacity="0.48"/>
+      <stop offset="1" stop-color="#102c70" stop-opacity="0.88"/>
     </radialGradient>
-    <radialGradient id="shade" cx="31%" cy="26%" r="83%">
-      <stop offset=".47" stop-color="#181a36" stop-opacity="0" />
-      <stop offset="1" stop-color="#181a36" stop-opacity=".42" />
+    <radialGradient id="rim" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ecfaff" stop-opacity="0"/>
+      <stop offset="0.86" stop-color="#ecfaff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#d9faff" stop-opacity="0.28"/>
     </radialGradient>
   </defs>
+  <circle cx="50" cy="50" r="39" fill="#3dace0"/>
   <g clip-path="url(#disc)">
-    <circle r="36" fill="url(#light)" />
-    <path d="M-39-22L-19-29L-3-24L-1-16L-10-12L-7-6L-16-2L-18 6L-24 0L-23-8L-35-12Z M-18 4L-9 5L0 13L-4 23L-12 33L-16 20L-22 12Z M7-22L20-25L39-14L37-4L25 0L17-5L12 0L7-3L9-9L2-12Z M10 1L21 5L22 15L15 25L8 16L5 7Z M25 18L36 12L41 22L30 26Z" fill="#83d095" />
-    <path d="M-39-6Q-27-13-13-7M5-22Q17-17 33-20M-11 25Q0 20 9 23M21 7Q28 4 38 6" fill="none" stroke="#f0fffc" stroke-width="3.5" stroke-linecap="round" opacity=".73" />
-    <circle r="36" fill="url(#shade)" />
+    <g transform="rotate(-9 50 50)">
+      <path fill="#8dd87b" opacity="1" d="M9 12L55 7Q56 19 44 20L40 26Q25 23 29 32L39 35L41 40L30 44L25 53L19 48L4 43Z M25 50Q39 46 44 54L54 59Q53 66 46 68Q39 71 36 83Q28 80 32 67L25 61Z"/>
+      <path fill="#c3e780" opacity="1" d="M25 51Q39 48 43 54L49 58L39 59L29 55Z M12 24Q22 19 32 25L22 32L20 41L9 39Z"/>
+      <path fill="#80d58c" opacity="1" d="M65 11L98 20L99 70L82 57Q79 70 68 72L64 57L55 54Q50 45 63 39L72 42L69 35L58 34L64 28L60 23L70 24Z"/>
+      <path fill="#c2e784" opacity="1" d="M55 49Q57 39 66 42Q76 48 88 46L83 56L67 52Z"/>
+      <path fill="#eeffff" opacity="0.91" d="M4 26Q25 36 43 27Q58 20 64 26Q57 24 49 30Q31 44 5 31Z M46 74Q56 63 74 65T94 56Q91 69 71 69Q54 69 46 74Z M9 80Q57 89 83 75L69 94H18Z"/>
+    </g>
   </g>
+  <circle cx="50" cy="50" r="39" fill="url(#light)"/>
+  <circle cx="50" cy="50" r="39" fill="url(#rim)"/>
 </svg>

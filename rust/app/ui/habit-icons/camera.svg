@@ -1,15 +1,36 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
   <defs>
-    <linearGradient id="color" x1="13%" y1="8%" x2="82%" y2="94%">
-      <stop stop-color="#ffe5ae" />
-      <stop offset=".48" stop-color="#f5b066" />
-      <stop offset="1" stop-color="#c76d4b" />
-    </linearGradient>
-    <clipPath id="shape"><path d="M5 26H28L36 14H64L72 26H95V84H5ZM50 33A22 22 0 1 0 51 33ZM50 41A14 14 0 1 1 49 41Z" /></clipPath>
+    <radialGradient id="b" cx="30%" cy="20%" r="87%">
+      <stop offset="0" stop-color="#c0e8ff"/>
+      <stop offset="0.46" stop-color="#75afff"/>
+      <stop offset="0.86" stop-color="#5166cb"/>
+      <stop offset="1" stop-color="#392c8b"/>
+    </radialGradient>
+    <radialGradient id="o" cx="30%" cy="20%" r="87%">
+      <stop offset="0" stop-color="#ffe7aa"/>
+      <stop offset="0.46" stop-color="#ffac61"/>
+      <stop offset="0.86" stop-color="#e16a44"/>
+      <stop offset="1" stop-color="#a0313d"/>
+    </radialGradient>
+    <radialGradient id="w" cx="30%" cy="20%" r="87%">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.46" stop-color="#d9e6fa"/>
+      <stop offset="0.86" stop-color="#91a5ca"/>
+      <stop offset="1" stop-color="#515379"/>
+    </radialGradient>
+    <radialGradient id="d" cx="30%" cy="20%" r="87%">
+      <stop offset="0" stop-color="#96b2e0"/>
+      <stop offset="0.46" stop-color="#465285"/>
+      <stop offset="0.86" stop-color="#252747"/>
+      <stop offset="1" stop-color="#17142d"/>
+    </radialGradient>
   </defs>
-  <path d="M5 26H28L36 14H64L72 26H95V84H5ZM50 33A22 22 0 1 0 51 33ZM50 41A14 14 0 1 1 49 41Z" fill="url(#color)" />
-  <g clip-path="url(#shape)">
-    <path d="M0 53H100V86H0Z" fill="#242542" opacity=".23" />
-    <path d="M14 35H25M42 53L46 48" fill="none" stroke="#fff9ee" stroke-opacity=".65" stroke-width="4" stroke-linecap="round" />
-  </g>
+  <path d="M8 40Q8 26 22 26H28C35 26 33 15 43 15H57C67 15 65 26 72 26H78Q92 26 92 40V71Q92 85 78 85H22Q8 85 8 71Z" fill="url(#o)"/>
+  <circle cx="50" cy="54" r="24" fill="url(#w)"/>
+  <circle cx="50" cy="54" r="19" fill="url(#d)"/>
+  <circle cx="50" cy="54" r="12" fill="url(#b)"/>
+  <circle cx="45" cy="49" r="4" fill="#e1faff"/>
+  <rect x="74" y="34" width="10" height="5" rx="2.5" fill="#fff1c8"/>
+  <path d="M33 59A18 18 0 0 0 67 59Q49 73 33 59Z" fill="#9dc6ff" opacity=".48"/>
+  <path d="M12 43Q12 30 26 31H34Q17 33 12 43Z" fill="#fff6d3" opacity=".6"/>
 </svg>

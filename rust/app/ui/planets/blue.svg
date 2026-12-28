@@ -1,22 +1,36 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="-50 -50 100 100">
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 100 100">
   <title>Neptune</title>
   <defs>
-    <clipPath id="disc"><circle r="36" /></clipPath>
-    <radialGradient id="light" cx="33%" cy="28%" r="74%">
-      <stop stop-color="#a7d6ff" />
-      <stop offset=".62" stop-color="#669dee" />
-      <stop offset="1" stop-color="#455cb8" />
+    <clipPath id="disc">
+      <circle cx="50" cy="50" r="39"/>
+    </clipPath>
+    <radialGradient id="light" cx="31%" cy="24%" r="80%">
+      <stop offset="0" stop-color="#ffffee" stop-opacity="0.6"/>
+      <stop offset="0.48" stop-color="#fff8eb" stop-opacity="0.08"/>
+      <stop offset="0.66" stop-color="#161970" stop-opacity="0.08"/>
+      <stop offset="0.86" stop-color="#161970" stop-opacity="0.48"/>
+      <stop offset="1" stop-color="#161970" stop-opacity="0.88"/>
     </radialGradient>
-    <radialGradient id="shade" cx="31%" cy="26%" r="83%">
-      <stop offset=".47" stop-color="#181a36" stop-opacity="0" />
-      <stop offset="1" stop-color="#181a36" stop-opacity=".42" />
+    <radialGradient id="rim" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ecfaff" stop-opacity="0"/>
+      <stop offset="0.86" stop-color="#ecfaff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#d9faff" stop-opacity="0.28"/>
     </radialGradient>
   </defs>
+  <circle cx="50" cy="50" r="39" fill="#5997fc"/>
   <g clip-path="url(#disc)">
-    <circle r="36" fill="url(#light)" />
-    <path d="M-42-19Q-20-10 4-17T42-19M-44 13Q-18 23 4 14T42 14" fill="none" stroke="#b6d7fd" stroke-width="5" opacity=".54" />
-    <ellipse cx="7" cy="2" rx="13" ry="7" transform="rotate(-12)" fill="#4352a3" opacity=".83" />
-    <path d="M-5-8Q5-12 15-9M17 11Q23 8 28 9" fill="none" stroke="#d6ebff" stroke-width="3" stroke-linecap="round" opacity=".73" />
-    <circle r="36" fill="url(#shade)" />
+    <g transform="rotate(-12 50 50)">
+      <path fill="#8cceff" opacity="1" d="M-10 18Q50 32 110 18v9Q50 43 -10 27Z"/>
+      <path fill="#4c81e4" opacity="1" d="M-10 29Q50 43 110 29v3Q50 48 -10 32Z"/>
+      <path fill="#3975e1" opacity="1" d="M-10 39Q50 53 110 39v13Q50 68 -10 52Z"/>
+      <path fill="#6faaff" opacity="1" d="M-10 58Q50 72 110 58v7Q50 81 -10 65Z"/>
+      <path fill="#3655c5" opacity="1" d="M-10 71Q50 85 110 71v7Q50 94 -10 78Z"/>
+      <path fill="#c1eaff" opacity="1" d="M2 32Q28 48 54 38Q74 31 89 38Q73 35 56 43Q29 53 2 32Z M7 60Q36 66 51 59Q66 52 90 60Q69 57 49 64T7 60Z"/>
+      <path fill="#2850bf" opacity="0.87" d="M4 45C26 53 39 54 53 49S72 46 95 38C75 49 73 46 65 54S36 57 4 45Z"/>
+      <path fill="#6daaff" opacity="0.92" d="M18 45C44 55 63 37 74 46C65 43 48 51 58 53C49 52 55 47 62 46C46 49 35 54 18 45Z"/>
+      <path fill="#8fcfff" opacity="0.76" d="M32 54C71 66 63 45 92 45C69 48 69 67 32 54Z"/>
+    </g>
   </g>
+  <circle cx="50" cy="50" r="39" fill="url(#light)"/>
+  <circle cx="50" cy="50" r="39" fill="url(#rim)"/>
 </svg>

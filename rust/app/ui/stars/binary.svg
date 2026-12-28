@@ -1,20 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 100 100">
   <defs>
-    <radialGradient id="g" cx="37%" cy="33%" r="67%">
-      <stop stop-color="#fff9c6" />
-      <stop offset=".54" stop-color="#ffc469" />
-      <stop offset="1" stop-color="#df8847" />
+    <radialGradient id="v" cx="30%" cy="20%" r="87%">
+      <stop offset="0" stop-color="#ebd3ff"/>
+      <stop offset="0.46" stop-color="#b298f6"/>
+      <stop offset="0.86" stop-color="#825acf"/>
+      <stop offset="1" stop-color="#4a2981"/>
     </radialGradient>
-    <radialGradient id="cool" cx="37%" cy="33%" r="67%">
-      <stop stop-color="#f8f6ff" />
-      <stop offset=".54" stop-color="#c6bdff" />
-      <stop offset="1" stop-color="#8d80d8" />
+    <radialGradient id="y" cx="30%" cy="20%" r="87%">
+      <stop offset="0" stop-color="#fff4bc"/>
+      <stop offset="0.46" stop-color="#ffd568"/>
+      <stop offset="0.86" stop-color="#e79c37"/>
+      <stop offset="1" stop-color="#c26624"/>
     </radialGradient>
   </defs>
-
-  <path d="M32 10Q38 30 55 35Q38 40 32 60Q26 40 9 35Q26 30 32 10Z" fill="url(#g)" />
-  <circle cx="32" cy="35" r="12" fill="url(#g)" />
-  <path d="M69 30Q75 55 94 63Q75 69 69 90Q62 69 43 63Q62 55 69 30Z" fill="url(#cool)" />
-  <circle cx="69" cy="63" r="14" fill="url(#cool)" />
-  <path d="M15 53Q20 72 39 79M58 19Q76 18 86 38" fill="none" stroke="#c8b7ed" stroke-opacity=".68" stroke-width="4" stroke-linecap="round" />
+  <path d="M18 53Q22 78 46 81M52 17Q76 18 80 40" fill="none" stroke="#9481ca" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M31 5q4.16 21.84 26 26q-21.84 4.16 -26 26q-4.16 -21.84 -26 -26q21.84 -4.16 26 -26Z" fill="url(#y)"/>
+  <path d="M31 19.299999999999997q1.872 9.828 11.700000000000001 11.700000000000001q-9.828 1.872 -11.700000000000001 11.700000000000001q-1.872 -9.828 -11.700000000000001 -11.700000000000001q9.828 -1.872 11.700000000000001 -11.700000000000001Z" fill="#fff6dd"/>
+  <path d="M65 33q4.96 26.04 31 31q-26.04 4.96 -31 31q-4.96 -26.04 -31 -31q26.04 -4.96 31 -31Z" fill="url(#v)"/>
+  <path d="M65 50.05q2.232 11.718 13.950000000000001 13.950000000000001q-11.718 2.232 -13.950000000000001 13.950000000000001q-2.232 -11.718 -13.950000000000001 -13.950000000000001q11.718 -2.232 13.950000000000001 -13.950000000000001Z" fill="#fff6dd"/>
 </svg>

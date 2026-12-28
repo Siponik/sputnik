@@ -1,17 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 100 100">
   <defs>
-    <radialGradient id="g" cx="37%" cy="33%" r="67%">
-      <stop stop-color="#fffcc9" />
-      <stop offset=".54" stop-color="#ffd068" />
-      <stop offset="1" stop-color="#ef8b38" />
+    <radialGradient id="o" cx="30%" cy="20%" r="87%">
+      <stop offset="0" stop-color="#ffe7aa"/>
+      <stop offset="0.46" stop-color="#ffac61"/>
+      <stop offset="0.86" stop-color="#e16a44"/>
+      <stop offset="1" stop-color="#a0313d"/>
     </radialGradient>
-    <radialGradient id="core" cx="37%" cy="33%" r="67%">
-      <stop stop-color="#fffbd4" />
-      <stop offset=".54" stop-color="#ffcb59" />
-      <stop offset="1" stop-color="#f59b37" />
+    <radialGradient id="y" cx="30%" cy="20%" r="87%">
+      <stop offset="0" stop-color="#fff4bc"/>
+      <stop offset="0.46" stop-color="#ffd568"/>
+      <stop offset="0.86" stop-color="#e79c37"/>
+      <stop offset="1" stop-color="#c26624"/>
     </radialGradient>
   </defs>
-  <polygon points="77.7,38.5 82.8,46.1 97.0,50.0 82.8,53.9 77.7,61.5 75.9,70.4 79.7,79.7 70.4,75.9 61.5,77.7 53.9,82.8 50.0,97.0 46.1,82.8 38.5,77.7 29.6,75.9 20.3,79.7 24.1,70.4 22.3,61.5 17.2,53.9 3.0,50.0 17.2,46.1 22.3,38.5 24.1,29.6 20.3,20.3 29.6,24.1 38.5,22.3 46.1,17.2 50.0,3.0 53.9,17.2 61.5,22.3 70.4,24.1 79.7,20.3 75.9,29.6" fill="url(#g)" />
-  <circle cx="50" cy="50" r="30" fill="url(#core)" />
-  <path d="M32 43Q41 33 51 35M38 61Q47 67 57 62" fill="none" stroke="#fff1b1" stroke-width="4" stroke-linecap="round" opacity=".65" />
+  <path d="M93.75 64.21L75.08 68.22L77.04 87.21L59.58 79.48L50.00 96.00L40.42 79.48L22.96 87.21L24.92 68.22L6.25 64.21L19.00 50.00L6.25 35.79L24.92 31.78L22.96 12.79L40.42 20.52L50.00 4.00L59.58 20.52L77.04 12.79L75.08 31.78L93.75 35.79L81.00 50.00Z" fill="url(#o)"/>
+  <circle cx="50" cy="50" r="33" fill="url(#y)"/>
+  <clipPath id="shape">
+    <path d="M17 50A33 33 0 1 0 83 50A33 33 0 1 0 17 50Z" fill="#fff"/>
+  </clipPath>
+  <g clip-path="url(#shape)">
+    <path d="M10 45Q28 68 51 50T90 45Q72 38 54 58T10 55Z" fill="url(#o)"/>
+  </g>
 </svg>

@@ -1,14 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 100 100">
   <defs>
-    <radialGradient id="g" cx="37%" cy="33%" r="67%">
-      <stop stop-color="#f8ffed" />
-      <stop offset=".54" stop-color="#a9f3cf" />
-      <stop offset="1" stop-color="#55a5bb" />
+    <radialGradient id="t" cx="30%" cy="20%" r="87%">
+      <stop offset="0" stop-color="#aff6eb"/>
+      <stop offset="0.46" stop-color="#54caca"/>
+      <stop offset="0.86" stop-color="#3786b4"/>
+      <stop offset="1" stop-color="#264786"/>
     </radialGradient>
   </defs>
-
-  <path d="M52 48C37 31 35 19 38 8C50 17 58 29 54 48ZM48 52C63 69 65 81 62 92C50 83 42 71 46 52Z" fill="#7dd9c7" />
-  <path d="M13 44C22 23 50 17 72 30M87 56C78 77 50 83 28 70" fill="none" stroke="#6bacc6" stroke-width="5" stroke-linecap="round" />
-  <path d="M50 26Q55 45 74 50Q55 55 50 74Q45 55 26 50Q45 45 50 26Z" fill="url(#g)" />
-  <circle cx="50" cy="50" r="9" fill="#edfff7" />
+  <g transform="rotate(-18 50 50)">
+    <path d="M8 50A42 17 0 0 1 92 50" fill="none" stroke="#8bd6ef" stroke-width="5" stroke-linecap="butt" stroke-linejoin="round"/>
+  </g>
+  <path d="M50 15q5.6 29.4 35 35q-29.4 5.6 -35 35q-5.6 -29.4 -35 -35q29.4 -5.6 35 -35Z" fill="url(#t)"/>
+  <path d="M50 34.25q2.52 13.23 15.75 15.75q-13.23 2.52 -15.75 15.75q-2.52 -13.23 -15.75 -15.75q13.23 -2.52 15.75 -15.75Z" fill="#fff6dd"/>
+  <g transform="rotate(-18 50 50)">
+    <path d="M8 50A42 17 0 0 0 92 50" fill="none" stroke="#8bd6ef" stroke-width="5" stroke-linecap="butt" stroke-linejoin="round"/>
+  </g>
 </svg>

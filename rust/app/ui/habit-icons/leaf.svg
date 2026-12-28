@@ -1,15 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
   <defs>
-    <linearGradient id="color" x1="13%" y1="8%" x2="82%" y2="94%">
-      <stop stop-color="#d4f9a5" />
-      <stop offset=".48" stop-color="#81d99d" />
-      <stop offset="1" stop-color="#3b9074" />
-    </linearGradient>
-    <clipPath id="shape"><path d="M12 80Q-2 23 90 8Q97 92 20 86L10 96L5 90Z" /></clipPath>
+    <radialGradient id="g" cx="30%" cy="20%" r="87%">
+      <stop offset="0" stop-color="#bff4ac"/>
+      <stop offset="0.46" stop-color="#57cf96"/>
+      <stop offset="0.86" stop-color="#269579"/>
+      <stop offset="1" stop-color="#166760"/>
+    </radialGradient>
   </defs>
-  <path d="M12 80Q-2 23 90 8Q97 92 20 86L10 96L5 90Z" fill="url(#color)" />
-  <g clip-path="url(#shape)">
-    <path d="M10 88L78 25L47 63L72 56L40 71L23 92Z" fill="#242542" opacity=".23" />
-    <path d="M20 57Q26 34 57 25" fill="none" stroke="#fff9ee" stroke-opacity=".65" stroke-width="4" stroke-linecap="round" />
-  </g>
+  <path d="M19 81C-11 13 59 25 86 7Q94 92 19 81Z" fill="url(#g)"/>
+  <path d="M19 81Q63 48 86 7Q94 92 19 81Z" fill="#106872" opacity="0.18"/>
+  <path d="M12 89Q17 79 36 62L34 44L40 58Q61 39 76 22Q66 40 50 55L71 50L44 61Q26 77 17 92Q11 96 12 89Z" fill="#afe9ac"/>
 </svg>

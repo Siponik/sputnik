@@ -1,24 +1,39 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-<rect x="28" y="49" width="8" height="12" rx="2" fill="#ac825e" opacity="1"/>
-<defs>
-<linearGradient id="p1" x1=".2" y1="0" x2=".8" y2="1">
-<stop stop-color="#7fd18c"/>
-<stop offset="1" stop-color="#7fd18c" stop-opacity=".86"/>
-</linearGradient>
-<clipPath id="cp1">
-<path d="M32 6L51 31H45L60 54Q31 60 4 54L19 31H13Z"/>
-</clipPath>
-</defs>
-<path d="M32 6L51 31H45L60 54Q31 60 4 54L19 31H13Z" fill="url(#p1)"/>
-<g clip-path="url(#cp1)">
-<g opacity=".19">
-<path d="M0 51Q56 54 46 -5H69V67H0Z" fill="#171f37"/>
-</g>
-<g opacity=".36">
-<path d="M21 27L29 16" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-</g>
-</g>
-<path d="M32 0L35 6L41 8L35 11L32 17L29 11L23 8L29 6Z" fill="#e8c65a"/>
-<circle cx="21" cy="43" r="3" fill="#e8c65a"/>
-<circle cx="39" cy="29" r="2.5" fill="#e8c65a"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 100 100">
+  <defs>
+    <radialGradient id="g" cx="30%" cy="20%" r="87%">
+      <stop offset="0" stop-color="#bff4ac"/>
+      <stop offset="0.46" stop-color="#57cf96"/>
+      <stop offset="0.86" stop-color="#269579"/>
+      <stop offset="1" stop-color="#166760"/>
+    </radialGradient>
+    <radialGradient id="r" cx="30%" cy="20%" r="87%">
+      <stop offset="0" stop-color="#ffcec0"/>
+      <stop offset="0.46" stop-color="#ff8585"/>
+      <stop offset="0.86" stop-color="#d94867"/>
+      <stop offset="1" stop-color="#94204c"/>
+    </radialGradient>
+    <radialGradient id="y" cx="30%" cy="20%" r="87%">
+      <stop offset="0" stop-color="#fff4bc"/>
+      <stop offset="0.46" stop-color="#ffd568"/>
+      <stop offset="0.86" stop-color="#e79c37"/>
+      <stop offset="1" stop-color="#c26624"/>
+    </radialGradient>
+    <radialGradient id="m" cx="30%" cy="20%" r="87%">
+      <stop offset="0" stop-color="#ffe1bb"/>
+      <stop offset="0.46" stop-color="#c47a51"/>
+      <stop offset="0.86" stop-color="#71384a"/>
+      <stop offset="1" stop-color="#532440"/>
+    </radialGradient>
+  </defs>
+  <rect x="43" y="76" width="14" height="20" rx="4" fill="url(#m)"/>
+  <path d="M50 40L11 77Q2 87 50 89Q98 87 89 77Z" fill="url(#g)"/>
+  <path d="M50 23L17 58Q10 67 50 69Q90 67 83 58Z" fill="url(#g)"/>
+  <path d="M50 11L24 42Q20 48 50 49Q80 48 76 42Z" fill="url(#g)"/>
+  <g transform="translate(33 -1) scale(.34)">
+    <path d="M44 13Q50 1 56 13L65 32L86 35Q99 37 89 47L74 62L78 83Q80 95 69 89L50 79L31 89Q20 95 22 83L26 62L11 47Q1 37 14 35L35 32Z" fill="url(#y)"/>
+  </g>
+  <circle cx="34" cy="58" r="5" fill="url(#r)"/>
+  <circle cx="61" cy="41" r="4" fill="url(#y)"/>
+  <circle cx="65" cy="75" r="5" fill="url(#r)"/>
+  <circle cx="43" cy="78" r="4" fill="url(#y)"/>
 </svg>

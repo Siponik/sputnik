@@ -1,22 +1,43 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="-50 -50 100 100">
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 100 100">
   <title>Uranus</title>
   <defs>
-    <clipPath id="disc"><circle r="33" /></clipPath>
-    <radialGradient id="light" cx="33%" cy="28%" r="74%">
-      <stop stop-color="#d4fff0" />
-      <stop offset=".62" stop-color="#8ed8cc" />
-      <stop offset="1" stop-color="#4d9ea7" />
+    <clipPath id="disc">
+      <circle cx="50" cy="50" r="31"/>
+    </clipPath>
+    <radialGradient id="light" cx="31%" cy="24%" r="80%">
+      <stop offset="0" stop-color="#ffffee" stop-opacity="0.6"/>
+      <stop offset="0.48" stop-color="#fff8eb" stop-opacity="0.08"/>
+      <stop offset="0.66" stop-color="#13476b" stop-opacity="0.08"/>
+      <stop offset="0.86" stop-color="#13476b" stop-opacity="0.48"/>
+      <stop offset="1" stop-color="#13476b" stop-opacity="0.88"/>
     </radialGradient>
-    <radialGradient id="shade" cx="31%" cy="26%" r="83%">
-      <stop offset=".47" stop-color="#181a36" stop-opacity="0" />
-      <stop offset="1" stop-color="#181a36" stop-opacity=".42" />
+    <radialGradient id="rim" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ecfaff" stop-opacity="0"/>
+      <stop offset="0.86" stop-color="#ecfaff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#d9faff" stop-opacity="0.28"/>
     </radialGradient>
   </defs>
-  <ellipse rx="45" ry="13" transform="rotate(76)" fill="none" stroke="#639fa6" stroke-width="3" />
-  <g clip-path="url(#disc)">
-    <circle r="33" fill="url(#light)" />
-    <path d="M-42 7Q-5-6 42 4M-42 15Q-8 3 42 12" transform="rotate(74)" fill="none" stroke="#e4fff2" stroke-width="4" opacity=".40" />
-    <circle r="33" fill="url(#shade)" />
+  <g transform="translate(0 0) rotate(69 50 50)">
+    <path d="M4 50A46 11 0 0 1 96 50" fill="none" stroke="#a3f8f2" opacity="0.95" stroke-width="2.7"/>
+    <path d="M8 50A42 9 0 0 1 92 50" fill="none" stroke="#a3f8f2" opacity="0.6" stroke-width="1"/>
   </g>
-  <path d="M-45 0A45 13 0 0 0 45 0" transform="rotate(76)" fill="none" stroke="#bcebe2" stroke-width="3" />
+  <circle cx="50" cy="50" r="31" fill="#65d8d6"/>
+  <g clip-path="url(#disc)">
+    <g transform="rotate(69 50 50)">
+      <path fill="#baf9ee" opacity="1" d="M-10 16Q50 30 110 16v9Q50 41 -10 25Z"/>
+      <path fill="#47c1c6" opacity="1" d="M-10 35Q50 49 110 35v4Q50 55 -10 39Z"/>
+      <path fill="#95f8ed" opacity="1" d="M-10 42Q50 56 110 42v10Q50 68 -10 52Z"/>
+      <path fill="#32afbf" opacity="1" d="M-10 60Q50 74 110 60v7Q50 83 -10 67Z"/>
+    </g>
+    <g transform="translate(0 3) rotate(69 50 50)">
+      <path d="M4 50A46 11 0 0 0 96 50" fill="none" stroke="#13476b" opacity="0.28" stroke-width="2.7"/>
+      <path d="M8 50A42 9 0 0 0 92 50" fill="none" stroke="#13476b" opacity="0.28" stroke-width="1"/>
+    </g>
+  </g>
+  <circle cx="50" cy="50" r="31" fill="url(#light)"/>
+  <circle cx="50" cy="50" r="31" fill="url(#rim)"/>
+  <g transform="translate(0 0) rotate(69 50 50)">
+    <path d="M4 50A46 11 0 0 0 96 50" fill="none" stroke="#a3f8f2" opacity="0.95" stroke-width="2.7"/>
+    <path d="M8 50A42 9 0 0 0 92 50" fill="none" stroke="#a3f8f2" opacity="0.6" stroke-width="1"/>
+  </g>
 </svg>

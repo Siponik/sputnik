@@ -1,23 +1,33 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="-50 -50 100 100">
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 100 100">
   <title>Venus</title>
   <defs>
-    <clipPath id="disc"><circle r="36" /></clipPath>
-    <radialGradient id="light" cx="33%" cy="28%" r="74%">
-      <stop stop-color="#f8e6ff" />
-      <stop offset=".62" stop-color="#c6a5e9" />
-      <stop offset="1" stop-color="#805ba7" />
+    <clipPath id="disc">
+      <circle cx="50" cy="50" r="39"/>
+    </clipPath>
+    <radialGradient id="light" cx="31%" cy="24%" r="80%">
+      <stop offset="0" stop-color="#ffffee" stop-opacity="0.6"/>
+      <stop offset="0.48" stop-color="#fff8eb" stop-opacity="0.08"/>
+      <stop offset="0.66" stop-color="#3a1c70" stop-opacity="0.08"/>
+      <stop offset="0.86" stop-color="#3a1c70" stop-opacity="0.48"/>
+      <stop offset="1" stop-color="#3a1c70" stop-opacity="0.88"/>
     </radialGradient>
-    <radialGradient id="shade" cx="31%" cy="26%" r="83%">
-      <stop offset=".47" stop-color="#181a36" stop-opacity="0" />
-      <stop offset="1" stop-color="#181a36" stop-opacity=".42" />
+    <radialGradient id="rim" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ecfaff" stop-opacity="0"/>
+      <stop offset="0.86" stop-color="#ecfaff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#d9faff" stop-opacity="0.28"/>
     </radialGradient>
   </defs>
+  <circle cx="50" cy="50" r="39" fill="#b587f0"/>
   <g clip-path="url(#disc)">
-    <circle r="36" fill="url(#light)" />
-    <g fill="none" stroke-linecap="round" transform="rotate(-13)">
-      <path d="M-41-15C-13-33 5-6 39-19M-43 1C-18-15 6 6 42-7M-42 17C-20 1 4 25 41 9" stroke="#ffe0bd" stroke-width="7" opacity=".63" />
-      <path d="M-35-9C-8-22 8-2 37-13M-40 9C-13-4 9 16 42 2" stroke="#a27bc4" stroke-width="3" opacity=".65" />
+    <g transform="rotate(-24 50 50)">
+      <path fill="#995cd1" opacity="1" d="M0 13Q46 41 65 21T100 21V36Q88 18 65 37T0 26Z"/>
+      <path fill="#f6c2f0" opacity="1" d="M0 25C47 56 56 39 74 31Q92 23 99 46C76 24 61 79 0 40Z"/>
+      <path fill="#d49be9" opacity="1" d="M0 33Q39 60 66 44Q46 63 0 41Z"/>
+      <path fill="#8147bd" opacity="1" d="M0 48C34 69 47 53 73 57Q88 59 100 47V62C65 78 30 55 0 69Z"/>
+      <path fill="#facced" opacity="1" d="M0 67C37 52 64 79 102 59C65 93 42 57 0 74Z"/>
+      <path fill="#9353c4" opacity="1" d="M9 75Q42 63 77 91H9Z"/>
     </g>
-    <circle r="36" fill="url(#shade)" />
   </g>
+  <circle cx="50" cy="50" r="39" fill="url(#light)"/>
+  <circle cx="50" cy="50" r="39" fill="url(#rim)"/>
 </svg>

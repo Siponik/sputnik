@@ -1,4 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-<path fill="#e8c65a" d="M25 5Q28 29 49 34Q28 37 25 62Q20 38 1 34Q21 29 25 5"/>
-<path fill="#fff1bc" d="M49 1Q51 13 63 15Q51 17 49 30Q46 17 35 15Q46 13 49 1"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 100 100">
+  <defs>
+    <radialGradient id="y" cx="30%" cy="20%" r="87%">
+      <stop offset="0" stop-color="#fff4bc"/>
+      <stop offset="0.46" stop-color="#ffd568"/>
+      <stop offset="0.86" stop-color="#e79c37"/>
+      <stop offset="1" stop-color="#c26624"/>
+    </radialGradient>
+    <radialGradient id="w" cx="30%" cy="20%" r="87%">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.46" stop-color="#d9e6fa"/>
+      <stop offset="0.86" stop-color="#91a5ca"/>
+      <stop offset="1" stop-color="#515379"/>
+    </radialGradient>
+    <radialGradient id="i" cx="30%" cy="20%" r="87%">
+      <stop offset="0" stop-color="#d4fbff"/>
+      <stop offset="0.46" stop-color="#86ddff"/>
+      <stop offset="0.86" stop-color="#5583ed"/>
+      <stop offset="1" stop-color="#3844a2"/>
+    </radialGradient>
+  </defs>
+  <path d="M40 21q5.92 31.08 37 37q-31.08 5.92 -37 37q-5.92 -31.08 -37 -37q31.08 -5.92 37 -37Z" fill="url(#y)"/>
+  <path d="M76 5q3.04 15.96 19 19q-15.96 3.04 -19 19q-3.04 -15.96 -19 -19q15.96 -3.04 19 -19Z" fill="url(#i)"/>
+  <path d="M40 42q2.56 13.44 16 16q-13.44 2.56 -16 16q-2.56 -13.44 -16 -16q13.44 -2.56 16 -16Z" fill="url(#w)"/>
 </svg>

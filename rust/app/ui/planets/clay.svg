@@ -1,25 +1,40 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="-50 -50 100 100">
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 100 100">
   <title>Jupiter</title>
   <defs>
-    <clipPath id="disc"><circle r="36" /></clipPath>
-    <radialGradient id="light" cx="33%" cy="28%" r="74%">
-      <stop stop-color="#ffe5bc" />
-      <stop offset=".62" stop-color="#eeaf73" />
-      <stop offset="1" stop-color="#ae6b51" />
+    <clipPath id="disc">
+      <circle cx="50" cy="50" r="39"/>
+    </clipPath>
+    <radialGradient id="light" cx="31%" cy="24%" r="80%">
+      <stop offset="0" stop-color="#ffffee" stop-opacity="0.6"/>
+      <stop offset="0.48" stop-color="#fff8eb" stop-opacity="0.08"/>
+      <stop offset="0.66" stop-color="#65213b" stop-opacity="0.08"/>
+      <stop offset="0.86" stop-color="#65213b" stop-opacity="0.48"/>
+      <stop offset="1" stop-color="#65213b" stop-opacity="0.88"/>
     </radialGradient>
-    <radialGradient id="shade" cx="31%" cy="26%" r="83%">
-      <stop offset=".47" stop-color="#181a36" stop-opacity="0" />
-      <stop offset="1" stop-color="#181a36" stop-opacity=".42" />
+    <radialGradient id="rim" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ecfaff" stop-opacity="0"/>
+      <stop offset="0.86" stop-color="#ecfaff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#d9faff" stop-opacity="0.28"/>
     </radialGradient>
   </defs>
+  <circle cx="50" cy="50" r="39" fill="#ee9759"/>
   <g clip-path="url(#disc)">
-    <circle r="36" fill="url(#light)" />
-    <g transform="rotate(-8)">
-      <path d="M-42-21Q0-8 42-21V-13Q0 1-42-13ZM-42 2Q0 14 42 1V9Q0 22-42 10ZM-42 21Q0 31 42 18V25Q0 38-42 28Z" fill="#a75649" opacity=".61" />
-      <path d="M-42-10Q0 3 42-9V-3Q0 9-42-4ZM-42 12Q0 23 42 12V17Q0 29-42 18Z" fill="#ffe2ac" opacity=".78" />
-      <ellipse cx="12" cy="12" rx="13" ry="7" fill="#f3c396" />
-      <ellipse cx="12" cy="12" rx="10" ry="5" fill="#be5149" />
+    <g transform="rotate(-10 50 50)">
+      <path fill="#af583e" opacity="1" d="M-10 10Q50 24 110 10v6Q50 32 -10 16Z"/>
+      <path fill="#ffd399" opacity="1" d="M-10 19Q50 33 110 19v5Q50 40 -10 24Z"/>
+      <path fill="#ba5839" opacity="1" d="M-10 26Q50 40 110 26v7Q50 49 -10 33Z"/>
+      <path fill="#ffdea7" opacity="1" d="M-10 34Q50 48 110 34v8Q50 58 -10 42Z"/>
+      <path fill="#c75b36" opacity="1" d="M-10 43Q50 57 110 43v11Q50 70 -10 54Z"/>
+      <path fill="#ef8e4a" opacity="1" d="M-10 47Q50 61 110 47v2Q50 65 -10 49Z"/>
+      <path fill="#ffcf91" opacity="1" d="M-10 56Q50 70 110 56v14Q50 86 -10 70Z"/>
+      <path fill="#b24938" opacity="1" d="M-10 69Q50 83 110 69v5Q50 90 -10 74Z"/>
+      <path fill="#ffdd9e" opacity="1" d="M-10 77Q50 91 110 77v4Q50 97 -10 81Z"/>
+      <path fill="#ffdfb6" opacity="1" d="M4 51C36 57 43 57 55 53S74 48 96 50C71 51 67 52 56 56S28 58 4 51Z"/>
+      <path fill="#df6537" opacity="1" d="M4 55C35 62 47 61 57 57C74 50 78 60 95 52C84 61 74 56 70 61C60 72 45 60 32 61Q13 59 4 55Z"/>
+      <path fill="#ffab62" opacity="1" d="M23 60C49 63 58 54 68 58C62 57 58 62 66 61C56 67 44 61 23 60Z"/>
+      <path fill="#ffead2" opacity="0.85" d="M23 63C48 60 53 75 73 62Q79 58 94 58C74 60 76 72 54 69Q38 63 23 63Z"/>
     </g>
-    <circle r="36" fill="url(#shade)" />
   </g>
+  <circle cx="50" cy="50" r="39" fill="url(#light)"/>
+  <circle cx="50" cy="50" r="39" fill="url(#rim)"/>
 </svg>

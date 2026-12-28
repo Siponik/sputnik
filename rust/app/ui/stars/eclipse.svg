@@ -1,16 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 100 100">
   <defs>
-    <linearGradient id="disk" x1="20%" y1="0%" x2="85%" y2="100%">
-      <stop stop-color="#f8a5ae" />
-      <stop offset=".48" stop-color="#ffe4a5" />
-      <stop offset="1" stop-color="#d47493" />
-    </linearGradient>
-    <radialGradient id="shadow" cx="37%" cy="33%" r="67%">
-      <stop stop-color="#322747" />
-      <stop offset="1" stop-color="#181625" />
+    <radialGradient id="o" cx="30%" cy="20%" r="87%">
+      <stop offset="0" stop-color="#ffe7aa"/>
+      <stop offset="0.46" stop-color="#ffac61"/>
+      <stop offset="0.86" stop-color="#e16a44"/>
+      <stop offset="1" stop-color="#a0313d"/>
+    </radialGradient>
+    <radialGradient id="d" cx="30%" cy="20%" r="87%">
+      <stop offset="0" stop-color="#96b2e0"/>
+      <stop offset="0.46" stop-color="#465285"/>
+      <stop offset="0.86" stop-color="#252747"/>
+      <stop offset="1" stop-color="#17142d"/>
     </radialGradient>
   </defs>
-  <circle cx="50" cy="50" r="29" fill="url(#shadow)" />
-  <path d="M7 52C15 49 18 42 21 34C32 8 68 7 82 32C86 40 87 49 94 52C82 53 75 47 71 38C61 20 38 22 29 38C24 46 18 51 7 52Z" fill="url(#disk)" />
-  <path d="M6 57C17 58 26 63 32 70C43 83 63 81 72 66C78 56 85 54 94 54C86 59 83 68 78 76C64 97 37 94 23 75C18 67 13 61 6 57Z" fill="url(#disk)" />
+  <circle cx="50" cy="50" r="38" fill="url(#o)"/>
+  <circle cx="54" cy="47" r="33" fill="url(#d)"/>
+  <path d="M23 55q2.24 11.76 14 14q-11.76 2.24 -14 14q-2.24 -11.76 -14 -14q11.76 -2.24 14 -14Z" fill="#fff1c8"/>
+  <path d="M24 37Q37 5 70 19Q42 13 24 37Z" fill="#b9b8ff" opacity=".72"/>
+  <path d="M33 71Q67 88 86 55Q75 91 33 71Z" fill="#886bdb" opacity=".38"/>
 </svg>

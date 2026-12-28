@@ -1,18 +1,31 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 100 100">
   <defs>
-    <radialGradient id="g" cx="37%" cy="33%" r="67%">
-      <stop stop-color="#ffefb6" />
-      <stop offset=".54" stop-color="#ff9573" />
-      <stop offset="1" stop-color="#c44b61" />
+    <radialGradient id="r" cx="30%" cy="20%" r="87%">
+      <stop offset="0" stop-color="#ffcec0"/>
+      <stop offset="0.46" stop-color="#ff8585"/>
+      <stop offset="0.86" stop-color="#d94867"/>
+      <stop offset="1" stop-color="#94204c"/>
     </radialGradient>
-    <radialGradient id="core" cx="37%" cy="33%" r="67%">
-      <stop stop-color="#fff0bc" />
-      <stop offset=".54" stop-color="#ff9d67" />
-      <stop offset="1" stop-color="#ce5059" />
+    <radialGradient id="o" cx="30%" cy="20%" r="87%">
+      <stop offset="0" stop-color="#ffe7aa"/>
+      <stop offset="0.46" stop-color="#ffac61"/>
+      <stop offset="0.86" stop-color="#e16a44"/>
+      <stop offset="1" stop-color="#a0313d"/>
+    </radialGradient>
+    <radialGradient id="y" cx="30%" cy="20%" r="87%">
+      <stop offset="0" stop-color="#fff4bc"/>
+      <stop offset="0.46" stop-color="#ffd568"/>
+      <stop offset="0.86" stop-color="#e79c37"/>
+      <stop offset="1" stop-color="#c26624"/>
     </radialGradient>
   </defs>
-
-  <path d="M49 4Q55 24 65 21Q78 12 86 18Q89 27 81 39Q79 47 96 53Q96 60 81 65Q74 73 80 87Q71 94 60 83Q52 81 46 95Q37 93 34 80Q29 73 15 79Q8 71 19 61Q23 50 5 42Q8 34 24 34Q33 29 28 15Q37 9 44 24Q49 22 49 4Z" fill="url(#g)" />
-  <circle cx="49" cy="50" r="32" fill="url(#core)" />
-  <path d="M25 51Q29 40 39 36M61 67Q71 62 74 53" fill="none" stroke="#ffe0a6" stroke-width="4" stroke-linecap="round" opacity=".72" />
+  <circle cx="47" cy="54" r="34" fill="url(#r)"/>
+  <clipPath id="shape">
+    <path d="M13 54A34 34 0 1 0 81 54A34 34 0 1 0 13 54Z" fill="#fff"/>
+  </clipPath>
+  <g clip-path="url(#shape)">
+    <path d="M7 43C41 65 66 24 88 46Q74 37 51 54T7 52Z" fill="url(#o)"/>
+    <path d="M13 67Q40 82 66 51Q47 85 13 72Z" fill="#fff9df" opacity="0.42"/>
+  </g>
+  <path d="M79 5q2.4 12.6 15 15q-12.6 2.4 -15 15q-2.4 -12.6 -15 -15q12.6 -2.4 15 -15Z" fill="url(#y)"/>
 </svg>
