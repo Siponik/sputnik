@@ -1,3 +1,4 @@
+import { WorkPlan } from "planner.slint";
 // Окно задачи (G_TaskFull, п.34, 36, 38): большое окно по центру, одно для всех видов доски.
 // Шапка цвета сферы, название, полоса колонок, слева подзадачи и заметка, справа «Когда», «Свойства», «История».
 import { G } from "theme.slint";
@@ -103,7 +104,7 @@ export component TaskDialog inherits Overlay {
     property <length> top: S.t-cols.length > 1 ? 88px + min(2,rows) * 48px + 6px : 88px;
     property <length> mid-h: root.H - root.top;
     property <length> lw: root.narrow || root.note-full ? root.W - 48px : root.W - 48px - root.RW - 24px;
-    close => { S.t-close(); }
+    close => { if (work.commit()) { S.t-close(); } }
     fs := FocusScope {
         key-pressed(e) => {
             if (e.text == Key.Escape) {
@@ -139,7 +140,7 @@ export component TaskDialog inherits Overlay {
                     for b[i] in ["more", "expand", "close"]: Rectangle {
                         width: 28px;
                         Icon { x: 6px; y: (parent.height - 16px) / 2; width: 16px; height: 16px; name: b; c: ba.has-hover ? #fff : #ffffffb0; }
-                        ba := TouchArea { clicked => { if (i == 0) { root.menu = !root.menu; } else if (i == 1) { root.big = !root.big; } else { S.t-close(); } } mouse-cursor: pointer; }
+                        ba := TouchArea { clicked => { if (i == 0) { root.menu = !root.menu; } else if (i == 1) { root.big = !root.big; } else if (work.commit()) { S.t-close(); } } mouse-cursor: pointer; }
                     }
                 }
             }
@@ -309,7 +310,8 @@ export component TaskDialog inherits Overlay {
                     }
                 }
                 // правая колонка (в узком окне — под левой)
-                if !root.note-full: right-scroll := ScrollView {
+                right-scroll := ScrollView {
+                    visible: !root.note-full;
                     x: root.narrow ? 24px : root.W - 24px - root.RW;
                     y: root.narrow ? 330px : 0;
                     width: root.narrow ? root.W - 24px : root.RW + 22px;
@@ -353,7 +355,7 @@ export component TaskDialog inherits Overlay {
                             Chip { text: S.t-remind-n > 2 ? "+" + (S.t-remind-n - 2) : "＋"; on: root.reminders-open; clicked => { root.reminders-open = !root.reminders-open; } }
                         }
                     }
-                    Button { text: S.t-plan; clicked => { S.plan-open(false); } }
+                    work := WorkPlan { }
                     // Свойства: строки с выпадающими списками
                     Card {
                         height: properties.preferred-height + 12px;

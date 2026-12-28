@@ -21,6 +21,9 @@ fn label_rich(labels: &[Opt]) -> slint::StyledText {
 #[derive(Clone, Default)]
 pub struct Create {
     pub birthday: Option<Value>,
+    pub event: Option<Value>,
+    pub end_day: String,
+    pub event_sphere: String,
     pub plan: Value,
     pub kind: i32,
     pub text: String,
@@ -58,8 +61,8 @@ pub struct Create {
 
 /// Итог строки и выбранного руками (название без дат, срок, приоритет, повтор).
 pub fn resolved(c: &Create) -> Value {
-    if c.birthday.is_some() {
-        let mut x = cr2::resolve("", 3, &c.m, 60, hb::now().date());
+    if c.birthday.is_some() || c.event.is_some() {
+        let mut x = cr2::resolve("", c.kind, &c.m, c.dur, hb::now().date());
         x["title"] = json!(c.text.trim());
         return x;
     }
@@ -274,6 +277,11 @@ pub fn default_mins(app: &App, kind: i32) -> Vec<i64> {
 fn create(app: &App, c: &Create, g: &S) {
     g.set_create_open(true);
     g.set_c_edit_birthday(c.birthday.is_some());
+    g.set_c_edit_event(c.event.is_some());
+    g.set_c_end_day(ss(c.end_day.clone()));
+    g.set_c_event_info(ss(if !app.native && c.event.as_ref().is_some_and(|e| !s(&e["calId"]).starts_with("sputnik:")) {
+        t!("Правки только в Спутнике")
+    } else { "" }));
     g.set_c_kind(c.kind);
     g.set_c_text(ss(c.text.clone()));
     g.set_c_notes(ss(c.notes.clone()));
@@ -300,7 +308,7 @@ fn create(app: &App, c: &Create, g: &S) {
         2 => t!("Привычка: цель («8 стаканов»), частота («по будням», «3 раза в неделю») и часть дня («утром»).").to_string(),
         3 if c.birthday.is_some() => t!("Изменения для всех лет сохранятся только в Спутнике.").into(),
         3 => t!("Имя и дата: «Мама 12 марта». Каждый год, задача «Подарок» заведётся сама.").into(),
-        1 => t!("Событие в Google Календаре: день и время словами — «в пт 14:00» — или кнопкой «Выбрать…» (Alt+D).").into(),
+        1 => t!("Событие в календаре Спутника").into(),
         _ => {
             let sk = cr::suggest_kind(&c.text, p);
             if s(&sk["kind"]) == "event" { t!("Похоже на встречу — можно сделать событием: Alt+2").to_string() } else { t!("Дата, время, @список, #тип, !!! — прямо в строке, в название они не попадут. Срок можно выбрать и кнопкой.").to_string() }
@@ -322,7 +330,7 @@ fn create(app: &App, c: &Create, g: &S) {
     let cal = cal_of(app, c);
     g.set_c_cals(model(app.writable_cals().iter().map(|x| Opt { id: ss(text(&x["id"])), label: ss(text(&x["summaryOverride"]).max(text(&x["summary"]))), hint: ss(""),
         hue: color(s(&x["backgroundColor"])), on: x["id"] == cal.as_str() }).collect()));
-    let dur = if c.dur == 0 { 60 } else { c.dur };
+    let dur = if x["slot"].is_null() { -1 } else if c.dur == 0 { 60 } else { c.dur };
     g.set_c_durs(model([(15, t!("15 мин")), (30, t!("30 мин")), (60, t!("1 час")), (120, t!("2 часа")), (-1, t!("весь день"))].iter().map(|(m, l)| opt(m.to_string(), *l, *m == dur)).collect()));
     let leads = if c.kind == 3 { &rem::BDAY_LEADS[..] } else { &rem::LEADS[..] };
     let mins = c.remind.clone().unwrap_or_else(|| default_mins(app, c.kind));
@@ -330,8 +338,10 @@ fn create(app: &App, c: &Create, g: &S) {
     g.set_c_reminds(model(leads.iter().filter(|x| x.0 != 5).enumerate().filter(|(i, x)| c.kind == 3 || mins.contains(&x.0) || *i < 3).map(|(_, (m, l))| opt(m.to_string(), lead_lab(l), mins.contains(m))).take(if c.kind == 3 { 5 } else { 4 }).collect()));
     // событие: свободно ли
     let free = match (c.kind, x["day"].as_str(), x["slot"]["s"].as_str(), x["slot"]["e"].as_str()) {
-        (1, Some(day), Some(st), Some(en)) => {
-            let f = cr::free_check(&app.busy_events(day), day, &json!({"s": st, "e": en}));
+        (1, Some(day), Some(st), Some(en)) if c.end_day.is_empty() && st < en => {
+            let mut busy = app.busy_events(day);
+            if let Some(e) = &c.event { busy.retain(|v| App::event_key(v) != App::event_key(e)); }
+            let f = cr::free_check(&busy, day, &json!({"s": st, "e": en}));
             if f["clash"].is_string() { t!("⚠ пересекается с «{}»", text(&f["clash"])) } else if f["until"].is_string() { t!("свободно до {}", text(&f["until"])) } else { t!("весь вечер свободен").into() }
         }
         _ => String::new(),
@@ -413,7 +423,8 @@ fn props(app: &App, c: &Create, g: &S, x: &Value, dest: &str, mins: &[i64], ever
         r
     };
     g.set_c_props(model(match c.kind {
-        1 => vec![cal_row(app), row("remind", t!("Напомнить"), if day.is_empty() { String::new() } else { lead }), row("repeat", t!("Повтор"), if every.is_empty() { String::new() } else { sputnik_core::repeat::repeat_label(&x["repeat"]) })],
+        1 => vec![row("remind", t!("Напомнить"), lead),
+            row("repeat", t!("Повтор"), sputnik_core::repeat::repeat_label(&x["repeat"]))],
         2 => {
             let hid = app.habit_list().map(|l| text(&l["id"])).unwrap_or_default();
             let mut r = row("list", t!("Список"), app.habit_list().map(|l| text(&l["title"])).unwrap_or_else(|| t!("Привычки").into()));

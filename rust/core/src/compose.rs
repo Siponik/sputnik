@@ -76,7 +76,7 @@ pub fn resolve(text: &str, kind: i32, m: &Manual, dur: i64, today: NaiveDate) ->
         0 => slot.map(|(s,_)| (s.clone(),s)),
         1 if dur < 0 => None,
         1 => slot.map(|(s,e)| {
-            let end = if e == s { cr::add_min(&s, if dur > 0 { dur } else { 60 }) } else { e };
+            let end = if e == s && dur < 1440 { cr::add_min(&s, if dur > 0 { dur } else { 60 }) } else { e };
             (s,end)
         }),
         3 => None,
@@ -236,4 +236,16 @@ pub fn time_input(raw: &str, cur: &str, now: &str) -> Option<String> {
     let h = if pm && h < 12 { h + 12 } else if am && h == 12 { 0 } else { h };
     if !(0..24).contains(&h) || !(0..60).contains(&m) { return None; }
     Some(fmt(h * 60 + m))
+}
+
+#[test]
+fn same_clock_time_on_next_day_keeps_explicit_end() {
+    let today = NaiveDate::from_ymd_opt(2026, 6, 12).unwrap();
+    let mut m = Manual::default();
+    m.when = Some(Picked {
+        day: Some(today.to_string()),
+        slot: Some(("10:00".into(), "10:00".into())),
+    });
+    let x = resolve("", 1, &m, 1440, today);
+    assert_eq!(x["slot"]["e"], "10:00");
 }

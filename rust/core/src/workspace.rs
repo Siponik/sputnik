@@ -299,7 +299,7 @@ pub fn surface(doc: &Value) -> Value {
 /// Explicitly exclude account settings, private notes, habits and credentials.
 pub fn board_layer(layer: &Value) -> Value {
     let mut out = json!({});
-    for section in ["lists","tasks","spheres","templates","templatesEdit","cals"] {
+    for section in ["lists","tasks","spheres","templates","templatesEdit","cals","eventLinks"] {
         out[section] = layer[section].clone();
     }
     out

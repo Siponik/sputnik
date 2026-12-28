@@ -448,9 +448,13 @@ impl App {
 
     /// События дня (местное время), весь день — первыми.
     pub fn events_on(&self, day: &str) -> Vec<Value> {
-        let mut out: Vec<Value> = self
-            .events
-            .iter()
+        let mut out: Vec<Value> = self.calendar_events()
+            .filter_map(|e| {
+                if e["sputnikRepeat"]["every"].is_string() {
+                    return sputnik_core::planning::occurrence(e,day).map(std::borrow::Cow::Owned);
+                }
+                Some(std::borrow::Cow::Borrowed(e))
+            })
             .filter(|e| {
                 if e["status"] == "cancelled" { return false; }
                 let st = &e["start"];
@@ -460,8 +464,7 @@ impl App {
                 }
                 sputnik_core::dashboard::timed_span(s(&st["dateTime"]), s(&e["end"]["dateTime"]), day).is_some()
             })
-            .cloned()
-            .collect();
+            .map(std::borrow::Cow::into_owned).collect();
         out.sort_by(|a0, b0| s(&a0["start"]["dateTime"]).cmp(s(&b0["start"]["dateTime"])));
         out
     }
@@ -695,30 +698,23 @@ impl App {
         rem::iso(rem::local(dt))
     }
 
-    /// Update only the selected occurrence's interval. Keep Google's other fields intact.
-    pub fn move_event(&mut self, event: &Value, block: &Value) {
-        let cal = text(&event["calId"]);
-        let id = text(&event["id"]);
-        let day = s(&block["day"]);
-        let body = json!({"start":{"dateTime":Self::local_iso(day,s(&block["s"]))},
-                          "end":{"dateTime":Self::local_iso(day,s(&block["e"]))}});
+    // Personal edits live in the Sputnik layer. Imported records stay read-only.
+    pub fn calendar_events(&self) -> impl Iterator<Item=&Value> {
+        let local = if self.native { &Value::Null } else { &self.layer["calendarEvents"] };
+        sputnik_core::planning::calendar_events(&self.events,local)
+    }
+
+    pub fn event_key(e:&Value) -> String {
+        sputnik_core::planning::event_key(e)
+    }
+
+    pub fn remove_event(&mut self, e:&Value) {
+        let key = Self::event_key(e);
         if self.native {
-            if let Some(old) = self.events.iter_mut().find(|x| x["calId"] == cal && x["id"] == id) {
-                old["start"] = body["start"].clone();
-                old["end"] = body["end"].clone();
-                self.say(t!("Время события изменено"));
-            }
-            return;
+            self.events.retain(|v| Self::event_key(v) != key);
+        } else {
+            self.touch("calendarEvents",&key,json!({"gone":true,"event":null}));
         }
-        let (c,i) = (cal.clone(),id.clone());
-        run(move || crate::data::api::patch_event(&c,&i,&body), move |app,r| match r {
-            Ok(mut e) => {
-                e["calId"] = json!(cal);
-                if let Some(old) = app.events.iter_mut().find(|x| x["calId"] == cal && x["id"] == id) { *old = e; }
-                app.say(t!("Время события изменено"));
-            }
-            Err(e) => app.say(t!("Не удалось перенести событие · {}",e)),
-        });
     }
 
     pub fn busy_events(&self, day: &str) -> Vec<Value> {
@@ -733,61 +729,47 @@ impl App {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub fn create_event(&mut self, title: &str, day: &str, slot: Option<(String, String)>, notes: &str, remind: &[i64], cal: &str,
-        location: &str, recurrence: Value, label_list: &str, labels: &[String], sphere:&str) {
-        let mut body = json!({"summary": title});
-        match &slot {
-            Some((st, en)) => {
-                body["start"] = json!({"dateTime": Self::local_iso(day, st)});
-                let end_day = if en < st { ymd(add_days(parse_ymd(day).unwrap_or_else(|| hb::now().date()), 1)) } else { day.to_string() };
-                body["end"] = json!({"dateTime": Self::local_iso(&end_day, en)});
+    pub fn save_event(&mut self, original: Option<&Value>, title:&str, day:&str, last:&str,
+        slot:Option<(String,String)>, notes:&str, remind:&[i64], location:&str,
+        repeat:&Value, label_list:&str, labels:&[String], sphere:&str) -> bool {
+        let Some(last_date) = parse_ymd(last) else { self.say(t!("Проверьте время в календаре")); return false };
+        if last < day || slot.as_ref().is_some_and(|(a,b)| last == day && b <= a) {
+            self.say(t!("Окончание должно быть позже начала"));
+            return false;
+        }
+        let cal = if self.native { self.team.current.clone() } else { format!("sputnik:{}",self.active_space) };
+        let mut event = original.cloned().unwrap_or_else(||json!({"id":team::uid(),"calId":cal}));
+        event["sputnikRepeat"] = repeat.clone();
+        event["summary"] = json!(title);
+        event["description"] = json!(notes);
+        event["location"] = json!(location);
+        match slot {
+            Some((st,en)) => {
+                event["start"] = json!({"dateTime":Self::local_iso(day,&st)});
+                event["end"] = json!({"dateTime":Self::local_iso(last,&en)});
             }
             None => {
-                body["start"] = json!({"date": day});
-                body["end"] = json!({"date": ymd(add_days(parse_ymd(day).unwrap_or_else(|| hb::now().date()), 1))});
+                event["start"] = json!({"date":day});
+                event["end"] = json!({"date":ymd(add_days(last_date,1))});
             }
         }
-        if !notes.is_empty() {
-            body["description"] = json!(notes);
-        }
-        if !location.is_empty() {
-            body["location"] = json!(location);
-        }
-        if !remind.is_empty() {
-            body["extendedProperties"] = json!({"private": Self::remind_props(remind)});
-        }
-        if !labels.is_empty() {
-            body["extendedProperties"]["private"]["sputnikLabels"] = json!(serde_json::to_string(labels).unwrap_or_default());
-            body["extendedProperties"]["private"]["sputnikLabelList"] = json!(label_list);
-        }
-        if !sphere.is_empty() && self.spheres().iter().any(|sp|sp["id"]==sphere && sp["lost"]!=true) {
-            body["extendedProperties"]["private"]["sputnikSphere"]=json!(sphere);
-        }
-        if recurrence.is_array() {
-            body["recurrence"] = recurrence;
-            if slot.is_some() {
-                body["start"]["timeZone"] = json!("Europe/Moscow");
-                body["end"]["timeZone"] = json!("Europe/Moscow");
-            }
-        }
+        let pv = &mut event["extendedProperties"]["private"];
+        pv["sputnikR"] = json!("1");
+        pv["sputnikRemind"] = json!(remind.iter().map(i64::to_string).collect::<Vec<_>>().join(","));
+        pv["sputnikLabels"] = json!(serde_json::to_string(labels).unwrap_or_default());
+        pv["sputnikLabelList"] = json!(label_list);
+        if !sphere.is_empty() && sphere != ":none" { pv["sputnikSphere"] = json!(sphere); }
+        let key = Self::event_key(&event);
         if self.native {
-            let mut event = body;
-            event["calId"] = json!(self.team.current);
-            event["id"] = json!(team::uid());
-            self.events.push(event);
-            self.say(t!("Событие добавлено"));
-            return;
+            if let Some(old) = self.events.iter_mut().find(|e| Self::event_key(e)==key) { *old=event; }
+            else if original.is_none() { self.events.push(event); }
+            else { return false; }
+        } else {
+            if original.is_none() { self.place_new(format!("c:{cal}"),&self.active_space.clone()); }
+            self.touch("calendarEvents",&key,json!({"event":event}));
         }
-        let cal = cal.to_string();
-        let c2 = cal.clone();
-        run(move || crate::data::api::create_event(&c2, &body), move |app, r| match r {
-            Ok(mut e) => {
-                e["calId"] = json!(cal);
-                app.events.push(e);
-                app.say(t!("Событие добавлено"));
-            }
-            Err(e) => app.say(t!("Событие не создалось: {}", e)),
-        });
+        self.say(if original.is_some() { t!("Событие сохранено") } else { t!("Событие добавлено") });
+        true
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1406,7 +1388,7 @@ impl App {
         let hour = self.layer["settings"]["remindHour"]["v"].as_str().map(String::from);
         rem::set_default_time(hour.as_deref());
         // свои напоминания событий + дни рождения без них (контакты Google) — по умолчанию из настроек
-        let evs = rem::with_bday_defaults(&self.events, &self.layer["settings"]);
+        let evs = rem::with_bday_defaults(&self.calendar_events().cloned().collect::<Vec<_>>(), &self.layer["settings"]);
         let ls = self.board_lists();
         let hl = self.habit_list().unwrap_or(Value::Null);
         let mut items = rem::collect(&ls, &self.tasks, &self.layer["tasks"], &hl, &[], &evs);

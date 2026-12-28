@@ -2,7 +2,7 @@
 use super::*;
 
 pub fn key(event: &Value) -> String {
-    format!("{}|{}", s(&event["calId"]), s(&event["id"]))
+    App::event_key(event)
 }
 
 pub fn sphere<'a>(app: &'a App, e: &'a Value) -> &'a str {
@@ -29,7 +29,7 @@ pub fn progress(app: &App, record: &Value) -> (usize, usize) {
 }
 
 pub fn open_event(app: &App, u: &mut Ui, id: &str) {
-    if let Some(e) = app.events.iter().find(|e| key(e) == id) {
+    if let Some(e) = app.calendar_events().find(|e| key(e) == id) {
         if App::is_birthday(e) && e["start"]["date"].is_string() {
             let pv = &e["extendedProperties"]["private"];
             let mut c = super::dialogs::Create {
@@ -44,8 +44,20 @@ pub fn open_event(app: &App, u: &mut Ui, id: &str) {
             u.create = Some(c);
             return;
         }
-        u.relation = Some(("eventLinks".into(), id.into(), sphere(app, e).into()));
-        u.relation_q.clear();
+        let pv = &e["extendedProperties"]["private"];
+        let Some((day,last,slot,dur)) = sputnik_core::planning::event_fields(e) else {return};
+        let mut c = super::dialogs::Create {
+            kind:1, event:Some(e.clone()), text:App::event_title(e), dur,
+            notes:text(&e["description"]), place:text(&e["location"]),
+            dest:pv["sputnikLabelList"].as_str().map(str::to_string),
+            labels:serde_json::from_str(s(&pv["sputnikLabels"])).unwrap_or_default(),
+            remind:Some(s(&pv["sputnikRemind"]).split(',').filter_map(|m|m.parse().ok()).collect()),
+            ..Default::default()
+        };
+        c.m.repeat = Some(e["sputnikRepeat"].clone());
+        if last != day { c.end_day = sputnik_core::dates::parse_ymd(&last).unwrap().format("%d.%m.%Y").to_string(); }
+        c.m.when = Some(sputnik_core::compose::Picked {day:Some(day),slot});
+        u.create = Some(c);
     }
 }
 
@@ -76,7 +88,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
         return;
     };
     let rec = &app.layer[section][id];
-    let event = app.events.iter().find(|e| key(e) == *id);
+    let event = app.calendar_events().find(|e| key(e) == *id);
     let title = event
         .map(|e| App::event_title(&e))
         .unwrap_or_else(|| id.clone());
@@ -90,12 +102,6 @@ pub fn render(app: &App, u: &Ui, g: &S) {
         cal.and_then(|c| app.shared.sphere_rec(c))
             .is_some_and(|r| file.is_some_and(|f| r["f"][format!("doc-{f}")] == true)),
     );
-    g.set_rel_timed(event.is_some_and(|e| {
-        let local = sputnik_core::calendar::local_dt;
-        matches!((local(s(&e["start"]["dateTime"])),local(s(&e["end"]["dateTime"]))),
-            (Some(a),Some(b)) if a.date() == b.date() && a < b)
-    }));
-    g.set_rel_external(event.is_some_and(|e| e["htmlLink"].is_string()));
     g.set_rel_spaces(model(options(app, sp)));
     let mut tasks = vec![];
     if !sp.is_empty()
@@ -153,6 +159,20 @@ pub fn wire(g: &S) {
             open_event(app, u, &id);
         }
     }));
+    g.on_event_links(|| act(|app,u| {
+        if let Some(e) = u.create.as_ref().and_then(|c|c.event.as_ref()) {
+            u.relation = Some(("eventLinks".into(),key(e),sphere(app,e).into()));
+            u.relation_q.clear();
+        }
+    }));
+    g.on_event_remove(|| act(|_,u| {
+        if let Some(e) = u.create.as_ref().and_then(|c|c.event.clone()) {
+            super::wire::ask(u,t!("Удалить событие из Спутника?"),t!("Удалить"),move |app,u| {
+                app.remove_event(&e);
+                u.create = None;
+            });
+        }
+    }));
     g.on_rel_search(|q| act(|_, u| u.relation_q = q.trim().to_lowercase()));
     g.on_rel_action(|cmd, value| {
         act(|app, u| {
@@ -162,21 +182,6 @@ pub fn wire(g: &S) {
             let rec = &app.layer[section.as_str()][id.as_str()];
             match cmd.as_str() {
                 "close" => u.relation = None,
-                "time" => {
-                    let key = id.clone();
-                    super::planner::open_event(app,u,&key);
-                }
-                "external" => {
-                    if let Some(link) = app
-                        .events
-                        .iter()
-                        .find(|e| key(e) == *id)
-                        .and_then(|e| e["htmlLink"].as_str())
-                        .filter(|s| s.starts_with("https://"))
-                    {
-                        let _ = open::that(link);
-                    }
-                }
                 "sphere" => {
                     let next = value.to_string();
                     if next == *sp || !options(app, &next).iter().any(|x| x.on) {
@@ -197,6 +202,7 @@ pub fn wire(g: &S) {
                         return;
                     }
                     if cmd == "open" {
+                        u.create = None;
                         u.task = Some((l.into(), t.into()));
                         u.relation = None;
                         return;

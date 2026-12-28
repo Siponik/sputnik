@@ -226,8 +226,14 @@ fn render_year(app: &App, u: &Ui, g: &S, days: &[String], today: &str) {
     let mut titles = vec![String::new(); days.len()];
     let mut marks = vec![holidays::Mark::default(); days.len()];
     let index = |date: &str| days.partition_point(|d| d.as_str() < date);
-    for e in &app.events {
+    for e in app.calendar_events() {
         if !event_visible(app, u, e) { continue; }
+        if e["sputnikRepeat"]["every"].is_string() {
+            for (i,d) in days.iter().enumerate() {
+                if sputnik_core::planning::occurrence(e,d).is_some() { busy[i] = true; }
+            }
+            continue;
+        }
         let (from, to) = if let Some(start) = e["start"]["date"].as_str() {
             (index(start), index(s(&e["end"]["date"])))
         } else if let Some(start) = cal::local_dt(s(&e["start"]["dateTime"])) {
@@ -265,7 +271,10 @@ fn render_year(app: &App, u: &Ui, g: &S, days: &[String], today: &str) {
             if !u.cal_sphere.is_empty() && app.sphere_of(id).as_deref().unwrap_or(NO_SPHERE) != u.cal_sphere { continue; }
             for task in app.tasks_of(id) {
                 if !App::top(task) || (id.starts_with("sh:") && !app.mine(task)) { continue; }
-                if let Ok(i) = days.binary_search(&day10(&task["due"])) { busy[i] = true; }
+                let layer = app.lt(s(&task["id"]));
+                for b in sputnik_core::planning::sessions(layer) {
+                    if let Ok(i) = days.binary_search(&text(&b["day"])) { busy[i] = true; }
+                }
             }
         }
     }

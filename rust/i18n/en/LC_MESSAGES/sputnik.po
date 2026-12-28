@@ -6536,3 +6536,51 @@ msgstr "● Events"
 
 msgid "Изменить время"
 msgstr "Edit time"
+
+msgid "ДАТА"
+msgstr "DATE"
+
+msgid "До"
+msgstr "To"
+
+msgid "Дата окончания"
+msgstr "End date"
+
+msgid "В тот же день"
+msgstr "Same day"
+
+msgid "Изменить событие"
+msgstr "Edit event"
+
+msgid "Связи"
+msgstr "Links"
+
+msgid "Проверь дату и время начала и конца"
+msgstr "Check date and start and end times"
+
+msgid "ДЕНЬ В ПЛАНАХ"
+msgstr "PLANNED DAY"
+
+msgid "РАБОЧИЕ СЕССИИ"
+msgstr "WORK SESSIONS"
+
+msgid "Дата"
+msgstr "Date"
+
+msgid "Окончание должно быть позже начала"
+msgstr "End must be after start"
+
+msgid "Событие сохранено"
+msgstr "Event saved"
+
+msgid "Правки только в Спутнике"
+msgstr "Changes apply only in Sputnik"
+
+msgid "Событие в календаре Спутника"
+msgstr "Event in Sputnik calendar"
+
+msgid "Проверьте дату окончания"
+msgstr "Check end date"
+
+msgid "Удалить событие из Спутника?"
+msgstr "Remove event from Sputnik?"

@@ -228,9 +228,7 @@ fn project(app: &App, sp: &str, today: &str) -> Sections {
     );
     let now = chrono::Local::now().naive_local();
     let mut upcoming = vec![];
-    for e in app
-        .events
-        .iter()
+    for e in app.calendar_events()
         .filter(|e| relations::sphere(app, e) == sp && e["status"] != "cancelled")
     {
         let start = cal::local_dt(s(&e["start"]["dateTime"]));

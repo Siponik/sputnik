@@ -774,7 +774,7 @@ pub fn wire(w: &AppWindow) {
             Some(st)
         };
         let minutes = u.add_minutes.take().filter(|_| tm == u.add_time).unwrap_or(60);
-        add_on_day(app, &day, time.map(|st| { let en = cr::add_min(&st, minutes); (st, en) }), &title, ev, &u.cal_sphere);
+        add_on_day(app, u, &day, time.map(|st| { let en = cr::add_min(&st, minutes); (st, en) }), &title, ev);
         u.add_time.clear();
     }));
     g.on_cal_drop(|index, l, id, d, y| act(|app, u| {
@@ -1307,15 +1307,17 @@ pub fn wire(w: &AppWindow) {
         c.m.repeat = Some(if r.is_empty() { Value::Null } else { json!({"every": str_(&r)}) });
     }));
     g.on_c_notes_set(|t| act(|_, u| if let Some(c) = u.create.as_mut() { c.notes = str_(&t) }));
-    g.on_c_kind_set(|k| act(|_, u| if let Some(c) = u.create.as_mut().filter(|c| c.birthday.is_none()) { c.kind = k; c.remind = None; c.popen.clear(); }));
+    g.on_c_kind_set(|k| act(|_, u| if let Some(c) = u.create.as_mut().filter(|c| c.birthday.is_none() && c.event.is_none()) { c.kind = k; c.remind = None; c.popen.clear(); }));
     g.on_c_dest_set(|d| act(|_, u| if let Some(c) = u.create.as_mut() { c.dest = Some(str_(&d)); c.labels.clear(); c.who = None; c.watcher = None; }));
     g.on_c_cal_set(|d| act(|_, u| if let Some(c) = u.create.as_mut() { c.cal = Some(str_(&d)) }));
+    g.on_c_end_day_set(|v| act(|_,u| if let Some(c) = &mut u.create { c.end_day = str_(&v); }));
     g.on_c_dur_set(|d| act(|_, u| if let Some(c) = u.create.as_mut() {
+        let x = super::dialogs::resolved(c);
         c.dur = d.parse().unwrap_or(60);
-        // время выбрано кнопкой — конец сдвигается вместе с длительностью
-        if let Some(w) = c.m.when.as_mut() {
-            if let Some((st, en)) = w.slot.as_mut() { if c.dur > 0 { *en = sputnik_core::create::add_min(st, c.dur); } }
-        }
+        let st = x["slot"]["s"].as_str().unwrap_or("09:00");
+        let slot = (c.dur > 0).then(|| (st.to_owned(),cr::add_min(st,c.dur)));
+        if c.dur > 0 { c.end_day.clear(); }
+        c.m.when = Some(sputnik_core::compose::Picked {day:Some(text(&x["day"])),slot});
     }));
     g.on_c_remind(|m| act(|app, u| {
         let Some(c) = u.create.as_mut() else { return };
@@ -1327,8 +1329,17 @@ pub fn wire(w: &AppWindow) {
     g.on_c_time_set(|t| act(|_, u| if let Some(c) = u.create.as_mut() {
         let x = super::dialogs::resolved(c);
         let t = str_(&t);
+        if c.kind == 1 {
+            if t.is_empty() { c.dur = -1; }
+            else if c.dur < 1 { c.dur = 60; }
+            let end = x["slot"]["e"].as_str().filter(|en| *en > t.as_str() || !c.end_day.is_empty())
+                .map(str::to_string).unwrap_or_else(|| cr::add_min(&t,c.dur));
+            if !t.is_empty() && c.end_day.is_empty() { c.dur = cr::to_min(&end) - cr::to_min(&t); }
+            c.m.when = Some(sputnik_core::compose::Picked {day:Some(text(&x["day"])),slot:(!t.is_empty()).then_some((t,end))});
+            return;
+        }
         let day = x["day"].as_str().map(|d| d.to_string()).or_else(|| (!t.is_empty()).then(today_s));
-        c.m.when = Some(sputnik_core::compose::Picked { day, slot: (!t.is_empty()).then(|| { let end = if c.kind == 1 { cr::add_min(&t, if c.dur > 0 { c.dur } else { 60 }) } else { t.clone() }; (t,end) }) });
+        c.m.when = Some(sputnik_core::compose::Picked { day, slot: (!t.is_empty()).then(|| (t.clone(),t)) });
     }));
     g.on_c_strip_set(|d| act(|_, u| if let Some(c) = u.create.as_mut() {
         let x = super::dialogs::resolved(c);
@@ -1338,11 +1349,16 @@ pub fn wire(w: &AppWindow) {
     }));
     g.on_c_end_set(|e| act(|_, u| if let Some(c) = u.create.as_mut() {
         let x = super::dialogs::resolved(c);
-        let st = x["slot"]["s"].as_str().unwrap_or("").to_string();
         let e = str_(&e);
+        let st = x["slot"]["s"].as_str().map(str::to_owned).unwrap_or_else(|| cr::from_min((cr::to_min(&e)-60).max(0)));
         if st.is_empty() || e.is_empty() { return; }
         let mut d = sputnik_core::create::to_min(&e) - sputnik_core::create::to_min(&st);
-        if d <= 0 { d += 24 * 60; } // конец за полночь
+        if d <= 0 && c.end_day.is_empty() {
+            if let Some(date) = x["day"].as_str().and_then(sputnik_core::dates::parse_ymd) {
+                c.end_day = (date + chrono::Duration::days(1)).format("%d.%m.%Y").to_string();
+            }
+        }
+        if d <= 0 { d += 1440; }
         c.dur = d;
         let day = x["day"].as_str().map(|v| v.to_string());
         c.m.when = Some(sputnik_core::compose::Picked { day, slot: Some((st, e)) });
@@ -1453,8 +1469,8 @@ pub fn wire(w: &AppWindow) {
     g.on_c_dismiss(|t| act(|app, u| {
         if let Some(mut c) = u.create.take() {
             c.text = str_(&t);
-            if c.birthday.is_none() && !c.text.trim().is_empty() {
-                submit(app, &c);
+            if c.birthday.is_none() && c.event.is_none() && !c.text.trim().is_empty() && !submit(app, &c) {
+                u.create = Some(c);
             }
         }
     }));
@@ -1462,11 +1478,12 @@ pub fn wire(w: &AppWindow) {
         let Some(mut c) = u.create.clone() else { return };
         c.text = str_(&t);
         if submit(app, &c) {
-            if more && c.birthday.is_none() {
+            if more && c.birthday.is_none() && c.event.is_none() {
                 // «и ещё»: список и срок остаются, остальное — с чистого листа
                 c.text.clear();
                 c.notes.clear();
                 c.subs.clear();
+                c.plan = Value::Null;
                 c.who = None;
                 c.watcher = None;
                 c.popen.clear();
@@ -2177,13 +2194,12 @@ fn submit(app: &mut App, c: &Create) -> bool {
         }
         1 => {
             let day = text(&x["day"]);
-            let cal = cal_of(app, c);
-            if cal.is_empty(){app.say(t!("Выбери календарь в составе пространства"));return false;}
-            let rec = if x["repeat"].is_object() { cr::recurrence_of(&x["repeat"]) } else { Value::Null };
-            let (dest, _) = dest_of(app, c);
-            let labels: Vec<String> = c.labels.iter().filter(|id| a(&app.board(&dest)["labels"]).iter().any(|l| s(&l["id"]) == id.as_str())).cloned().collect();
-            app.create_event(&title, &day, slot.filter(|_| c.dur >= 0), c.notes.trim(), &mins, &cal, c.place.trim(), rec, &dest, &labels, "");
-            true
+            let last = if c.end_day.trim().is_empty() { day.clone() }
+                else if let Some(last) = sputnik_core::planning::day(&c.end_day) { last }
+                else { app.say(t!("Проверьте дату окончания")); return false };
+            let (dest,_) = dest_of(app,c);
+            app.save_event(c.event.as_ref(),&title,&day,&last,slot,c.notes.trim(),&mins,c.place.trim(),
+                &x["repeat"],&dest,&c.labels,&c.event_sphere)
         }
         _ => {
             let (dest, _) = dest_of(app, c);
@@ -2369,7 +2385,8 @@ fn around(body: &str, q: &str) -> String {
 }
 
 /// Задача (список угадывается по названию) или событие в основном календаре на день, со временем или без.
-pub fn add_on_day(app: &mut App, day: &str, slot: Option<(String, String)>, title: &str, ev: bool, sphere:&str) {
+pub fn add_on_day(app: &mut App, u:&mut Ui, day: &str, slot: Option<(String, String)>, title: &str, ev: bool) {
+    let sphere = u.cal_sphere.as_str();
     if let Some((st,en)) = &slot {
         if sputnik_core::planning::session(day,st,en).is_none() {
             app.say(t!("Проверьте время в календаре"));
@@ -2377,10 +2394,10 @@ pub fn add_on_day(app: &mut App, day: &str, slot: Option<(String, String)>, titl
         }
     }
     if ev {
-        let cal = cal_of(app, &Create::default());
-        if cal.is_empty(){app.say(t!("Выбери календарь в составе пространства"));return;}
-        let mins = default_mins(app, 1);
-        app.create_event(title, day, slot, "", &mins, &cal, "", Value::Null, "", &[], sphere);
+        let dur = slot.as_ref().map(|(a,b)| cr::to_min(b)-cr::to_min(a)).unwrap_or(-1);
+        let mut c = Create {kind:1,text:title.into(),dur,event_sphere:sphere.into(),..Default::default()};
+        c.m.when = Some(sputnik_core::compose::Picked {day:Some(day.into()),slot});
+        u.create = Some(c);
     } else {
         let r = route::route(title, &app.space_boards(), &app.layer, &app.tasks, None, crate::state::now_ms());
         let accepts=|id:&str| sphere.is_empty() || app.sphere_of(id).as_deref().unwrap_or(":none")==sphere;

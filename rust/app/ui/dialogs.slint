@@ -1,3 +1,4 @@
+import { WorkPlan } from "planner.slint";
 import { HabitIcon } from "habit-icon.slint";
 import { ListPreview } from "list-preview.slint";
 // Окна поверх: задача, «Создать», поиск, подтверждение.
@@ -256,6 +257,7 @@ component PropsPanel inherits ScrollView {
 
 // Тело окна задачи (§18–19): «Когда», полоса дней, «Попадёт», подзадачи и заметка; справа «Свойства».
 component TaskBody inherits Rectangle {
+    public function commit() -> bool { return work.commit(); }
     callback sub-focus;
     callback grab-line;
     property <length> LW: self.width - 248px - 22px;
@@ -264,11 +266,7 @@ component TaskBody inherits Rectangle {
         x: 0; y: 0;
         width: root.LW; height: root.height;
         spacing: 8px;
-        HorizontalLayout {
-            height: 26px;
-            Cap { text: @tr("СРОК СДАЧИ"); }
-            CChip { text: S.c-plan; clicked => { S.plan-open(true); } }
-        }
+        Cap { text: @tr("СРОК СДАЧИ"); }
         HorizontalLayout {
             height: 36px; spacing: 8px;
             z: wdate1.open || wtime0.open || reminder.open ? 20 : 0;
@@ -281,22 +279,6 @@ component TaskBody inherits Rectangle {
             spacing: 6px; alignment: start;
             for q in S.c-quick: CChip { text: q.label; on: q.on; clicked => { S.c-quick-set(q.id); root.grab-line(); } }
         }
-        HorizontalLayout {
-            spacing: 6px; alignment: start; height: 24px;
-            Text { text: @tr("→ Попадёт"); font-size: 12.5px; font-weight: 600; color: CK.accent; vertical-alignment: center; }
-            for l in S.c-lands: Rectangle {
-                width: lt.preferred-width + 16px; border-radius: 4px; background: G.node-hover;
-                lt := Text { text: l; font-size: 12px; color: G.ink; horizontal-alignment: center; vertical-alignment: center; }
-            }
-        }
-        for l in S.c-lands2: HorizontalLayout {
-            alignment: start; height: 24px; padding-left: 78px;
-            Rectangle {
-                width: lt2.preferred-width + 16px; border-radius: 4px; background: G.node-hover;
-                lt2 := Text { text: l; font-size: 12px; color: G.ink; horizontal-alignment: center; vertical-alignment: center; }
-            }
-        }
-        Rectangle { height: 4px; }
         details := ScrollView {
             vertical-stretch: 1;
             min-height: 0px;
@@ -307,6 +289,7 @@ component TaskBody inherits Rectangle {
                 width: parent.width - (fields.preferred-height > details.height ? 12px : 0px);
                 height: max(details.height, self.preferred-height);
                 spacing: 10px;
+                work := WorkPlan { }
                 // подзадачи: список прокручивается, окно не растёт
                 Box {
                     height: S.c-subs.length == 0 ? 30px + sub-input.height : 124px;
@@ -388,24 +371,32 @@ component EventBody inherits Rectangle {
         width: root.LW;
         spacing: 8px;
         alignment: start;
-        Cap { text: @tr("КОГДА"); }
+        HorizontalLayout {
+            height: 16px; spacing: 8px;
+            Cap { text: @tr("ДАТА"); horizontal-stretch: 1; }
+            Cap { text: @tr("С"); width: 104px; }
+            Cap { text: @tr("До"); width: 104px; }
+        }
         HorizontalLayout {
             height: 36px; spacing: 8px;
-            z: wtime.open || wdate2.open ? 20 : 0;
-            wtime := TimeBox { val: S.c-time; clearable: true; picked(t) => { S.c-time-set(t); root.grab-line(); } }
+            z: wtime.open || wend.open || wdate2.open ? 20 : 0;
             wdate2 := DateBox { dated: root.dated; }
+            wtime := TimeBox { val: S.c-time; popup-x: -120px; clearable: true; z: self.open ? 10 : 0; picked(t) => { S.c-time-set(t); root.grab-line(); } }
+            wend := TimeBox { val: S.c-end; popup-x: -240px; z: self.open ? 10 : 0; picked(t) => { S.c-end-set(t); root.grab-line(); } }
         }
         HorizontalLayout {
-            spacing: 6px; alignment: start;
+            height: 30px; spacing: 6px; alignment: start;
             for q in S.c-quick: CChip { text: q.label; on: q.on; clicked => { S.c-quick-set(q.id); root.grab-line(); } }
         }
-        Cap { text: @tr("ДЛИТСЯ"); }
         HorizontalLayout {
-            spacing: 6px; alignment: start;
-            z: wend.open ? 20 : 0;
+            height: 30px; spacing: 6px; alignment: start;
             for d in S.c-durs: CChip { text: d.label; on: d.on; clicked => { S.c-dur-set(d.id); root.grab-line(); } }
-            Text { text: @tr("  или до"); font-size: 12.5px; color: #A3A5AE; vertical-alignment: center; }
-            wend := TimeBox { height: 32px; val: S.c-end; picked(t) => { S.c-end-set(t); root.grab-line(); } }
+        }
+        HorizontalLayout {
+            height: 32px; spacing: 8px; alignment: start;
+            Text { text: @tr("Дата окончания"); color: G.muted; font-size: 13px; vertical-alignment: center; }
+            Field { width: 132px; text: S.c-end-day; placeholder: @tr("В тот же день"); edited(v) => { S.c-end-day-set(v); } }
+            Text { text: S.c-event-info; color: G.accent; font-size: 12px; vertical-alignment: center; overflow: elide; }
         }
         if S.c-free != "": HorizontalLayout {
             height: 26px; spacing: 8px; alignment: start;
@@ -537,7 +528,7 @@ export component CreateDialog inherits Overlay {
     changed dp => { if (self.dp) { keys.focus(); } else { line.grab(); } }
     close => { S.c-close(); }
     // клик мимо окна: есть название — создать (если всего хватает), иначе просто закрыть
-    dismiss => { S.c-dismiss(line.text); }
+    dismiss => { if (S.c-kind != 0 || tb.commit()) { S.c-dismiss(line.text); } }
     property <bool> inner;   // фокус в подзадаче или заметке — клавиши без Alt не перехватывать
     property <length> W: min(920px, self.width - 32px);
     property <length> H: min(700px, self.height - 48px);
@@ -547,8 +538,9 @@ export component CreateDialog inherits Overlay {
     property <bool> fits: hl.preferred-width < line.width - 4px && S.c-text == line.text;
     function submit(more: bool) {
         if (line.text == "") { line.grab(); return; }
-        S.c-submit(line.text, more && !S.c-edit-birthday);
-        if (more && !S.c-edit-birthday) { line.clear(); line.grab(); }
+        if (S.c-kind == 0 && !tb.commit()) { return; }
+        S.c-submit(line.text, more && !S.c-edit-birthday && !S.c-edit-event);
+        if (more && !S.c-edit-birthday && !S.c-edit-event) { line.clear(); line.grab(); }
     }
     // общие клавиши; bare — строка не в фокусе (можно без Alt)
     function hk(e: KeyEvent, bare: bool) -> bool {
@@ -568,7 +560,7 @@ export component CreateDialog inherits Overlay {
         if (e.text == "4") { S.c-kind-set(3); return true; }
         if (e.text == "l" || e.text == "L" || e.text == "д" || e.text == "Д") {
             if (S.c-kind == 0 || S.c-kind == 2) { S.c-prop("list"); }
-            if (!S.c-edit-birthday && (S.c-kind == 1 || S.c-kind == 3)) { S.c-prop("cal"); }
+            if (!S.c-edit-birthday && S.c-kind == 3) { S.c-prop("cal"); }
             return true;
         }
         if (e.text == "d" || e.text == "D" || e.text == "в" || e.text == "В") {
@@ -609,19 +601,19 @@ export component CreateDialog inherits Overlay {
             border-top-left-radius: 12px; border-top-right-radius: 12px;
             background: root.kc;
             animate background { duration: 150ms; }
-            if S.c-edit-birthday: Text {
-                x: 22px; text: @tr("Изменить день рождения"); color: #fff;
+            if S.c-edit-birthday || S.c-edit-event: Text {
+                x: 22px; text: S.c-edit-event ? @tr("Изменить событие") : @tr("Изменить день рождения"); color: #fff;
                 font-size: 15px; font-weight: 600; vertical-alignment: center;
             }
             // плашка выбранного вида плавно едет к новому
             Rectangle {
-                visible: !S.c-edit-birthday;
+                visible: !S.c-edit-birthday && !S.c-edit-event;
                 x: 12px + S.c-kind * (root.W - 66px) / 4; y: 7px;
                 width: (root.W - 66px) / 4 - 4px; height: 32px; border-radius: 6px; background: G.ink;
                 animate x { duration: G.motion == 0 ? 200ms : 0ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
             }
             for k[i] in [@tr("Задача"), @tr("Событие"), @tr("Привычка"), @tr("День рождения")]: Rectangle {
-                visible: !S.c-edit-birthday;
+                visible: !S.c-edit-birthday && !S.c-edit-event;
                 x: 12px + i * (root.W - 66px) / 4;
                 y: 7px;
                 width: (root.W - 66px) / 4 - 4px;
@@ -708,11 +700,16 @@ export component CreateDialog inherits Overlay {
         Rectangle {
             y: root.H - 60px; height: 60px;
             Rectangle { y: 0; height: 1px; background: G.line; }
-            Text { x: 22px; width: root.W - 22px - bl.preferred-width - 40px; text: S.c-edit-birthday ? @tr("Изменения для всех лет сохранятся только в Спутнике.") : @tr("Enter — добавить · Esc — закрыть"); font-size: 12px; color: #A3A5AE; vertical-alignment: center; height: parent.height; overflow: elide; }
+            Text { x: 22px; width: root.W - 22px - bl.preferred-width - 40px; text: S.c-edit-event ? "" : S.c-edit-birthday ? @tr("Изменения для всех лет сохранятся только в Спутнике.") : @tr("Enter — добавить · Esc — закрыть"); font-size: 12px; color: #A3A5AE; vertical-alignment: center; height: parent.height; overflow: elide; }
+            if S.c-edit-event: HorizontalLayout {
+                x: 22px; y: 12px; height: 34px; spacing: 8px; alignment: start;
+                Button { text: @tr("Связи"); clicked => { S.event-links(); } }
+                Button { text: @tr("Удалить"); clicked => { S.event-remove(); } }
+            }
             bl := HorizontalLayout {
                 x: root.W - 22px - self.preferred-width; y: 11px; height: 38px;
                 spacing: 10px;
-                if !S.c-edit-birthday: Rectangle {
+                if !S.c-edit-birthday && !S.c-edit-event: Rectangle {
                     width: mt.preferred-width + 30px;
                     border-radius: 6px; border-width: 1px; border-color: #8A8C96;
                     background: ma.has-hover ? G.node-hover : transparent;
@@ -723,7 +720,7 @@ export component CreateDialog inherits Overlay {
                     width: pt.preferred-width + 34px;
                     border-radius: 6px;
                     background: pa.has-hover ? CK.accent-ink : CK.accent;
-                    pt := Text { text: S.c-edit-birthday ? @tr("Сохранить") : [@tr("Добавить задачу"), @tr("Добавить событие"), @tr("Добавить привычку"), @tr("Добавить день рождения")][S.c-kind]; font-size: 13.5px; font-weight: 600; color: CK.on-accent; horizontal-alignment: center; vertical-alignment: center; }
+                    pt := Text { text: S.c-edit-birthday || S.c-edit-event ? @tr("Сохранить") : [@tr("Добавить задачу"), @tr("Добавить событие"), @tr("Добавить привычку"), @tr("Добавить день рождения")][S.c-kind]; font-size: 13.5px; font-weight: 600; color: CK.on-accent; horizontal-alignment: center; vertical-alignment: center; }
                     pa := TouchArea { clicked => { root.submit(false); } mouse-cursor: pointer; }
                 }
             }
