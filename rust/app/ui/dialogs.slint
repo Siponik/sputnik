@@ -262,15 +262,16 @@ export component PlannedStart inherits Rectangle {
     property <bool> expanded;
     property <bool> show-fields: self.expanded || S.plan-date != "";
     out property <bool> popup-open: date-row.open || time-row.open;
-    height: self.show-fields ? 122px : 30px;
+    height: self.show-fields ? 140px : 30px;
     z: self.popup-open ? 20 : 0;
     if !root.show-fields: Button {
         x: 0; compact: true; text: @tr("+ Запланировать начало");
         clicked => { root.expanded = true; }
     }
+    if root.show-fields: Cap { x: 0; y: 0; height: 14px; text: @tr("НАЧАЛО РАБОТЫ"); }
     date-row := HorizontalLayout {
         out property <bool> open: date-field.open;
-        visible: root.show-fields; x: 0; y: 0; height: 36px; spacing: 6px;
+        visible: root.show-fields; x: 0; y: 18px; height: 36px; spacing: 6px;
         z: self.open ? 20 : 0;
         date-field := DateBox {
             label: S.plan-date == "" ? @tr("Выбрать дату") : S.plan-date;
@@ -285,12 +286,12 @@ export component PlannedStart inherits Rectangle {
         }
     }
     if root.show-fields: HorizontalLayout {
-        x: 0; y: 43px; height: 32px; spacing: 6px; alignment: start;
+        x: 0; y: 61px; height: 32px; spacing: 6px; alignment: start;
         Button { compact: true; text: @tr("Сегодня"); clicked => { S.plan-set(S.plan-today, S.plan-time); } }
         Button { compact: true; text: @tr("Завтра"); clicked => { S.plan-set(S.plan-tomorrow, S.plan-time); } }
     }
     time-row := TimeBox {
-        visible: root.show-fields; x: 0; y: 83px; width: min(168px, parent.width); height: 36px;
+        visible: root.show-fields; x: 0; y: 101px; width: min(168px, parent.width); height: 36px;
         z: self.open ? 20 : 0;
         empty: @tr("Без времени"); val: S.plan-time; clearable: true;
         accent: root.editing-task ? G.accent : CK.accent;

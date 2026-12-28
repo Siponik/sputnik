@@ -6600,3 +6600,6 @@ msgstr "Clear planned start"
 
 msgid "Начать в {}"
 msgstr "Start at {}"
+
+msgid "НАЧАЛО РАБОТЫ"
+msgstr "PLANNED START"
