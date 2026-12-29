@@ -63,7 +63,10 @@ component Year inherits Rectangle {
             property <bool> festive: d.holiday != "" || d.birthday;
             property <bool> paired: d.birthday && d.holiday != "";
             property <bool> inline-mark: self.height < 24px;
-            property <length> symbol: min(14px, self.height * 0.44, self.width / (paired ? 3 : 2));
+            property <length> symbol: min(14px, self.height * 0.40, self.width / (paired ? 3 : 2));
+            // Число и значок образуют одну группу с равными отступами от краёв плашки.
+            property <length> number-size: min(12px, max(7px, self.height * (festive && !inline-mark ? 0.40 : 0.63)));
+            property <length> mark-y: inline-mark ? (self.height - symbol) / 2 : (self.height + number-size + 1px - symbol) / 2;
             if festive && d.span > 0: Rectangle {
                 x: d.join-left ? 0px : 1px; y: 1px;
                 width: parent.width * d.span - self.x - (d.join-right ? 0px : 1px);
@@ -81,9 +84,9 @@ component Year inherits Rectangle {
                 background: d.sel ? G.accent-wash : hover.has-hover ? #ffffff12 : transparent;
             }
             Text {
-                y: 0px; height: parent.inline-mark || !parent.festive ? parent.height : parent.height - parent.symbol;
+                y: 0px; height: parent.inline-mark || !parent.festive ? parent.height : parent.height - parent.symbol - 1px;
                 x: 0px; width: parent.inline-mark && parent.festive ? parent.width * 0.64 : parent.width;
-                text: d.num; font-family: G.mono; font-size: clamp(parent.height * 0.63, 7px, 12px);
+                text: d.num; font-family: G.mono; font-size: parent.number-size;
                 font-weight: d.sel || d.today || festive ? 600 : 400;
                 color: festive ? #fff : d.today || d.sel ? G.accent : G.ink;
                 horizontal-alignment: center; vertical-alignment: center;
@@ -92,22 +95,22 @@ component Year inherits Rectangle {
                 source: @image-url("holidays/birthday.svg");
                 width: parent.symbol; height: self.width;
                 x: parent.inline-mark ? parent.width - self.width * (parent.paired ? 2 : 1) - 1px : (parent.width - self.width) / 2 - (parent.paired ? self.width / 2 : 0px);
-                y: parent.inline-mark ? (parent.height - self.height) / 2 : parent.height - self.height;
+                y: parent.mark-y;
             }
             if d.holiday != "": HolidayIcon {
                 width: parent.symbol; height: self.width;
                 x: parent.inline-mark ? parent.width - self.width - 1px : (parent.width - self.width) / 2 + (parent.paired ? self.width / 2 : 0px);
-                y: parent.inline-mark ? (parent.height - self.height) / 2 : parent.height - self.height;
+                y: parent.mark-y;
                 kind: d.holiday;
             }
             if d.busy: Rectangle {
                 x: parent.festive ? max(2px, parent.width / 2 - 13px) : (parent.width - 3px) / 2 - (d.habit ? 3px : 0px);
-                y: parent.height - 4px;
+                y: parent.height - (parent.height >= 28px ? 6px : 4px);
                 width: 3px; height: 3px; border-radius: 1.5px; background: G.accent;
             }
             if d.habit: Rectangle {
                 x: parent.festive ? min(parent.width - 5px, parent.width / 2 + 10px) : (parent.width - 3px) / 2 + (d.busy ? 3px : 0px);
-                y: parent.height - 4px;
+                y: parent.height - (parent.height >= 28px ? 6px : 4px);
                 width: 3px; height: 3px; border-radius: 1.5px; background: G.gold;
             }
             if d.holiday-title != "": Tip { width: 100%; height: 100%; text: d.holiday-title; on: hover.has-hover; }
@@ -252,7 +255,7 @@ export component CalendarPage inherits Rectangle {
     // главная нода — по высоте окна (сетка недели внутри прокручивается), снизу место под обзор и штамп;
     // раньше не меньше 420 px,
     // и в низком окне (масштаб 125–150 %) низ календаря и обзор уходили за край
-    property <length> mh: max(260px, self.height - 64px - 76px);
+    property <length> mh: max(260px, self.height - 64px - (S.cal-mode == "year" ? 48px : 76px));
     // форма «Добавить на этот день» — не выше окна и не ниже его края
     property <length> fh: min(400px, self.height - 64px - 16px);
     property <length> fy: max(64px, min(64px + 86px, self.height - root.fh - 8px));
@@ -616,7 +619,7 @@ export component CalendarPage inherits Rectangle {
         if S.cal-mode == "month": Text { text: @tr("ПУНКТИР — ЕЩЁ ВПЕРЕДИ"); font-family: G.mono; font-size: 9.5px; letter-spacing: 1.2px; color: #8A8C96; }
     }
     // размерная линия
-    Rectangle {
+    if S.cal-rule != "": Rectangle {
         x: root.mx; y: main.y + main.height + 42px; width: root.mw; height: 12px;
         Rectangle { x: 0; width: 1px; height: 10px; y: 1px; background: #55575F; }
         Rectangle { x: parent.width - 1px; width: 1px; height: 10px; y: 1px; background: #55575F; }

@@ -960,11 +960,12 @@ component SelectedTags inherits Rectangle {
     property <int> rows;
     init => { root.rows = root.row-count; }
     changed row-count => { root.rows = root.row-count; }
-    height: items.length == 0 ? 0px : ceil(items.length / columns) * 29px + 3px;
+    property <length> top-gap: 6px;
+    height: items.length == 0 ? 0px : top-gap + row-count * 29px + 3px;
     animate height { duration: G.motion == 2 ? 0ms : G.mid; easing: ease-out; }
     clip: true;
     for row in root.rows: HorizontalLayout {
-        x: 0; y: row * 29px; width: root.width; height: 24px;
+        x: 0; y: root.top-gap + row * 29px; width: root.width; height: 24px;
         alignment: start; spacing: 6px;
         property <int> count: clamp(root.items.length - row * root.columns, 0, root.columns);
         property <int> cells;

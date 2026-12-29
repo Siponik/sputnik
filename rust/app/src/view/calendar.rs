@@ -319,7 +319,7 @@ fn render_year(app: &App, u: &Ui, g: &S, days: &[String], today: &str) {
     g.set_cal_head_r(ss(t!("{} ДНЕЙ", days.len())));
     g.set_cal_foot(ss(t!("ТОЧКА — ЕСТЬ ДЕЛА")));
     g.set_cal_foot_hl(ss(t!("ЗОЛОТО — ПРИВЫЧКИ СДЕЛАНЫ")));
-    g.set_cal_rule(ss(t!("НАЖМИТЕ НА МЕСЯЦ ДЛЯ ПЕРЕХОДА")));
+    g.set_cal_rule("".into());
     g.set_cal_stamp(model(vec![]));
     g.set_free_hint("".into());
     g.set_now_col(-1);
