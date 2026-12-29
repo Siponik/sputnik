@@ -1,0 +1,163 @@
+import { S } from "store.slint";
+import { G } from "theme.slint";
+
+component Eye inherits Rectangle {
+    in property <string> symbol;
+    in property <color> ink;
+    in property <bool> blink;
+    in property <bool> moving;
+    height:self.width;
+    property <string> k:symbol.to-lowercase().replace-all("т","t").replace-all("о","o").replace-all("х","x");
+    property <bool> custom:"^o0-<>*tx@$.+;u|=♥•".replace-all(k,"") == "^o0-<>*tx@$.+;u|=♥•";
+    if root.custom && !root.blink: Text {
+        text:root.symbol; color:root.ink; font-size:parent.width*0.86; font-weight:700;
+        horizontal-alignment:center; vertical-alignment:center;
+    }
+    property <bool> tear:k == "t" || k == ";";
+    property <bool> sparkle:k == "*" || k == "♥";
+    property <float> phase:moving && (sparkle || tear) ? mod(animation-tick(),1800ms)/1800ms : 0;
+    if root.tear: Rectangle {
+        width:max(1px,parent.width*0.12); height:parent.width*0.45;
+        y:parent.width*(0.52 + root.phase*0.25); background:G.blue;
+        border-radius:self.width/2; opacity:1 - root.phase;
+    }
+    if !root.custom || root.blink: Path {
+        width:parent.width; height:self.width; viewbox-width:40; viewbox-height:40;
+        stroke:root.ink; stroke-width:max(1.15px,self.width*(root.k == "@" || root.k == "$" ? 0.09 : 0.14));
+        stroke-line-cap:round; stroke-line-join:round;
+        transform-scale-x:root.sparkle ? 1 + 0.12*sin(360deg*root.phase) : 1;
+        transform-scale-y:self.transform-scale-x;
+        fill:root.sparkle || root.k == "." || root.k == "•" ? root.ink : transparent;
+        commands:
+            root.k == "*" ? "M20 6L23 17L34 20L23 23L20 34L17 23L6 20L17 17Z" :
+            root.k == "♥" ? "M20 32L8 20C0 7 15 4 20 14C25 4 40 7 32 20Z" :
+            root.k == ";" ? "M20 11V15" :
+            root.tear ? "M11 15H29" :
+            root.k == "$" ? "M28 12C26 6 11 7 12 15C13 22 28 17 28 25C28 33 14 33 11 28 M20 4V36" :
+            root.k == "@" ? "M32 29C17 43 -2 23 10 10C22 -2 41 16 28 25C20 31 12 23 17 17Q22 12 24 20" :
+            root.k == "x" ? "M12 12L28 28M28 12L12 28" :
+            root.k == ">" ? "M11 10L28 20L11 30" :
+            root.k == "<" ? "M29 10L12 20L29 30" :
+            root.k == "+" ? "M10 20H30M20 10V30" :
+            root.k == "=" ? "M11 15H29M11 25H29" :
+            root.blink || root.k == "-" ? "M11 22H29" :
+            root.k == "^" ? "M11 24Q20 4 29 24" :
+            root.k == "u" ? "M11 16Q20 36 29 16" :
+            root.k == "0" ? "M12 20A8 13 0 1 0 28 20A8 13 0 1 0 12 20" :
+            root.symbol == "O" || root.symbol == "О" ? "M9 20A11 11 0 1 0 31 20A11 11 0 1 0 9 20" :
+            root.k == "o" || root.k == "." || root.k == "•" ? "M15 21A5 5 0 1 0 25 21A5 5 0 1 0 15 21" :
+            "M20 15V25";
+    }
+}
+
+export component ProfileFace inherits Rectangle {
+    in property <string> value;
+    in property <color> ink:G.ink;
+    in property <color> tint:G.accent;
+    in property <bool> live;
+    property <[string]> parts:S.avatar-parts(value);
+    property <bool> face:parts.length == 5;
+    property <string> mouth:face ? parts[2] : "";
+    property <bool> shades:face && parts[1] == "B" && parts[3] == "B";
+    height:self.width;
+    property <bool> blink;
+    Timer { running:root.live && G.motion == 0 && root.face; interval:4200ms; triggered => { root.blink=true; } }
+    Timer { running:root.blink; interval:110ms; triggered => { root.blink=false; } }
+    if !root.face: Text {
+        text:root.value; color:root.ink; horizontal-alignment:center; vertical-alignment:center;
+        font-size:min(parent.height * 0.53, parent.width * 1.24 / max(1,root.value.character-count));
+        font-weight:600; overflow:clip;
+    }
+    if root.face: Rectangle {
+        if root.shades: Path {
+            viewbox-width:100; viewbox-height:100; width:parent.width; height:self.width;
+            fill:root.ink; stroke:root.ink; stroke-width:self.width*0.05; stroke-line-join:round;
+            commands:"M13 34H87 M16 35H44V40Q44 54 30 54Q16 54 16 40Z M56 35H84V40Q84 54 70 54Q56 54 56 40Z";
+        }
+        if !root.shades: Rectangle {
+
+            for i in 2: Eye {
+                x:parent.width*(0.1 + i*0.4); y:parent.width*0.21; width:parent.width*0.4;
+                symbol:root.parts[1 + 2*i]; ink:root.ink; blink:root.blink;
+                moving:root.live && G.motion == 0;
+            }
+        }
+        // A mouth never depends on which eyes were typed.
+        lips := Path {
+            commands:self.shape;
+            viewbox-width:100; viewbox-height:100; width:parent.width; height:self.width;
+            stroke:root.ink; stroke-width:max(1.1px,self.width*0.048); stroke-line-cap:round; stroke-line-join:round;
+            fill:root.mouth == "D" || root.mouth == "." ? root.ink : transparent;
+            property <string> shape:
+                root.mouth == "w" || root.mouth == "ω" ? "M34 59Q42 74 50 59Q58 74 66 59" :
+                root.mouth == "3" ? "M40 58C58 52 62 64 48 64C62 64 58 77 40 71" :
+                root.mouth == "D" ? "M32 58H68Q66 78 50 78Q34 78 32 58Z" :
+                root.mouth == "(" || root.mouth == "︵" ? "M38 71Q50 55 62 71" :
+                root.mouth == "P" || root.mouth == "p" ? "M35 60H65 M49 60V69Q55 80 61 69V60" :
+                root.mouth == "_" ? "M39 68Q50 70 61 68" :
+                root.mouth == "__" ? "M34 68H66" :
+                root.mouth == "___" ? "M29 68H71" :
+                root.mouth == "-" ? "M43 61H57" :
+                root.mouth == "v" ? "M40 60L50 71L60 60" :
+                root.mouth == "~" ? "M35 65Q42 55 50 65T65 65" :
+                root.mouth == "." ? "M48 65A2 2 0 1 0 52 65A2 2 0 1 0 48 65" :
+                root.mouth == "o" ? "M44 65A6 6 0 1 0 56 65A6 6 0 1 0 44 65" :
+                root.mouth == "O" ? "M41 66A9 9 0 1 0 59 66A9 9 0 1 0 41 66" :
+                root.mouth == ")" || root.mouth == "‿" ? "M36 60Q50 76 64 60" : "";
+        }
+        if lips.shape == "": Text {
+            text:root.mouth; color:root.ink; y:parent.height*0.51; height:parent.height*0.3;
+            font-size:parent.width*(root.mouth.character-count > 1 ? 0.19 : 0.25);
+            horizontal-alignment:center; vertical-alignment:center; font-weight:700;
+        }
+        for i in 2: Rectangle {
+            property <string> mark:root.parts[4*i];
+            width:parent.width*0.2; height:parent.height*0.72;
+            x:i*(parent.width - self.width); y:parent.height*0.14;
+            property <bool> drawn:mark == "=" || mark == "*" || mark == ";";
+            if self.drawn: Path {
+                width:parent.width; height:self.width; y:parent.height*(parent.mark == "=" ? 0.53 : 0.24);
+                viewbox-width:20; viewbox-height:20;
+                transform-scale-x:i == 0 ? 1 : -1;
+                stroke:parent.mark == ";" ? G.blue : root.tint;
+                stroke-width:max(0.8px,self.width*0.12); stroke-line-join:round; stroke-line-cap:round;
+                fill:parent.mark == "=" ? transparent : parent.mark == ";" ? G.blue : root.tint;
+                commands:parent.mark == "=" ? "M4 5L17 8M4 15L17 12" :
+                    parent.mark == ";" ? "M10 2Q20 17 10 17Q0 17 10 2Z" :
+                    "M10 2L12 8L18 10L12 12L10 18L8 12L2 10L8 8Z";
+            }
+            if self.mark != "" && !self.drawn: Text {
+                text:parent.mark; color:root.tint; font-weight:600;
+                font-size:root.width*((parent.mark == "(" || parent.mark == ")" || parent.mark == "[" || parent.mark == "]") ? 0.40 : 0.24);
+                horizontal-alignment:center; vertical-alignment:center;
+            }
+        }
+    }
+}
+
+// Cross-fade through a small squash so the expression can change mid-reaction.
+export component ReactiveFace inherits Rectangle {
+    in property <string> value;
+    in property <string> reaction;
+    in property <color> ink:G.ink;
+    property <bool> active:reaction != "" && G.motion != 2;
+    property <string> held;
+    init => { held = reaction; }
+    changed reaction => { if (reaction != "") { held = reaction; } }
+    property <float> mix-amount:active ? 1 : 0;
+    animate mix-amount { duration:G.motion == 2 ? 0ms : G.motion == 1 ? 100ms : 230ms; easing:ease-in-out; }
+    property <float> bounce:G.motion == 0 ? sin(mix-amount * 180deg) : 0;
+    height:self.width;
+    Rectangle {
+        transform-scale-y:1 - 0.26*bounce;
+        transform-scale-x:1 + 0.08*bounce;
+        Rectangle { visible:root.mix-amount < 1;
+            opacity:1 - root.mix-amount;
+            if root.value != "": ProfileFace { width:parent.width; value:root.value; ink:root.ink; }
+            Rectangle { visible:root.value == ""; @children }
+        }
+        if root.mix-amount > 0: ProfileFace {
+            width:parent.width; opacity:root.mix-amount; value:root.held; ink:root.ink; live:true;
+        }
+    }
+}

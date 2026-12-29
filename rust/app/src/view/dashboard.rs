@@ -429,6 +429,7 @@ pub fn wire(g: &S) {
                 return;
             }
             reserve(app,&task,&today,json!({"s":cal::from_min(now),"e":cal::from_min(now+duration)}));
+            app.react("B)");
             return;
         }
         let (_,free)=dash::load(540,1080,busy);

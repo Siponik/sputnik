@@ -131,6 +131,7 @@ fn note_pick(app: &mut App, u: &mut Ui, m: &Menu, id: &str) {
 
 pub fn render(app: &App, u: &Ui, g: &S) {
     g.set_profile_name(ss(app.setting("nickname").as_str().unwrap_or(t!("Мой профиль"))));
+    g.set_profile_reaction(ss(app.reaction));
     g.set_profile_icon(ss(text(app.setting("avatar"))));
     let key = super::spaces::current(app);
     g.set_space_tint(super::spaces::tint(app, &key));

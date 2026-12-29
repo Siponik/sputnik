@@ -3,6 +3,7 @@
 //! Окно ничего не считает: после любого действия render() заново кладёт модели только активного раздела.
 pub(crate) mod board;
 mod people;
+mod avatar;
 mod flow;
 mod calendar;
 mod relations;

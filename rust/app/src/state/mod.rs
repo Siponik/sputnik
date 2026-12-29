@@ -87,6 +87,7 @@ pub struct App {
     seq: u64,
     layer_dirty: bool,
     shown: Vec<String>,
+    pub reaction: &'static str,
     pub timers: Timers,
     pub update: update::Update,
     shared_q: std::collections::VecDeque<shared::Job>,
@@ -95,6 +96,7 @@ pub struct App {
 
 #[derive(Default)]
 pub struct Timers {
+    reaction: Option<slint::Timer>,
     pub layer: Option<slint::Timer>,
     pub bot: Option<slint::Timer>,
     pub toast: Option<slint::Timer>,
@@ -140,6 +142,7 @@ impl App {
             seq: 0,
             layer_dirty: false,
             shown: vec![],
+            reaction: "",
             timers: Timers::default(),
             update: update::Update { history: crate::data::store::read("updnotes.json").filter(|v| v.is_object()).unwrap_or(json!({})), ..Default::default() },
             shared_q: Default::default(),
@@ -182,6 +185,17 @@ impl App {
     }
     pub fn save_shared(&self) {
         self.put("shared.json", self.shared.to_json());
+    }
+
+    // A single short-lived expression. Replacing the timer cancels the previous reset.
+    pub fn react(&mut self, face: &'static str) {
+        if self.reaction == face { return; }
+        self.reaction = face;
+        let timer = slint::Timer::default();
+        timer.start(slint::TimerMode::SingleShot, std::time::Duration::from_millis(1450), || {
+            with(|app| app.reaction = "");
+        });
+        self.timers.reaction = Some(timer);
     }
 
     // ---------- плашка ----------
@@ -524,8 +538,13 @@ impl App {
         let mark = hb::next_mark(self.habit_log(), h, &day);
         self.touch("log", &hb::log_key(&h["id"], &day), mark);
         let streak = hb::stats(h, self.habit_log())["streak"].as_i64().unwrap_or(0);
-        if hb::is_done(self.habit_log(), &h["id"], &day) && hb::MILESTONES.contains(&streak) {
-            self.say(t!("Серия {}! {}", streak, text(&h["name"])));
+        if hb::is_done(self.habit_log(), &h["id"], &day) {
+            if hb::MILESTONES.contains(&streak) {
+                self.react("♥‿♥");
+                self.say(t!("Серия {}! {}", streak, text(&h["name"])));
+            } else {
+                self.react("^_^");
+            }
         }
     }
 
@@ -890,6 +909,7 @@ impl App {
     }
 
     pub fn accept_inbox(&mut self, items: &[Value]) {
+        if !items.is_empty() { self.react(";)"); }
         for x in items {
             let t = &x["task"];
             self.touch("tasks", s(&t["id"]), json!({"inbox": "accepted"}));
@@ -1119,6 +1139,7 @@ impl App {
         if sputnik_core::production::review(meta, list, &stage, &meta["stageLog"])["action"] != "request" {
             return false;
         }
+        self.react("O_O");
         self.say(t!("Этап на ревью у смотрителя"));
         true
     }
@@ -1129,7 +1150,7 @@ impl App {
     }
 
     fn apply_done(&mut self, list: &str, t: &Value) {
-        if !Self::is_done(t) && self.blocked(list,s(&t["id"])) {self.say(t!("Сначала завершите зависимости"));return;}
+        if !Self::is_done(t) && self.blocked(list,s(&t["id"])) {self.react(">_<");self.say(t!("Сначала завершите зависимости"));return;}
         let done = !Self::is_done(t);
         if !done {
             self.unroll(list, t);
@@ -1144,6 +1165,7 @@ impl App {
             self.set_task(id,json!({"stageLog":log}));
         }
         self.send(list, s(&t["id"]), body);
+        self.react(if done { "*w*" } else { "^_O" });
         if done {
             if let Some(tm) = self.lt(s(&t["id"]))["timer"].as_object() {
                 let _ = tm;
@@ -1158,7 +1180,7 @@ impl App {
 
     /// Выполнить с «Отменить» на плашке.
     pub fn done_undo(&mut self, list: &str, t: &Value) {
-        if !Self::is_done(t) && self.blocked(list,s(&t["id"])) {self.say(t!("Сначала завершите зависимости"));return;}
+        if !Self::is_done(t) && self.blocked(list,s(&t["id"])) {self.react(">_<");self.say(t!("Сначала завершите зависимости"));return;}
         let was = Self::is_done(t);
         if self.waiting_for_review(list, t) { return; }
         self.apply_done(list, t);
@@ -1184,7 +1206,7 @@ impl App {
             let shape=self.board(list);
             let cols=a(&shape["cols"]);
             let order=|stage:&str|cols.iter().position(|c|c["id"]==stage);
-            if order(col)>order(&self.col_of(t,cols)){self.say(t!("Сначала завершите зависимости"));return}
+            if order(col)>order(&self.col_of(t,cols)){self.react(">_<");self.say(t!("Сначала завершите зависимости"));return}
         }
         if col == "done" {
             if !Self::is_done(t) {
@@ -1194,6 +1216,9 @@ impl App {
         }
         if Self::is_done(t) {
             self.apply_done(list, t);
+        }
+        if !Self::is_done(t) && self.col_of(t, a(&self.board(list)["cols"])) != col {
+            self.react("B)");
         }
         let mut stage_at = o(&self.lt(&id)["stageAt"]).clone();
         stage_at.insert(col.into(), num(now_ms()));

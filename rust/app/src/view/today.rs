@@ -45,7 +45,7 @@ pub fn toggle_pick(app:&mut App,key:&str){
     ids.retain(|id|open.contains(id));
     if ids.iter().any(|id|id==key){ids.retain(|id|id!=key);}
     else if ids.len()>=3 {app.say(t!("Уже выбраны три задачи. Снимите одну звезду."));return}
-    else {ids.push(key.to_string());}
+    else {ids.push(key.to_string()); app.react("*_*");}
     app.set_setting("dayPicks",json!({"date":day,"tasks":ids}));
 }
 

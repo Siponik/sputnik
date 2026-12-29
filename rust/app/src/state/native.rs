@@ -28,7 +28,7 @@ impl App {
         }
         for (email, permission) in o(&doc["people"]) {
             let k = sc::member_key(email);
-            recs[&k] = json!({"k":k,"f":{"email":email,"joined":true}});
+            recs[&k] = json!({"k":k,"f":{"email":email,"joined":true,"avatar":self.team.data()["avatars"][email]}});
             if permission == "owner" { recs[sc::SPHERE_KEY]["f"]["owner"] = json!(email); }
         }
         let mut members = shared::Shared { me:self.team.email.clone(), ..Default::default() };
@@ -90,7 +90,7 @@ fn keep_display_preferences(personal: &mut Value, edited: &Value) -> bool {
         changed = true;
     }
     for (key, value) in o(&edited["settings"]) {
-        if (matches!(key.as_str(), "sideAllSpheres" | "sideWidth" | "sphereOrbit" | "sphereCompact" | "compactUi"
+        if (matches!(key.as_str(), "nickname" | "avatar" | "sideAllSpheres" | "sideWidth" | "sphereOrbit" | "sphereCompact" | "compactUi"
             | "hideDay" | "hideTree" | "hideLinks" | "dayWidth" | "linksWidth") || key.starts_with("sphereOverview:") || key.starts_with("sphereSidebar:"))
             && personal["settings"][key] != *value
         {

@@ -1,3 +1,4 @@
+import { ProfileFace } from "profile-face.slint";
 import { G } from "theme.slint";
 import { S, Opt } from "store.slint";
 import { Overlay, Field, ScrollView, IconBtn, PropertyChoices, Chev } from "kit.slint";
@@ -36,8 +37,12 @@ component Nav inherits VerticalLayout {
 component People inherits VerticalLayout {
     alignment: start; spacing: 10px;
     Heading { text: @tr("Участники · {} / 10",S.team-people.length); }
-    for p in S.team-people: HorizontalLayout {
+    for p[i] in S.team-people: HorizontalLayout {
         height: 32px; spacing: 8px;
+        Rectangle {
+            width:26px; height:26px; background:G.bg; border-radius:13px;
+            ProfileFace { width:24px; value:S.team-avatars[i]; }
+        }
         Text { text: p.label; color: G.ink; font-size: 13px; overflow: elide; horizontal-stretch: 1; vertical-alignment: center; }
         if p.on || !S.team-manage: Heading { text: p.hint; }
         if !p.on && S.team-manage: Pick { width: 200px; choices: S.team-roles; label: p.hint; selected(role) => { S.team("member",p.id,role); } }

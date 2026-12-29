@@ -198,6 +198,10 @@ pub fn render(app: &App, u: &mut Ui, g: &S) {
             .collect(),
     ));
     let people = o(&doc["people"]);
+    g.set_team_avatars(model(people.keys().map(|id| {
+        let icon = if id == email { app.setting("avatar") } else { &state.data()["avatars"][id] };
+        ss(super::people::badge(s(icon), display_account(id)))
+    }).collect()));
     g.set_team_people(model(
         people
             .iter()

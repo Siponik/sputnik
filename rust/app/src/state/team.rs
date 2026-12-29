@@ -110,7 +110,7 @@ enum Sync {
     Conflict(Value),
     Expired,
 }
-fn exchange(mut saved: Value, token: &str) -> Result<Sync, String> {
+fn exchange(mut saved: Value, token: &str, avatar: Value) -> Result<Sync, String> {
     let data = &mut saved["data"];
     if let Some(cmd) = a(&data["queue"]).first() {
         let r = remote("apply", cmd.clone(), token)?;
@@ -128,7 +128,11 @@ fn exchange(mut saved: Value, token: &str) -> Result<Sync, String> {
             .iter()
             .map(|(k, v)| (k.clone(), v["rev"].clone()))
             .collect();
-        let reply = remote("sync", json!({"versions":versions}), token)?;
+        let mut request = json!({"versions":versions, "includeAvatars":true});
+        if avatar.is_string() && avatar != data["publishedAvatar"] {
+            request["avatar"] = avatar.clone();
+        }
+        let reply = remote("sync", request, token)?;
         if reply["status"] == 401 {
             return Ok(Sync::Expired);
         }
@@ -136,6 +140,12 @@ fn exchange(mut saved: Value, token: &str) -> Result<Sync, String> {
             return Err(text(&reply["error"]));
         }
         let allowed = a(&reply["allowed"]);
+        data["avatars"] = reply["avatars"].clone();
+        if reply["avatars"].is_object() && !allowed.is_empty() && avatar.is_string() {
+            data["publishedAvatar"] = avatar;
+        } else {
+            data["publishedAvatar"] = Value::Null;
+        }
         data["docs"]
             .as_object_mut()
             .unwrap()
@@ -389,8 +399,12 @@ impl App {
         self.team.busy = true;
         self.team.status = t!("Синхронизация").into();
         let version = saved["version"].clone();
+        // An older, longer local badge must not prevent workspace sync.
+        let avatar = self.setting("avatar").as_str()
+            .filter(|s| s.chars().count() <= 5 && !s.chars().any(char::is_control))
+            .map(Value::from).unwrap_or(Value::Null);
         run(
-            move || exchange(saved, &token),
+            move || exchange(saved, &token, avatar),
             move |app, r| {
                 if gen != app.team.generation { return; }
                 app.team.busy = false;

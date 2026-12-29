@@ -702,6 +702,12 @@ export global S {
     in property <bool> d1;
     in property <string> profile-name;
     in property <string> profile-icon;
+    pure callback avatar-parts(string) -> [string];
+    in property <[string]> face-choices;
+    callback roll-faces();
+    in property <string> profile-reaction;
+    in property <Opt> c-assignee;
+    in property <Opt> c-observer;
     in property <string> space-icon: "sputnik";
     in property <string> space-form;
     in property <string> suggested-icon;
@@ -956,6 +962,7 @@ export global S {
     in property <[Opt]> team-lists;
     in property <[Opt]> team-tasks;
     in property <[Opt]> team-people;
+    in property <[string]> team-avatars;
     in property <[Opt]> team-assignees;
     in property <[Opt]> team-presets;
     in property <[Opt]> team-roles;

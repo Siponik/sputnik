@@ -247,14 +247,15 @@ pub fn submit(app: &mut App, u: &mut Ui, name: &str, icon: &str) -> &'static str
         if name.is_empty() || name.chars().count() > 32 || name.chars().any(char::is_control) {
             return t!("Введи ник до 32 символов");
         }
-        if icon.chars().count() > 8 || icon.chars().any(char::is_control) {
-            return t!("Введи значок до 8 символов");
+        if icon.chars().count() > 5 || icon.chars().any(char::is_control) {
+            return t!("Введи значок до 5 символов");
         }
         if app.setting("nickname") != name {
             app.set_setting("nickname", json!(name));
         }
         if s(app.setting("avatar")) != icon {
             app.set_setting("avatar", json!(icon));
+            app.team_sync();
         }
         u.menu = None;
     } else if m.kind == "spaces" && matches!(m.sub.as_str(), "new" | "new-team") {

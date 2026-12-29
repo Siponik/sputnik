@@ -1,4 +1,5 @@
 import { Flight, ReturnCard } from "motion.slint";
+import { ReactiveFace } from "profile-face.slint";
 import { SpaceIcon } from "space-icon.slint";
 import { QuickLook } from "quick-look.slint";
 import { Orbit } from "orbit.slint";
@@ -486,6 +487,14 @@ export component AppWindow inherits Window {
                     if S.signed-in && S.tab == 2: BoardPage { }
                     if S.signed-in && S.tab == 3: HabitsPage { }
                     if S.signed-in && S.tab == 4: NotesPage { }
+                    // On pages without a profile sidebar, show only the brief reaction.
+                    if S.signed-in && S.tab != 2 && G.motion != 2: Rectangle {
+                        x:20px; y:parent.height - 64px; width:44px; height:44px; border-radius:22px;
+                        background:G.node; border-width:1px; border-color:G.accent-line;
+                        opacity:S.profile-reaction == "" ? 0 : 1;
+                        animate opacity { duration:160ms; easing:ease-out; }
+                        ReactiveFace { width:36px; value:S.profile-icon; reaction:S.profile-reaction; }
+                    }
                 }
             }
         }

@@ -446,6 +446,8 @@ fn props(app: &App, c: &Create, g: &S, x: &Value, dest: &str, mins: &[i64], ever
         space.hue = super::spaces::tint(app, &super::spaces::current(app));
         rows.insert(0, space);
     }
+    g.set_c_assignee(super::people::person(app, dest, c.who.as_deref().unwrap_or(&app.shared.me), ""));
+    g.set_c_observer(super::people::person(app, dest, c.watcher.as_deref().unwrap_or(""), ""));
     g.set_c_props(model(rows));
     g.set_c_popen(ss(c.popen.clone()));
     g.set_c_popts(model(match c.popen.as_str() {
@@ -470,7 +472,7 @@ fn props(app: &App, c: &Create, g: &S, x: &Value, dest: &str, mins: &[i64], ever
             let mut rows = vec![opt("", if c.popen == "who" { t!("Без исполнителя") } else { t!("Не выбран") }, selected.is_empty())];
             rows.extend(people.iter().filter(|p| p["joined"] == true || s(&p["email"]) == selected).map(|p| {
                 let email = s(&p["email"]);
-                opt(email, if email == app.shared.me { t!("Я") } else { s(&p["name"]) }, email == selected)
+                Opt { on: email == selected, ..super::people::person(app, dest, email, "") }
             }));
             rows
         }

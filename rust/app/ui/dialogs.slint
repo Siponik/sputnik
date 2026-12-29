@@ -223,6 +223,8 @@ component PropsPanel inherits ScrollView {
                 property <Opt> p: S.c-props[index];
                 icon: p.id == "space" ? "star" : p.id == "list" ? "board" : p.id == "col" ? "stage" : p.id == "prio" ? "priority" : p.id == "remind" ? "bell" : p.id == "repeat" ? "repeat" : p.id == "who" ? "share" : p.id == "watcher" ? "eye" : "calendar";
                 key: p.label; selected: p.id == "remind" ? S.c-remind-selected : []; val: p.on ? p.hint : ""; value-dot: p.id == "list" || p.id == "space" ? p.hue : transparent;
+                people: p.id == "who" || p.id == "watcher";
+                person: p.id == "who" ? S.c-assignee : p.id == "watcher" ? S.c-observer : {id:"", label:"", hint:"", hue:transparent, on:false};
                 color-choices: p.id == "space" || p.id == "list" || p.id == "col";
                 show-check: S.c-kind != 3; highlight: G.accent; open: p.id == S.c-popen; choices: self.open ? S.c-popts : [];
                 toggle => { S.drop = 0; S.c-prop(p.id); }
