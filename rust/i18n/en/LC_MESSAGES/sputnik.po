@@ -6027,8 +6027,8 @@ msgstr "Choose a unique name of up to 40 characters"
 msgid "Введи ник до 32 символов"
 msgstr "Enter a nickname of up to 32 characters"
 
-msgid "Введи значок до 8 символов"
-msgstr "Enter an icon of up to 8 characters"
+msgid "Введи значок до 5 символов"
+msgstr "Enter an icon of up to 5 characters"
 
 msgid "Введи название до 40 символов"
 msgstr "Enter a name of up to 40 characters"
@@ -6656,3 +6656,12 @@ msgstr "Choose a space"
 
 msgid "Задача «Подарок …» появится {}"
 msgstr "The gift task will appear on {}"
+
+msgid "НИК"
+msgstr "NICKNAME"
+
+msgid "АВАТАР"
+msgstr "AVATAR"
+
+msgid "Обновить набор лиц"
+msgstr "Shuffle faces"

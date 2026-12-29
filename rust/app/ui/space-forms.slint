@@ -1,7 +1,8 @@
 import { SpaceIcon } from "space-icon.slint";
 import { G } from "theme.slint";
 import { S } from "store.slint";
-import { ActionSurface, ScrollView, Overlay, Field, Button, Icon, IconBtn, Sat, Tip } from "kit.slint";
+import { ProfileFace } from "profile-face.slint";
+import { Brackets, Response, ActionSurface, ScrollView, Overlay, Field, Button, Icon, IconBtn, Sat, Tip } from "kit.slint";
 
 component Form inherits Overlay {
     in property <string> title;
@@ -10,24 +11,54 @@ component Form inherits Overlay {
     in property <bool> profile;
     callback submit();
     close => { S.menu-close(); }
+    win-pop: !profile;
+    property <float> reveal: !profile || self.shown || G.motion == 2 ? 1 : 0;
+    animate reveal { duration:G.motion == 2 ? 0ms : G.motion == 1 ? 110ms : 280ms; easing:cubic-bezier(0.2,0.8,0.2,1); }
     panel := Rectangle {
-        width: min(root.profile ? 410px : 442px, parent.width - 24px);
-        height: content.preferred-height;
-        x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
-        border-radius: 14px; background: G.node; border-width: 1px; border-color: G.line-strong;
+        opacity:root.reveal;
+        transform-origin:{ x:self.width/2, y:self.height/2 };
+        transform-scale-x:G.motion == 0 ? 0.90 + 0.10 * root.reveal : 1;
+        transform-scale-y:G.motion == 0 ? 0.78 + 0.22 * root.reveal : 1;
+        width: min(root.profile ? 656px : 442px, parent.width - 24px);
+        height: content.preferred-height + (root.profile ? 36px : 0px);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2 + (G.motion == 0 ? (1-root.reveal)*18px : 0px);
+        border-radius:root.profile ? 12px : 14px; background:G.node; border-width:1px;
+        border-color:root.profile ? G.accent-line : G.line-strong;
+        drop-shadow-blur:root.profile ? 30px : 0px; drop-shadow-color:#000b;
         TouchArea { }
+        if root.profile: Rectangle {
+            x:1px; y:1px; width:parent.width - 2px; height:35px;
+            border-top-left-radius:11px; border-top-right-radius:11px; background:G.bg;
+            Sat { x:15px; y:6px; width:22px; height:22px; c:G.muted; }
+            Text {
+                x:46px; width:parent.width - 132px; height:parent.height;
+                text:root.title.to-uppercase(); font-family:G.mono; font-size:11px;
+                font-weight:600; letter-spacing:1.4px; color:G.ink; vertical-alignment:center;
+            }
+            IconBtn { x:parent.width - 74px; y:(parent.height - self.height)/2; icon:"settings"; tip:@tr("Настройки"); clicked => { S.menu-pick("settings"); } }
+            IconBtn { x:parent.width - 38px; y:(parent.height - self.height)/2; icon:"close"; tip:@tr("Закрыть"); clicked => { root.close(); } }
+        }
+        if root.profile: Brackets {
+            property <length> offset:G.motion == 0 ? 12px * (1-root.reveal) : 0px;
+            x:-offset; y:-offset; width:parent.width + 2*offset; height:parent.height + 2*offset;
+        }
         content := VerticalLayout {
+            y:root.profile ? 36px : 0px; height:self.preferred-height;
             padding: 20px; spacing: 14px;
-            HorizontalLayout {
+            if !root.profile: HorizontalLayout {
                 height: 28px;
                 Text { text: root.title; color: G.ink; font-size: 19px; font-weight: 600; vertical-alignment: center; }
                 IconBtn { icon: "close"; tip: @tr("Закрыть"); clicked => { root.close(); } }
             }
             @children
-            if root.error != "": Text { text: root.error; color: G.red; font-size: 12px; wrap: word-wrap; }
+            if root.error != "" && !root.profile: Text { text: root.error; color: G.red; font-size: 12px; wrap: word-wrap; }
             HorizontalLayout {
                 height: 34px; spacing: 8px;
-                if root.profile: IconBtn { icon: "settings"; y: 3px; tip: @tr("Настройки"); clicked => { S.menu-pick("settings"); } }
+                if root.profile: Text {
+                    text:root.error; color:G.red; font-size:11px;
+                    font-family:G.mono; vertical-alignment:center; overflow:elide;
+                }
                 Rectangle { horizontal-stretch: 1; }
                 Button { text: @tr("Отмена"); clicked => { root.close(); } }
                 Button { text: root.action; primary: true; clicked => { root.submit(); } }
@@ -36,39 +67,200 @@ component Form inherits Overlay {
     }
 }
 
-export component ProfileDialog inherits Form {
-    profile: true; title: @tr("Мой профиль"); action: @tr("Сохранить");
-    submit => { root.error = S.space-submit(nick.text, avatar.text); }
-    HorizontalLayout {
-        spacing: 14px; height: 58px;
-        Rectangle {
-            width: 58px; border-radius: 29px; background: G.accent-wash; clip: true;
-            if avatar.text == "": Sat { width: 58px; height: 58px; }
-            if avatar.text != "": Text { text: avatar.text; color: G.ink; font-size: 26px; horizontal-alignment: center; vertical-alignment: center; overflow: elide; }
-        }
-        VerticalLayout {
-            spacing: 5px;
-            Text { text: @tr("Ник"); color: G.muted; font-size: 12px; }
-            nick := Field {
-                init => { self.text = S.profile-name; self.grab(); }
-                placeholder: @tr("До 32 символов");
-                edited(t) => { root.error = ""; }
-                accepted(t) => { root.submit(); } escape => { root.close(); }
-            }
-        }
+component ProfileLabel inherits Text {
+    font-family:G.mono; font-size:10px; letter-spacing:1.2px; color:G.muted;
+    vertical-alignment:center; height:18px;
+}
+
+component FaceTile inherits ActionSurface {
+    in property <string> code;
+    in property <string> current;
+    in property <bool> locked;
+    in property <length> shift;
+    property <bool> selected:current == code;
+    property <bool> hot:self.hover && !locked;
+    enabled:!locked; opacity:1;
+    accessible-label:code;
+    border-radius:7px; border-width:1px;
+    border-color:selected ? G.accent : hot ? G.line-strong : G.line;
+    background:selected ? G.accent-wash : hot ? G.node-hover : G.node;
+    animate background, border-color { duration:root.locked ? 0ms : G.fast; }
+    ProfileFace {
+        value:root.code; width:min(parent.width,parent.height)*0.84;
+        ink:root.selected ? G.accent-ink : G.ink;
+        transform-scale-x:root.hot && G.motion == 0 ? 1.12 : 1;
+        transform-scale-y:self.transform-scale-x;
+        animate transform-scale-x { duration:G.fast; easing:ease-out; }
     }
-    VerticalLayout {
-        spacing: 6px;
-        Text { text: @tr("Значок профиля"); color: G.muted; font-size: 12px; }
-        HorizontalLayout {
-            spacing: 8px;
-            avatar := Field {
-                init => { self.text = S.profile-icon; }
-                placeholder: @tr("Эмодзи или инициалы");
-                edited(t) => { root.error = ""; }
+    Tip { text:root.code; on:root.hot; }
+}
+
+export component ProfileDialog inherits Form {
+    profile:true; title:@tr("Мой профиль"); action:@tr("Сохранить");
+    submit => { root.error = S.space-submit(nick.text, avatar.text); }
+    property <string> last-icon:S.profile-icon;
+    function choose(code:string) {
+        root.last-icon = code;
+        avatar.text = code;
+        avatar.grab();
+        root.error = "";
+    }
+    body := Rectangle {
+        property <bool> narrow:self.width < 516px;
+        height:narrow ? 336px : 284px;
+        preview := Rectangle {
+            x:0; y:0; width:body.narrow ? parent.width : 213px; height:body.narrow ? 58px : parent.height;
+            background:G.bg; border-radius:10px; border-width:1px; border-color:G.line; clip:true;
+            if !body.narrow: Rectangle {
+                height:213px; y:0;
+                for i in 2: Rectangle {
+                    width:146px + i*42px; height:self.width; border-radius:self.width/2;
+                    border-color:G.accent.with-alpha(i == 0 ? 0.27 : 0.12); border-width:1px;
+                    property <angle> angle: (i == 0 ? 215deg : 35deg) + (G.motion == 0 ? mod(animation-tick(),45s)/45s*360deg : 0deg);
+                    Rectangle {
+                        width:i == 0 ? 7px : 5px; height:self.width; border-radius:self.width/2; background:i == 0 ? G.accent : G.muted;
+                        x:parent.width*(1+cos(parent.angle))/2 - self.width/2; y:parent.height*(1+sin(parent.angle))/2 - self.height/2;
+                    }
+                }
+            }
+            pulse := Response { value:avatar.text; }
+            Rectangle {
+                x:body.narrow ? 10px : (parent.width - self.width)/2; y:body.narrow ? 7px : 49px;
+                width:body.narrow ? 44px : 115px; height:self.width; border-radius:self.width/2;
+                background:@linear-gradient(145deg,G.accent.mix(G.bg,0.70),G.accent-wash); border-color:G.accent-line; border-width:1px;
+                transform-scale-x:G.motion == 0 ? 1 + 0.07*sin(180deg*pulse.amount) : 1;
+                transform-scale-y:self.transform-scale-x;
+                if avatar.text == "": Sat { width:parent.width; height:self.width; }
+                if avatar.text != "": ProfileFace { value:avatar.text; live:true; }
+            }
+            if !body.narrow: Rectangle { y:212px; height:1px; background:G.line; }
+            Rectangle {
+                x:body.narrow ? 66px : 14px; y:body.narrow ? 0 : 213px; width:parent.width - self.x - 12px; height:body.narrow ? 58px : 70px;
+                if !body.narrow: Rectangle {
+                    x:0; width:36px; height:36px; background:G.node; border-radius:18px;
+                    if avatar.text == "": Sat { width:36px; height:36px; }
+                    if avatar.text != "": ProfileFace { value:avatar.text; }
+                }
+                Text { x:body.narrow ? 0 : 46px; width:parent.width - self.x; text:nick.text == "" ? @tr("Ник") : nick.text;
+                    font-size:14px; font-weight:600; color:G.ink; overflow:elide; vertical-alignment:center; }
+            }
+        }
+        Rectangle {
+            x:body.narrow ? 0 : preview.width + 20px; y:body.narrow ? 68px : 0; width:parent.width - self.x; height:parent.height - self.y;
+            ProfileLabel { x:0; y:0; text:@tr("НИК"); }
+            nick := Field {
+                y:23px; height:38px; width:parent.width;
+                text:S.profile-name; init => { self.grab(); }
+                placeholder:@tr("До 32 символов");
+                edited(t) => { root.error=""; }
                 accepted(t) => { root.submit(); } escape => { root.close(); }
             }
-            Button { text: @tr("Сбросить"); clicked => { avatar.clear(); root.error = ""; } }
+            Rectangle {
+                x:0; y:77px; width:parent.width; height:parent.height - self.y;
+                border-radius:10px; background:G.bg; border-width:1px; border-color:G.line;
+            }
+            ProfileLabel { x:14px; y:98px; text:@tr("АВАТАР"); }
+            entry := Rectangle {
+                x:parent.width < 286px ? 65px : 76px; y:89px; height:36px; width:min(113px, parent.width - self.x - 104px);
+                background:G.node; border-width:1px; border-radius:G.r-btn;
+                border-color:avatar.focused ? G.accent-line : G.line;
+                TouchArea { clicked => { avatar.grab(); } }
+            }
+            avatar := Field {
+                x:entry.x + 10px; y:entry.y; width:entry.width - 40px; height:entry.height;
+                text:S.profile-icon; mono:true; font-size:15px; bare:true;
+                placeholder:"(^_^)";
+                edited(t) => {
+                    if (t.character-count > 5 && t.character-count >= root.last-icon.character-count) {
+                        self.text = root.last-icon;
+                        root.error = @tr("Введи значок до 5 символов");
+                    } else {
+                        root.last-icon = t;
+                        root.error = "";
+                    }
+                }
+                accepted(t) => { root.submit(); } escape => { root.close(); }
+            }
+            IconBtn {
+                x:entry.x + entry.width - self.width - 3px; y:avatar.y + (avatar.height - self.height)/2;
+                visible:avatar.text != ""; icon:"close"; tip:@tr("Сбросить");
+                clicked => { root.choose(""); }
+            }
+            Text {
+                x:entry.x + entry.width + 8px; y:avatar.y; height:avatar.height;
+                text:avatar.text.character-count + " / 5"; font-size:11px; font-family:G.mono;
+                color:avatar.text.character-count > 5 ? G.red : G.muted; vertical-alignment:center;
+            }
+            roll := ActionSurface {
+                x:parent.width - self.width - 12px; y:avatar.y; width:36px; height:36px;
+                border-radius:7px; border-width:1px;
+                background:self.hover ? G.accent-wash : G.node;
+                border-color:self.hover ? G.accent-line : G.line;
+                animate background, border-color { duration:G.fast; }
+                accessible-label:@tr("Обновить набор лиц");
+                property <float> phase:clamp(reels.elapsed/670ms,0,1);
+                property <float> turns:1 - (1-phase)*(1-phase);
+                property <int> pips:[5,2,4,1,3,6,2,5][min(7,floor(turns*8))];
+                Rectangle {
+                    width:15px; height:15px; border-radius:4px;
+                    border-width:1.5px; border-color:roll.hover ? G.accent : G.ink;
+                    y:10.5px - 3px*abs(sin(360deg*roll.phase))*(1-roll.phase);
+                    transform-rotation:720deg*roll.turns + (roll.hover ? 0deg : 12deg);
+                    transform-scale-x:1 - 0.45*abs(sin(1440deg*roll.turns));
+                    transform-scale-y:1 + 0.12*sin(180deg*roll.phase);
+                    for dot in 7: Rectangle {
+                        visible:dot == 6 ? mod(roll.pips,2) == 1 : dot < 2 ? roll.pips >= 2 : dot < 4 ? roll.pips >= 4 : roll.pips == 6;
+                        width:2.2px; height:self.width; border-radius:self.width/2;
+                        x:dot == 6 ? 6.4px : 3.2px + mod(dot,2)*6.4px;
+                        y:dot >= 4 ? 6.4px : (dot == 0 || dot == 3 ? 3.2px : 9.6px);
+                        background:roll.hover ? G.accent : G.ink;
+                    }
+                }
+                Tip { text:@tr("Обновить набор лиц"); on:roll.hover && !reels.rolling; up:true; }
+                clicked => { reels.shuffle(); }
+            }
+            reels := Rectangle {
+                x:12px; y:137px; width:parent.width - 24px; clip:true;
+                height:parent.height - self.y - 12px;
+                property <[string]> previous;
+                property <duration> start;
+                property <duration> elapsed:stop.running && G.motion == 0 ? animation-tick() - start : 820ms;
+                property <bool> rolling:elapsed < 820ms;
+                stop := Timer {
+                    running:false; interval:820ms;
+                    triggered => { self.running = false; reels.previous = []; }
+                }
+                function shuffle() {
+                    if (stop.running) { return; }
+                    if (G.motion == 0) {
+                        previous = S.face-choices;
+                        start = animation-tick();
+                        stop.running = true;
+                    }
+                    S.roll-faces();
+                }
+                // Each strip moves one full row. Delay the second stop slightly.
+                pure function travel(row:int) -> length {
+                    let t = clamp((elapsed - row*55ms)/(670ms + row*95ms),0,1);
+                    let u = 1 - t;
+                    return (row == 0 ? 1 : -1) * (self.width + 6px) * (1 - u*u*u*(1 + 3*t));
+                }
+                for expression[i] in reels.previous: FaceTile {
+                    x:mod(i,5)*(self.width + 6px) + self.shift;
+                    y:floor(i/5)*(self.height + 6px);
+                    width:(reels.width - 24px)/5; height:(reels.height - 6px)/2;
+                    code:expression; current:avatar.text; locked:true;
+                    shift:-reels.travel(floor(i/5));
+                }
+                for expression[i] in S.face-choices: FaceTile {
+                    x:mod(i,5)*(self.width + 6px) + self.shift;
+                    y:floor(i/5)*(self.height + 6px);
+                    width:(reels.width - 24px)/5; height:(reels.height - 6px)/2;
+                    code:expression; current:avatar.text; locked:reels.rolling;
+                    shift:(i < 5 ? 1 : -1)*(reels.width + 6px) - reels.travel(floor(i/5));
+                    clicked => { if (!reels.rolling) { root.choose(expression); } }
+                }
+            }
         }
     }
 }

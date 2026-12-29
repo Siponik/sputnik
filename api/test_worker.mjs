@@ -7,6 +7,7 @@ import personalWorker from './personal-worker.mjs'
 const sql=new DatabaseSync(':memory:')
 sql.exec(readFileSync(new URL('./migrations/0002_workspace.sql',import.meta.url),'utf8'))
 sql.exec(readFileSync(new URL('./migrations/0004_workspace_invites.sql',import.meta.url),'utf8'))
+sql.exec(readFileSync(new URL('./migrations/0006_workspace_avatars.sql',import.meta.url),'utf8'))
 const database=sql=>({
  prepare(text){
   const stmt=sql.prepare(text)
@@ -42,9 +43,22 @@ test('isolated workspace, no duplicate writes, incremental sync and revocation',
  assert.equal((await post(owner,member)).doc.rev,3)
  assert.equal((await post(guest,{},'sync')).docs.length,1)
  assert.equal((await post(guest,{versions:{[id]:3}},'sync')).docs.length,0)
+ const sync={includeAvatars:true,versions:{[id]:3}}
+ assert.equal((await post(guest,{...sync,avatar:'123456'},'sync')).code,400)
+ await post(owner,{...sync,avatar:'*w*'},'sync')
+ const visible=await post(guest,{...sync,avatar:'^_O',email:owner},'sync')
+ assert.deepEqual(visible.avatars,{[owner]:'*w*',[guest]:'^_O'})
+ assert.deepEqual(visible.docs,[])
+ assert.equal((await post(owner,sync,'sync')).avatars[guest],'^_O')
+ await post(guest,{...sync,avatar:'(♥‿♥)'},'sync')
+ assert.equal((await post(owner,sync,'sync')).avatars[guest],'(♥‿♥)')
+ assert.equal((await post(owner,{},'sync')).avatars,undefined)
+ await post(guest,{...sync,avatar:''},'sync')
+ assert.deepEqual((await post(owner,sync,'sync')).avatars,{[owner]:'*w*'})
  assert.equal((await post(guest,{type:'done',rev:3,task})).code,400)
  assert.equal((await post(owner,{...member,rev:3,role:'remove'})).doc.rev,4)
  assert.deepEqual((await post(guest,{},'sync')).allowed,[])
+ assert.deepEqual((await post(guest,sync,'sync')).avatars,{})
 })
 
 test('personal D1 import, replay, stale writes, account isolation and cascades',async()=>{

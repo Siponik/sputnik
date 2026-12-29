@@ -1,3 +1,4 @@
+import { ReactiveFace } from "profile-face.slint";
 import { Flight } from "motion.slint";
 import { Planet } from "planet.slint";
 import { TaskAvatars } from "kit.slint";
@@ -321,10 +322,11 @@ component SideCol inherits Rectangle {
                 border-radius: 8px; border-width: 1px;
                 border-color: account.has-hover ? G.line-strong : G.line;
                 background: account.has-hover ? G.node-hover : G.node;
-                if S.profile-icon == "": Sat { x: 9px; y: 8px; width: 36px; height: 36px; c: G.accent; }
-                if S.profile-icon != "": Rectangle {
-                    x: 9px; y: 8px; width: 36px; height: 36px; border-radius: 18px; background: G.bg; clip: true;
-                    Text { text: S.profile-icon; font-size: 19px; color: G.ink; horizontal-alignment: center; vertical-alignment: center; overflow: elide; }
+                Rectangle {
+                    x:9px; y:8px; width:36px; height:36px; border-radius:18px; background:S.profile-icon == "" ? transparent : G.bg;
+                    ReactiveFace { width:parent.width; value:S.profile-icon; reaction:S.profile-reaction;
+                        Sat { width:36px; height:36px; c:G.accent; }
+                    }
                 }
                 Text { x: 54px; y: S.offline ? 7px : 16px; width: parent.width - 82px; height: 20px; text: S.profile-name; font-size: 13px; font-weight: 600; color: G.ink; overflow: elide; vertical-alignment: center; }
                 if S.offline: Text { x: 54px; y: 27px; width: parent.width - 82px; height: 17px; text: @tr("Нет связи"); font-size: 11px; color: G.red; overflow: elide; vertical-alignment: center; }

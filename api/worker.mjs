@@ -66,7 +66,23 @@ async function handle(req,db,personalMode,accounts) {
     const {results}=await query('SELECT w.id,w.rev FROM workspace_access a JOIN workspaces w ON w.id=a.workspace WHERE a.email=?',user).all()
     const changed=results.filter(r=>r.rev!==a.versions?.[r.id]).slice(0,20)
     const rows=changed.length?await db.batch(changed.map(r=>query('SELECT body FROM workspaces WHERE id=? AND EXISTS (SELECT 1 FROM workspace_access WHERE workspace=? AND email=?)',r.id,r.id,user))):[]
-    return json({allowed:results.map(r=>r.id),docs:rows.flatMap(r=>r.results.map(x=>JSON.parse(x.body)))})
+    // A client can only publish its own symbol. Refresh even on unchanged boards.
+    let avatars
+    if(a.includeAvatars===true && !personalMode){
+      avatars={}
+      if(a.avatar!==undefined){
+        requireThat(typeof a.avatar==='string' && [...a.avatar].length<=5 && !/[\x00-\x1f\x7f-\x9f]/u.test(a.avatar))
+        if(!a.avatar) await query('DELETE FROM workspace_avatars WHERE email=?',user).run()
+        else if(results.length) await query('INSERT INTO workspace_avatars(email,avatar) VALUES(?,?) ON CONFLICT(email) DO UPDATE SET avatar=excluded.avatar WHERE avatar<>excluded.avatar',user,a.avatar).run()
+      }
+      if(results.length){
+        const members=await query(`SELECT DISTINCT p.email,p.avatar FROM workspace_access mine
+          JOIN workspace_access peer ON peer.workspace=mine.workspace
+          JOIN workspace_avatars p ON p.email=peer.email WHERE mine.email=?`,user).all()
+        avatars=Object.fromEntries(members.results.map(p=>[p.email,p.avatar]))
+      }
+    }
+    return json({avatars,allowed:results.map(r=>r.id),docs:rows.flatMap(r=>r.results.map(x=>JSON.parse(x.body)))})
   }
   if(path==='/revoke'){
     const id=key(a.project)

@@ -1,3 +1,4 @@
+import { ProfileFace } from "profile-face.slint";
 // Общие детали «Системы G»: нода с цветной шапкой, сокет, кнопка, моно-подпись.
 import { G } from "theme.slint";
 import { S, Opt } from "store.slint";
@@ -890,14 +891,19 @@ export component LabelHint inherits Rectangle {
 }
 
 component Avatar inherits Rectangle {
+    in property <float> pulse;
+    in property <bool> observer;
     in property <Opt> person;
     width: 20px; height: 20px; border-radius: self.height / 2;
     background: person.hue.mix(#16181f, 0.75);
     border-width: 1px; border-color: person.hue.mix(#16181f, 0.35);
-    Text {
-        text: root.person.hint; font-size: parent.height * 0.46; font-weight: 700;
-        color: root.person.hue.mix(#ffffff, 0.60); horizontal-alignment: center;
-        vertical-alignment: center; overflow: clip;
+    Rectangle {
+        width:parent.width; height:self.width;
+        y:root.observer ? 0px : -3px * root.pulse;
+        transform-rotation:root.observer ? 16deg * root.pulse : 0deg;
+        transform-scale-x:1 + 0.14 * abs(root.pulse);
+        transform-scale-y:self.transform-scale-x;
+        ProfileFace { value:root.person.hint; ink:root.person.hue.mix(#ffffff, 0.60); width:parent.width; }
     }
 }
 
@@ -1004,6 +1010,10 @@ component PropertyDrawer inherits Rectangle {
 }
 
 export component PropertyPicker inherits Rectangle {
+    property <string> reacting;
+    property <duration> started;
+    property <float> phase:reacting != "" && G.motion == 0 ? clamp((animation-tick() - started)/720ms,0,1) : 0;
+    reset-face := Timer { running:false; interval:750ms; triggered => { self.running = false; root.reacting = ""; } }
     in property <bool> show-check: true;
     in property <Opt> person;
     in property <string> key;
@@ -1039,7 +1049,10 @@ export component PropertyPicker inherits Rectangle {
         Icon { x: 10px; y: 8px; width: 15px; height: 15px; name: root.icon; c: G.muted; }
         Text { x: 33px; width: 92px; text: root.key; font-size: 12.5px; color: G.muted; vertical-alignment: center; height: parent.height; }
         if root.value-dot != transparent: Rectangle { x: 133px; y: 12px; width: 8px; height: 8px; border-radius: 4px; background: root.value-dot; }
-        if root.person.id != "": Avatar { x: 133px; y: 6px; person: root.person; }
+        if root.person.id != "": Avatar {
+            x:133px; y:6px; person:root.person; observer:root.icon == "eye";
+            pulse:root.reacting == root.person.id ? sin(360deg * root.phase) * (1 - root.phase) : 0;
+        }
         Text { visible: root.selected.length == 0; y: G.motion == 0 ? 4px * choice.amount : 0px; opacity: 1 - 0.45 * choice.amount; x: root.person.id != "" ? 159px : root.value-dot == transparent ? 133px : 147px; width: parent.width - self.x - 28px; text: root.val == "" ? "—" : root.val; font-size: 12.5px; font-weight: root.val == "" ? 400 : 600; color: root.val == "" ? G.dim : G.ink; vertical-alignment: center; height: parent.height; overflow: elide; }
         Chev { x: parent.width - 20px; y: 11px; up: root.open; c: root.open ? G.accent : G.muted; }
         header-touch := TouchArea { clicked => { root.toggle(); } mouse-cursor: pointer; }
@@ -1050,7 +1063,16 @@ export component PropertyPicker inherits Rectangle {
         if drawer.height > 0px: PropertyChoices {
             width: parent.width; height: parent.height;
             show-check: root.show-check; choices: root.shown-options; highlight: root.highlight; color-choices: root.color-choices; people: root.people;
-            picked(id) => { if (root.open) { root.picked(id); } }
+            picked(id) => {
+                if (root.open) {
+                    if (root.people && id != "" && G.motion == 0) {
+                        root.started = animation-tick();
+                        root.reacting = id;
+                        if (reset-face.running) { reset-face.restart(); } else { reset-face.running = true; }
+                    }
+                    root.picked(id);
+                }
+            }
         }
     }
 }

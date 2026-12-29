@@ -143,6 +143,21 @@ fn fit_screen(w: &slint::Weak<AppWindow>) {
 pub fn wire(w: &AppWindow) {
     let g = w.global::<S>();
     super::planner::wire(w);
+    g.on_avatar_parts(|raw| strings(super::avatar::parts(raw.as_str())));
+    {
+        use rand::seq::SliceRandom;
+        let shuffle = |faces: &mut [&'static str]| faces.shuffle(&mut rand::thread_rng());
+        let deck = std::cell::RefCell::new(super::avatar::Deck::new(shuffle));
+        g.set_face_choices(strings(deck.borrow().current()));
+        let window = w.as_weak();
+        g.on_roll_faces(move || {
+            if let Some(window) = window.upgrade() {
+                let mut deck = deck.borrow_mut();
+                deck.advance(shuffle);
+                window.global::<S>().set_face_choices(strings(deck.current()));
+            }
+        });
+    }
 
     // ---------- оболочка ----------
     // своя рамка окна (no-frame): перетаскивание, свернуть, развернуть, закрыть

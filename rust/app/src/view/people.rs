@@ -3,9 +3,9 @@ use super::*;
 use sputnik_core::{sharedcore as core, t};
 use unicode_segmentation::UnicodeSegmentation;
 
-fn badge(icon: &str, name: &str) -> String {
+pub(super) fn badge(icon: &str, name: &str) -> String {
     if !icon.trim().is_empty() {
-        return icon.trim().graphemes(true).take(2).collect();
+        return icon.trim().to_owned();
     }
     name.split_whitespace().filter_map(|word| word.graphemes(true).next())
         .take(2).collect::<String>().to_uppercase()
@@ -23,7 +23,7 @@ pub(super) fn person(app: &App, list: &str, email: &str, empty: &str) -> Opt {
         .filter(|f| f["removed"] != true);
     let name = if me { s(app.setting("nickname")) } else { member.map(|m| s(&m["name"])).unwrap_or("") };
     let name = if name.trim().is_empty() { core::name_of(&json!(email)) } else { name.to_string() };
-    let icon = if me { s(app.setting("avatar")) } else { "" };
+    let icon = if me { s(app.setting("avatar")) } else { member.map(|m| s(&m["avatar"])).unwrap_or("") };
     let palette = core::MEMBER_COLORS;
     let idx = email.bytes().fold(0usize, |h, b| h.wrapping_mul(31).wrapping_add(b as usize)) % palette.len();
     let hue = member.and_then(|m| m["color"].as_u64()).and_then(|i| palette.get(i as usize)).copied().unwrap_or(palette[idx]);
@@ -36,6 +36,10 @@ mod tests {
     fn compact_badges() {
         assert_eq!(super::badge("", "  иван   петров "), "ИП");
         assert_eq!(super::badge("👩‍💻", "Anna"), "👩‍💻");
-        assert_eq!(super::badge("ABC", "Anna"), "AB");
+        assert_eq!(super::badge("ABC", "Anna"), "ABC");
+        assert_eq!(super::badge("^_^", "Anna"), "^_^");
+        assert_eq!(super::badge("♥‿♥", "Anna"), "♥‿♥");
+        assert_eq!(super::badge("OwO", "Anna"), "OwO");
+        assert_eq!(super::badge("O_o", "Anna"), "O_o");
     }
 }
