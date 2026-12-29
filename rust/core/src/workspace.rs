@@ -38,6 +38,10 @@ pub fn prepare(
         return Err(fail());
     }
     match kind {
+        "renameSpace" if role == "owner" && !title.is_empty()
+            && title.chars().count() <= 40 && !title.chars().any(char::is_control) => {
+            doc["title"] = json!(title);
+        }
         "create" if old.is_null() => {
             doc = json!({"id":project,"title":title,"people":{(user):"owner"},"templates":[],"tasks":[],"inviteOnly":cmd["inviteOnly"],"icon":cmd["icon"],"lists":[{"id":project,"title":"Основная доска","kind":"board"}]})
         }
@@ -300,7 +304,32 @@ pub fn surface(doc: &Value) -> Value {
 pub fn board_layer(layer: &Value) -> Value {
     let mut out = json!({});
     for section in ["lists","tasks","spheres","templates","templatesEdit","cals","eventLinks"] {
-        out[section] = layer[section].clone();
+        if layer[section].is_object() {
+            out[section] = layer[section].clone();
+        }
     }
     out
+}
+
+#[test]
+fn shared_surface_has_only_object_sections_and_preserves_links() {
+    let mut layer = crate::layer::empty_layer();
+    let empty = board_layer(&layer);
+    assert!(o(&empty).values().all(Value::is_object));
+    assert!(!o(&empty).contains_key("eventLinks"));
+    layer["eventLinks"] = json!({"meeting":{"sphere":"work"}});
+    assert_eq!(board_layer(&layer)["eventLinks"], layer["eventLinks"]);
+}
+
+#[test]
+fn rename_is_owner_only_and_preserves_the_board() {
+    let old = json!({"id":"p","rev":4,"title":"Before","people":{"a":"owner","b":"admin"},
+                     "surface":{"tasks":{"list":[]}}});
+    let cmd = json!({"type":"renameSpace","project":"p","request":"r","title":" After "});
+    assert!(prepare(&old,cmd.clone(),"b",0).is_err());
+    let (new,queued) = prepare(&old,cmd,"a",0).unwrap();
+    assert_eq!(new["title"],"After");
+    assert_eq!(new["surface"],old["surface"]);
+    assert_eq!(queued["rev"],4);
+    assert_eq!(new["rev"],5);
 }

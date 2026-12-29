@@ -84,6 +84,14 @@ async function handle(req,db,personalMode,accounts) {
     }
     return json({avatars,allowed:results.map(r=>r.id),docs:rows.flatMap(r=>r.results.map(x=>JSON.parse(x.body)))})
   }
+  if(path==='/delete-space'){
+    const id=key(a.project)
+    requireThat(Number.isSafeInteger(a.rev) && a.rev>0 && a.confirm===id)
+    // Access, invites and receipts reference the workspace with ON DELETE CASCADE.
+    const removed=await query('DELETE FROM workspaces WHERE id=? AND owner=? AND rev=? RETURNING id',id,user,a.rev).first()
+    if(!removed)return json({error:'Проверь права и обнови пространство'},409)
+    return json({deleted:removed.id})
+  }
   if(path==='/revoke'){
     const id=key(a.project)
     const row=await query('SELECT owner FROM workspaces WHERE id=?',id).first()

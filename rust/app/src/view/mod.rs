@@ -79,6 +79,7 @@ pub struct Ui {
     pub cal_off: Vec<String>,
     pub team: team::View,
     pub day_plan: bool,
+    pub orbit_day: String,
     pub dash_edit: bool,
     pub dash_deadline: String,
     pub relation: Option<(String,String,String)>,
@@ -256,7 +257,7 @@ pub fn start(app: App) -> AppWindow {
     UI.with(|u| {
         let mut u = u.borrow_mut();
         u.cal_mode = "week".into();
-        u.day_plan=app.setting("dayPlan")==true;
+        u.day_plan = false;
         u.habit_mode = "today".into();
         u.habit_part = "all".into();
         u.tab = match app.layer["settings"]["start"]["v"].as_str() {

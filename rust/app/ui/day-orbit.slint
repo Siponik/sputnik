@@ -1,8 +1,8 @@
 import { Flight } from "motion.slint";
 import { G } from "theme.slint";
 import { S, TaskRow, DayArc } from "store.slint";
-import { Button, Field, ScrollView, GSeg, Response } from "kit.slint";
-import { HabitIcon } from "habit-icon.slint";
+import { Button, Field, ScrollView, Check } from "kit.slint";
+
 
 component Cap inherits Text {
     font-family: G.mono; font-size: 11px; letter-spacing: 1px;
@@ -17,6 +17,10 @@ component Card inherits Rectangle {
         background: root.tint; border-radius: 7px;
         Rectangle { y: 23px; height: 9px; background: parent.background; }
         Cap { x: 12px; width: parent.width - 24px; text: root.title; color: white; }
+    }
+    for i in 2: Rectangle {
+        width: 8px; height: 8px; y: 13px; x: i==0 ? -4px : root.width - 4px;
+        border-radius: 3px; background: root.tint.brighter(0.65); border-color: G.bg; border-width: 1px;
     }
     @children
 }
@@ -44,8 +48,8 @@ component OrbitStroke inherits Path {
 
         viewbox-width: 100; viewbox-height: 100;
         property <float> r: piece.kind == 3 ? 43 : piece.kind == 1 ? 36 : piece.kind == 0 ? 40 : 38;
-        property <angle> begin: (piece.start - 540) * 360deg / 540;
-        property <angle> span-angle: min(359.9deg,(piece.end - piece.start) * 360deg / 540) * root.phase;
+        property <angle> begin: piece.start * 360deg / 1440;
+        property <angle> span-angle: min(359.9deg,(piece.end - piece.start) * 360deg / 1440) * root.phase;
         
         stroke: piece.kind == 0 ? G.blue : piece.kind == 1 ? G.accent : piece.kind == 2 ? G.green : G.red;
         stroke-width: self.width * (piece.kind == 2 ? 0.01 : 0.033);
@@ -58,20 +62,17 @@ component OrbitStroke inherits Path {
 
 component Dial inherits Rectangle {
     in property <float> phase;
-    in property <int> seconds;
-    in property <bool> paused;
-    in property <string> task;
-    callback toggle();
-    pure function angle(m:int) -> angle { return (m - 540) * 360deg / 540; }
+
+    pure function angle(m:int) -> angle { return m * 360deg / 1440; }
     Rectangle { width: root.width * 0.84; height: self.width; border-radius: self.width / 2; border-width: root.width * 0.08; border-color: #30323a; }
     for part in S.day-arcs: OrbitStroke { width: root.width; height: self.width; phase: root.phase; piece: part; }
-    for i in 9: Cap {
+    for i in 8: Cap {
         width: 30px; height: 20px; horizontal-alignment: center;
-        x: root.width * (0.5 + 0.465 * sin(i * 40deg)) - 15px;
-        y: root.width * (0.5 - 0.465 * cos(i * 40deg)) - 10px;
-        text: i == 0 ? "09" : 9 + i;
+        x: root.width * (0.5 + 0.465 * sin(i * 45deg)) - 15px;
+        y: root.width * (0.5 - 0.465 * cos(i * 45deg)) - 10px;
+        text: i == 0 ? "00" : i * 3;
     }
-    if S.orbit-minute >= 540 && S.orbit-minute < 1080: Rectangle {
+    Rectangle {
         width: 14px; height: 14px; border-radius: 7px; background: G.ink; border-color: G.bg; border-width: 3px;
         x: root.width * (0.5 + 0.38 * sin(root.angle(S.orbit-minute))) - 7px;
         y: root.width * (0.5 - 0.38 * cos(root.angle(S.orbit-minute))) - 7px;
@@ -80,181 +81,170 @@ component Dial inherits Rectangle {
         width: root.width * 0.57; alignment: center; spacing: 7px;
         Cap { text: @tr("СЕЙЧАС"); horizontal-alignment: center; }
         Text { text: S.orbit-clock; font-size: min(48px,root.width * 0.11); color: G.ink; horizontal-alignment: center; }
-        Text { text: root.seconds > 0 ? root.task : S.orbit-next; font-size: 13px; color: G.ink; horizontal-alignment: center; overflow: elide; }
-        if root.seconds > 0: Cap { text: floor(root.seconds / 60) + ":" + (mod(root.seconds,60) < 10 ? "0" : "") + mod(root.seconds,60); color: G.accent; horizontal-alignment: center; }
-        if root.seconds > 0: Button { compact: true; text: root.paused ? @tr("Продолжить") : @tr("Пауза"); clicked => { root.toggle(); } }
+        Text { text: @tr("Занято {} мин",S.busy-minutes); font-size: 12px; color: G.muted; horizontal-alignment: center; }
+    }
+    for mark in S.agenda: Rectangle {
+        visible: mark.kind == 4 || mark.kind == 5;
+        width: 8px; height: 8px; background: G.accent; border-radius: mark.kind == 4 ? 4px : 0px;
+        transform-rotation: 45deg;
+        x: root.width * (0.5 + 0.34 * sin(root.angle(mark.start))) - 4px;
+        y: root.width * (0.5 - 0.34 * cos(root.angle(mark.start))) - 4px;
+    }
+}
+
+component TaskGroup inherits Card {
+    in property <[TaskRow]> rows;
+    in property <bool> undated;
+    property <bool> expanded;
+    in property <int> limit: 0;
+    property <int> count: expanded ? rows.length : min(limit,rows.length);
+    height: rows.length == 0 ? 0px : 36px + count*52px;
+    visible: rows.length > 0;
+    clip: true;
+    if root.rows.length > root.limit: Button {
+        x: parent.width - self.width - 6px; y: 2px; compact: true; ghost: true;
+        text: root.expanded ? @tr("Свернуть") : @tr("Показать все");
+        clicked => { root.expanded = !root.expanded; }
+    }
+    for task[i] in root.rows: Entry {
+        visible: i < root.count; y: 34px + i * 52px;
+        item: task; undated: root.undated;
+        plan => { S.open-task(task.list-id,task.id); }
+    }
+}
+
+component OrbitPanel inherits Card {
+    title: @tr("ОРБИТА ДНЯ"); tint: #32496b;
+    property <bool> timed: S.day-arcs.length > 0;
+    property <length> details: timed ? 226px : min(5,S.agenda.length)*38px;
+    property <float> phase: S.day-expanded ? 1 : 0;
+    animate phase { duration: G.motion == 2 ? 0ms : G.motion == 1 ? 180ms : 440ms; easing: ease-out; }
+    height: 90px + details*phase;
+    Text {
+        x: 14px; y: 36px; width: root.width - 28px; height: 46px;
+        font-size: 15px; font-weight: 600; color: S.orbit-conflict != "" ? G.red : G.ink;
+        text: (S.orbit-conflict != "" ? @tr("Пересечение {} · ",S.orbit-conflict) : "")
+            + (S.orbit-next != "" ? S.orbit-next : root.timed ? @tr("Встреч и сессий больше нет") :
+                S.agenda.length > 0 ? S.agenda[0].label : @tr("Нет встреч и рабочих сессий"));
+        vertical-alignment: center; wrap: word-wrap; overflow: elide;
+    }
+    if S.agenda.length > 0: Text {
+        x: parent.width - 34px; y: 2px; height: 28px; vertical-alignment: center;
+        text: S.day-expanded ? "−" : "+"; color: white; font-size: 19px;
+    }
+    TouchArea { y: 0; height: 88px; enabled: S.agenda.length > 0; mouse-cursor: pointer;
+        clicked => { S.dash("orbit",""); } }
+    Rectangle {
+        x: 8px; y: 86px; width: parent.width - 16px; height: root.details*root.phase; clip: true;
+        property <length> size: root.timed ? min(218px,self.width*0.45) : 0px;
+        if root.timed: Dial { x: 0; y: (root.details - self.height)/2; width: parent.size; height: self.width; phase: root.phase; }
+        ScrollView {
+            x: parent.size; y: 0; width: parent.width - self.x; height: root.details;
+            content-height: S.agenda.length*38px;
+            for mark[i] in S.agenda: Rectangle {
+                x: 4px; y: i*38px; height: 38px; width: parent.width - 12px;
+                Text { text: mark.label; font-size: 13px; wrap: word-wrap; overflow: elide;
+                    vertical-alignment: center; color: mark.kind == 0 ? G.blue : mark.kind == 6 ? G.muted : G.accent-ink; }
+                TouchArea { mouse-cursor: pointer; clicked => { S.go(1); } }
+            }
+        }
     }
 }
 
 export component TodayOrbit inherits Rectangle {
     callback classic();
-    property <bool> ready;
-    property <float> phase: ready ? 1 : 0;
-    animate phase { duration: G.motion == 2 ? 0ms : G.motion == 1 ? 180ms : 640ms; easing: ease-out; }
-    Timer { interval: 16ms; running: !root.ready; triggered => { root.ready = true; } }
-    property <string> mode;
-    property <TaskRow> selected;
-    property <int> duration: 30;
-    property <int> seconds;
-    property <bool> paused;
-    property <string> focus-title;
-    property <bool> adding;
-    property <bool> show-undated;
-    Timer { interval: 1000ms; running: root.seconds > 0 && !root.paused; triggered => { root.seconds -= 1; } }
-    function select-row(r:TaskRow, m:string) { root.selected = r; root.mode = m; }
+    property <TaskRow> current: S.focus-task;
+    property <bool> show-all;
+    property <string> planning;
+    property <bool> single: root.width < 910px;
+    property <length> body-w: min(1540px,root.width - 54px);
+    property <length> column-width: single ? body-w : (body-w - 26px)*0.54;
+    HorizontalLayout {
+        x: (parent.width - root.body-w)/2; y: 9px; height: 44px; width: root.body-w; spacing: 10px;
+        Text { text: @tr("Сегодня"); font-size: 25px; font-weight: 600; color: G.ink; vertical-alignment: center; }
+        if root.width > 600px: Cap { text: S.today-label; }
+        Rectangle { horizontal-stretch: 1; }
+        if root.width > 650px: Button { text: @tr("Обзор"); clicked => { S.dash("today",""); } }
+        Button { text: @tr("Сборка дня"); clicked => { root.classic(); } }
+        Button { text: @tr("+ Задача"); primary: true; clicked => { S.quick-full(""); } }
+    }
     ScrollView {
-        content-width: max(940px,self.visible-width);
-        content-height: max(722px,self.visible-height);
-        body := Rectangle {
-            width: min(1510px,parent.width - 36px); height: parent.height - 24px;
-            property <length> side: self.width * 0.26;
-            property <length> right-x: self.width - self.side;
-            property <bool> late: S.overdue.length > 0;
-            property <length> task-y: late ? 216px : 72px;
-            property <length> event-y: self.height - 144px;
-            Text { x: 0; y: 8px; height: 34px; text: S.today-label; color: G.ink; font-size: 23px; font-weight: 600; }
-            Cap { x: body.side; width: body.width - 2 * body.side; y: 12px; height: 26px; text: @tr("ОРБИТА ДНЯ  ·  09–18"); horizontal-alignment: center; }
-            Button { x: parent.width - self.width; y: 8px; text: @tr("Сборка дня"); compact: true; clicked => { root.classic(); } }
-            if body.late: Card {
-                x: 0; y: 72px; width: body.side; height: 130px; tint: #813e39;
-                title: @tr("ПРОСРОЧЕНО") + "  ·  " + S.overdue.length;
-                property <TaskRow> first-row: S.overdue[0];
-                Text { x: 12px; y: 42px; width: parent.width - 24px; text: parent.first-row.title; color: G.ink; font-size: 15px; overflow: elide; }
-                HorizontalLayout {
-                    x: 8px; width: parent.width - 16px; height: 34px; y: 81px; spacing: 5px;
-                    Button { text: @tr("Сейчас"); primary: true; compact: true;
-                        clicked => {
-                            root.selected = S.overdue[0];
-                            S.orbit-action("now",root.selected.list-id,root.selected.id,30);
-                            if (S.overdue.length == 0 || S.overdue[0].id != root.selected.id) {
-                                root.focus-title = root.selected.title; root.seconds = 1800; root.paused = false;
-                            }
-                            root.mode = "";
-                        }
-                    }
-                    Button { text: @tr("Перенести"); compact: true; clicked => { root.select-row(S.overdue[0],"move"); } }
+        y: 64px; height: root.height - self.y;
+        content-height: max(left.height,right.y + right.height) + 22px;
+        left := VerticalLayout {
+            x: (root.width - root.body-w)/2; y: 0; width: root.column-width; height: self.preferred-height; spacing: 14px;
+            Card {
+                title: @tr("СЕЙЧАС") + (S.focus-role != "" ? "   ·   " + S.focus-role : "");
+                tint: G.head-main; border-color: G.accent-line;
+                height: root.current.id == "" ? 94px : 178px;
+                Text { x: 18px; y: 45px; width: parent.width - 36px; height: 32px;
+                    text: root.current.id == "" ? @tr("На сегодня нет открытых задач") : root.current.title;
+                    font-size: 22px; font-weight: 600; color: G.ink; overflow: elide; }
+                if root.current.id != "": Text {
+                    x: 18px; y: 84px; width: parent.width - 36px; height: 25px;
+                    text: root.current.when + "   ·   " + root.current.list;
+                    color: G.accent-ink; font-size: 16px; overflow: elide;
+                }
+                if root.current.id != "" && root.planning != root.current.id: HorizontalLayout {
+                    x: 18px; y: 126px; height: 34px; spacing: 10px; alignment: start;
+                    Button { text: @tr("Открыть задачу"); primary: true; clicked => { S.open-task(root.current.list-id,root.current.id); } }
+                    if !S.team-readonly: Button { text: @tr("Выделить время"); clicked => { root.planning = root.current.id; } }
+                }
+                if root.current.id != "" && root.planning == root.current.id: HorizontalLayout {
+                    x: 14px; y: 126px; width: parent.width - 28px; height: 34px; spacing: 6px;
+                    start := Field { placeholder: @tr("С ЧЧ:ММ"); }
+                    finish := Field { placeholder: @tr("До ЧЧ:ММ"); }
+                    Button { text: @tr("Добавить"); primary: true; clicked => {
+                        if S.session-add(root.current.list-id,root.current.id,start.text,finish.text) { root.planning = ""; }
+                    } }
+                    Button { text: "×"; clicked => { root.planning = ""; } }
                 }
             }
-            Card {
-                x: 0; y: body.task-y; width: body.side; height: body.event-y - body.task-y - 14px;
-                title: @tr("ЗАДАЧИ") + "  ·  " + S.today.length; tint: G.head-main;
-                Button { x: parent.width - 100px; y: 2px; width: 96px; height: 29px; text: @tr("+ Задача"); compact: true; ghost: true;
-                    clicked => { root.adding = true; input-field.grab(); } }
-                input-field := Field {
-                    visible: root.adding; x: 8px; y: 39px; width: parent.width - 16px; height: 34px;
-                    placeholder: @tr("Название задачи");
-                    accepted(t) => { if (t != "") { S.quick-add(t); self.clear(); root.adding = false; } }
-                    escape => { self.clear(); root.adding = false; }
+            if S.assignments.length > 0: Card {
+                tint: #534271; border-color: #68558a;
+                title: @tr("ОБЩИЕ СФЕРЫ") + "   ·   " + S.assignments.length;
+                property <int> count: root.show-all ? S.assignments.length : min(3,S.assignments.length);
+                height: 36px + self.count*64px; clip: true;
+                if S.assignments.length > 3: Button {
+                    x: parent.width - self.width - 6px; y: 2px; compact: true; ghost: true;
+                    text: root.show-all ? @tr("Свернуть") : @tr("Показать все"); clicked => { root.show-all = !root.show-all; }
                 }
-                ScrollView {
-                    y: root.adding ? 80px : 36px; height: parent.height - self.y - 4px;
-                    VerticalLayout {
-                        alignment: start; padding-right: 8px;
-                        for overdue-row[j] in S.overdue: Entry { item: overdue-row; height: j == 0 ? 0px : 52px; visible: j != 0; plan => { root.select-row(overdue-row,"move"); } }
-                        for task in S.today: Entry { item: task; plan => { root.select-row(task,"plan"); } }
-                        if S.deadlines.length > 0: VerticalLayout {
-                            Cap { text: @tr("Ближайшие сроки"); height: 24px; }
-                            for r in S.deadlines: Rectangle {
-                                height: 44px;
-                                Text { x: 10px; y: 3px; width: parent.width - 18px; text: r.title; color: G.ink; font-size: 13px; overflow: elide; }
-                                Text { x: 10px; y: 22px; text: r.when; color: r.overdue ? G.red : G.muted; font-size: 12px; }
-                                TouchArea { mouse-cursor: pointer; clicked => { Flight.open(r.list-id,r.id,parent.absolute-position.x,parent.absolute-position.y,parent.width,parent.height); } }
-                            }
+                for entry[i] in S.assignments: Rectangle {
+                    y: 34px + i*64px; height: 64px; visible: i < parent.count;
+                    background: area.has-hover ? G.node-hover : transparent;
+                    area := TouchArea { mouse-cursor: pointer; clicked => { S.assignment-open(entry); } }
+                    HorizontalLayout {
+                        padding-left: 14px; padding-right: 14px; spacing: 10px;
+                        Text { width: 108px; font-size: 14px; vertical-alignment: center;
+                            text: entry.watcher ? @tr("Смотритель") : @tr("Исполнитель"); color: entry.watcher ? G.violet : G.accent-ink; }
+                        VerticalLayout {
+                            alignment: center; spacing: 3px;
+                            Text { text: entry.title; font-size: 15px; font-weight: 600; color: G.ink; overflow: elide; }
+                            Text { text: entry.context; font-size: 13px; color: G.muted; overflow: elide; }
                         }
-                        Button { text: @tr("Без даты") + "  ·  " + S.undated.length + (root.show-undated ? "  −" : "  +"); compact: true; clicked => { root.show-undated = !root.show-undated; } }
-                        if root.show-undated: VerticalLayout {
-                            for task in S.undated: Entry { item: task; undated: true; plan => { root.select-row(task,"plan"); } }
-                        }
+                        Button { text: entry.action; ink: G.violet; clicked => { S.assignment-open(entry); } }
                     }
                 }
             }
-            Card {
-                x: 0; y: body.event-y; height: 140px; width: body.side; tint: #304f7d;
-                title: @tr("РАСПИСАНИЕ") + "  ·  " + S.today-events.length;
-                ScrollView { y: 36px; height: 100px;
-                    VerticalLayout { alignment: start;
-                        for ev in S.today-events: Rectangle { height: 32px;
-                            Cap { x: 12px; width: 68px; text: ev.time; color: G.blue; }
-                            Text { x: 84px; width: parent.width - 96px; text: ev.title; font-size: 13px; color: G.ink; vertical-alignment: center; overflow: elide; }
-                            TouchArea { mouse-cursor: pointer; clicked => { if (ev.kind == 1) { Flight.open(ev.list-id,ev.id,parent.absolute-position.x,parent.absolute-position.y,parent.width,parent.height); } else { S.open-event(ev.id); } } }
-                        }
-                    }
+            if S.remaining.length > 0: TaskGroup { title: @tr("ЕЩЁ СЕГОДНЯ"); rows: S.remaining; limit: 4; }
+            if S.undated.length > 0: TaskGroup { title: @tr("БЕЗ ДАТЫ") + "   ·   " + S.undated.length; rows: S.undated; undated: true; limit: 2; }
+        }
+        right := VerticalLayout {
+            x: left.x + (root.single ? 0px : root.column-width + 26px); y: root.single ? left.height + 14px : 0px;
+            width: root.single ? root.body-w : root.body-w - root.column-width - 26px;
+            height: self.preferred-height; spacing: 14px;
+            OrbitPanel {}
+            if S.today-habits.length > 0: Card {
+                tint: #31503f; title: @tr("ПРИВЫЧКИ") + "   ·   " + S.habits-done + " / " + S.today-habits.length;
+                height: 38px + S.today-habits.length*42px;
+                for h[i] in S.today-habits: Rectangle {
+                    y: 35px + i*42px; height: 42px;
+                    Check { x: 14px; done: h.done; toggled => { S.habit-tap(h.id); } }
+                    Text { x: 44px; width: parent.width - 60px; text: h.name + (h.goal > 1 ? "  " + h.count + "/" + h.goal : "");
+                        color: h.done ? G.green : G.ink; vertical-alignment: center; font-size: 15px; overflow: elide; }
                 }
             }
-            // The connector has its own lane above the entire dial, including hour labels.
-            if root.mode == "move" && body.late: Rectangle {
-                x: body.side; y: 69px; width: body.width - 2 * body.side; height: 66px;
-                property <float> w: self.width / 1px;
-                property <color> hue: root.mode == "move" ? G.red : G.accent;
-                property <bool> drawn;
-                property <float> reveal: drawn ? 1 : 0;
-                animate reveal { duration: G.motion == 2 ? 0ms : 440ms; easing: ease-out; }
-                Timer { interval: 16ms; running: !parent.drawn; triggered => { parent.drawn = true; } }
-                Rectangle { x: 0; y: 0; width: parent.width * parent.reveal; height: 66px; clip: true;
-                    property <float> full: parent.w;
-                    property <color> tint: parent.hue;
-                    Path {
-                        width: parent.full * 1px; height: 66px; x: 0; y: 0;
-                        viewbox-width: parent.full; viewbox-height: 66;
-                        fill: transparent; stroke: parent.tint; stroke-width: 1.8px;
-                        commands: "M 0 58 C 48 58 38 5 92 5 H " + (parent.full - 92) + " C " + (parent.full - 38) + " 5 " + (parent.full - 48) + " 58 " + parent.full + " 58";
-                    }
-                }
-            }
-            Dial {
-                width: min(body.width - 2 * body.side - 32px,body.height - 232px); height: self.width;
-                y: (body.height - self.height + 112px) / 2;
-                phase: root.phase; seconds: root.seconds; paused: root.paused; task: root.focus-title;
-                toggle => { root.paused = !root.paused; }
-            }
-            HorizontalLayout { y: body.height - 46px; height: 30px; alignment: center; spacing: 12px;
-                Text { text: @tr("● События"); color: G.blue; font-size: 12px; }
-                Text { text: @tr("● Задачи"); color: G.accent; font-size: 12px; }
-                Text { text: @tr("● Свободно"); color: G.green; font-size: 12px; }
-            }
-
-            Card {
-                x: body.right-x; width: body.side; y: 72px; height: 190px;
-                title: root.mode == "move" ? @tr("ПЕРЕНЕСТИ") : root.mode == "plan" ? @tr("НАЙТИ ВРЕМЯ") : S.orbit-conflict != "" ? @tr("ПЕРЕСЕЧЕНИЕ") : @tr("РАСПИСАНИЕ");
-                tint: root.mode == "move" || (root.mode == "" && S.orbit-conflict != "") ? #813e39 : #304f7d;
-                Text { x: 12px; y: 44px; width: parent.width - 24px; height: 45px; font-size: 15px; color: G.ink; wrap: word-wrap; overflow: elide;
-                    text: root.mode != "" ? root.selected.title : S.orbit-conflict != "" ? S.orbit-conflict : S.orbit-next != "" ? S.orbit-next : @tr("На сегодня всё"); }
-                if root.mode != "": Button { x: parent.width - 42px; y: 1px; width: 40px; compact: true; ghost: true; text: "×"; clicked => { root.mode = ""; } }
-                if root.mode == "move": Button { y: 94px; width: parent.width - 22px; text: @tr("На завтра"); clicked => { S.card-menu(root.selected.list-id,root.selected.id,"tomorrow"); root.mode = ""; } }
-                if root.mode == "plan": Button { y: 94px; width: parent.width - 22px; text: @tr("Запланировать") + "  ·  " + root.duration; clicked => { S.orbit-action("plan",root.selected.list-id,root.selected.id,root.duration); root.mode = ""; } }
-                if root.mode != "": Button { y: 140px; width: parent.width - 22px; text: @tr("Другая дата"); clicked => { S.orbit-action("date",root.selected.list-id,root.selected.id,0); root.mode = ""; } }
-                if root.mode == "": Button { y: 115px; width: parent.width - 22px; text: @tr("Открыть расписание"); clicked => { S.go(1); } }
-            }
-            Card {
-                x: body.right-x; width: body.side; y: 278px; height: body.height - 466px;
-                title: @tr("ПРИВЫЧКИ") + "  ·  " + S.habits-done + " / " + S.today-habits.length; tint: #726032;
-                ScrollView { y: 36px; height: parent.height - 40px;
-                    VerticalLayout { alignment: start;
-                        for h in S.today-habits: Rectangle { height: 56px;
-                            pulse := Response { value: h.id + "/" + h.count + "/" + (h.done ? "1" : "0"); }
-                            HabitIcon {
-                                transform-scale-x: G.motion == 0 ? 1 + 0.18 * sin(pulse.amount * 180deg) : 1;
-                                transform-scale-y: self.transform-scale-x;
-                                x: 12px; width: 24px; height: 24px; name: h.icon; }
-                            Text { x: 46px; y: 7px; width: parent.width - 102px; text: h.name; color: G.ink; font-size: 14px; overflow: elide; }
-                            Cap { x: 46px; y: 25px; height: 16px; text: h.count + " / " + h.goal; }
-                            Rectangle { x: 46px; y: 45px; width: parent.width - 112px; height: 3px; background: G.line;
-                                Rectangle { x: 0; height: 3px; width: parent.width * root.phase * min(1,h.count / max(1,h.goal)); background: h.done ? G.green : h.hue;
-                                    animate width { duration: G.motion == 2 ? 0ms : 280ms; easing: ease-out; }
-                                }
-                            }
-                            Button { x: parent.width - 54px; width: 40px; compact: true; text: h.done ? "✓" : "+"; ink: h.done ? G.green : G.ink; clicked => { S.habit-tap(h.id); } }
-                        }
-                    }
-                }
-            }
-            Card {
-                x: body.right-x; width: body.side; y: body.height - 172px; height: 168px;
-                title: @tr("СВОБОДНО ПОДРЯД"); tint: #285248;
-                Text { y: 42px; height: 24px; horizontal-alignment: center; text: S.orbit-best == "" ? @tr("Нет окон") : S.orbit-best; color: G.ink; font-size: 17px; }
-                GSeg { y: 74px; items: ["30","60","90","120"]; current: root.duration / 30 - 1; picked(i) => { root.duration = (i + 1) * 30; } }
-                Button { y: 120px; width: parent.width - 22px; enabled: S.orbit-best != ""; text: @tr("Занять") + "  " + root.duration + " " + @tr("мин"); clicked => { S.orbit-action("plan","","",root.duration); } }
-            }
+            if S.overdue.length > 0: TaskGroup { title: @tr("ПРОСРОЧЕНО") + "   ·   " + S.overdue.length; tint: #653e39; rows: S.overdue; }
         }
     }
 }

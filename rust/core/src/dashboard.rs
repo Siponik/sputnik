@@ -81,7 +81,11 @@ pub fn timed_span(start: &str, end: &str, day: &str) -> Option<(i64, i64)> {
         .ok()?
         .and_hms_opt(0, 0, 0)?;
     let start = crate::calendar::local_dt(start)?;
-    let end = crate::calendar::local_dt(end).unwrap_or(start + chrono::Duration::minutes(15));
+    // Keep an event without an end visible as a point, never as booked time.
+    let Some(end) = crate::calendar::local_dt(end).filter(|end| *end > start) else {
+        let minute = (start - midnight).num_seconds();
+        return (0..86400).contains(&minute).then_some((minute / 60, minute / 60));
+    };
     let a = (start - midnight).num_seconds().max(0);
     let b = (end - midnight).num_seconds().min(86400);
     (a < b).then_some((a / 60, (b + 59) / 60))

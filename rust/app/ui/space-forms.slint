@@ -413,7 +413,7 @@ export component SpaceEditor inherits Overlay {
                     if S.edit-team: Button { text: @tr("Сохранить и открыть участников"); clicked => { root.save("members"); } }
                 }
             }
-            Text { text: root.error != "" ? root.error : root.deleting ? @tr("Удалить пространство? Задачи и списки сохранятся.") : S.edit-team ? @tr("Цвет и значок видны только тебе.") : S.edit-custom ? @tr("При включении элемент переносится из прежнего пространства.") : "";
+            Text { text: root.error != "" ? root.error : root.deleting ? (S.edit-team ? @tr("Удалить для всех навсегда? Доски, задачи, события и приглашения будут удалены.") : @tr("Удалить пространство? Задачи и списки сохранятся.")) : S.edit-team ? @tr("Цвет и значок видны только тебе.") : S.edit-custom ? @tr("При включении элемент переносится из прежнего пространства.") : "";
                 color: root.error != "" || root.deleting ? G.red : G.muted; font-size: 12px; overflow: elide; vertical-alignment: center; }
             HorizontalLayout {
                 height: 34px; spacing: 8px;
@@ -421,7 +421,7 @@ export component SpaceEditor inherits Overlay {
                 if !root.deleting: IconBtn { icon: "sputnik"; tip: @tr("Сохранить и открыть орбиту"); clicked => { root.save("orbit"); } }
                 Rectangle { horizontal-stretch: 1; }
                 Button { text: @tr("Отмена"); clicked => { if root.deleting { root.deleting = false; } else { root.close(); } } }
-                Button { text: root.deleting ? @tr("Удалить") : @tr("Сохранить"); primary: !root.deleting; danger: root.deleting;
+                Button { text: root.deleting ? (S.edit-team ? @tr("Удалить для всех") : @tr("Удалить")) : @tr("Сохранить"); primary: !root.deleting; danger: root.deleting;
                     background: root.deleting ? G.red.with-alpha(0.10) : self.hover ? root.tint.brighter(0.12) : root.tint;
                     clicked => { root.save(root.deleting ? "delete" : "save"); } }
             }

@@ -120,7 +120,8 @@ pub fn day_items(app: &App, u: &Ui, day: &str) -> Vec<Item> {
             if due {
                 let label = lt["slot"]["s"].as_str().map(|v| t!("До {}",v)).unwrap_or_else(|| t!("Срок").into());
                 add(-1, None, String::new(), &format!("{label} · "));
-            } else if lt["planDay"] == day && !sputnik_core::planning::sessions(lt).iter().any(|b| b["day"] == day) {
+            }
+            if lt["planDay"] == day && (!s(&lt["planTime"]).is_empty() || (!due && !sputnik_core::planning::sessions(lt).iter().any(|b| b["day"] == day))) {
                 let time = s(&lt["planTime"]);
                 if time.is_empty() {
                     add(-2, None, String::new(), t!("План · "));

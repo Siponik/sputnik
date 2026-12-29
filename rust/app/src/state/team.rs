@@ -113,7 +113,14 @@ enum Sync {
 fn exchange(mut saved: Value, token: &str, avatar: Value) -> Result<Sync, String> {
     let data = &mut saved["data"];
     if let Some(cmd) = a(&data["queue"]).first() {
-        let r = remote("apply", cmd.clone(), token)?;
+        let mut wire = cmd.clone();
+        // Earlier clients queued absent event links as JSON null.
+        if wire["type"] == "surface" && wire["surface"]["layer"]["eventLinks"].is_null() {
+            if let Some(layer) = wire["surface"]["layer"].as_object_mut() {
+                layer.remove("eventLinks");
+            }
+        }
+        let r = remote("apply", wire, token)?;
         if r["status"] == 401 {
             return Ok(Sync::Expired);
         }
@@ -277,12 +284,57 @@ impl App {
         if self.team.saving || self.team.conflict.is_some() {
             return Err(t!("Сначала заверши синхронизацию пространства").into());
         }
+        self.queue_space(json!({"type":"surface","project":project,"surface":surface}))
+    }
+
+    // exchange() discards stale snapshots by cache version, so a background
+    // refresh need not block edits. Never overlap a local SQLite writer.
+    pub fn queue_space(&mut self, mut cmd: Value) -> Result<(), String> {
+        if self.team.email.is_empty() || self.team.token.is_empty() {
+            return Err(t!("Войди в аккаунт для совместной работы").into());
+        }
+        if self.team.saving || self.team.conflict.is_some() {
+            return Err(t!("Проверь сохранение и конфликты в общих пространствах").into());
+        }
         let mut next = self.team.cache.clone();
-        let cmd = json!({"type":"surface","project":project,"request":uid(),"surface":surface});
+        cmd["request"] = json!(uid());
         ws::enqueue(&mut next["data"],cmd,&self.team.email,now_ms() as i64)?;
         self.team.cache = cache(&self.team.email,Some(&next))?;
         self.team_sync();
         Ok(())
+    }
+
+    pub fn delete_space(&mut self, id: &str) -> &'static str {
+        let doc = &self.team.data()["docs"][id];
+        if doc["people"][&self.team.email] != "owner" || self.team.token.is_empty() {
+            return t!("Удалить пространство может только владелец");
+        }
+        if self.team.busy || self.team.conflict.is_some() || !a(&self.team.data()["queue"]).is_empty() {
+            self.team_sync();
+            return t!("Проверь синхронизацию перед удалением и повтори");
+        }
+        let body = json!({"project":id,"rev":doc["rev"],"confirm":id});
+        let id = id.to_owned();
+        let token = self.team.token.clone();
+        let generation = self.team.generation;
+        self.team.busy = true;
+        self.team.saving = true;
+        run(move || remote("delete-space", body, &token), move |app, result| {
+            if generation != app.team.generation { return; }
+            app.team.busy = false;
+            app.team.saving = false;
+            if result.is_ok_and(|r| r["deleted"] == id) {
+                let mut next = app.team.cache.clone();
+                if let Some(docs) = next["data"]["docs"].as_object_mut() { docs.remove(&id); }
+                app.team.cache = cache(&app.team.email, Some(&next)).unwrap_or(next);
+                app.team.invite = None;
+                app.say(t!("Общее пространство удалено"));
+            } else {
+                app.say(t!("Удаление не подтверждено. Проверь сеть, права и версию пространства"));
+            }
+            app.team_sync();
+        });
+        ""
     }
 
     pub fn team_save(&mut self, mut cmd: Value) {

@@ -51,7 +51,7 @@ test('native board uses workspace roles and cannot replace membership or send pr
  d.people.guest='viewer'
  d.people.artist='editor'
  const key='sh:'+id
- const surface={lists:[{id:key,title:'Work'}],tasks:{[key]:[{id:task,title:'Draft'}]},events:[],layer:{lists:{[key]:{view:'pipe'}}}}
+ const surface={lists:[{id:key,title:'Work'}],tasks:{[key]:[{id:task,title:'Draft'}]},events:[],layer:{eventLinks:{},lists:{[key]:{view:'pipe'}}}}
  const cmd={type:'surface',surface}
  assert.throws(()=>apply(d,cmd,'guest',3))
  const saved=apply(d,cmd,'artist',3)

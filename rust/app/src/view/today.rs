@@ -15,6 +15,9 @@ pub fn row(app: &App, list: &str, t: &Value) -> TaskRow {
     } else {
         t!("До {}", when.replace(t!("сегодня, "), "").replace(&t!("просрочено · {}", ""), ""))
     };
+    let when = if l["planDay"] == today_s() && !s(&l["planTime"]).is_empty() && !day10(&t["due"]).is_empty() {
+        format!("{}   ·   {}", t!("Начать в {}", s(&l["planTime"])), when)
+    } else { when };
     TaskRow {
         featured: false,
         list_id: ss(list),
@@ -51,8 +54,9 @@ pub fn toggle_pick(app:&mut App,key:&str){
 
 pub fn render(app: &App, u: &Ui, g: &S) {
     let tdy = today_s();
-    orbit(app,g,&tdy);
     let items = app.today_items();
+    orbit(app,g,&tdy,&items);
+    g.set_day_expanded(u.orbit_day == tdy);
     let featured = day_picks(app,&tdy);
     let (mut over, mut now) = (vec![], vec![]);
     for (l, t) in &items {
@@ -79,6 +83,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
         if u.today_done { v.extend(done_rows.iter().cloned()); }
         (v, open_rows.len() - k, done_rows.len(), k)
     };
+    summary(app,g,&now,&tdy);
     g.set_overdue(model(over));
     g.set_today(model(now));
     let d = sputnik_core::dates::parse_ymd(&tdy).unwrap();
@@ -324,57 +329,146 @@ pub fn habit_chip(h: &Value, log: &Value, day: &str) -> HabitChip {
 
 use sputnik_core::calendar as orbit_cal;
 
-pub(super) fn day_slots(app: &App, day: &str) -> Vec<(i64,i64,i32,String)> {
-    let mut slots = Vec::new();
-    for x in calendar::day_items(app,&Ui::default(),day) {
-        if x.chip.kind == 2 {
-            continue;
-        }
-        if let Some((a,b)) = x.s {
-            slots.push((a as i64,b as i64,x.chip.kind,x.chip.title.to_string()));
-        }
+fn assignment(meta: &Value, me: &str, list: &str, task: &Value, project: &str, space: &str) -> Option<crate::Assignment> {
+    if me.is_empty() || App::is_done(task) { return None; }
+    let watcher = meta["who"] != me && meta["watcher"] == me;
+    if !watcher && meta["who"] != me { return None; }
+    let mut action = "";
+    for entry in a(&meta["pipeReviews"]).iter().rev() {
+        let track = s(&entry["track"]);
+        let state = if track == list { meta } else { &meta["placements"][track] };
+        let latest = sputnik_core::production::review(meta,track,s(&state["status"]),&state["stageLog"]);
+        if latest.is_object() { action = s(&latest["action"]); break; }
     }
-    slots.sort_by_key(|x| x.0);
-    slots
+    let other = s(&meta[if watcher {"who"} else {"watcher"}]);
+    let mut context = space.to_owned();
+    if !other.is_empty() {
+        context.push_str(" · ");
+        context.push_str(if watcher {t!("Исполнитель")} else {t!("Смотритель")});
+        context.push_str(" · ");
+        context.push_str(super::team::display_account(other));
+    }
+    let (due,_) = due_text(task,&meta["slot"]);
+    if !due.is_empty() { context.push_str(&format!(" · {due}")); }
+    let label = match (watcher,action) {
+        (true,"request") => t!("Проверить"),
+        (false,"fix"|"back") => t!("Доработать"),
+        (true,_) => t!("Посмотреть"),
+        (false,"request") => t!("На ревью"),
+        _ => t!("Открыть"),
+    };
+    Some(crate::Assignment { project:ss(project), list_id:ss(list), id:ss(s(&task["id"])),
+        title:ss(s(&task["title"])), context:ss(context), watcher, action:ss(label) })
 }
 
-fn orbit(app:&App,g:&S,day:&str) {
+fn summary(app:&App,g:&S,rows:&[TaskRow],day:&str) {
+    let now = orbit_cal::now_min();
+    let mut open: Vec<_> = rows.iter().filter(|r|!r.done).cloned().collect();
+    open.sort_by_key(|r| {
+        let m = app.lt(&r.id);
+        let start = s(&m["planTime"]);
+        let ready = m["planDay"] == day && !start.is_empty() && orbit_cal::to_min(start)<=now;
+        (!ready,!r.featured)
+    });
+    let focus = open.first().cloned().unwrap_or_default();
+    let mut team = vec![];
+    let mut role = String::new();
+    for list in app.space_boards() {
+        let id = s(&list["id"]);
+        if !id.starts_with("sh:") || app.ll(id)["quiet"]==true {continue;}
+        let name = if app.native {text(&app.current_doc()["title"])} else {app.list_name(id)};
+        for task in app.tasks_of(id) {
+            if let Some(item) = assignment(app.lt(s(&task["id"])),&app.shared.me,id,task,&app.team.current,&name) {
+                if item.id == focus.id && item.list_id == focus.list_id {
+                    role = format!("{} · {}",t!("Я исполнитель"),item.context);
+                } else {team.push(item);}
+            }
+        }
+    }
+    // In All spaces, use only cached documents for this signed-in account.
+    if app.active_space.is_empty() && !app.native && !app.flags.need_login {
+        for (project,doc) in o(&app.team.data()["docs"]) {
+            let me = &app.team.email;
+            if !doc["people"][me].is_string() {continue;}
+            let generated;
+            let surface = if doc["surface"].is_object() {&doc["surface"]} else {
+                generated = sputnik_core::workspace::surface(doc);
+                &generated
+            };
+            for (list,tasks) in o(&surface["tasks"]) {
+                for task in a(tasks) {
+                    let meta = &surface["layer"]["tasks"][s(&task["id"])];
+                    if let Some(item) = assignment(meta,me,list,task,project,s(&doc["title"])) {team.push(item);}
+                }
+            }
+        }
+    }
+    team.sort_by_key(|r| (r.action != t!("Проверить") && r.action != t!("Доработать"),r.watcher));
+    open.retain(|r|r.id != focus.id && !team.iter().any(|a|a.id==r.id && a.list_id==r.list_id));
+    g.set_focus_task(focus);
+    g.set_focus_role(ss(role));
+    g.set_assignments(model(team));
+    g.set_remaining(model(open));
+}
+
+fn orbit(app:&App,g:&S,day:&str,items:&[(String,Value)]) {
     use crate::DayArc;
     let now = orbit_cal::now_min();
     g.set_orbit_minute(now as i32);
     g.set_orbit_clock(ss(orbit_cal::from_min(now)));
-    let slots = day_slots(app,day);
+    let mut agenda = vec![];
+    let mut slots = vec![];
+    for x in calendar::day_items(app,&Ui::default(),day) {
+        if x.chip.kind == 2 {continue;}
+        if let Some((a,b)) = x.s {
+            if b>a {
+                slots.push((a as i64,b as i64,x.chip.kind,x.chip.title));
+            } else if x.chip.kind == 0 {
+                agenda.push(DayArc{start:a as i32,end:a as i32,kind:0,
+                    label:ss(format!("{} · {}",orbit_cal::from_min(a as i64),x.chip.title))});
+            }
+        } else if matches!(x.chip.kind,0 | 3) {
+            agenda.push(DayArc{start:-1,end:-1,kind:6,label:ss(t!("Весь день · {}",x.chip.title))});
+        }
+    }
+    for (_,task) in items {
+        if App::is_done(task) {continue;}
+        let m = app.lt(s(&task["id"]));
+        for (kind,date,time,caption) in [(4,s(&m["planDay"]),s(&m["planTime"]),t!("Начать")),
+            (5,s(&task["due"]).get(..10).unwrap_or(""),s(&m["slot"]["s"]),t!("Сдать"))] {
+            if date != day || time.is_empty() {continue;}
+            let at = orbit_cal::to_min(time) as i32;
+            agenda.push(DayArc{start:at,end:at,kind,label:ss(format!("{time} · {caption} · {}",s(&task["title"])))});
+        }
+    }
+    slots.sort_by_key(|x|x.0);
     let mut next = String::new();
     let mut conflict = String::new();
     let mut until = 0;
     let mut arcs = vec![];
     let range = |a,b| format!("{}–{}",orbit_cal::from_min(a),orbit_cal::from_min(b));
     for (a,b,k,title) in &slots {
-        if *b > now && next.is_empty() {
-            next = format!("{}  ·  {}",range(*a,*b),title);
+        let (a,b) = (*a,*b);
+        let label = format!("{} · {}",range(a,b),title);
+        if b>now && next.is_empty() {
+            let hint = if a<=now {t!("Сейчас").to_string()} else {t!("через {} мин",a-now)};
+            next = format!("{label} · {hint}");
         }
-        let (a,b) = ((*a).max(540),(*b).min(1080));
-        if a >= b {continue;}
-        arcs.push(DayArc {start:a as i32,end:b as i32,kind:*k,label:ss(title.clone())});
-        if a < until {
+        let arc = DayArc{start:a as i32,end:b as i32,kind:*k,label:ss(label)};
+        agenda.push(arc.clone());
+        arcs.push(arc);
+        if a<until {
             let label=range(a,b.min(until));
             if conflict.is_empty() {conflict=label.clone();}
             arcs.push(DayArc {start:a as i32,end:b.min(until) as i32,kind:3,label:ss(label)});
         }
         until=until.max(b);
     }
-    let (_,free)=sputnik_core::dashboard::load(540,1080,slots.iter().map(|x|(x.0,x.1)).collect());
-    let mut best=String::new();
-    let mut longest=0;
-    for (a,b) in free {
-        let a=a.max((now+14)/15*15);
-        if b-a < 15 {continue;}
-        let label=range(a,b);
-        if b-a>longest {longest=b-a;best=label.clone();}
-        arcs.push(DayArc {start:a as i32,end:b as i32,kind:2,label:ss(label)});
-    }
+    let (busy,_)=sputnik_core::dashboard::load(0,1440,slots.iter().map(|x|(x.0,x.1)).collect());
+    agenda.sort_by_key(|x|x.start);
+    g.set_busy_minutes(busy as i32);
+    g.set_agenda(model(agenda));
     g.set_day_arcs(model(arcs));
-    g.set_orbit_best(ss(best));
     g.set_orbit_next(ss(next));
     g.set_orbit_conflict(ss(conflict));
     let mut undated=vec![];
@@ -383,7 +477,7 @@ fn orbit(app:&App,g:&S,day:&str) {
         if app.ll(&id)["quiet"]==true {continue;}
         for x in app.tasks_of(&id) {
             if App::top(x) && !App::is_done(x) && day10(&x["due"]).is_empty() && !sputnik_core::planning::planned(app.lt(s(&x["id"])),day)
-                && (!id.starts_with("sh:") || app.mine(x)) {
+                && (!id.starts_with("sh:") || (app.mine(x) && s(&app.lt(s(&x["id"]))["who"]).is_empty() && app.lt(s(&x["id"]))["watcher"] != app.shared.me)) {
                 undated.push(row(app,&id,x));
             }
         }

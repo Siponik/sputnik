@@ -48,3 +48,14 @@ fn map_reorders_only_the_selected_column_and_keeps_preferences() {
     change(&mut rows, "late", "map-up");
     assert_eq!(rows[0]["key"], "late");
 }
+
+#[test]
+fn today_counts_only_intervals_in_the_full_day() {
+    let point = timed_span("2026-03-01T13:30:00", "", "2026-03-01").unwrap();
+    assert_eq!(point, (810, 810));
+    assert_eq!(timed_span("2026-03-01T13:30:00", "", "2026-03-02"), None);
+    let call = (850, 880);
+    let due = (1020,1020);
+    assert_eq!(load(0,1440,vec![point,call,due]).0,30);
+    assert_eq!(load(0,1440,vec![point,call,due,(870,900),(420,450),(1260,1320)]).0,140);
+}

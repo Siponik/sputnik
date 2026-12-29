@@ -141,7 +141,7 @@ export component TodayPage inherits Rectangle {
     property <bool> classic;
     public function focus-quick() { root.classic = true; quick.grab(); }
     if !root.classic && !S.dash-today: TodayOrbit { classic => { root.classic = true; } }
-    if root.classic && !S.dash-today: Button { x: 16px; y: 1px; height: 23px; compact: true; text: @tr("Орбита дня"); clicked => { root.classic = false; } }
+    if root.classic && !S.dash-today: Button { x: 16px; y: 1px; height: 23px; compact: true; text: @tr("Сводка"); clicked => { root.classic = false; } }
     // На узком холсте сначала задачи, затем сводка и источники.
     if S.dash-today: Dashboard { today: true; width: min(940px,parent.width - 36px); y: 16px; height: parent.height - 32px; }
     sv := ScrollView {

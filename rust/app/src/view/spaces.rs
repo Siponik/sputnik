@@ -263,13 +263,27 @@ pub fn submit(app: &mut App, u: &mut Ui, name: &str, icon: &str) -> &'static str
             return t!("Введи название до 40 символов");
         }
         if m.sub == "new-team" {
-            if app.team.email.is_empty() || app.team.busy || app.team.conflict.is_some() {
-                return t!("Дождись синхронизации и повтори");
+            if app.team.email.is_empty() {
+                if crate::data::d1::enabled() && !app.team.busy {
+                    app.team.restore();
+                    app.team_sync();
+                }
+                if app.team.email.is_empty() {
+                    return t!("Проверь вход в аккаунт и подключение к сети");
+                }
+            }
+            if app.team.conflict.is_some() {
+                return t!("Открой общие пространства и разреши конфликт версий");
             }
             if !ICONS.iter().any(|pair| pair.0 == icon) {
                 return t!("Выбери значок");
             }
-            app.team_save(json!({"type":"create","project":crate::state::team::uid(),"title":name,"inviteOnly":true,"icon":icon}));
+            let id = crate::state::team::uid();
+            if let Err(e) = app.queue_space(json!({"type":"create","project":id,"title":name,"inviteOnly":true,"icon":icon})) {
+                app.team.status = e;
+                return t!("Не удалось сохранить пространство. Проверь статус");
+            }
+            app.team.focus = Some(id);
             u.menu = None;
             u.team.open = false;
             return "";
@@ -347,7 +361,7 @@ pub fn prepare(app: &mut App, u: &mut Ui) {
         reset_board(app,u);
         app.team.current.clear();
         restore(app, u);
-        app.say(t!("Пространство больше недоступно"));
+        if app.toast.is_none() { app.say(t!("Пространство больше недоступно")); }
     }
 }
 
@@ -358,12 +372,14 @@ pub(super) fn open_editor(app: &App, u: &mut Ui, g: &S, target: &str) {
     };
     let names = app.space_names();
     let mut rows = vec![];
-    let mut editable = false;
+    let editable;
     let (label, icon) = if let Some(id) = target.strip_prefix("team:") {
         let doc = &app.team.data()["docs"][id];
         if !doc.is_object() {
             return;
         }
+        editable = doc["people"][&app.team.email] == "owner";
+        g.set_edit_revision(ss(doc["rev"].to_string()));
         for (person, role) in o(&doc["people"]) {
             rows.push(it(
                 person,
@@ -469,6 +485,26 @@ pub(super) fn save_editor(
     }
     let custom = project.is_none() && app.layer["spaces"][id]["name"].is_string();
     let deleting = action == "delete";
+    if let Some(project) = project {
+        let doc = &app.team.data()["docs"][project];
+        if deleting || (g.get_edit_custom() && name != g.get_edit_label().as_str()) {
+            if doc["people"][&app.team.email] != "owner" || doc["rev"].to_string() != g.get_edit_revision().as_str() {
+                return t!("Открой редактор заново. Данные или права изменились");
+            }
+            if deleting {
+                let error = app.delete_space(project);
+                if error.is_empty() { u.menu = None; }
+                return error;
+            }
+            if name.is_empty() || name.chars().count() > 40 || name.chars().any(char::is_control) {
+                return t!("Введи название до 40 символов");
+            }
+            if let Err(e) = app.queue_space(json!({"type":"renameSpace","project":project,"title":name})) {
+                app.team.status = e;
+                return t!("Не удалось сохранить название. Проверь статус синхронизации");
+            }
+        }
+    }
     if deleting && !custom {
         return t!("Пространство больше недоступно");
     }

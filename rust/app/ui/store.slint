@@ -7,6 +7,7 @@ export struct Chip { title: string, hue: color, done: bool, kind: int, list-id: 
 export struct TeamStep { title:string, who:string, due:string, done:bool, change:bool, optional:bool }
 export struct DashRow { section:string, kind:string, key:string, title:string, hint:string, percent:int, hidden:bool, fold:bool }
 export struct DeadlineDay { date: string, label: string, count: int, peak: int }
+export struct Assignment { project: string, list-id: string, id: string, title: string, context: string, watcher: bool, action: string }
 export struct DayArc { start: int, end: int, kind: int, label: string }
 export struct ProgressSlice { key: string, title: string, count: int, path: string }
 export struct DashBlock { heading: DashRow, entries: [DashRow], lane: int, port: int, map-up: bool, map-down: bool }
@@ -154,7 +155,15 @@ export global S {
     in property <string> orbit-best;
     in property <string> orbit-next;
     in property <string> orbit-conflict;
-    callback orbit-action(string, string, string, int);
+    in property <[Assignment]> assignments;
+    in property <TaskRow> focus-task;
+    in property <string> focus-role;
+    in property <[TaskRow]> remaining;
+    in property <[DayArc]> agenda;
+    in property <bool> day-expanded;
+    in property <int> busy-minutes;
+    callback assignment-open(Assignment);
+    callback session-add(string,string,string,string) -> bool;
     in property <[TaskRow]> overdue;
     in property <[SrcNode]> today-src;
     in property <[Wire]> today-wires;
@@ -713,6 +722,7 @@ export global S {
     in property <string> suggested-icon;
     callback space-submit(string, string) -> string;
     in property <bool> edit-custom;
+    in property <string> edit-revision;
     in property <bool> edit-team;
     in property <string> edit-label;
     in property <bool> edit-icon-locked;

@@ -20,15 +20,20 @@ export function apply(original,a,user,now) {
   const manage=['owner','admin'].includes(role)
   const t=d.tasks.find(x=>x.id===a.task)
   const l=d.lists.find(x=>x.id===a.list)
-  if(d.surface && !['surface','member'].includes(a.type))
+  if(d.surface && !['surface','member','renameSpace'].includes(a.type))
     throw new Error('Обнови Спутник для работы с этой доской')
   switch(a.type){
+    case 'renameSpace':
+      requireThat(role==='owner','Только владелец может изменить название')
+      d.title=line(a.title,80)
+      requireThat([...d.title].length<=40 && !/[\x00-\x1f\x7f-\x9f]/u.test(d.title))
+      break
     case 'surface': {
       const board=a.surface
       const record=x=>x && typeof x==='object' && !Array.isArray(x)
       requireThat(record(board) && Array.isArray(board.lists) && Array.isArray(board.events)
         && record(board.tasks) && record(board.layer))
-      const allowed=['tasks','lists','spheres','cals','templates','templatesEdit']
+      const allowed=['tasks','lists','spheres','cals','templates','templatesEdit','eventLinks']
       requireThat(Object.keys(board).every(k=>['lists','tasks','layer','events'].includes(k))
         && Object.keys(board.layer).every(k=>allowed.includes(k) && record(board.layer[k])))
       const lists=new Set(), tasks=new Set()

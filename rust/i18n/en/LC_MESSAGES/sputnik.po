@@ -6665,3 +6665,111 @@ msgstr "AVATAR"
 
 msgid "Обновить набор лиц"
 msgstr "Shuffle faces"
+
+msgid "Сводка"
+msgstr "Summary"
+
+msgid "Занято {} мин"
+msgstr "{} min booked"
+
+msgid "Показать все"
+msgstr "Show all"
+
+msgid "ОРБИТА ДНЯ"
+msgstr "DAY ORBIT"
+
+msgid "Пересечение {} · "
+msgstr "Overlap {} · "
+
+msgid "Встреч и сессий больше нет"
+msgstr "No more meetings or work sessions"
+
+msgid "Нет встреч и рабочих сессий"
+msgstr "No meetings or work sessions"
+
+msgid "На сегодня нет открытых задач"
+msgstr "No open tasks for today"
+
+msgid "Выделить время"
+msgstr "Block time"
+
+msgid "С ЧЧ:ММ"
+msgstr "From HH:MM"
+
+msgid "До ЧЧ:ММ"
+msgstr "To HH:MM"
+
+msgid "ОБЩИЕ СФЕРЫ"
+msgstr "SHARED SPHERES"
+
+msgid "ЕЩЁ СЕГОДНЯ"
+msgstr "ALSO TODAY"
+
+msgid "БЕЗ ДАТЫ"
+msgstr "UNDATED"
+
+msgid "Удалить для всех навсегда? Доски, задачи, события и приглашения будут удалены."
+msgstr "Delete permanently for everyone? Boards, tasks, events and invitations will be deleted."
+
+msgid "Удалить для всех"
+msgstr "Delete for everyone"
+
+msgid "Войди в аккаунт для совместной работы"
+msgstr "Sign in to collaborate"
+
+msgid "Проверь сохранение и конфликты в общих пространствах"
+msgstr "Check pending saves and conflicts in shared spaces"
+
+msgid "Удалить пространство может только владелец"
+msgstr "Only the owner can delete a space"
+
+msgid "Проверь синхронизацию перед удалением и повтори"
+msgstr "Check sync before deleting and try again"
+
+msgid "Общее пространство удалено"
+msgstr "Shared space deleted"
+
+msgid "Удаление не подтверждено. Проверь сеть, права и версию пространства"
+msgstr "Deletion not confirmed. Check your connection, permissions and workspace version"
+
+msgid "Доработать"
+msgstr "Revise"
+
+msgid "Посмотреть"
+msgstr "View"
+
+msgid "Я исполнитель"
+msgstr "Assigned to me"
+
+msgid "Весь день · {}"
+msgstr "All day · {}"
+
+msgid "Начать"
+msgstr "Start"
+
+msgid "Сдать"
+msgstr "Due"
+
+msgid "через {} мин"
+msgstr "in {} min"
+
+msgid "Укажи начало и конец в формате ЧЧ:ММ"
+msgstr "Enter start and end times as HH:MM"
+
+msgid "Занято за день"
+msgstr "Booked today"
+
+msgid "Проверь вход в аккаунт и подключение к сети"
+msgstr "Check your sign-in and internet connection"
+
+msgid "Открой общие пространства и разреши конфликт версий"
+msgstr "Open shared spaces and resolve the version conflict"
+
+msgid "Не удалось сохранить пространство. Проверь статус"
+msgstr "Could not save the space. Check status"
+
+msgid "Открой редактор заново. Данные или права изменились"
+msgstr "Reopen the editor. Data or permissions changed"
+
+msgid "Не удалось сохранить название. Проверь статус синхронизации"
+msgstr "Could not save the title. Check sync status"

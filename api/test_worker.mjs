@@ -168,3 +168,36 @@ test('one Sputnik session authorizes personal and shared data and logout revokes
  assert.equal((await call('password',account)).code,429)
  personalDb.close()
 })
+
+test('only the owner can rename or confirm deletion of the current revision',async()=>{
+ const project=uuid()
+ const send=(user,data,path)=>post(user,{project,...data},path)
+ await send(owner,{type:'create',rev:0,title:'Studio'})
+ await send(owner,{type:'member',email:guest,role:'admin',rev:1})
+ const rename={type:'renameSpace',rev:2,title:'Studio 2'}
+ assert.equal((await send(guest,rename)).code,400)
+ assert.equal((await send(owner,rename)).doc.title,'Studio 2')
+ await send(owner,{role:'editor'},'invite')
+ const remove=(user,rev,confirm)=>send(user,{rev,confirm},'delete-space')
+ assert.equal((await remove(guest,3,project)).code,409)
+ assert.equal((await remove(owner,2,project)).code,409)
+ assert.equal((await remove(owner,3)).code,400)
+ assert.equal((await remove(owner,3,project)).deleted,project)
+ for(const table of ['workspace_access','workspace_invites','receipts'])
+   assert.equal(sql.prepare('SELECT count(*) n FROM '+table+' WHERE workspace=?').get(project).n,0)
+})
+
+test('a shared board edit with event links survives sync and rename',async()=>{
+ const project=uuid(), list='sh:'+project
+ const send=data=>post(owner,{project,...data})
+ const surface={lists:[{id:list,title:'Work'}],tasks:{[list]:[{id:uuid(),title:'Draft'}]},
+   layer:{lists:{},tasks:{},templates:{},templatesEdit:{},spheres:{},cals:{},eventLinks:{meeting:{sphere:'design'}}},events:[]}
+ assert.equal((await send({type:'create',rev:0,title:'Design',inviteOnly:true})).doc.rev,1)
+ const edit={type:'surface',rev:1,surface}
+ assert.equal((await send({...edit,surface:{...surface,layer:{eventLinks:null}}})).code,400)
+ assert.equal((await send(edit)).doc.rev,2)
+ assert.equal((await send({type:'renameSpace',rev:2,title:'Studio'})).doc.rev,3)
+ const doc=(await post(owner,{},'sync')).docs.find(d=>d.id===project)
+ assert.equal(doc.title,'Studio')
+ assert.deepEqual(doc.surface,surface)
+})

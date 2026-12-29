@@ -401,64 +401,49 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     g.set_dash_blocks(model(blocks));
     g.set_dash_rows(model(rows));
 }
-fn reserve(app: &mut App, task: &Value, day: &str, mut block: Value) {
-    let id = s(&task["id"]);
-    let mut sessions = sputnik_core::planning::sessions(app.lt(id)).to_vec();
-    block["day"] = json!(day);
-    sessions.push(block);
-    app.set_task(id,json!({"sessions":sessions}));
-}
-
 pub fn wire(g: &S) {
-    g.on_orbit_action(|action,list,id,minutes| act(|app,u| {
-        let (l,id)=(list.as_str(),id.as_str());
-        let today=today_s();
-        let now=cal::now_min();
-        let duration=i64::from(minutes.clamp(15,120));
-        if action.as_str()=="date" {
-            u.task=Some((l.to_string(),id.to_string()));
-            return;
-        }
-        let slots=today::day_slots(app,&today);
-        let busy=slots.iter().map(|x|(x.0,x.1)).collect();
-        if action.as_str()=="now" {
-            let Some(task)=app.task(l,id).cloned() else {return};
-            if now+duration>1439 || slots.iter().any(|x|x.0<now+duration && x.1>now) {
-                app.say(t!("Выбранное время занято. Выбери другое окно.").to_string());
-                u.task=Some((l.to_string(),id.to_string()));
+    g.on_assignment_open(|item| {
+        crate::state::with(|app| UI.with(|ui| {
+            let mut u = ui.borrow_mut();
+            if !item.project.is_empty() && item.project.as_str() != app.team.current {
+                if !app.team.data()["docs"][item.project.as_str()].is_object() { return; }
+                super::wire::save_draft(app,&mut u);
+                if u.note_dirty { return; }
+                app.team.focus = Some(item.project.to_string());
+                super::spaces::prepare(app,&mut u);
+            }
+            u.saved.clear();
+            u.task = Some((item.list_id.to_string(),item.id.to_string()));
+        }));
+    });
+    g.on_session_add(|list,id,start,end| {
+        let mut ok = false;
+        act(|app,_| {
+            let Some(block) = sputnik_core::planning::session(&today_s(), &start, &end) else {
+                app.say(t!("Укажи начало и конец в формате ЧЧ:ММ"));
                 return;
+            };
+            if app.task(&list,&id).is_none() { return; }
+            let mut sessions = sputnik_core::planning::sessions(app.lt(&id)).to_vec();
+            if !sessions.contains(&block) {
+                sessions.push(block);
+                app.set_task(&id,json!({"sessions":sessions}));
             }
-            reserve(app,&task,&today,json!({"s":cal::from_min(now),"e":cal::from_min(now+duration)}));
-            app.react("B)");
-            return;
-        }
-        let (_,free)=dash::load(540,1080,busy);
-        let Some((a,_))=free.into_iter().map(|(a,b)|(a.max((now+14)/15*15),b))
-            .filter(|(a,b)|b-a>=duration).max_by_key(|(a,b)|(b-a,-a)) else {
-            app.say(t!("Нет подходящего окна").to_string());
-            return;
-        };
-        if !id.is_empty() {
-            if let Some(task)=app.task(l,id).cloned() {
-                reserve(app,&task,&today,json!({"s":cal::from_min(a),"e":cal::from_min(a+duration)}));
-            }
-        } else {
-            u.tab=1;
-            u.cal_sphere.clear();
-            u.cal_sel=today;
-            u.cal_draft=None;
-            u.add_minutes=Some(duration);
-            u.add_time=cal::from_min(a);
-        }
-    }));
+            ok = true;
+        });
+        ok
+    });
     g.on_dash(|action, key| {
         act(|app, u| {
             let key = key.as_str();
             match action.as_str() {
+                "orbit" => {
+                    let day = today_s();
+                    u.orbit_day = if u.orbit_day == day { String::new() } else { day };
+                }
                 "today" => {
                     u.day_plan = !u.day_plan;
                     u.dash_edit = false;
-                    app.set_setting("dayPlan", json!(u.day_plan));
                 }
                 "edit" => u.dash_edit = !u.dash_edit,
                 "deadline" if u.tab == 2 => {
@@ -532,29 +517,28 @@ fn day(app: &App) -> Sections {
         let slots = items
             .iter()
             .filter(|x| {
-                x.chip.kind != 2
-                    && (x.chip.kind != 1 || !s(&app.lt(x.chip.id.as_str())["slot"]["e"]).is_empty())
+                x.chip.kind == 0 || (x.chip.kind == 1 && x.session >= 0)
             })
             .filter_map(|x| x.s.map(|(a, b)| (a as i64, b as i64)))
             .collect();
-        let (busy, free) = dash::load(540, 1080, slots);
+        let (busy, free) = dash::load(0, 1440, slots);
         let due = items
             .iter()
-            .filter(|x| x.chip.kind == 1 && !x.chip.done)
+            .filter(|x| x.chip.kind == 1 && x.session == -1 && !x.chip.done)
             .count();
         let hint = t!("{} мин · задач {}", busy, due);
         out.entry("week").or_default().push(meter(
             row("calendar", &date, &calendar::short_up(&date), &hint),
             busy as usize,
-            540,
+            1440,
         ));
         if date != today {
             continue;
         }
         out.entry("load").or_default().push(meter(
-            row("calendar", &date, t!("Занято · 09:00–18:00"), &hint),
+            row("calendar", &date, t!("Занято за день"), &hint),
             busy as usize,
-            540,
+            1440,
         ));
         for (start, end) in free {
             let start = start.max(((cal::now_min() + 14) / 15) * 15);
