@@ -10,7 +10,7 @@ import { S, SphList, SphCard } from "store.slint";
 export component GBtn inherits Button {
     in property <string> kind: "sec";
     in property <bool> sm;
-    compact: sm || S.compact-ui;
+    compact: sm;
     primary: kind == "acc";
     ghost: kind == "ghost";
     ink: self.ghost ? G.muted : G.ink;

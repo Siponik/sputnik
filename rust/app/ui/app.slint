@@ -86,7 +86,7 @@ export component AppWindow inherits Window {
     property <bool> hd-compact: false;
     property <bool> hd-tight: false;
     // Считаем уведомление просмотренным и при фоновом ответе поверх карточки.
-    property <bool> updates-in-settings: S.set-open && S.set-tab == 3;
+    property <bool> updates-in-settings: S.set-open && S.set-tab == 6;
     property <bool> duplicate-update: root.updates-in-settings && S.upd-open;
     changed duplicate-update => {
         if root.duplicate-update { S.upd-later(); }
@@ -240,7 +240,7 @@ export component AppWindow inherits Window {
                 return reject;
             }
             if (S.sph-editor != "") { return reject; }
-            // Окно настроек: цифры 1–6 и ↑↓ — его разделы (вкладки шапки в это время цифрами не переключаются),
+            // Окно настроек: цифры 1–7 и ↑↓ — его разделы (вкладки шапки в это время цифрами не переключаются),
             // Esc и Ctrl+, — закрыть, Ctrl+K и / — «Найти настройку». Остальные клавиши разделов молчат.
             if (S.set-open) {
                 if (e.text == Key.Escape) { S.set-close(); return accept; }
@@ -251,9 +251,9 @@ export component AppWindow inherits Window {
                     return reject;
                 }
                 if (e.text == "/" || e.text == ".") { S.set-find-focus += 1; return accept; }
-                if (!e.modifiers.alt && !e.modifiers.shift && e.text >= "1" && e.text <= "6") { S.set-tab = e.text.to-float() - 1; return accept; }
-                if (e.text == Key.DownArrow) { S.set-tab = Math.mod(S.set-tab + 1, 6); return accept; }
-                if (e.text == Key.UpArrow) { S.set-tab = Math.mod(S.set-tab + 5, 6); return accept; }
+                if (!e.modifiers.alt && !e.modifiers.shift && e.text >= "1" && e.text <= "7") { S.set-tab = e.text.to-float() - 1; return accept; }
+                if (e.text == Key.DownArrow) { S.set-tab = Math.mod(S.set-tab + 1, 7); return accept; }
+                if (e.text == Key.UpArrow) { S.set-tab = Math.mod(S.set-tab + 6, 7); return accept; }
                 return reject;
             }
             if (e.modifiers.control) {
@@ -435,13 +435,13 @@ export component AppWindow inherits Window {
                     create-button := ActionSurface {
                         accessible-label: @tr("Создать");
                         width: chl.preferred-width + 26px;
-                        height: S.compact-ui ? G.control-sm : G.control;
+                        height: G.control;
                         y: (60px - self.height) / 2;
                         background: self.hover ? #FFFFFF : G.ink;
                         chl := HorizontalLayout {
                             alignment: center; spacing: 7px;
                             Rectangle { width: 12px; Icon { name: "plus"; width: 12px; height: 12px; y: (parent.height - 12px) / 2; stroke-width: 2px; c: #1C1D21; } }
-                            ct := Text { text: @tr("Создать"); font-size: S.compact-ui ? G.control-font-sm : G.control-font; font-weight: 600; color: #1C1D21; horizontal-alignment: center; vertical-alignment: center; }
+                            ct := Text { text: @tr("Создать"); font-size: G.control-font; font-weight: 600; color: #1C1D21; horizontal-alignment: center; vertical-alignment: center; }
                         }
                         clicked => { S.create(""); }
                         Tip { text: @tr("Создать задачу, событие или привычку · Ctrl N"); on: create-button.hover; }

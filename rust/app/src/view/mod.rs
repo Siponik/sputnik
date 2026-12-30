@@ -401,7 +401,6 @@ fn shell(app: &App, u: &Ui, g: &S) {
     g.set_tab_order(model(settings::tab_order(app)));
     let f = &app.flags;
     g.set_tab(u.tab);
-    g.set_compact_ui(app.setting("compactUi") == true);
     g.set_side_width(app.setting("sideWidth").as_f64().unwrap_or(220.) as f32);
     g.set_day_width(app.setting("dayWidth").as_f64().unwrap_or(324.) as f32);
     g.set_links_width(app.setting("linksWidth").as_f64().unwrap_or(300.) as f32);

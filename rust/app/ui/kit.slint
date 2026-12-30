@@ -125,7 +125,7 @@ export component ActionSurface inherits Rectangle {
 export component Button inherits ActionSurface {
     in property <string> text;
     in property <bool> primary;
-    in property <bool> compact: S.compact-ui;
+    in property <bool> compact: false;
     in property <bool> ghost;
     in property <bool> danger;
     in property <color> ink: G.ink;
@@ -379,7 +379,7 @@ export component Field inherits Rectangle {
     in property <bool> password;
     in property <string> placeholder;
     in-out property <string> text <=> ti.text;
-    in property <length> font-size: S.compact-ui ? G.control-font-sm : G.control-font;
+    in property <length> font-size: G.control-font;
     in property <bool> mono;
     in property <bool> bare;
     in property <color> paper: bare ? transparent : G.bg;
@@ -395,8 +395,8 @@ export component Field inherits Rectangle {
     out property <bool> focused: ti.has-focus;
     public function grab() { ti.focus(); }
     public function clear() { ti.text = ""; }
-    height: S.compact-ui ? G.control-sm : G.control;
-    preferred-height: S.compact-ui ? G.control-sm : G.control;
+    height: G.control;
+    preferred-height: G.control;
     border-radius: G.r-btn;
     background: bare ? transparent : G.bg;
     border-width: bare ? 0 : 1px;

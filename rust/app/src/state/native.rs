@@ -90,7 +90,7 @@ fn keep_display_preferences(personal: &mut Value, edited: &Value) -> bool {
         changed = true;
     }
     for (key, value) in o(&edited["settings"]) {
-        if (matches!(key.as_str(), "nickname" | "avatar" | "sideAllSpheres" | "sideWidth" | "sphereOrbit" | "sphereCompact" | "compactUi"
+        if (matches!(key.as_str(), "nickname" | "avatar" | "sideAllSpheres" | "sideWidth" | "sphereOrbit" | "sphereCompact"
             | "hideDay" | "hideTree" | "hideLinks" | "dayWidth" | "linksWidth") || key.starts_with("sphereOverview:") || key.starts_with("sphereSidebar:"))
             && personal["settings"][key] != *value
         {
@@ -116,7 +116,8 @@ fn shared_board_display_preferences_stay_personal() {
     assert!(keep_display_preferences(&mut personal, &edited));
     assert!(!keep_display_preferences(&mut personal, &edited));
     assert_eq!(personal["settings"]["other"]["v"], 1);
-    for key in ["compactUi", "hideDay", "hideTree", "hideLinks", "linksWidth", "dayWidth", "sideAllSpheres", "sphereCompact", "sphereOverview:demo", "sphereSidebar:demo"] {
+    assert!(personal["settings"]["compactUi"].is_null());
+    for key in ["hideDay", "hideTree", "hideLinks", "linksWidth", "dayWidth", "sideAllSpheres", "sphereCompact", "sphereOverview:demo", "sphereSidebar:demo"] {
         assert_eq!(personal["settings"][key], edited["settings"][key]);
     }
     assert_eq!(personal["dashboards"], edited["dashboards"]);

@@ -1549,7 +1549,7 @@ pub fn wire(w: &AppWindow) {
     g.on_set_toggle(|sec, id| act(|app, _| {
         let id = str_(&id);
         match sec.as_str() {
-            key @ ("typingMotion" | "accentBySpace" | "compactUi" | "hideDay" | "hideTree" | "hideLinks") =>
+            key @ ("typingMotion" | "accentBySpace" | "hideDay" | "hideTree" | "hideLinks") =>
                 app.set_setting(key, json!(id == "on")),
             "sphereView" => {
                 app.set_setting("sphereOrbit", json!(id == "orbit"));

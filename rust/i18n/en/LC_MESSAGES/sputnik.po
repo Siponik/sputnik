@@ -6773,3 +6773,141 @@ msgstr "Reopen the editor. Data or permissions changed"
 
 msgid "Не удалось сохранить название. Проверь статус синхронизации"
 msgstr "Could not save the title. Check sync status"
+
+msgid "Горячие клавиши"
+msgstr "Keyboard shortcuts"
+
+msgid "Тема и акцент"
+msgstr "Theme and accent"
+
+msgid "Пока доступна только тёмная"
+msgstr "Only dark mode is available"
+
+msgid "Цвет акцента"
+msgstr "Accent color"
+
+msgid "Как применять"
+msgstr "Apply color"
+
+msgid "Поведение"
+msgstr "Behavior"
+
+msgid "Ввод текста"
+msgstr "Typing"
+
+msgid "Плавный"
+msgstr "Smooth"
+
+msgid "Обычный"
+msgstr "Standard"
+
+msgid "Язык"
+msgstr "Language"
+
+msgid "Выберите списки для «Сегодня», календаря и напоминаний. Скрытые списки останутся на доске."
+msgstr "Choose lists for Today, the calendar and reminders. Hidden lists remain on the board."
+
+msgid "Пока нет списков задач."
+msgstr "No task lists yet."
+
+msgid "Снимите все отметки в строке, чтобы отключить напоминания для новых записей этого типа."
+msgstr "Clear a row to turn off reminders for new items of that type."
+
+msgid "Очередь изменений"
+msgstr "Pending changes"
+
+msgid "Путь к папке"
+msgstr "Folder path"
+
+msgid "Горячие клавиши  ›  Основные"
+msgstr "Keyboard shortcuts  ›  General"
+
+msgid "Синхронизировать"
+msgstr "Sync"
+
+msgid "Закрыть окно"
+msgstr "Close window"
+
+msgid "Навигация"
+msgstr "Navigation"
+
+msgid "Разделы в шапке"
+msgstr "Tabs in the header"
+
+msgid "Влево и вправо"
+msgstr "Previous and next"
+
+msgid "Разделы настроек"
+msgstr "Settings tabs"
+
+msgid "О приложении"
+msgstr "About"
+
+msgid "В этом порядке вкладки переключаются клавишами 1–{} и Q / E."
+msgstr "Use 1–{} or Q / E to switch tabs in this order."
+
+msgid "События календарей"
+msgstr "Calendar events"
+
+msgid "Включите календари, события которых хотите видеть в Спутнике. Отключение не удаляет события."
+msgstr "Choose which calendars to show in Sputnik. Hiding a calendar keeps its events intact."
+
+msgid "Нет доступных календарей."
+msgstr "No calendars available."
+
+msgid "Каналы уведомлений"
+msgstr "Notification channels"
+
+msgid "Аккаунт"
+msgstr "Account"
+
+msgid "Доска и привычки"
+msgstr "Board and habits"
+
+msgid "Предыдущий и следующий список"
+msgstr "Previous and next list"
+
+msgid "Найти список"
+msgstr "Find list"
+
+msgid "Отметить привычку"
+msgstr "Check off a habit"
+
+msgid "Листать"
+msgstr "Previous and next"
+
+msgid "Неделя, месяц, год"
+msgstr "Week, month, year"
+
+msgid "Где найти заметки"
+msgstr "Where to find notes"
+
+msgid "Откройте «Знания» в шапке приложения. Там доступны поиск по заметкам, связи и граф."
+msgstr "Open Knowledge in the header to search notes, explore links and view the graph."
+
+msgid "светлая как в системе оформление"
+msgstr "light system appearance"
+
+msgid "плавный, обычный"
+msgstr "smooth, standard"
+
+msgid "печать"
+msgstr "typing"
+
+msgid "единый или по пространству"
+msgstr "shared or per workspace"
+
+msgid "акцент цвет"
+msgstr "accent color"
+
+msgid "как в системе"
+msgstr "system default"
+
+msgid "language"
+msgstr "language"
+
+msgid "Каналы"
+msgstr "Channels"
+
+msgid "версия обновить канал бета beta"
+msgstr "version update channel beta"

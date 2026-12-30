@@ -11,7 +11,7 @@ export component CtxMenu inherits Rectangle {
     pad := Pop {
         x: max(8px, min(S.menu-x, root.width - self.width - 8px));
         y: max(8px, min(S.menu-y, root.height - self.height - 8px));
-        width: S.space-picker ? 326px : 260px;
+        width: S.space-picker ? 326px : 284px;
         // своя ScrollView без preferred-height — высота по пунктам
         height: min(mvl.preferred-height, root.height - (S.space-picker ? S.menu-y + 8px : 16px));
         border-radius: 10px;
@@ -32,8 +32,8 @@ export component CtxMenu inherits Rectangle {
             mvl := VerticalLayout {
             padding: 4px; padding-top: 6px;
             if S.menu-title != "" && S.menu-head.alpha == 0: HorizontalLayout { padding-left: 10px; padding-right: 10px; spacing: 8px; Text {
-                text: S.menu-title.to-uppercase(); height: 28px;
-                font-family: G.mono; font-size: 9.5px; letter-spacing: 1.3px; color: G.muted; vertical-alignment: center; overflow: elide; horizontal-stretch: 1;
+                text: S.menu-title; height: 28px;
+                font-size: 13px; font-weight: 600; color: G.muted; vertical-alignment: center; overflow: elide; horizontal-stretch: 1;
             }
             if S.space-picker: Rectangle {
                 width: shortcut.preferred-width + 14px; height: 28px;
@@ -50,7 +50,7 @@ export component CtxMenu inherits Rectangle {
             // шапка цвета сферы (G_Spheres): во всю ширину, над пунктами
             if S.menu-head.alpha > 0: Rectangle { height: 32px;
                 Rectangle { x: -4px; y: -6px; width: parent.width + 8px; height: 32px; background: S.menu-head;
-                    Text { x: 12px; text: S.menu-title.to-uppercase(); font-family: G.mono; font-size: 10px; font-weight: 600; letter-spacing: 1.4px; color: #fff; vertical-alignment: center; height: parent.height; overflow: elide; width: parent.width - 40px; }
+                    Text { x: 12px; text: S.menu-title; font-size: 14px; font-weight: 600; color: #fff; vertical-alignment: center; height: parent.height; overflow: elide; width: parent.width - 40px; }
                     Text { x: parent.width - 24px; text: "···"; font-size: 13px; color: #ffffffd0; vertical-alignment: center; height: parent.height; }
                 } }
             for m[i] in S.menu-items: VerticalLayout {
@@ -81,7 +81,7 @@ export component CtxMenu inherits Rectangle {
                     }
                 }
                 if !S.space-picker || i >= S.picker-count: ActionSurface {
-                    height: S.compact-ui ? G.control-sm : G.control;
+                    height: G.control;
                     accessible-label: m.label;
                     enabled: !m.off;
                     background: self.hover ? G.node-hover : transparent;
@@ -94,9 +94,9 @@ export component CtxMenu inherits Rectangle {
                             width: 14px; height: 14px; border-radius: 7px; background: m.hue.with-alpha(0.09);
                             border-width: m.on ? 2px : 0; border-color: #ffffffd0;
                         } }
-                        Text { text: m.label; font-size: 13px; color: m.red ? G.red : m.off ? G.dim : G.ink; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                        Text { text: m.label; font-size: 14px; color: m.red ? G.red : m.off ? G.dim : G.ink; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
                         if m.on: Icon { name: "check"; width: 14px; y: (parent.height - 14px) / 2; c: G.accent; }
-                        if m.key != "": Text { text: m.key; font-family: G.mono; font-size: 10px; color: #7A7C86; vertical-alignment: center; }
+                        if m.key != "": Text { text: m.key; font-family: G.mono; font-size: 11px; color: G.muted; vertical-alignment: center; }
                         if m.sub: Icon { name: "next"; width: 12px; y: (parent.height - 12px) / 2; c: #8A8C96; }
                     }
                     clicked => { S.menu-pick(m.id); }
