@@ -44,10 +44,42 @@ export component ZoomBtn inherits ActionSurface {
     Tip { width: parent.width; height: parent.height; text: root.tip; on: root.hover; up: true; }
 }
 
+component StyleRange inherits Rectangle {
+    in property <float> value;
+    in property <float> limit: 100;
+    in property <string> action;
+    in property <string> icon;
+    in property <string> tip;
+    property <float> live;
+    property <float> display: handle.pressed ? live : value;
+    height: 24px;
+    Icon { name: root.icon; x: 0; width: 15px; y: 4px; c: G.muted; }
+    Rectangle {
+        x: 26px; width: parent.width - 74px; height: 4px; border-radius: 2px; background: G.line;
+        Rectangle { x: 0; width: parent.width * root.display / max(1,root.limit); background: G.accent; border-radius: 2px; }
+        Rectangle { x: parent.width * root.display / max(1,root.limit) - 6px; width: 12px; height: 12px; border-radius: 6px; background: G.ink; }
+    }
+    Text { x: parent.width - 44px; width: 44px; horizontal-alignment: right; vertical-alignment: center; text: round(root.display) + (root.action == "frame" ? "" : "%"); font-family: G.mono; font-size: 11px; color: G.ink; }
+    handle := TouchArea {
+        x: 26px; width: parent.width - 74px; mouse-cursor: ew-resize;
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) { root.live = clamp(self.mouse-x / self.width,0,1) * root.limit; }
+            if (e.kind == PointerEventKind.up) { S.cv-key("style:" + root.action,round(root.live),0); }
+        }
+        moved => { if (self.pressed) { root.live = clamp(self.mouse-x / self.width,0,1) * root.limit; } }
+    }
+    Tip { text: root.tip; on: handle.has-hover && !handle.pressed; }
+}
+
 export component SelMenu inherits Rectangle {
     in property <bool> below;            // меню под объектом (над ним не влезло)
     in-out property <bool> palette;
     callback zoom();
+    in property <bool> narrow;
+    in property <int> tick;
+    callback sample();
+    property <bool> photo: S.cv-sel-kind == "image";
+    property <bool> text-card: S.cv-sel-kind == "text";
     width: row.preferred-width + 12px; height: 38px;
     border-radius: 8px; background: G.node; border-width: 1px; border-color: G.line;
     drop-shadow-blur: 20px; drop-shadow-offset-y: 6px; drop-shadow-color: #00000070;
@@ -55,37 +87,67 @@ export component SelMenu inherits Rectangle {
     row := HorizontalLayout {
         x: 6px; spacing: 2px; alignment: start; padding-top: 5px; padding-bottom: 5px;
         IconBtn { icon: "trash"; tip: @tr("Удалить"); clicked => { root.palette = false; S.delete-selection(); } }
-        IconBtn { icon: "accent"; tip: @tr("Цвет"); on: root.palette; clicked => { root.palette = !root.palette; } }
+        if S.cv-sel-kind != "images" && S.cv-sel-kind != "palette": IconBtn { icon: "accent"; tip: @tr("Оформление"); on: root.palette; clicked => { root.palette = !root.palette; } }
+        if S.cv-sel-kind == "sticker" || S.cv-sel-kind == "note-sticker": IconBtn { icon: "cv-sticker"; tip: @tr("Показать или убрать скотч"); on: S.cv-current.tape; clicked => { S.cv-key("style:tape",0,0); } }
+        if S.cv-sel-kind == "group": IconBtn { icon: "templates"; tip: @tr("Сохранить группу как шаблон"); clicked => { S.cv-key("save-group",0,0); } }
+        if S.cv-sel-kind == "link": IconBtn { icon: "link"; tip: @tr("Копировать адрес"); clicked => { S.cv-key("copy-url",0,0); } }
+        if S.cv-sel-kind == "file": IconBtn { icon: "sidebar"; tip: @tr("Читать рядом"); clicked => { S.companion-open(S.cv-current.path,false); } }
+        if root.photo: IconBtn { icon: "theme"; tip: @tr("Извлечь палитру"); clicked => { S.cv-key("extract",0,0); } }
+        if S.cv-sel-kind == "images": IconBtn { icon: "sidebar"; tip: @tr("Сравнить две картинки"); clicked => { S.cv-key("compare",0,0); } }
+        if root.photo && S.cv-current.compare.width > 0: IconBtn { icon: "sidebar"; on: true; tip: @tr("Завершить сравнение"); clicked => { S.cv-key("style:stop-compare",0,0); } }
+        if root.photo && S.cv-current.gif-frames.length > 0: IconBtn { icon: "cv-gif"; on: S.cv-current.frame >= 0; tip: @tr("Пауза или воспроизведение"); clicked => { S.cv-key("style:frame", S.cv-current.frame < 0 ? mod(root.tick,max(1,S.cv-current.gif-frames.length)) : -1,0); } }
         IconBtn { icon: "focus"; tip: @tr("Приблизить к выделенному"); clicked => { root.zoom(); } }
         if S.cv-sel-kind == "edge": IconBtn { icon: "next"; tip: @tr("Стрелка"); clicked => { S.cv-key("arrow", 0, 0); } }
         if S.cv-sel-kind == "edge" || S.cv-sel-kind == "text" || S.cv-sel-kind == "shape" || S.cv-sel-kind == "group" || S.cv-sel-kind == "file" || S.cv-sel-kind == "sticker" || S.cv-sel-kind == "note-sticker": IconBtn {
             icon: "edit"; tip: @tr("Править"); clicked => { root.palette = false; S.cv-key("edit", 0, 0); }
         }
-        if S.cv-sel-kind == "file" || S.cv-sel-kind == "note-sticker" || S.cv-sel-kind == "link" || S.cv-sel-kind == "image": IconBtn { icon: "open"; tip: @tr("Открыть"); clicked => { S.cv-key("open", 0, 0); } }
-        if S.cv-sel-kind != "edge": IconBtn { icon: "layer-down"; tip: @tr("На слой назад"); clicked => { S.cv-key("layer-back", 0, 0); } }
-        if S.cv-sel-kind != "edge": IconBtn { icon: "layer-up"; tip: @tr("На слой вперёд"); clicked => { S.cv-key("layer-forward", 0, 0); } }
+        if S.cv-sel-kind == "task" || S.cv-sel-kind == "file" || S.cv-sel-kind == "note-sticker" || S.cv-sel-kind == "link" || S.cv-sel-kind == "image": IconBtn { icon: "open"; tip: @tr("Открыть"); clicked => { S.cv-key("open", 0, 0); } }
+        if S.cv-sel-kind != "edge" && !root.narrow: IconBtn { icon: "layer-down"; tip: @tr("На слой назад"); clicked => { S.cv-key("layer-back", 0, 0); } }
+        if S.cv-sel-kind != "edge" && !root.narrow: IconBtn { icon: "layer-up"; tip: @tr("На слой вперёд"); clicked => { S.cv-key("layer-forward", 0, 0); } }
         if S.cv-sel-kind != "edge": IconBtn { icon: "canvas"; tip: @tr("В группу"); clicked => { S.cv-key("group", 0, 0); } }
         if S.cv-sel-kind != "edge": IconBtn { icon: "copy"; tip: @tr("Дублировать"); clicked => { S.cv-key("dup", 0, 0); } }
     }
-    // цвета — полоской рядом с меню
     if root.palette: Pop {
         up: !root.below;
-        // в сторону от объекта: меню над ним — цвета ещё выше
-        x: 0; y: root.below ? parent.height + 6px : -self.height - 6px; width: prow.preferred-width + 16px; height: 34px;
-        border-radius: 8px; background: G.node; border-width: 1px; border-color: G.line;
+        x: 0; y: root.below ? parent.height + 6px : -self.height - 6px;
+        width: 254px; height: panel.preferred-height + 16px;
+        border-radius: 9px; background: G.node; border-width: 1px; border-color: G.line;
         drop-shadow-blur: 16px; drop-shadow-color: #00000070;
         TouchArea { }
-        prow := HorizontalLayout {
-            x: 8px; spacing: 8px; alignment: start;
-            for c[i] in ["", "1", "2", "3", "4", "5", "6"]: VerticalLayout {
-                alignment: center;
-                Rectangle {
-                    width: 18px; height: 18px; border-radius: 9px;
-                    background: i == 0 ? transparent : [#E5484D, #F0A04B, #E8C547, #5BB98B, #4FB3D9, #A78BFA][i - 1];
+        panel := VerticalLayout {
+            x: 12px; y: 8px; width: parent.width - 24px; spacing: 4px;
+            if !root.photo: HorizontalLayout {
+                height: 24px; spacing: 7px;
+                Icon { name: "accent"; width: 15px; c: G.muted; }
+                for c[i] in ["", "1", "2", "3", "4", "5", "6"]: Rectangle {
+                    width: 20px; height: 20px; border-radius: 6px;
+                    background: [#00000000,#E5484D,#F0A04B,#E8C547,#5BB98B,#4FB3D9,#A78BFA][i];
                     border-width: i == 0 || ca.has-hover ? 1.5px : 0; border-color: ca.has-hover ? G.ink : G.line-strong;
-                    ca := TouchArea { mouse-cursor: pointer; clicked => { S.cv-key("color:" + c, 0, 0); } }
+                    ca := TouchArea { mouse-cursor: pointer; clicked => { S.cv-key("color:" + c,0,0); } }
+                    Tip { text: i == 0 ? @tr("Обычная карточка") : @tr("Цвет фона"); on: ca.has-hover; }
                 }
             }
+            if root.text-card: HorizontalLayout {
+                height: 24px; spacing: 7px;
+                Text { text: "A"; width: 15px; color: G.muted; font-size: 16px; }
+                for ink[idx] in ["#E2E3E8","#FF9295","#FFB05D","#FFE180","#81DFAC","#8ADAF8","#C4ADFF"]: Rectangle {
+                    height: 20px; width: 20px; border-radius: 10px;
+                    property <color> shade: [#E2E3E8,#FF9295,#FFB05D,#FFE180,#81DFAC,#8ADAF8,#C4ADFF][idx];
+                    Rectangle { background: parent.shade; border-radius: 10px; border-width: ink-hit.has-hover || S.cv-current.ink == parent.shade ? 2px : 0; border-color: G.line-strong; }
+                    ink-hit := TouchArea { mouse-cursor: pointer; clicked => { S.cv-key("style:" + ink,0,0); } }
+                    Tip { text: @tr("Цвет текста"); on: ink-hit.has-hover; }
+                }
+            }
+            if root.text-card || root.photo: StyleRange { value: S.cv-current.alpha * 100; action: "alpha"; icon: "eye"; tip: root.photo ? @tr("Непрозрачность изображения") : @tr("Непрозрачность фона · 0% оставляет только текст"); }
+            if root.photo: HorizontalLayout {
+                height: 28px; spacing: 6px; alignment: start;
+                IconBtn { icon: "accent"; tip: @tr("Пипетка · кликни по картинке"); clicked => { root.palette = false; root.sample(); } }
+                IconBtn { icon: "repeat"; tip: @tr("Отразить по горизонтали"); on: S.cv-current.mirror; clicked => { S.cv-key("style:mirror",0,0); } }
+                if S.cv-current.gif-frames.length == 0: IconBtn { icon: "circle"; tip: @tr("Чёрно-белый режим"); on: S.cv-current.gray; clicked => { S.cv-key("style:gray",0,0); } }
+                if S.cv-current.frame >= 0: ToolBtn { text: @tr("Кадр в PNG"); clicked => { S.cv-key("export-frame",0,0); } }
+            }
+            if root.photo: StyleRange { value: S.cv-current.crop * 100; limit: 45; action: "crop"; icon: "expand"; tip: @tr("Кадрирование от центра · 0% возвращает оригинал"); }
+            if root.photo && S.cv-current.frame >= 0: StyleRange { value: S.cv-current.frame; limit: S.cv-current.gif-frames.length - 1; action: "frame"; icon: "cv-gif"; tip: @tr("Кадр GIF"); }
         }
     }
 }

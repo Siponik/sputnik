@@ -163,6 +163,7 @@ fn task(app: &App, u: &mut Ui, g: &S, list: &str, t0: &Value) {
     g.set_t_list(ss(list));
     g.set_t_pipeline(super::board::view_of(app,list) == "pipe");
     g.set_t_id(ss(id));
+    g.set_t_code(ss(super::taskref::code(id)));
     g.set_t_title(ss(text(&t0["title"])));
     g.set_t_notes(ss(text(&t0["notes"])));
     super::notes::sync_task_note(g, false, &format!("{list}|{id}"), &text(&t0["notes"]));

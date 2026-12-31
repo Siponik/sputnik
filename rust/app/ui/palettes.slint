@@ -1,0 +1,71 @@
+import { G } from "theme.slint";
+import { IconBtn, Button, Field, ScrollView, Tip } from "kit.slint";
+import { S } from "store.slint";
+
+export component PaletteLibrary inherits Rectangle {
+    in property <float> cx;
+    in property <float> cy;
+    property <int> editing: -1;
+    property <int> removing: -1;
+    property <string> error;
+    background: #0007;
+    TouchArea { clicked => { S.palette-open = false; } }
+    card := Rectangle {
+        width: min(660px, parent.width - 32px); height: min(620px, parent.height - 32px);
+        background: G.node; border-width: 1px; border-color: G.line; border-radius: 12px;
+        TouchArea {}
+        VerticalLayout {
+            padding: 18px; spacing: 12px;
+            HorizontalLayout {
+                height: 30px;
+                Text { text: @tr("Палитры"); font-size: 21px; font-weight: 600; color: G.ink; }
+                IconBtn { icon: "close"; tip: @tr("Закрыть"); clicked => { S.palette-open = false; } }
+            }
+            HorizontalLayout {
+                height: 32px; spacing: 8px;
+                name-input := Field { placeholder: @tr("Название палитры"); }
+                if root.editing >= 0: IconBtn { icon: "close"; tip: @tr("Отменить правку"); clicked => { root.editing = -1; name-input.clear(); codes.clear(); root.error = ""; } }
+                Button { text: root.editing >= 0 ? @tr("Сохранить") : @tr("Добавить"); clicked => {
+                    root.error = S.palette-action("save", root.editing, name-input.text, codes.text, 0, 0);
+                    if (root.error == "") { root.editing = -1; root.removing = -1; name-input.clear(); codes.clear(); }
+                } }
+            }
+            codes := Field { height: 32px; placeholder: @tr("Цвета через пробел · #F0A04B #9A9CA6 #25262B"); }
+            Text { text: root.error == "" ? @tr("Клик по цвету копирует HEX. Меняй порядок кодов при редактировании.") : root.error; color: root.error == "" ? G.muted : G.red; font-size: 12px; wrap: word-wrap; }
+            if S.palettes.length == 0: Text { text: @tr("Добавь цвета вручную или выбери «Извлечь палитру» на картинке."); wrap: word-wrap; color: G.muted; font-size: 15px; horizontal-alignment: center; vertical-alignment: center; }
+            if S.palettes.length > 0: ScrollView {
+                VerticalLayout {
+                    width: card.width - 52px; spacing: 10px; alignment: start;
+                    for p in S.palettes: Rectangle {
+                        height: 110px; background: G.bg; border-radius: 8px;
+                        VerticalLayout {
+                            padding: 10px; spacing: 8px;
+                            HorizontalLayout {
+                                height: 28px; spacing: 4px;
+                                Text { text: p.name; color: G.ink; font-size: 14px; font-weight: 500; overflow: elide; vertical-alignment: center; }
+                                if root.editing < 0: IconBtn { icon: "pin"; on: p.pinned; tip: @tr("Закрепить"); clicked => { root.removing = -1; root.error = S.palette-action("pin",p.index,"","",0,0); } }
+                                IconBtn { icon: "edit"; tip: @tr("Изменить"); clicked => { root.removing = -1; root.editing = p.index; name-input.text = p.name; codes.text = p.codes; } }
+                                if card.width > 550px: Button { compact: true; text: "PNG"; clicked => { root.error = S.palette-action("png",p.index,"","",0,0); } }
+                                if card.width > 480px: Button { compact: true; text: "JSON"; clicked => { S.palette-action("json",p.index,"","",0,0); } }
+                                if card.width > 480px: Button { compact: true; text: "GPL"; clicked => { S.palette-action("gpl",p.index,"","",0,0); } }
+                                if S.note-canvas: Button { compact: true; text: @tr("На холст"); clicked => { S.palette-action("place",p.index,"","", root.cx - max(130,p.colors.length * 35),root.cy - 61); S.palette-open = false; } }
+                                if root.editing < 0 && root.removing != p.index: IconBtn { icon: "trash"; tip: @tr("Удалить"); clicked => { root.removing = p.index; } }
+                                if root.removing == p.index: Button { compact: true; text: @tr("Удалить?"); clicked => { root.error = S.palette-action("delete",p.index,"","",0,0); root.removing = -1; } }
+                            }
+                            HorizontalLayout { spacing: 3px;
+                                for c in p.colors: Rectangle {
+                                    border-radius: 5px; background: c.hue; border-width: hit.has-hover ? 2px : 0px; border-color: G.ink;
+                                    if self.width > 64px: Rectangle { y: parent.height - 20px; height: 20px; background: #0009;
+                                        Text { text: c.label; color: white; font-family: G.mono; font-size: 11px; vertical-alignment: center; horizontal-alignment: center; }
+                                    }
+                                    hit := TouchArea { mouse-cursor: pointer; clicked => { S.palette-action("copy",-1,"",c.label,0,0); } }
+                                    Tip { text: c.label; on: hit.has-hover; }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

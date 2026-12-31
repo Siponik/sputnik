@@ -36,7 +36,12 @@ pub fn is_image(path: &str) -> bool {
 }
 
 pub fn file_of(app: &App, path: &str) -> Option<std::path::PathBuf> {
-    app.notes.root.as_ref().map(|r| r.join(path))
+    let root = app.notes.root.as_ref()?;
+    let relative = std::path::Path::new(path);
+    if relative.components().any(|c| !matches!(c, std::path::Component::Normal(_) | std::path::Component::CurDir)) {
+        return None;
+    }
+    Some(root.join(relative))
 }
 
 /// Размер файловой картинки в единицах холста: рамка совпадает с изображением.
@@ -132,6 +137,10 @@ pub fn change(app: &mut App, u: &mut Ui, f: impl FnOnce(&mut Cv)) {
     }
     let before = c.doc.encode();
     f(c);
+    if c.doc.nodes.iter().any(|n| n.folded()) {
+        let view = c.doc.visible();
+        c.sel.retain(|id| view.node(id).is_some());
+    }
     square_stickers(&mut c.doc);
     upgrade_image_frames(app, &mut c.doc);
     let after = c.doc.encode();
@@ -182,16 +191,22 @@ thread_local! {
     static GIFS: std::cell::RefCell<std::collections::HashMap<String, (String, slint::ModelRc<slint::Image>)>> = Default::default();
 }
 
-fn image(app: &App, path: &str) -> slint::Image {
+pub(super) fn image(app: &App, path: &str) -> slint::Image {
+    styled_image(app, path, false)
+}
+
+fn styled_image(app: &App, path: &str, gray: bool) -> slint::Image {
     let Some(file) = file_of(app, path) else { return slint::Image::default() };
+    let key = if gray {format!("gray:{path}")} else {path.to_owned()};
     let Ok(meta) = std::fs::metadata(&file) else { return slint::Image::default() };
     let revision = format!("{}:{:?}:{}", file.display(), meta.modified().ok(), meta.len());
     IMGS.with(|m| {
-        if let Some((_, i)) = m.borrow().get(path).filter(|(old, _)| old == &revision) {
+        if let Some((_, i)) = m.borrow().get(&key).filter(|(old, _)| old == &revision) {
             return i.clone();
         }
         let im = slint::Image::load_from_path(&file).unwrap_or_default();
-        if im.size().width > 0 { m.borrow_mut().insert(path.to_string(), (revision, im.clone())); }
+        let im = if gray { cvtools::gray(&im) } else { im };
+        if im.size().width > 0 { m.borrow_mut().insert(key, (revision, im.clone())); }
         im
     })
 }
@@ -268,9 +283,10 @@ pub fn render(app: &App, u: &Ui, g: &S) {
         g.set_cv_has_gif(false);
         return;
     };
-    let d = &c.doc;
+    let view = c.doc.visible();
+    let d = view.as_ref();
     g.set_cv_has_gif(d.nodes.iter().any(|n| n.kind() == "file" && n.file().to_ascii_lowercase().ends_with(".gif")));
-    let mv = d.movable(&c.sel);
+    let mv = c.doc.movable(&c.sel);
     let main = if c.sel.len() == 1 { c.sel[0].clone() } else { String::new() };
     // Compute the one-hop neighbourhood once, outside the per-node bindings.
     let mut neighbours = std::collections::HashSet::new();
@@ -290,7 +306,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
             "file" if is_image(n.file()) => {
                 kind = "image".into();
                 tag = t!("КАРТИНКА").into();
-                img = image(app, n.file());
+                img = styled_image(app, n.file(), n.0.contains_key("sputnikGray"));
                 title = n.file().rsplit('/').next().unwrap_or("").to_string();
             }
             "file" => {
@@ -367,14 +383,56 @@ pub fn render(app: &App, u: &Ui, g: &S) {
         if let Some(c) = col {
             head = c;
         }
-        if matches!(n.visual_kind(), "sticker" | "note-sticker" | "shape" | "stroke") {
+        if matches!(n.visual_kind(), "sticker" | "note-sticker" | "shape" | "stroke" | "palette") {
             kind = n.visual_kind().to_string();
         }
         let draw_path = n.points().map(|points| smooth_stroke(&points.iter().filter_map(|p| {
             let a = p.as_array()?;
             Some((a.first()?.as_f64()?, a.get(1)?.as_f64()?))
         }).collect::<Vec<_>>())).unwrap_or_default();
+        let task_url = n.0.get("sputnikTask").and_then(Value::as_str).unwrap_or_default();
+        let mut done = false;
+        let mut subs = vec![];
+        if n.visual_kind() == "task" {
+            kind = "task".into();
+            if let Some(data) = super::taskref::describe(app,task_url) {
+                (title,tag,subs,done) = data;
+            } else {
+                title = t!("Задача недоступна").into();
+                missing = true;
+            }
+        }
+        if n.is_group() {
+            let ids = c.doc.inside(n);
+            let mut keys = std::collections::HashSet::new();
+            let mut complete = 0;
+            let mut tasks = 0;
+            for url in ids.iter().filter_map(|id| c.doc.node(id)?.0.get("sputnikTask")?.as_str()) {
+                if keys.insert(url) {
+                    if let Some((_,_,_,finished)) = taskref::describe(app,url) {
+                        tasks += 1;
+                        complete += i32::from(finished);
+                    }
+                }
+            }
+            if tasks>0 { tag=format!("{complete} / {tasks}"); done=complete==tasks; }
+        }
+        let colors = n.0.get("sputnikPalette").and_then(Value::as_array).into_iter().flatten()
+            .filter_map(Value::as_str).take(12).map(str::to_string).collect::<Vec<_>>();
+        let compare = n.0.get("sputnikCompare").and_then(Value::as_str)
+            .filter(|f| is_image(f) && d.nodes.iter().any(|other| other.file() == *f))
+            .map(|f| image(app, f)).unwrap_or_default();
         CvNode {
+            task_url: ss(task_url), done, subs: model(subs),
+            mirror: n.0.contains_key("sputnikMirror"), gray: n.0.contains_key("sputnikGray"),
+            colors: super::palettes::swatches(&colors),
+            folded: n.folded(), members: if n.is_group() { c.doc.inside(n).len() as i32 } else { 0 },
+            alpha: n.0.get("sputnikOpacity").and_then(Value::as_f64).unwrap_or(100.).clamp(0.,100.) as f32 / 100.,
+            crop: n.0.get("sputnikCrop").and_then(Value::as_f64).unwrap_or(0.).clamp(0.,45.) as f32 / 100.,
+            ink: n.0.get("sputnikInk").and_then(Value::as_str).and_then(hex_color).unwrap_or(hex(0xE2E3E8)),
+            tape: !n.0.contains_key("sputnikNoTape"),
+            frame: n.0.get("sputnikFrame").and_then(Value::as_i64).unwrap_or(-1) as i32,
+            compare,
             muted: !neighbours.is_empty() && n.id() != main.as_str() && !neighbours.contains(n.id()) && !n.is_group(),
             id: ss(n.id()), kind: ss(kind), x: n.x() as f32, y: n.y() as f32, w: n.w() as f32, h: n.h() as f32,
             title: ss(title), tag: ss(tag), rows: model(rows), img, missing,
@@ -391,6 +449,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
             sticker_body: ss(sticker_body),
         }
     }).collect();
+    g.set_cv_current(nodes.iter().find(|n| n.main).cloned().unwrap_or_default());
     keep(&NODES, nodes, |m| g.set_cv_nodes(m));
     let edges: Vec<CvEdge> = d.edges.iter().filter_map(|e| {
         let (a, b) = (d.node(e.from())?, d.node(e.to())?);
@@ -437,6 +496,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
         None if !c.sel.is_empty() => {
             let kind = match c.sel.as_slice() {
                 [one] => d.node(one).map(|n| if n.kind() == "file" && is_image(n.file()) { "image".to_string() } else { n.visual_kind().to_string() }).unwrap_or_default(),
+                [a,b] if [a,b].iter().all(|id| d.node(id).is_some_and(|n| n.kind() == "file" && is_image(n.file()))) => "images".to_string(),
                 _ => "many".to_string(),
             };
             (d.bounds_of(Some(&c.sel)), kind)
@@ -503,6 +563,7 @@ fn with_cv(f: impl FnOnce(&mut App, &mut Ui) + 'static) {
 }
 
 pub fn wire(g: &S) {
+    cvtools::wire(g);
     // выбор: id "" — снять; add — к выделению (Shift/Ctrl)
     g.on_cv_click(|id, add| with_cv(move |_, u| {
         let Some(c) = u.cv.as_mut() else { return };
@@ -519,7 +580,7 @@ pub fn wire(g: &S) {
     }));
     g.on_cv_box(|x0, y0, x1, y1, add| with_cv(move |_, u| {
         let Some(c) = u.cv.as_mut() else { return };
-        let ids = c.doc.in_rect(x0 as f64, y0 as f64, x1 as f64, y1 as f64);
+        let ids = c.doc.visible().in_rect(x0 as f64, y0 as f64, x1 as f64, y1 as f64);
         if !add { c.sel.clear(); }
         for i in ids { if !c.sel.contains(&i) { c.sel.push(i); } }
         c.edge.clear();
@@ -527,7 +588,7 @@ pub fn wire(g: &S) {
     g.on_cv_move(|dx, dy, copy| with_cv(move |app, u| change(app, u, |c| {
         if copy {
             // Alt + тянуть — копия на новом месте, старое остаётся
-            let ids = c.sel.clone();
+            let ids = c.doc.movable(&c.sel);
             if let Some((x0, y0, x1, y1)) = c.doc.bounds_of(Some(&ids)) {
                 let t = c.doc.copy_of(&ids);
                 if let Some(made) = c.doc.paste(&t, (x0 + x1) / 2.0 + dx as f64, (y0 + y1) / 2.0 + dy as f64) { c.sel = made; }
@@ -583,7 +644,7 @@ pub fn wire(g: &S) {
         let from = from.to_string();
         change(app, u, |c| {
             let (x, y) = (x as f64, y as f64);
-            let target = c.doc.hit(x, y).filter(|n| n.id() != from).map(|n| (n.id().to_string(), cv::nearest_side(n, x, y)));
+            let target = c.doc.visible().hit(x, y).filter(|n| n.id() != from).map(|n| (n.id().to_string(), cv::nearest_side(n, x, y)));
             match target {
                 Some((to, ts)) => { if let Some(e) = c.doc.connect(&from, &to, Some(side(s)), Some(ts)) { c.edge = e; c.sel.clear(); } }
                 None => {
@@ -602,7 +663,7 @@ pub fn wire(g: &S) {
         let mut hit = false;
         with_cv(move |_, u| {
             let Some(c) = u.cv.as_mut() else { return };
-            if let Some(e) = c.doc.edge_at(x as f64, y as f64, tol as f64) {
+            if let Some(e) = c.doc.visible().edge_at(x as f64, y as f64, tol as f64) {
                 c.edge = e;
                 c.sel.clear();
             }
@@ -668,6 +729,17 @@ mod note_edit_tests {
 }
 
 /// Клавиши и кнопки панели. (x, y) — точка холста под мышью (для вставки).
+// Различаем новую ссылку из системы и старый адрес после копирования блока внутри холста.
+fn clipboard_url() -> Option<String> {
+    let text = arboard::Clipboard::new().ok()?.get_text().ok()?;
+    let value = text.trim();
+    if value.len() > 4096 || value.chars().any(char::is_whitespace) { return None; }
+    if taskref::Reference::parse(value).is_some() { return Some(value.to_owned()); }
+    let url = url::Url::parse(value).ok()?;
+    (matches!(url.scheme(), "https" | "http") && url.host().is_some() &&
+        url.username().is_empty() && url.password().is_none()).then(|| value.to_owned())
+}
+
 pub fn key(app: &mut App, u: &mut Ui, k: &str, x: f64, y: f64) {
     let Some(c) = u.cv.as_mut() else { return };
     match k {
@@ -685,7 +757,45 @@ pub fn key(app: &mut App, u: &mut Ui, k: &str, x: f64, y: f64) {
                 }
             }
         }
-        "all" => { c.sel = c.doc.nodes.iter().map(|n| n.id().to_string()).collect(); c.edge.clear(); }
+        "save-group" => cvtools::save_group(app,u),
+        "export-frame" => { if let Err(e)=cvtools::export_frame(app,u) { app.say(e); } }
+        "extract" => {
+            if let Err(e) = super::palettes::extract(app,u) { app.say(e); }
+        }
+        "copy-url" => {
+            if let Some(n) = c.sel.first().and_then(|id|c.doc.node(id)) { super::palettes::copy(app,n.url()); }
+        }
+        "compare" => change(app,u,|c| {
+            if let [a,b] = c.sel.as_slice() {
+                let Some(path) = c.doc.node(b).map(|n|n.file().to_string()) else {return};
+                if let Some(n) = c.doc.node_mut(a) { n.set_str("sputnikCompare",&path); }
+                c.sel.truncate(1);
+            }
+        }),
+        _ if k.starts_with("fold:") => change(app,u,|c| {
+            let id = &k[5..];
+            c.doc.toggle_fold(id);
+            c.sel = vec![id.to_string()];
+            c.edge.clear();
+        }),
+        _ if k.starts_with("style:") => change(app,u,|c| {
+            let Some(n) = c.sel.first().and_then(|id| c.doc.node_mut(id)) else { return };
+            match &k[6..] {
+                "alpha" => n.set("sputnikOpacity", x.clamp(0.,100.)),
+                "crop" => n.set("sputnikCrop", x.clamp(0.,45.)),
+                "frame" => n.set("sputnikFrame", x.max(-1.)),
+                "stop-compare" => { n.0.remove("sputnikCompare"); }
+                action @ ("tape" | "mirror" | "gray") => {
+                    let field = match action { "mirror" => "sputnikMirror", "gray" => "sputnikGray", _ => "sputnikNoTape" };
+                    if n.0.remove(field).is_none() {
+                        n.0.insert(field.into(), Value::Bool(true));
+                    }
+                }
+                ink if ink.starts_with('#') && ink.len()==7 && hex_color(ink).is_some() => n.set_str("sputnikInk",ink),
+                _ => {}
+            }
+        }),
+        "all" => { c.sel = c.doc.visible().nodes.iter().map(|n| n.id().to_string()).collect(); c.edge.clear(); }
         "open" if c.sel.len() == 1 => { let id = c.sel[0].clone(); super::cvmenu::open_node(app, u, &id); }
         // правка на месте: карточка, заметка, подпись группы или провода
         "edit" => {
@@ -702,9 +812,10 @@ pub fn key(app: &mut App, u: &mut Ui, k: &str, x: f64, y: f64) {
         "esc" => { c.sel.clear(); c.edge.clear(); c.edit.clear(); }
         "copy" | "cut" => {
             if !c.sel.is_empty() {
-                u.cv_clip = c.doc.copy_of(&c.sel);
+                u.cv_clip_url = clipboard_url();
+                u.cv_clip = c.doc.copy_of(&c.doc.movable(&c.sel));
                 if k == "cut" {
-                    change(app, u, |c| { let s = std::mem::take(&mut c.sel); c.doc.remove(&s); });
+                    change(app, u, |c| { let ids = c.doc.movable(&c.sel); c.sel.clear(); c.doc.remove(&ids); });
                 } else if let [id] = c.sel.as_slice() {
                     if let Some(node) = c.doc.node(id).filter(|n| n.kind() == "file" && is_image(n.file())) {
                         if let Some(path) = file_of(app, node.file()) {
@@ -718,6 +829,15 @@ pub fn key(app: &mut App, u: &mut Ui, k: &str, x: f64, y: f64) {
             }
         }
         "paste" => {
+            if let Some(url) = clipboard_url().filter(|url| u.cv_clip_url.as_ref() != Some(url)) {
+                if !taskref::paste(app, u, &url, x, y) {
+                    change(app, u, |c| {
+                        c.sel = vec![c.doc.add("link", x - 165., y - 110., 330., 220., &url)];
+                        c.edge.clear();
+                    });
+                }
+                return;
+            }
             match super::attachments::paste_image(app, !u.cv_clip.is_empty()) {
                 Ok(Some(path)) => {
                     let (w, h) = image_node_size(app, &path);
@@ -733,7 +853,7 @@ pub fn key(app: &mut App, u: &mut Ui, k: &str, x: f64, y: f64) {
             let clip = u.cv_clip.clone();
             if !clip.is_empty() { change(app, u, |c| { if let Some(m) = c.doc.paste(&clip, x, y) { c.sel = m; } }); }
         }
-        "dup" => change(app, u, |c| { let s = c.sel.clone(); let m = c.doc.duplicate(&s); if !m.is_empty() { c.sel = m; } }),
+        "dup" => change(app, u, |c| { let s = c.doc.movable(&c.sel); let m = c.doc.duplicate(&s); if !m.is_empty() { c.sel = m; } }),
         "layer-back" => change(app, u, |c| { c.doc.shift_layer(&c.sel, false); }),
         "layer-forward" => change(app, u, |c| { c.doc.shift_layer(&c.sel, true); }),
         "group" => change(app, u, |c| { let s = c.sel.clone(); if let Some(g) = c.doc.group_around(&s, "Группа") { c.sel = vec![g.clone()]; c.edit = g; } }),

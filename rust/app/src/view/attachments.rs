@@ -37,7 +37,6 @@ pub const DIR: &str = "Вложения";
 
 /// На холсте своя картинка вставляется как исходная нода, с её размерами и ссылкой на файл.
 pub fn paste_image(app: &App, prefer_canvas_node: bool) -> Result<Option<String>, String> {
-    let Some(root) = app.notes.root.as_ref() else { return Err("Папка знаний не выбрана".into()) };
     let mut clipboard = arboard::Clipboard::new().map_err(|e| e.to_string())?;
     let Ok(data) = clipboard.get_image() else { return Ok(None) };
     if prefer_canvas_node && IMAGE_CLIPBOARD.with(|owner| {
@@ -49,6 +48,11 @@ pub fn paste_image(app: &App, prefer_canvas_node: bool) -> Result<Option<String>
     let height = u32::try_from(data.height).map_err(|e| e.to_string())?;
     let rgba = image::RgbaImage::from_raw(width, height, data.bytes.into_owned())
         .ok_or_else(|| "Неверный размер изображения в буфере".to_string())?;
+    save_rgba(app,rgba)
+}
+
+pub fn save_rgba(app:&App,rgba:image::RgbaImage)->Result<Option<String>,String>{
+    let Some(root) = app.notes.root.as_ref() else { return Err("Папка знаний не выбрана".into()) };
     let dir = root.join(DIR);
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");

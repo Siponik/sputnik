@@ -63,6 +63,10 @@ impl Node {
         let own = st(&self.0, "sputnikKind");
         if own.is_empty() { self.kind() } else { own }
     }
+    pub fn folded(&self) -> bool {
+        self.is_group() && self.0.get("sputnikFold").is_some_and(Value::is_array)
+    }
+
     pub fn shape(&self) -> &str { st(&self.0, "sputnikShape") }
     pub fn points(&self) -> Option<&Vec<Value>> { self.0.get("sputnikPoints")?.as_array() }
     pub fn x(&self) -> f64 {
@@ -346,8 +350,36 @@ impl Doc {
 
     /// Ноды целиком внутри группы — двигаются вместе с ней.
     pub fn inside(&self, g: &Node) -> Vec<String> {
+        if let Some(ids) = g.0.get("sputnikFold").and_then(Value::as_array) {
+            return ids.iter().filter_map(Value::as_str)
+                .filter(|id| *id != g.id() && self.node(id).is_some()).map(str::to_string).collect();
+        }
         self.nodes.iter().filter(|n| n.id() != g.id() && n.x() >= g.x() && n.y() >= g.y()
             && n.x() + n.w() <= g.x() + g.w() && n.y() + n.h() <= g.y() + g.h()).map(|n| n.id().to_string()).collect()
+    }
+
+    /// Запоминаем состав на момент сворачивания, иначе новые карточки в свободном месте исчезнут.
+    pub fn toggle_fold(&mut self, id: &str) {
+        let Some(g) = self.node(id).filter(|n| n.is_group()) else { return };
+        let ids = self.inside(g);
+        if let Some(g) = self.node_mut(id) {
+            if g.folded() { g.0.remove("sputnikFold"); }
+            else { g.0.insert("sputnikFold".into(), json!(ids)); }
+        }
+    }
+
+    /// Экранная геометрия для рисования, камеры и попаданий. Сохраняется всегда полный документ.
+    pub fn visible(&self) -> std::borrow::Cow<'_, Self> {
+        if !self.nodes.iter().any(Node::folded) { return std::borrow::Cow::Borrowed(self); }
+        let hidden: std::collections::HashSet<_> = self.nodes.iter().filter(|n| n.folded())
+            .flat_map(|g| self.inside(g)).collect();
+        let mut view = self.clone();
+        view.nodes.retain(|n| !hidden.contains(n.id()));
+        view.edges.retain(|e| !hidden.contains(e.from()) && !hidden.contains(e.to()));
+        for g in view.nodes.iter_mut().filter(|n| n.folded()) {
+            g.set_rect(g.x(), g.y(), g.w().min(300.0), 48.0);
+        }
+        std::borrow::Cow::Owned(view)
     }
 
     /// Что двигать вместе с выделенным: сами ноды и всё, что целиком внутри выделенных групп.
@@ -440,6 +472,13 @@ impl Doc {
             made.push(id);
         }
         let new_of = |old: &str| ids.iter().find(|p| p.0 == old).map(|p| p.1.clone());
+        for id in &made {
+            if let Some(n) = self.node_mut(id).filter(|n| n.folded()) {
+                let children: Vec<_> = n.0["sputnikFold"].as_array()?.iter()
+                    .filter_map(Value::as_str).filter_map(new_of).collect();
+                n.0.insert("sputnikFold".into(), json!(children));
+            }
+        }
         for mut e in src.edges {
             let (Some(a), Some(b)) = (new_of(e.from()), new_of(e.to())) else { continue };
             let id = self.new_id();
@@ -603,5 +642,35 @@ impl History {
         let next = self.redo.pop()?;
         self.undo.push(now);
         Some(next)
+    }
+}
+
+#[cfg(test)]
+mod folded_groups {
+    use super::*;
+    #[test]
+    fn folding_is_a_view_and_membership_is_stable() {
+        let mut doc = Doc::default();
+        let id = doc.add("group", 0., 0., 400., 400., "Frame");
+        let a = doc.add("text", 50., 80., 100., 100., "A");
+        let b = doc.add("text", 600., 80., 100., 100., "B");
+        doc.connect(&a, &b, None, None);
+        let original = doc.clone();
+        doc.toggle_fold(&id);
+        assert!(doc.visible().node(&a).is_none());
+        assert!(doc.visible().edges.is_empty());
+        assert_eq!(doc.visible().node(&id).unwrap().h(), 48.);
+        doc.toggle_fold(&id);
+        assert_eq!(doc, original);
+        doc.toggle_fold(&id);
+        let c = doc.add("text", 50., 80., 100., 100., "C");
+        let ids = doc.movable(&[id.clone()]);
+        doc.shift(&ids, 20., 10.);
+        assert_eq!(doc.node(&a).unwrap().x(), 70.);
+        assert_eq!(doc.visible().node(&c).unwrap().x(), 50.);
+        let dup = doc.duplicate(&ids);
+        let group = dup.iter().find_map(|i| doc.node(i).filter(|n| n.is_group())).unwrap();
+        assert_eq!(doc.inside(group).len(), 1);
+        assert_ne!(doc.inside(group)[0], a);
     }
 }

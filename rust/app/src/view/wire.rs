@@ -189,6 +189,7 @@ pub fn wire(w: &AppWindow) {
     g.on_win_max(move || { if let Some(w) = ww.upgrade() { let m = w.window().is_maximized(); w.window().set_maximized(!m); w.global::<S>().set_win_maxed(!m); } });
     let ww = w.as_weak();
     fn saved_before_exit() -> bool {
+        if !super::companion::commit_all() { return false; }
         if crate::state::peek(|app| app.team.saving) == Some(true) {
             act(|app, _| app.say(t!("Дождись сохранения локальной копии")));
             return false;
@@ -1786,6 +1787,9 @@ pub fn wire(w: &AppWindow) {
         match i { 0 => f.repel = v, 1 => f.dist = v, _ => f.grav = v }
         app.notes.relayout(); if let Some(sm) = app.notes.sim.as_mut() { sm.reheat(0.5); }
     }));
+    super::companion::wire(&g);
+    super::palettes::wire(&g);
+    super::taskref::wire(&g);
     g.on_note_tab_open(|p| act(|app, u| open_note_tab(app, u, &str_(&p))));
     g.on_note_tab_close(|p| act(|app, u| {
         let p = str_(&p);
@@ -2088,11 +2092,18 @@ pub(super) fn save_draft(app: &mut App, u: &mut Ui) {
 /// Сменить папку заметок: вкладки прежней папки закрываются.
 fn set_notes_root(app: &mut App, u: &mut Ui, p: Option<String>) {
     save_draft(app, u);
+    if u.note_dirty {return}
+    if super::companion::has_edits(None) {
+        app.say(t!("Сохрани правки в отдельных окнах перед сменой папки"));
+        return;
+    }
+    u.cv = None;
     app.notes.root = p.as_ref().map(std::path::PathBuf::from);
     let _ = crate::data::store::write_json("notes.json", &json!({"root": p.unwrap_or_default()}));
     app.notes.rescan();
     app.notes.watch();
     u.note_tabs.clear();
+    u.companion.clear();
     u.note_path.clear();
     u.note_dirty = false;
     app.say(t!("Заметок в папке: {}", app.notes.notes.len()));
@@ -2346,7 +2357,19 @@ pub fn find(app: &App, q: &str, notes_first: bool) -> Vec<SearchHit> {
     if q.trim().is_empty() { return out; }
     let nq = search::norm(q);
     // порядок групп по макету G_Search: задачи, заметки, разделы; head — заголовок с числом у первой в группе
-    for f in search::find_tasks(q, &app.space_boards(), &app.tasks, 8) {
+    let boards = app.space_boards();
+    let mut results = search::find_tasks(q, &boards, &app.tasks, 8);
+    let query = q.trim().to_ascii_uppercase();
+    if query.len() == 7 && query.as_bytes()[3] == b'-' {
+        for list in &boards {
+            for task in app.tasks_of(s(&list["id"])).iter().filter(|t|App::top(t)) {
+                if super::taskref::code(s(&task["id"])) == query && !results.iter().any(|r| r.task["id"]==task["id"]) {
+                    results.insert(0, search::Found { task:task.clone(), list:list.clone(), parent:None, s:0 });
+                }
+            }
+        }
+    }
+    for f in results {
         let t0 = f.parent.clone().unwrap_or(f.task.clone());
         let (l, id) = (text(&f.list["id"]), text(&t0["id"]));
         let due = super::due_text(&f.task, &app.lt(s(&f.task["id"]))["slot"]).0;
