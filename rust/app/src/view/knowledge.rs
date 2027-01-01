@@ -168,7 +168,32 @@ fn knowledge_canvas_roundtrip() {
     assert!(g.get_note_canvas());
 
     g.invoke_cv_add(ss("text"), 50., 70.);
-    g.invoke_cv_text(g.get_cv_current().id, ss("Example"));
+    let id = g.get_cv_current().id;
+    assert!(g.get_cv_edit().is_empty());
+    assert!(g.get_cv_current().heading);
+    g.invoke_cv_click(ss(""),false);
+    g.invoke_cv_click(id.clone(),false);
+    g.invoke_cv_edit_start(id.clone());
+    g.invoke_cv_card_draft(id.clone(), ss(""), ss(""));
+    g.invoke_cv_card_finish(id.clone());
+    assert_eq!(g.get_cv_nodes().row_count(),1);
+    let raw = fs::read_to_string(dir.join("Board.canvas")).unwrap();
+    assert!(sputnik_core::canvas::Doc::parse(&raw).unwrap().node(&id).is_some());
+    g.invoke_cv_edit_start(id.clone());
+    g.invoke_cv_card_draft(id.clone(), ss("Title"), ss("Example"));
+    // Переход на другой узел случается до уведомления о потере фокуса.
+    g.invoke_cv_click(ss(""),false);
+    g.invoke_cv_click(id.clone(),false);
+    assert_eq!(g.get_cv_current().caption, "Title");
+    assert_eq!(g.get_cv_current().text, "Example");
+    g.invoke_cv_key(ss("style:heading"),0.,0.);
+    assert!(!g.get_cv_current().heading);
+    assert_eq!(g.get_cv_current().caption,"Title");
+    g.invoke_cv_key(ss("style:plain"),0.,0.);
+    assert!(g.get_cv_current().plain);
+    g.invoke_cv_key(ss("style:bg:2"),0.,0.);
+    assert!(!g.get_cv_current().plain);
+    assert_eq!(g.get_cv_current().text,"Example");
     g.invoke_cv_key(ss("style:alpha"), 0., 0.);
     assert_eq!(g.get_cv_current().alpha, 0.);
     g.invoke_cv_key(ss("undo"), 0., 0.);
@@ -179,10 +204,24 @@ fn knowledge_canvas_roundtrip() {
     assert_eq!(palette.kind, "palette");
     assert_eq!(palette.colors.row_data(0).unwrap().label, "#FA281E");
 
+    let error = g.invoke_palette_action(ss("edit-card"),-1,ss("Test"),ss("#ABCDEF #654321"),0.,0.);
+    assert!(error.is_empty());
+    assert_eq!(g.get_cv_current().codes, "#ABCDEF #654321");
+    assert_eq!(g.get_cv_current().title, "Test");
     let hit = g.invoke_task_lookup(ss("Созвон с заказчиком")).row_data(0).unwrap();
     g.invoke_task_place(hit.id, 100., 500.);
     assert_eq!(g.get_cv_current().kind, "task");
     assert!(!g.get_cv_current().missing);
+    let task=g.get_cv_current();
+    assert!(task.writable);
+    g.invoke_cv_task_action(task.id.clone(),ss("add"),ss("Check card"));
+    let subs=g.get_cv_current().subs;
+    assert_eq!(subs.row_count(),task.subs.row_count()+1);
+    let sub=subs.iter().find(|t|t.label=="Check card").unwrap();
+    g.invoke_cv_task_action(task.id.clone(),ss("toggle"),sub.id.clone());
+    assert!(g.get_cv_current().subs.iter().any(|t|t.id==sub.id && t.on));
+    g.invoke_cv_task_action(task.id.clone(),ss("stage"),ss("not-a-stage"));
+    assert_eq!(g.get_cv_current().tag,task.tag);
     let raw = fs::read_to_string(dir.join("Board.canvas")).unwrap();
     assert_eq!(sputnik_core::canvas::Doc::parse(&raw).unwrap().nodes.len(), 4);
 }

@@ -95,45 +95,143 @@ fn project_task(app: &App, r: &Reference) -> Option<(String, Value)> {
     })
 }
 
-pub fn describe(app: &App, url: &str) -> Option<(String, String, Vec<Opt>, bool)> {
+#[derive(Default)]
+pub(super) struct Details {
+    pub title: String,
+    pub status: String,
+    pub done: bool,
+    pub writable: bool,
+    pub subs: Vec<Opt>,
+    pub stages: Vec<Opt>,
+    pub chips: Vec<Opt>,
+    pub priority: i32,
+}
+
+fn writable(app: &App, r: &Reference) -> bool {
+    if app.flags.need_login || app.native {
+        return false;
+    }
+    r.project.is_empty()
+        || (r.project == app.team.current
+            && sputnik_core::workspace::can_edit(s(&app.current_doc()["people"][&app.team.email])))
+}
+
+pub(super) fn describe(app: &App, url: &str) -> Option<Details> {
+    use sputnik_core::templates as tpl;
     let r = Reference::parse(url)?;
-    let (list, t) = project_task(app, &r)?;
-    let done = App::is_done(&t);
-    let status = if done {
-        t!("Готово").to_string()
-    } else if r.project.is_empty() {
-        let board = app.board(&list);
-        let cols = a(&board["cols"]);
-        let col = app.col_of(&t, cols);
-        cols.iter()
-            .find(|v| v["id"] == col)
-            .map(|v| text(&v["name"]))
-            .unwrap_or_else(|| t!("Открыта").into())
+    let (list, task) = project_task(app, &r)?;
+    let done = App::is_done(&task);
+    let doc;
+    let (layer, subs) = if r.project.is_empty() {
+        (&app.layer, app.subtasks(&list, &r.id))
     } else {
-        t!("Открыта").into()
-    };
-    let subs = if r.project.is_empty() {
-        app.subtasks(&list, &r.id)
-    } else {
-        let doc = sputnik_core::workspace::surface(&app.team.data()["docs"][&r.project]);
-        a(&doc["tasks"][&list])
+        doc = sputnik_core::workspace::surface(&app.team.data()["docs"][&r.project]);
+        let subs = a(&doc["tasks"][&list])
             .iter()
             .filter(|v| v["parent"] == r.id && v["deleted"] != true)
             .cloned()
-            .collect()
+            .collect();
+        (&doc["layer"], subs)
     };
-    Some((
-        text(&t["title"]),
+    let meta = &layer["tasks"][&r.id];
+    let board = tpl::board_of(&list, layer);
+    let cols = a(&board["cols"]);
+    let selected = if done {
+        "done"
+    } else if meta["status"] != "done" && cols.iter().any(|c| c["id"] == meta["status"]) {
+        s(&meta["status"])
+    } else {
+        cols.first().map(|c| s(&c["id"])).unwrap_or("inbox")
+    };
+    let stages: Vec<Opt> = cols
+        .iter()
+        .map(|c| Opt {
+            id: ss(text(&c["id"])),
+            label: ss(text(&c["name"])),
+            hue: color(&tpl::col_color(c)),
+            on: c["id"] == selected,
+            ..Default::default()
+        })
+        .collect();
+    let status = stages
+        .iter()
+        .find(|c| c.on)
+        .map(|c| c.label.to_string())
+        .unwrap_or_else(|| {
+            if done {
+                t!("Готово").into()
+            } else {
+                t!("Открыта").into()
+            }
+        });
+    let chips = a(&meta["labels"])
+        .iter()
+        .filter_map(|id| a(&board["labels"]).iter().find(|label| label["id"] == *id))
+        .map(|c| Opt {
+            label: ss(text(&c["name"])),
+            hue: color(&tpl::col_color(c)),
+            ..Default::default()
+        })
+        .collect();
+    Some(Details {
+        title: text(&task["title"]),
         status,
-        subs.into_iter()
+        done,
+        stages,
+        chips,
+        priority: meta["priority"].as_i64().unwrap_or_default() as i32,
+        writable: writable(app, &r),
+        subs: subs
+            .into_iter()
             .map(|t| Opt {
+                id: ss(text(&t["id"])),
                 label: ss(text(&t["title"])),
                 on: App::is_done(&t),
                 ..Default::default()
             })
             .collect(),
-        done,
-    ))
+    })
+}
+
+// Проверяем ссылку, права и принадлежность подзадачи заново при каждом действии.
+// Для другого проекта оставляем доступным только переход к исходной задаче.
+fn update(app: &mut App, r: &Reference, op: &str, value: &str) {
+    if !writable(app, r) {
+        return;
+    }
+    let Some((list, task)) = project_task(app, r) else {
+        return;
+    };
+    let apply = |app: &mut App| match op {
+        "toggle" => {
+            if let Some(sub) = app
+                .subtasks(&list, &r.id)
+                .into_iter()
+                .find(|t| t["id"] == value)
+            {
+                app.toggle_done(&list, &sub);
+            }
+        }
+        "add" if !value.trim().is_empty() => {
+            app.add_subtask(&list, &r.id, value.trim());
+        }
+        "stage" => {
+            let board = app.board(&list);
+            if let Some(i) = a(&board["cols"]).iter().position(|c| c["id"] == value) {
+                if board["view"] == "pipe" {
+                    app.flow_move(&list, &r.id, i, 999);
+                } else {
+                    app.set_stage(&list, &task, value);
+                }
+            }
+        }
+        _ => {}
+    };
+    if r.project.is_empty() {
+        apply(app)
+    } else {
+        app.with_board(true, apply)
+    }
 }
 
 pub fn paste(app: &mut App, u: &mut Ui, url: &str, x: f64, y: f64) -> bool {
@@ -147,7 +245,7 @@ pub fn paste(app: &mut App, u: &mut Ui, url: &str, x: f64, y: f64) -> bool {
     canvas::change(app, u, |c| {
         let id = c
             .doc
-            .add("text", x - 160., y - 86., 320., 172., &code(&r.id));
+            .add("text", x - 168., y - 126., 336., 252., &code(&r.id));
         if let Some(n) = c.doc.node_mut(&id) {
             n.set_str("sputnikKind", "task");
             n.set_str("sputnikTask", url);
@@ -223,6 +321,25 @@ pub fn search(app: &App, query: &str) -> Vec<Opt> {
 }
 
 pub fn wire(g: &S) {
+    g.on_cv_task_action(|id, op, value| {
+        act(|app, u| {
+            let Some(node) =
+                u.cv.as_ref()
+                    .and_then(|cv| cv.doc.node(&id))
+                    .filter(|n| n.visual_kind() == "task")
+            else {
+                return;
+            };
+            if let Some(r) = node
+                .0
+                .get("sputnikTask")
+                .and_then(Value::as_str)
+                .and_then(Reference::parse)
+            {
+                update(app, &r, &op, &value);
+            }
+        })
+    });
     g.on_task_ref_copy(|id, link| {
         act(|app, u| {
             u.cv_clip_url = None;

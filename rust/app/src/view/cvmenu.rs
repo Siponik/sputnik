@@ -80,26 +80,35 @@ pub fn pick(app: &mut App, u: &mut Ui, m: &menu::Menu, id: &str) {
     }
 }
 
-/// Карточка (`text`) или группа в точке (x, y) холста — сразу на правку.
+/// Карточка (`text`) или группа в точке (x, y) холста — карточка остаётся на холсте даже без текста.
 pub fn add(app: &mut App, u: &mut Ui, kind: &str, x: f64, y: f64) {
     let kind = kind.to_string();
     super::canvas::change(app, u, |c| {
-        let (w, h) = if kind == "group" { (500.0, 340.0) } else if kind == "sticker" { (224.0, 224.0) } else if kind.starts_with("shape:") { (220.0, 160.0) } else { (260.0, 120.0) };
+        let (w, h) = if kind == "group" { (500.0, 340.0) } else if kind == "sticker" { (224.0, 224.0) } else if kind.starts_with("shape:") { (220.0, 160.0) } else { (320.0, 160.0) };
         let label = if kind == "group" { "Группа" } else if kind == "sticker" { "Новый стикер" } else { "" };
+        // Повторное нажатие не должно накладывать две карточки точно друг на друга.
+        let (mut x0,mut y0)=(x-w/2.,y-h/2.);
+        if kind == "text" || kind == "sticker" {
+            for _ in 0..10 {
+                if !c.doc.nodes.iter().any(|n| (n.x()-x0).abs()<4. && (n.y()-y0).abs()<4.) { break; }
+                x0+=28.; y0+=28.;
+            }
+        }
         let made = if kind == "group" && !c.sel.is_empty() {
             c.doc.group_around(&c.sel.clone(), label).unwrap_or_default()
         } else {
-            c.doc.add(if kind == "group" { "group" } else { "text" }, x - w / 2.0, y - h / 2.0, w, h, label)
+            c.doc.add(if kind == "group" { "group" } else { "text" }, x0, y0, w, h, label)
         };
         if let Some(n) = c.doc.node_mut(&made) {
-            if kind == "sticker" {
+            if kind == "text" { super::cardstyle::init(n); } else if kind == "sticker" {
                 n.set_str("sputnikKind", "sticker"); n.set_str("color", "3");
             } else if let Some(shape) = kind.strip_prefix("shape:") {
                 n.set_str("sputnikKind", "shape"); n.set_str("sputnikShape", shape); n.set_str("color", "5");
             }
         }
         c.sel = vec![made.clone()];
-        if kind.starts_with("shape:") { c.edit.clear(); } else { c.edit = made; }
+        c.edge.clear();
+        if kind == "group" { c.edit = made; } else { c.edit.clear(); }
     });
 }
 

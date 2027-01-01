@@ -7115,3 +7115,57 @@ msgstr "←  Back to notes"
 
 msgid "Сохрани правки в отдельных окнах перед сменой папки"
 msgstr "Save your edits in separate windows before switching folders"
+
+msgid "Без фона"
+msgstr "No background"
+
+msgid "Вернуть обычный стиль для новых карточек"
+msgstr "Restore default style for new cards"
+
+msgid "Добавить подзадачу"
+msgstr "Add subtask"
+
+msgid "Заголовок"
+msgstr "Title"
+
+msgid "Квадратный стикер"
+msgstr "Square sticky note"
+
+msgid "Копировать стиль"
+msgstr "Copy style"
+
+msgid "Нажми, чтобы написать"
+msgstr "Click to type"
+
+msgid "По левому краю"
+msgstr "Align left"
+
+msgid "По правому краю"
+msgstr "Align right"
+
+msgid "По центру"
+msgstr "Center"
+
+msgid "Приблизить"
+msgstr "Zoom in"
+
+msgid "Применить стиль"
+msgstr "Apply style"
+
+msgid "Размер текста"
+msgstr "Text size"
+
+msgid "Рамка"
+msgstr "Border"
+
+msgid "Сбросить оформление"
+msgstr "Reset style"
+
+msgid "Свой цвет фона"
+msgstr "Custom background color"
+
+msgid "Стиль для новых карточек"
+msgstr "Style for new cards"
+
+msgid "Широкий стикер"
+msgstr "Wide sticky note"

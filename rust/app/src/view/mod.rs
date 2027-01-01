@@ -16,6 +16,7 @@ mod habitedit;
 mod habits;
 mod canvas;
 mod cvmenu;
+mod cardstyle;
 mod cvtools;
 mod cvgif;
 mod attachments;
@@ -190,7 +191,16 @@ thread_local! {
 
 /// Действие окна: меняет App и Ui, потом перерисовка.
 /// Папка заметок изменилась снаружи: перечитать, открытый канвас — тоже.
-pub fn notes_changed() {
+pub fn notes_changed(paths: std::collections::HashSet<std::path::PathBuf>) {
+    // Собственная запись открытого холста. Любая другая правка, даже в том же
+    // пакете событий, должна пройти через обычную синхронизацию.
+    if paths.len() == 1 && crate::state::peek(|app| UI.with(|u| {
+        let u = u.borrow();
+        let Some(c) = u.cv.as_ref() else { return false };
+        if !app.notes.canvases.contains(&c.path) { return false; }
+        let Some(path) = canvas::file_of(app, &c.path) else { return false };
+        paths.contains(&path) && std::fs::read_to_string(path).is_ok_and(|s| s == c.last)
+    })) == Some(true) { return; }
     act(|app, u| {
         app.notes.rescan();
         canvas::reload_if_changed(app, u);

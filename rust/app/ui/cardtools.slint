@@ -1,0 +1,201 @@
+import { G } from "theme.slint";
+import { S, CvNode } from "store.slint";
+import { ActionSurface, Icon, IconBtn, Tip, Field } from "kit.slint";
+
+component Tool inherits IconBtn {
+    width: 28px; height: 28px; icon-size: 15px; tip-up: true;
+}
+
+component AlignTools inherits Rectangle {
+    width: 84px; height: 28px;
+    for i in 3: Tool {
+        x: i * 28px; on: S.cv-current.align == i;
+        tip: i == 0 ? @tr("По левому краю") : i == 1 ? @tr("По центру") : @tr("По правому краю");
+        clicked => { S.cv-key("style:align",i,0); }
+        for j in 4: Rectangle {
+            width: mod(j,2) == 0 ? 16px : 10px; height: 1.5px; border-radius: 0.75px;
+            x: i == 0 ? 6px : i == 1 ? (28px - self.width)/2 : 22px - self.width; y: 7px + j * 4px;
+            background: S.cv-current.align == i ? G.accent : G.ink;
+        }
+    }
+}
+
+component Dot inherits ActionSurface {
+    in property <color> shade;
+    in property <bool> current;
+    in property <string> tip;
+    in property <bool> slash;
+    accessible-label: tip;
+    width: 26px; height: 26px;
+    border-radius: 13px;
+    border-width: current || self.hover ? 1px : 0;
+    border-color: G.ink;
+    Rectangle {
+        width: 19px; height: 19px; border-radius: 9.5px;
+        background: root.shade; border-width: 1px; border-color: #ffffff28;
+        if root.slash: Rectangle { width: 17px; height: 2px; background: #ff8878; transform-rotation: -45deg; }
+    }
+    Tip { text: root.tip; on: root.hover; up: true; }
+}
+
+export global CardPreview {
+    in-out property <float> alpha: -1;
+}
+
+export component CardTools inherits Rectangle {
+    private property <CvNode> n: S.cv-current;
+    private property <bool> sticker: n.kind == "sticker" || n.kind == "note-sticker";
+    private property <bool> file: n.kind == "file";
+    private property <string> more;
+    private property <bool> invalid;
+    function apply-hex(t:string) {
+        let code = t.starts-with("#") ? t : "#" + t;
+        root.invalid = !S.cv-hex-valid(code);
+        if (!root.invalid) {
+            S.cv-key("style:" + (root.more == "bg" ? "bg:" : "") + code,0,0);
+            root.more = "";
+        }
+    }
+    private property <string> target: n.id;
+    changed target => { root.more = ""; CardPreview.alpha = -1; }
+    width: 432px; height: (sticker ? 44px : 84px) + (more == "" ? 0px : 38px);
+    border-radius: 10px; background: G.node; border-width: 1px; border-color: G.line-strong;
+    drop-shadow-blur: 20px; drop-shadow-offset-y: 5px; drop-shadow-color: #0007;
+    TouchArea {}
+    function toggle(mode:string) { self.invalid = false; self.more = self.more == mode ? "" : mode; }
+    Rectangle {
+        x: 8px; y: 8px; height: 28px; width: parent.width - 16px;
+        if !root.sticker: Dot {
+            x: 0; slash: true; current: root.n.plain; tip: @tr("Без фона");
+            clicked => { S.cv-key("style:plain",0,0); }
+        }
+        if !root.sticker: Dot {
+            x: 27px; shade: G.node; current: !root.n.plain && !root.n.colored; tip: @tr("Обычная карточка");
+            clicked => { S.cv-key("style:bg:",0,0); }
+        }
+        for c[i] in [#E5484D,#F0A04B,#E8C547,#5BB98B,#4FB3D9,#A78BFA]: Dot {
+            x: (root.sticker ? 0px : 54px) + i * 27px;
+            shade: root.sticker ? c.mix(#fff,0.62) : c; tip: @tr("Цвет фона");
+            current: !root.n.plain && root.n.colored && root.n.head == c;
+            clicked => { S.cv-key("style:bg:" + (i + 1),0,0); }
+        }
+        if !root.sticker: Tool {
+            x: 216px; icon: "plus"; tip: @tr("Свой цвет фона"); on: root.more == "bg";
+            clicked => { root.toggle("bg"); }
+        }
+        if !root.sticker: Tool {
+            x: 249px; icon: "cv-square"; tip: @tr("Рамка"); enabled: !root.n.plain; on: !root.n.no-border && !root.n.plain;
+            clicked => { S.cv-key("style:border",0,0); }
+        }
+        if !root.sticker: opacity-track := Rectangle {
+            x: 286px; width: 98px; height: 28px; opacity: root.n.plain ? 0.4 : 1;
+            property <float> value: root.n.plain ? 0 : slider.pressed ? CardPreview.alpha : root.n.alpha;
+            Rectangle {
+                x: 0; width: 58px; height: 5px; border-radius: 2.5px; background: G.line-strong;
+                Rectangle { x: 0; width: parent.width * opacity-track.value; background: G.accent; border-radius: 2.5px; }
+                Rectangle { x: parent.width * opacity-track.value - 6px; width: 12px; height: 12px; border-radius: 6px; background: G.accent-ink; }
+            }
+            Text { x: 62px; width: 36px; text: round(parent.value * 100) + "%"; font-size: 11px; color: G.ink; horizontal-alignment: right; vertical-alignment: center; }
+            slider := TouchArea {
+                x: -5px; width: 68px; mouse-cursor: ew-resize; enabled: !root.n.plain;
+                function update() { CardPreview.alpha = clamp((self.mouse-x - 5px)/58px,0,1); }
+                pointer-event(e) => {
+                    if (e.kind == PointerEventKind.down) { self.update(); }
+                    if (e.kind == PointerEventKind.up) {
+                        self.update(); S.cv-key("style:alpha",round(100 * CardPreview.alpha),0); CardPreview.alpha = -1;
+                    }
+                    if (e.kind == PointerEventKind.cancel) { CardPreview.alpha = -1; }
+                }
+                moved => { if (self.pressed) { self.update(); } }
+            }
+            Tip { text: @tr("Непрозрачность фона · 0% оставляет только текст"); on: slider.has-hover && !slider.pressed; up: true; }
+        }
+        if root.sticker: Rectangle {
+            x: 172px; width: 215px;
+            Tool { x: 0; icon: "cv-sticker"; tip: @tr("Показать или убрать скотч"); on: root.n.tape; clicked => { S.cv-key("style:tape",0,0); } }
+            Tool { x: 30px; icon: "cv-square"; tip: @tr("Квадратный стикер"); on: !root.n.wide; clicked => { if (root.n.wide) { S.cv-key("style:wide",0,0); } } }
+            Tool { x: 60px; icon: "cv-card"; tip: @tr("Широкий стикер"); on: root.n.wide; clicked => { if (!root.n.wide) { S.cv-key("style:wide",0,0); } } }
+            AlignTools { x: 94px; }
+            Tool { x: 185px; icon: "edit"; tip: @tr("Править"); clicked => { S.cv-key("edit",0,0); } }
+        }
+        Tool { x: 388px; icon: "more"; tip: @tr("Действия"); on: root.more == "actions"; clicked => { root.toggle("actions"); } }
+    }
+    if !root.sticker: Rectangle {
+        x: 8px; y: 42px; width: parent.width - 16px; height: 1px; background: G.line;
+    }
+    if !root.sticker: Rectangle {
+        x: 8px; y: 48px; height: 28px; width: parent.width - 16px;
+        if !root.file: Tool {
+            x: 0; tip: @tr("Заголовок"); on: root.n.heading;
+            Text { text: "H"; font-weight: 700; font-size: 15px; color: parent.on ? G.accent : G.ink; horizontal-alignment: center; vertical-alignment: center; }
+            clicked => { S.cv-key("style:heading",0,0); }
+        }
+        if root.file: Tool { x: 0; icon: "open"; tip: @tr("Открыть"); clicked => { S.cv-key("open",0,0); } }
+        Tool {
+            x: 30px; tip: @tr("Цвет текста"); on: root.more == "ink";
+            Text { text: "A"; y: 1px; height: 20px; font-size: 15px; color: G.ink; horizontal-alignment: center; vertical-alignment: center; }
+            Rectangle { y: 22px; width: 15px; height: 3px; border-radius: 1px; background: root.n.ink; }
+            clicked => { root.toggle("ink"); }
+        }
+        Tool {
+            x: 62px; width: 44px; tip: @tr("Размер текста"); border-width: 1px; border-color: G.line-strong;
+            Icon { name: "next"; transform-rotation: 90deg; width: 10px; x: 28px; c: G.ink; }
+            Text { x: 1px; width: 27px; text: root.n.size; font-size: 12px; color: G.ink; horizontal-alignment: center; vertical-alignment: center; }
+            clicked => { root.toggle("size"); }
+        }
+        AlignTools { x: 115px; }
+        Rectangle { x: 207px; width: 1px; height: 16px; background: G.line-strong; }
+        if !root.file: Rectangle {
+            x: 217px; width: 94px;
+            Tool { x: 0; icon: "copy"; tip: @tr("Копировать стиль"); clicked => { S.cv-key("copy-style",0,0); } }
+            Tool { x: 32px; icon: "notes"; tip: @tr("Применить стиль"); enabled: S.cv-style-copied; clicked => { S.cv-key("style:paste",0,0); } }
+            Tool { x: 64px; icon: "star"; tip: root.n.favorite ? @tr("Вернуть обычный стиль для новых карточек") : @tr("Стиль для новых карточек"); on: root.n.favorite; clicked => { S.cv-key("default-style",0,0); } }
+        }
+        if root.file: Tool { x: 231px; icon: "sidebar"; tip: @tr("Читать рядом"); clicked => { S.companion-open(root.n.path,false); } }
+        Tool { x: 313px; icon: "undo"; tip: @tr("Сбросить оформление"); clicked => { S.cv-key("style:reset",0,0); } }
+        Tool { x: 352px; icon: S.cv-edit == root.n.id ? "check" : "edit"; tip: S.cv-edit == root.n.id ? @tr("Готово") : @tr("Править");
+            clicked => { if (S.cv-edit == root.n.id) { S.cv-card-finish(root.n.id); } else { S.cv-key("edit",0,0); } } }
+        Tool { x: 388px; icon: "plus"; tip: @tr("Дублировать"); clicked => { S.cv-key("dup",0,0); } }
+    }
+    if root.more != "": Rectangle {
+        x: 8px; y: parent.height - 38px; width: parent.width - 16px; height: 32px;
+        if root.more == "size": HorizontalLayout {
+            spacing: 5px; alignment: center;
+            for size in [10,12,14,16,18,20,24,28,32,36,42,48]: Tool {
+                on: root.n.size == size; tip: size + " px";
+                Text { text: size; color: parent.on ? G.accent : G.ink; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
+                clicked => { S.cv-key("style:size",size,0); root.more = ""; }
+            }
+        }
+        if root.more == "ink": Rectangle {
+            for color[i] in ["auto","#FF9295","#FFB05D","#FFE180","#81DFAC","#8ADAF8","#C4ADFF"]: Dot {
+                x: i * 27px; shade: [#E2E3E8,#FF9295,#FFB05D,#FFE180,#81DFAC,#8ADAF8,#C4ADFF][i];
+                current: i == 0 ? !root.n.ink-custom : root.n.ink == self.shade;
+                tip: @tr("Цвет текста"); clicked => { S.cv-key("style:" + color,0,0); }
+            }
+        }
+        if root.more == "ink" || root.more == "bg": Rectangle {
+            x: 198px; width: 212px; height: 28px;
+            hex-code := Field {
+                x: 0; width: 174px; height: 28px; mono: true; placeholder: "#RRGGBB";
+                ink: root.invalid ? G.red : G.ink;
+                edited(t) => { root.invalid = false; }
+                init => { self.grab(); }
+                accepted(t) => { root.apply-hex(t); }
+                escape => { root.more = ""; }
+            }
+            Tool { x: 179px; icon: "check"; tip: @tr("Применить"); clicked => { root.apply-hex(hex-code.text); } }
+        }
+        if root.more == "actions": HorizontalLayout {
+            spacing: 14px; alignment: center;
+            Tool { icon: "focus"; tip: @tr("Приблизить"); clicked => { root.zoom(); } }
+            Tool { icon: "layer-down"; tip: @tr("На слой назад"); clicked => { S.cv-key("layer-back",0,0); } }
+            Tool { icon: "layer-up"; tip: @tr("На слой вперёд"); clicked => { S.cv-key("layer-forward",0,0); } }
+            Tool { icon: "canvas"; tip: @tr("В группу"); clicked => { S.cv-key("group",0,0); } }
+            Tool { icon: "copy"; tip: @tr("Дублировать"); clicked => { S.cv-key("dup",0,0); } }
+            if root.n.kind == "note-sticker": Tool { icon: "open"; tip: @tr("Открыть"); clicked => { S.cv-key("open",0,0); } }
+            Tool { icon: "trash"; tip: @tr("Удалить"); clicked => { S.delete-selection(); } }
+        }
+    }
+    callback zoom();
+}

@@ -1,0 +1,98 @@
+// Карточка остаётся на месте при переходе между просмотром и правкой.
+// Обе области ввода сохраняются одним действием, включая переход по Enter.
+import { G } from "theme.slint";
+import { S, CvNode } from "store.slint";
+import { ScrollInput, MotionInput } from "kit.slint";
+import { MdLine } from "linknote.slint";
+
+export component CanvasCard inherits Rectangle {
+    in property <CvNode> node;
+    in property <float> k;
+    in property <bool> editing;
+    in property <bool> start-title;
+    in-out property <bool> edit-menu;
+    callback finished();
+    property <length> fs: max(10, node.size) * k * 1px;
+    property <length> pad: (node.plain ? 6px : 15px) * k;
+    private property <bool> show-heading: node.heading && (editing || node.sel || node.caption != "" || node.text == "");
+    private property <length> heading-h: show-heading ? (max(36px * k, fs * 1.65 + 12px * k)) : 0px;
+    property <length> body-y: show-heading ? heading-h + 10px * k : 10px * k;
+    property <color> title-ink: node.ink-custom || !node.colored || node.plain ? node.ink : node.head.mix(#fff,0.53);
+    clip: true;
+    if root.show-heading && !root.node.plain: Rectangle {
+        x: root.pad; width: parent.width - 2 * self.x; y: root.heading-h;
+        height: 1px; background: root.node.colored ? root.node.head.with-alpha(0.35) : G.line;
+    }
+    if !root.editing: Rectangle {
+        if root.show-heading: Text {
+            x: root.pad; y: 0; width: parent.width - 2 * self.x; height: root.heading-h;
+            text: root.node.caption == "" ? @tr("Заголовок") : root.node.caption;
+            font-size: root.fs * 1.11; font-weight: 600; overflow: elide;
+            horizontal-alignment: root.node.align == 1 ? center : root.node.align == 2 ? right : left;
+            vertical-alignment: center; color: root.node.caption == "" ? G.muted : root.title-ink;
+        }
+        body := Rectangle {
+            x: root.pad; y: root.body-y;
+            width: parent.width - 2 * self.x; height: max(0px,parent.height - self.y - 6px * root.k);
+            clip: true;
+            if root.node.text == "" && (root.node.sel || root.node.caption == ""): Text {
+                x: 0; y: 1px; width: parent.width; height: parent.height;
+                text: @tr("Нажми, чтобы написать"); color: G.muted; font-size: root.fs;
+                horizontal-alignment: root.node.align == 1 ? center : root.node.align == 2 ? right : left;
+                vertical-alignment: top; wrap: word-wrap; overflow: elide;
+            }
+            VerticalLayout {
+                alignment: start;
+                for line in root.node.rows: MdLine {
+                    line: line; ink: root.node.ink; fs: root.fs; align: root.node.align;
+                }
+            }
+        }
+    }
+    if root.editing: editor := Rectangle {
+        property <bool> focused: title.has-focus || input.focused;
+        property <bool> started;
+        property <bool> committed;
+        function commit() {
+            if (!self.committed && S.cv-edit == root.node.id) {
+                self.committed = true;
+                S.cv-card-finish(root.node.id);
+            }
+        }
+        changed focused => {
+            if (self.focused) { self.started = true; }
+            else if (self.started && !input.menu-active) { self.commit(); }
+        }
+        init => {
+            if (root.node.heading && root.start-title) { title.focus(); title.set-selection-offsets(title.text.character-count * 4,title.text.character-count * 4); }
+            else { input.grab(); input.to-end(); }
+        }
+        title := MotionInput {
+            visible: root.node.heading;
+            x: root.pad; y: 0; width: parent.width - 2 * self.x; height: root.heading-h;
+            single-line: true; text: root.node.caption; color: root.title-ink;
+            font-size: root.fs * 1.11; font-weight: 600; vertical-alignment: center;
+            horizontal-alignment: root.node.align == 1 ? center : root.node.align == 2 ? right : left;
+            on-edit => { S.cv-card-draft(root.node.id,self.text,input.text); }
+            handle-key(e) => {
+                if (e.text == Key.Return || e.text == Key.Tab) { input.grab(); input.to-end(); return accept; }
+                if (e.text == Key.Escape) { editor.commit(); root.finished(); return accept; }
+                reject
+            }
+        }
+        if root.node.heading && title.text == "" && !title.has-focus: Text {
+            x: root.pad; y: 0; width: parent.width - 2 * self.x; height: root.heading-h;
+            text: @tr("Заголовок"); font-size: root.fs * 1.11; font-weight: 600; color: G.muted;
+            horizontal-alignment: root.node.align == 1 ? center : root.node.align == 2 ? right : left;
+            vertical-alignment: center;
+        }
+        input := ScrollInput {
+            x: root.pad; y: root.body-y; width: parent.width - 2 * self.x;
+            height: max(1px,parent.height - self.y - 6px * root.k);
+            text: root.node.text; ink: root.node.ink; font-size: root.fs; align: root.node.align;
+            edited(t) => { S.cv-card-draft(root.node.id,title.text,t); }
+            rich-context: true; rich-menu <=> root.edit-menu;
+            escape => { editor.commit(); root.finished(); }
+        }
+    }
+}

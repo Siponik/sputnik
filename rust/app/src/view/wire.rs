@@ -189,6 +189,7 @@ pub fn wire(w: &AppWindow) {
     g.on_win_max(move || { if let Some(w) = ww.upgrade() { let m = w.window().is_maximized(); w.window().set_maximized(!m); w.global::<S>().set_win_maxed(!m); } });
     let ww = w.as_weak();
     fn saved_before_exit() -> bool {
+        act(|app,u| canvas::flush_draft(app,u));
         if !super::companion::commit_all() { return false; }
         if crate::state::peek(|app| app.team.saving) == Some(true) {
             act(|app, _| app.say(t!("Дождись сохранения локальной копии")));
@@ -2080,6 +2081,7 @@ fn note_undo(app: &mut App, u: &mut Ui, redo: bool) {
 }
 
 pub(super) fn save_draft(app: &mut App, u: &mut Ui) {
+    canvas::flush_draft(app,u);
     if !u.note_dirty || u.note_path.is_empty() {
         return;
     }

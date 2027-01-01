@@ -40,8 +40,8 @@ fn document(app: &App, u: &Ui, path: &str) -> Option<DocumentView> {
                             .and_then(Value::as_str)
                             .unwrap_or_default();
                     taskref::describe(app, url)
-                        .map(|(title, status, _, _)| {
-                            format!("**{}**  ·  {status}\n{title}", n.text())
+                        .map(|task| {
+                            format!("**{}**  ·  {}\n{}", n.text(), task.status, task.title)
                         })
                         .unwrap_or_else(|| t!("Задача недоступна").into())
                 }
@@ -64,6 +64,9 @@ fn document(app: &App, u: &Ui, path: &str) -> Option<DocumentView> {
                     .unwrap_or_else(|| n.title()),
                 "link" => n.url().to_string(),
                 "group" => format!("## {}", n.label()),
+                "text" if n.0.contains_key("sputnikHeading") && n.0.contains_key("sputnikTitle") => {
+                    format!("## {}\n{}", text(&n.0["sputnikTitle"]), n.text())
+                }
                 _ => n.text().to_string(),
             };
             if !text.is_empty() {
