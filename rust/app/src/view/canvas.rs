@@ -17,6 +17,8 @@ pub struct Cv {
     pub edge: String,
     /// Нода или провод, который правится на месте.
     pub edit: String,
+    // Снимок ввода до того, как смена выделения уничтожит редактор Slint.
+    draft: Option<(SharedString, SharedString, SharedString)>,
     pub hist: History,
     /// Файл не прочитался — не перезаписываем, пока не исправят снаружи.
     pub err: String,
@@ -55,7 +57,7 @@ pub fn image_node_size(app: &App, path: &str) -> (f64, f64) {
 
 fn square_stickers(doc: &mut Doc) {
     for node in &mut doc.nodes {
-        if matches!(node.visual_kind(), "sticker" | "note-sticker") && (node.w() - node.h()).abs() > 0.5 {
+        if matches!(node.visual_kind(), "sticker" | "note-sticker") && !node.0.contains_key("sputnikWide") && (node.w() - node.h()).abs() > 0.5 {
             node.set_rect(node.x(), node.y(), node.w(), node.w());
         }
     }
@@ -146,12 +148,15 @@ pub fn change(app: &mut App, u: &mut Ui, f: impl FnOnce(&mut Cv)) {
     let after = c.doc.encode();
     if after != before {
         c.hist.push(before);
-        save(app, c);
+        write_canvas(app, c, after);
     }
 }
 
 fn save(app: &mut App, c: &mut Cv) {
-    let text = c.doc.encode();
+    write_canvas(app,c,c.doc.encode());
+}
+
+fn write_canvas(app: &mut App, c: &mut Cv, text:String) {
     let Some(p) = file_of(app, &c.path) else { return };
     if let Some(d) = p.parent() {
         let _ = std::fs::create_dir_all(d);
@@ -392,11 +397,14 @@ pub fn render(app: &App, u: &Ui, g: &S) {
         }).collect::<Vec<_>>())).unwrap_or_default();
         let task_url = n.0.get("sputnikTask").and_then(Value::as_str).unwrap_or_default();
         let mut done = false;
-        let mut subs = vec![];
+        let mut task = taskref::Details::default();
         if n.visual_kind() == "task" {
             kind = "task".into();
             if let Some(data) = super::taskref::describe(app,task_url) {
-                (title,tag,subs,done) = data;
+                task = data;
+                title = std::mem::take(&mut task.title);
+                tag = std::mem::take(&mut task.status);
+                done = task.done;
             } else {
                 title = t!("Задача недоступна").into();
                 missing = true;
@@ -409,9 +417,9 @@ pub fn render(app: &App, u: &Ui, g: &S) {
             let mut tasks = 0;
             for url in ids.iter().filter_map(|id| c.doc.node(id)?.0.get("sputnikTask")?.as_str()) {
                 if keys.insert(url) {
-                    if let Some((_,_,_,finished)) = taskref::describe(app,url) {
+                    if let Some(data) = taskref::describe(app,url) {
                         tasks += 1;
-                        complete += i32::from(finished);
+                        complete += i32::from(data.done);
                     }
                 }
             }
@@ -423,9 +431,17 @@ pub fn render(app: &App, u: &Ui, g: &S) {
             .filter(|f| is_image(f) && d.nodes.iter().any(|other| other.file() == *f))
             .map(|f| image(app, f)).unwrap_or_default();
         CvNode {
-            task_url: ss(task_url), done, subs: model(subs),
+            wide: n.0.contains_key("sputnikWide"), heading: n.0.contains_key("sputnikHeading"), caption: ss(n.0.get("sputnikTitle").and_then(Value::as_str).unwrap_or("")),
+            plain: n.0.contains_key("sputnikPlain"), no_border: n.0.contains_key("sputnikNoBorder"),
+            size: n.0.get("sputnikSize").and_then(Value::as_i64).unwrap_or(14).clamp(10,48) as i32,
+            align: n.0.get("sputnikAlign").and_then(Value::as_i64).unwrap_or(if n.visual_kind()=="sticker" {1} else {0}).clamp(0,2) as i32,
+            favorite: main==n.id() && n.visual_kind()=="text" && cardstyle::favorite(n),
+            ink_custom: n.0.contains_key("sputnikInk"),
+            task_url: ss(task_url), done, sub_done: task.subs.iter().filter(|s|s.on).count() as i32,
+            subs: model(task.subs), writable: task.writable, stages:model(task.stages),
+            chips:model(task.chips), priority:task.priority,
             mirror: n.0.contains_key("sputnikMirror"), gray: n.0.contains_key("sputnikGray"),
-            colors: super::palettes::swatches(&colors),
+            codes:ss(colors.join(" ")), colors: super::palettes::swatches(&colors),
             folded: n.folded(), members: if n.is_group() { c.doc.inside(n).len() as i32 } else { 0 },
             alpha: n.0.get("sputnikOpacity").and_then(Value::as_f64).unwrap_or(100.).clamp(0.,100.) as f32 / 100.,
             crop: n.0.get("sputnikCrop").and_then(Value::as_f64).unwrap_or(0.).clamp(0.,45.) as f32 / 100.,
@@ -449,6 +465,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
             sticker_body: ss(sticker_body),
         }
     }).collect();
+    g.set_cv_style_copied(cardstyle::copied());
     g.set_cv_current(nodes.iter().find(|n| n.main).cloned().unwrap_or_default());
     keep(&NODES, nodes, |m| g.set_cv_nodes(m));
     let edges: Vec<CvEdge> = d.edges.iter().filter_map(|e| {
@@ -555,17 +572,50 @@ fn side(s: i32) -> Side {
     }
 }
 
+pub(super) fn flush_draft(app: &mut App, u: &mut Ui) {
+    let Some((id, title, body)) = u.cv.as_mut()
+        .filter(|c| c.path == u.note_path)
+        .and_then(|c| c.draft.take()) else { return };
+    change(app, u, |c| {
+        if let Some(node) = c.doc.node_mut(&id).filter(|n| n.visual_kind() == "text") {
+            if title.is_empty() { node.0.remove("sputnikTitle"); }
+            else { node.set_str("sputnikTitle", &title); }
+            node.set_str("text", &body);
+        }
+    });
+}
+
 fn with_cv(f: impl FnOnce(&mut App, &mut Ui) + 'static) {
     act(|app, u| {
+        flush_draft(app,u);
         ensure(app, u);
         f(app, u);
     });
 }
 
+// Для локальных действий оставляем дерево заметок, планировщик и вкладки
+// в покое. Ошибки записи по-прежнему показываются через общий слой окна.
+fn canvas_only(f: impl FnOnce(&mut App, &mut Ui)) {
+    crate::state::bg::with_quiet(|app| {
+        let toast = app.toast.as_ref().map(|t|t.id);
+        UI.with(|ui| {
+            let mut u = ui.borrow_mut();
+            flush_draft(app,&mut u);
+            ensure(app, &mut u);
+            f(app, &mut u);
+            if let Some(w) = WIN.with(|slot| slot.borrow().as_ref().and_then(|w| w.upgrade())) {
+                render(app,&u,&w.global::<S>());
+            }
+        });
+        if toast != app.toast.as_ref().map(|t|t.id) { super::render(app); }
+    });
+}
+
 pub fn wire(g: &S) {
     cvtools::wire(g);
+    g.on_cv_hex_valid(|v| v.len()==7 && v.starts_with('#') && v[1..].bytes().all(|b|b.is_ascii_hexdigit()));
     // выбор: id "" — снять; add — к выделению (Shift/Ctrl)
-    g.on_cv_click(|id, add| with_cv(move |_, u| {
+    g.on_cv_click(|id, add| canvas_only(move |_, u| {
         let Some(c) = u.cv.as_mut() else { return };
         let id = id.to_string();
         c.edge.clear();
@@ -578,14 +628,14 @@ pub fn wire(g: &S) {
         }
         c.edit.clear();
     }));
-    g.on_cv_box(|x0, y0, x1, y1, add| with_cv(move |_, u| {
+    g.on_cv_box(|x0, y0, x1, y1, add| canvas_only(move |_, u| {
         let Some(c) = u.cv.as_mut() else { return };
         let ids = c.doc.visible().in_rect(x0 as f64, y0 as f64, x1 as f64, y1 as f64);
         if !add { c.sel.clear(); }
         for i in ids { if !c.sel.contains(&i) { c.sel.push(i); } }
         c.edge.clear();
     }));
-    g.on_cv_move(|dx, dy, copy| with_cv(move |app, u| change(app, u, |c| {
+    g.on_cv_move(|dx, dy, copy| canvas_only(move |app, u| change(app, u, |c| {
         if copy {
             // Alt + тянуть — копия на новом месте, старое остаётся
             let ids = c.doc.movable(&c.sel);
@@ -598,17 +648,17 @@ pub fn wire(g: &S) {
             c.doc.shift(&mv, dx as f64, dy as f64);
         }
     })));
-    g.on_cv_resize(|id, x, y, w, h| with_cv(move |app, u| change(app, u, |c| {
+    g.on_cv_resize(|id, x, y, w, h| canvas_only(move |app, u| change(app, u, |c| {
         if let Some(n) = c.doc.node_mut(&id) {
             let size = cv::snap(w as f64);
-            if matches!(n.visual_kind(), "sticker" | "note-sticker") {
+            if matches!(n.visual_kind(), "sticker" | "note-sticker") && !n.0.contains_key("sputnikWide") {
                 n.set_rect(cv::snap(x as f64), cv::snap(y as f64), size, size);
             } else {
                 n.set_rect(cv::snap(x as f64), cv::snap(y as f64), cv::snap(w as f64), cv::snap(h as f64));
             }
         }
     })));
-    g.on_cv_add(|kind, x, y| with_cv(move |app, u| super::cvmenu::add(app, u, &kind, x as f64, y as f64)));
+    g.on_cv_add(|kind, x, y| canvas_only(move |app, u| super::cvmenu::add(app, u, &kind, x as f64, y as f64)));
     g.on_cv_text(|id, t| with_cv(move |app, u| {
         let (id, t) = (id.to_string(), t.to_string());
         // нода-заметка: правка уходит в сам файл заметки
@@ -630,17 +680,20 @@ pub fn wire(g: &S) {
             }
             if c.edit == id { c.edit.clear(); }
         });
-        // пустая новая карточка — не нужна
-        let empty = u.cv.as_ref().is_some_and(|c| c.doc.node(&id).is_some_and(|n| n.visual_kind() == "text" && n.text().trim().is_empty()));
-        if empty {
-            change(app, u, |c| c.doc.remove(std::slice::from_ref(&id)));
+    }));
+    g.on_cv_card_draft(|id, title, body| UI.with(|ui| {
+        if let Some(c) = ui.borrow_mut().cv.as_mut().filter(|c| c.edit == id.as_str()) {
+            c.draft = Some((id, title, body));
         }
     }));
-    g.on_cv_edit_start(|id| with_cv(move |_, u| {
+    g.on_cv_card_finish(|id| canvas_only(move |_,u| {
+        if let Some(c) = u.cv.as_mut().filter(|c| c.edit == id.as_str()) { c.edit.clear(); }
+    }));
+    g.on_cv_edit_start(|id| canvas_only(move |_, u| {
         if let Some(c) = u.cv.as_mut() { c.edit = id.to_string(); }
     }));
     g.on_cv_open(|id| with_cv(move |app, u| super::cvmenu::open_node(app, u, &id)));    // провод от сокета `s` ноды `from`, отпущен в точке (x, y): над нодой — соединить, на пустом — новая карточка
-    g.on_cv_wire(|from, s, x, y| with_cv(move |app, u| {
+    g.on_cv_wire(|from, s, x, y| canvas_only(move |app, u| {
         let from = from.to_string();
         change(app, u, |c| {
             let (x, y) = (x as f64, y as f64);
@@ -649,12 +702,13 @@ pub fn wire(g: &S) {
                 Some((to, ts)) => { if let Some(e) = c.doc.connect(&from, &to, Some(side(s)), Some(ts)) { c.edge = e; c.sel.clear(); } }
                 None => {
                     let ts = match side(s) { Side::Top => Side::Bottom, Side::Bottom => Side::Top, Side::Left => Side::Right, Side::Right => Side::Left };
-                    let (w, h) = (260.0, 120.0);
+                    let (w, h) = (320.0, 160.0);
                     let (nx, ny) = match ts { Side::Left => (x, y - h / 2.0), Side::Right => (x - w, y - h / 2.0), Side::Top => (x - w / 2.0, y), Side::Bottom => (x - w / 2.0, y - h) };
                     let id = c.doc.add("text", nx, ny, w, h, "");
                     c.doc.connect(&from, &id, Some(side(s)), Some(ts));
                     c.sel = vec![id.clone()];
-                    c.edit = id;
+                    if let Some(n)=c.doc.node_mut(&id) { cardstyle::init(n); }
+                    c.edit.clear();
                 }
             }
         });
@@ -711,7 +765,11 @@ pub fn wire(g: &S) {
         });
     }));
     g.on_cv_new(|| act(|app, u| new_canvas(app, u, "")));
-    g.on_cv_key(|k, x, y| with_cv(move |app, u| key(app, u, &k, x as f64, y as f64)));
+    g.on_cv_key(|k, x, y| {
+        let local = k.starts_with("style:") || matches!(k.as_str(), "edit" | "copy-style" | "default-style");
+        let run = move |app: &mut App, u: &mut Ui| key(app,u,&k,x as f64,y as f64);
+        if local { canvas_only(run); } else { with_cv(run); }
+    });
 }
 
 #[cfg(test)]
@@ -778,6 +836,11 @@ pub fn key(app: &mut App, u: &mut Ui, k: &str, x: f64, y: f64) {
             c.sel = vec![id.to_string()];
             c.edge.clear();
         }),
+        "copy-style" | "default-style" => {
+            if let Some(n)=c.sel.first().and_then(|id|c.doc.node(id)).filter(|n| n.visual_kind()=="text") {
+                if let Err(e)=cardstyle::save(n,k=="default-style") { app.say(e.to_string()); }
+            }
+        }
         _ if k.starts_with("style:") => change(app,u,|c| {
             let Some(n) = c.sel.first().and_then(|id| c.doc.node_mut(id)) else { return };
             match &k[6..] {
@@ -787,11 +850,10 @@ pub fn key(app: &mut App, u: &mut Ui, k: &str, x: f64, y: f64) {
                 "stop-compare" => { n.0.remove("sputnikCompare"); }
                 action @ ("tape" | "mirror" | "gray") => {
                     let field = match action { "mirror" => "sputnikMirror", "gray" => "sputnikGray", _ => "sputnikNoTape" };
-                    if n.0.remove(field).is_none() {
-                        n.0.insert(field.into(), Value::Bool(true));
-                    }
+                    cardstyle::toggle(n,field);
                 }
                 ink if ink.starts_with('#') && ink.len()==7 && hex_color(ink).is_some() => n.set_str("sputnikInk",ink),
+                action if matches!(n.visual_kind(),"text"|"file"|"sticker"|"note-sticker") => cardstyle::edit(n,action,x),
                 _ => {}
             }
         }),

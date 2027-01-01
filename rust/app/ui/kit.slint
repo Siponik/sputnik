@@ -719,6 +719,7 @@ export component Chev inherits Path {
 // Многострочный ввод, который не растёт за рамку: текст прокручивается внутри (колесо и за курсором).
 // Правило раскладки §1 (docs/layout.md): всё, что может переполниться, — прокрутка внутри своего места.
 export component ScrollInput inherits Flickable {
+    in property <int> align;
     in-out property <string> text <=> ti.text;
     in property <length> font-size: 12.5px;
     in property <int> font-weight: 400;
@@ -774,6 +775,7 @@ export component ScrollInput inherits Flickable {
     }
     ti := MotionInput {
         paper: root.paper;
+        horizontal-alignment: root.align == 1 ? center : root.align == 2 ? right : left;
         x: 0; y: 0; width: root.width; height: max(root.height, self.preferred-height + 4px);
         font-size: root.font-size; font-weight: root.font-weight; color: root.ink;
         single-line: false; wrap: word-wrap;

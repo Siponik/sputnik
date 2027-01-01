@@ -335,24 +335,29 @@ impl Notes {
     /// Следить за папкой: события копятся 400 мс, потом одно перечитывание в потоке окна.
     pub fn watch(&mut self) {
         use notify::Watcher;
-        use std::sync::atomic::{AtomicBool, Ordering};
-        use std::sync::Arc;
+        use std::sync::{Arc, Mutex};
         self.watcher = None;
         let Some(root) = self.root.clone() else { return };
-        let pending = Arc::new(AtomicBool::new(false));
+        let pending = Arc::new(Mutex::new(std::collections::HashSet::new()));
         let w = notify::recommended_watcher(move |ev: notify::Result<notify::Event>| {
             let Ok(ev) = ev else { return };
+            // Чтение при сверке с диском не должно вызывать ещё одну сверку.
+            if matches!(ev.kind, notify::EventKind::Access(_)) { return; }
             if !ev.paths.iter().any(|p| p.extension().is_some_and(|e| e == "md" || e == "canvas") || p.extension().is_none()) {
                 return;
             }
-            if pending.swap(true, Ordering::SeqCst) {
-                return;
+            // Не теряем правки соседних файлов за те же 400 мс.
+            {
+                let mut paths = pending.lock().unwrap();
+                let first = paths.is_empty();
+                paths.extend(ev.paths);
+                if !first { return; }
             }
             let pending = pending.clone();
             std::thread::spawn(move || {
                 std::thread::sleep(std::time::Duration::from_millis(400));
-                pending.store(false, Ordering::SeqCst);
-                let _ = slint::invoke_from_event_loop(crate::view::notes_changed);
+                let paths = std::mem::take(&mut *pending.lock().unwrap());
+                let _ = slint::invoke_from_event_loop(move || crate::view::notes_changed(paths));
             });
         });
         if let Ok(mut w) = w {

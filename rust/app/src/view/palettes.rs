@@ -215,6 +215,22 @@ pub fn wire(g: &S) {
                 copy(app, codes.as_str());
                 return;
             }
+            if op == "edit-card" {
+                let Some(colors) = parse(&codes) else {
+                    msg = t!("Укажи от 1 до 12 цветов в формате #RRGGBB").into();
+                    return;
+                };
+                if name.trim().is_empty() {
+                    msg = t!("Укажи название").into();
+                    return;
+                }
+                canvas::change(app,u,|c| {
+                    let Some(node) = c.sel.first().and_then(|id|c.doc.node_mut(id)).filter(|n|n.visual_kind()=="palette") else {return};
+                    node.set_str("text",&format!("{}\n{}",name.trim(),colors.join(" ")));
+                    node.0.insert("sputnikPalette".into(),json!(colors));
+                });
+                return;
+            }
             let mut all = match library() {
                 Ok(v) => v,
                 Err(e) => {

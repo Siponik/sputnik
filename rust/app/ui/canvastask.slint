@@ -1,0 +1,155 @@
+import { G } from "theme.slint";
+import { Icon, Tip, ScrollView, Field } from "kit.slint";
+import { S, CvNode } from "store.slint";
+
+export component CanvasTask inherits Rectangle {
+    in property <CvNode> node;
+    in property <float> k;
+    property <length> pad: 14px * k;
+    property <length> space: max(0px,self.width - 2 * pad);
+    property <bool> collapsed;
+    property <string> current: node.id;
+    changed current => { root.collapsed = false; }
+    clip: true;
+    Rectangle {
+        x: root.pad; y: 9px * root.k; width: 68px * root.k; height: 23px * root.k;
+        background: key-hit.has-hover ? G.node-hover : G.bg; border-radius: 5px;
+        Text { text: root.node.text; font-family: G.mono; font-size: 11px * root.k; color: #9dcaff; horizontal-alignment: center; vertical-alignment: center; }
+        key-hit := TouchArea { mouse-cursor: pointer; clicked => { S.palette-action("copy",-1,"",root.node.text,0,0); } }
+        Tip { text: @tr("Скопировать код"); on: key-hit.has-hover; }
+    }
+    if !root.node.missing: Rectangle {
+        x: root.width - 39px * root.k; y: 9px * root.k; width: 24px * root.k; height: self.width;
+        Icon { name: "open"; width: 15px * root.k; c: open-hit.has-hover ? G.accent : G.muted; }
+        open-hit := TouchArea { mouse-cursor: pointer; clicked => { S.cv-open(root.node.id); } }
+        Tip { text: @tr("Открыть задачу"); on: open-hit.has-hover; }
+    }
+    if !root.node.missing && root.width >= 170px * root.k: Rectangle {
+        x: root.width - 66px * root.k; y: 9px * root.k; width: 24px * root.k; height: self.width;
+        Icon { name: "link"; width: 15px * root.k; c: link-hit.has-hover ? G.accent : G.muted; }
+        link-hit := TouchArea { mouse-cursor: pointer; clicked => { S.palette-action("copy",-1,"",root.node.task-url,0,0); } }
+        Tip { text: @tr("Копировать ссылку"); on: link-hit.has-hover; }
+    }
+    if !root.node.missing: status := Rectangle {
+        x: 89px * root.k; y: 9px * root.k; height: 23px * root.k;
+        width: max(0px,min(root.width - 161px * root.k,stage-name.preferred-width + 30px * root.k));
+        border-radius: 5px; background: stage-hit.has-hover ? G.node-hover : G.bg;
+        stage-name := Text {
+            x: 8px * root.k; width: max(0px,parent.width - 26px * root.k); height: parent.height;
+            text: root.node.tag; font-size: 12px * root.k;
+            color: root.node.done ? G.green : G.accent; vertical-alignment: center; overflow: elide;
+        }
+        if root.node.writable: Icon { name: "next"; transform-rotation: 90deg; width: 10px * root.k; x: parent.width - 16px * root.k; c: G.accent; }
+        stage-hit := TouchArea { enabled: root.node.writable; mouse-cursor: pointer; clicked => { stages.show(); } }
+        stages := PopupWindow {
+            x: 0; y: 26px * root.k; width: 200px; height: min(250px,root.node.stages.length * 33px + 12px);
+            Rectangle {
+                border-radius: 9px; border-width: 1px; border-color: G.line-strong; background: G.node;
+                ScrollView {
+                    x: 6px; y: 6px; width: parent.width - 12px; height: parent.height - 12px;
+                    VerticalLayout {
+                        alignment: start;
+                        for stage in root.node.stages: Rectangle {
+                            height: 33px; border-radius: 5px;
+                            background: hit.has-hover ? G.node-hover : stage.on ? G.accent-wash : transparent;
+                            Rectangle { x: 9px; width: 7px; height: 7px; border-radius: 4px; background: stage.hue; }
+                            Text { x: 24px; width: parent.width - 30px; text: stage.label; color: G.ink; font-size: 13px; overflow: elide; vertical-alignment: center; }
+                            hit := TouchArea { mouse-cursor: pointer; clicked => { if (!stage.on) { S.cv-task-action(root.node.id,"stage",stage.id); } stages.close(); } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    title := Text {
+        x: root.pad; y: 40px * root.k; width: max(0px,root.space - (root.node.priority > 0 ? 34px * root.k : 0px));
+        height: min(self.preferred-height,42px * root.k); text: root.node.title; color: G.ink;
+        font-weight: 600; font-size: 16px * root.k; wrap: word-wrap; overflow: elide;
+    }
+    if root.node.priority > 0: Text {
+        x: root.width - root.pad - 32px * root.k; y: title.y;
+        text: root.node.priority == 1 ? "!!!" : root.node.priority == 2 ? "!!" : "!";
+        font-weight: 700; font-size: 15px * root.k; color: G.accent;
+    }
+    tags := Rectangle {
+        x: root.pad; y: title.y + title.height + 8px * root.k; width: root.space;
+        height: root.node.chips.length > 0 ? 28px * root.k : 0px; clip: true;
+        HorizontalLayout {
+            alignment: start; spacing: 5px * root.k;
+            for chip in root.node.chips: Rectangle {
+                width: label.preferred-width + 14px * root.k; height: 21px * root.k;
+                background: chip.hue.with-alpha(0.13); border-color: chip.hue; border-width: 1px; border-radius: 5px;
+                label := Text { text: chip.label; font-size: 12px * root.k; color: G.ink; horizontal-alignment: center; vertical-alignment: center; }
+            }
+        }
+    }
+    progress := Rectangle {
+        x: root.pad; width: root.space; y: tags.y + tags.height; height: 26px * root.k;
+        visible: !root.node.missing;
+        count := Text {
+            x: 0; width: min(parent.width,self.preferred-width); height: parent.height; vertical-alignment: center;
+            text: @tr("Подзадачи") + "  " + root.node.sub-done + "/" + root.node.subs.length;
+            font-size: 12px * root.k; color: G.muted; overflow: elide;
+        }
+        Rectangle {
+            x: count.width + 10px * root.k; width: max(0px,parent.width - self.x - 57px * root.k); height: 4px * root.k;
+            border-radius: 2px; background: G.line-strong;
+            Rectangle { x: 0; width: parent.width * root.node.sub-done / max(1,root.node.subs.length); border-radius: 2px; background: G.green; }
+        }
+        if root.node.subs.length > 0: Icon {
+            x: parent.width - 50px * root.k; width: 13px * root.k; name: "next"; c: G.muted;
+            transform-rotation: root.collapsed ? 90deg : -90deg;
+        }
+        TouchArea {
+            x: 0; width: parent.width - 30px * root.k; mouse-cursor: pointer;
+            clicked => { root.collapsed = !root.collapsed; }
+        }
+        if root.node.writable: Rectangle {
+            x: parent.width - 24px * root.k; width: 24px * root.k;
+            Icon { name: "plus"; width: 15px * root.k; c: add.has-hover ? G.accent : G.muted; }
+            add := TouchArea { mouse-cursor: pointer; clicked => { add-box.show(); } }
+            Tip { text: @tr("Добавить подзадачу"); on: add.has-hover; }
+            add-box := PopupWindow {
+                x: -220px; y: 29px * root.k; width: 250px; height: 46px;
+                Rectangle {
+                    background: G.node; border-radius: 8px; border-color: G.line; border-width: 1px;
+                    Field {
+                        width: parent.width - 12px; height: 34px; placeholder: @tr("Добавить подзадачу");
+                        init => { self.grab(); }
+                        accepted(t) => { if (t != "") { root.collapsed = false; S.cv-task-action(root.node.id,"add",t); self.clear(); add-box.close(); } }
+                        escape => { add-box.close(); }
+                    }
+                }
+            }
+        }
+    }
+    if !root.collapsed && root.node.subs.length > 0 && root.height > progress.y + 44px * root.k: Rectangle {
+        x: root.pad; width: root.space; y: progress.y + progress.height + 3px * root.k;
+        height: max(0px,parent.height - self.y - 7px * root.k);
+        Rectangle { y: 0; height: 1px; background: G.line; }
+        ScrollView {
+            y: 5px * root.k; height: parent.height - self.y;
+            VerticalLayout {
+                alignment: start;
+                for sub in root.node.subs: Rectangle {
+                    height: 25px * root.k;
+                    Rectangle {
+                        x: 0; width: 14px * root.k; height: self.width; border-radius: 3px;
+                        background: sub.on ? G.green : G.bg; border-width: 1px;
+                        border-color: sub.on ? G.green : check.has-hover ? G.accent : G.muted;
+                        if sub.on: Icon { name: "check"; width: 12px * root.k; c: G.bg; }
+                    }
+                    sub-name := Text {
+                        x: 23px * root.k; width: max(0px,parent.width - 33px * root.k);
+                        text: sub.label; overflow: elide; vertical-alignment: center; color: sub.on ? G.muted : G.ink; font-size: 13px * root.k;
+                    }
+                    if sub.on: Rectangle { x: sub-name.x; width: min(sub-name.preferred-width,sub-name.width); height: 1px; background: G.muted; }
+                    check := TouchArea {
+                        enabled: root.node.writable; mouse-cursor: pointer;
+                        clicked => { S.cv-task-action(root.node.id,"toggle",sub.id); }
+                    }
+                }
+            }
+        }
+    }
+}

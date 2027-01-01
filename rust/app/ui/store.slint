@@ -61,7 +61,10 @@ export struct DocumentView { path: string, title: string, body: string, rows: [M
 // Таблица заметки: ячейки по строкам (rows × cols), ширина колонок в em (w, сумма — sum), выравнивание 0–3
 export struct TModel { rows: int, cols: int, head: bool, cells: [MdRow], w: [float], sum: float, align: [int] }
 export struct PaletteRow { index: int, name: string, colors: [Opt], codes: string, pinned: bool }
-export struct CvNode { mirror: bool, gray: bool, task-url: string, done: bool, subs: [Opt], alpha: float, ink: color, tape: bool, folded: bool, members: int, colors: [Opt], crop: float, compare: image, frame: int, muted: bool, id: string, kind: string, x: float, y: float, w: float, h: float, title: string, tag: string,
+export struct CvNode {
+    codes: string, sub-done: int, writable: bool, stages: [Opt], chips: [Opt], priority: int,
+    wide: bool, heading: bool, caption: string, plain: bool, no-border: bool, size: int, align: int, favorite: bool, ink-custom: bool,
+    mirror: bool, gray: bool, task-url: string, done: bool, subs: [Opt], alpha: float, ink: color, tape: bool, folded: bool, members: int, colors: [Opt], crop: float, compare: image, frame: int, muted: bool, id: string, kind: string, x: float, y: float, w: float, h: float, title: string, tag: string,
     rows: [MdRow], img: image, missing: bool, head: color, colored: bool, text: string, sel: bool, mv: bool, main: bool, path: string, page: bool, fill: color,
     shape: string, draw-path: string, draw-w: float, draw-h: float, stroke-width: float, gif-frames: [image], sticker-body: string }
 export struct CvGif { title: string, url: string, preview: image }
@@ -1105,6 +1108,11 @@ export global S {
     callback cv-move(float, float, bool);    // сдвинуть выделенное; bool — копией (Alt)
     callback cv-resize(string, float, float, float, float); // новые x, y, ширина, высота
     callback cv-add(string, float, float);   // text / group в точке
+    in property <bool> cv-style-copied;
+    callback cv-hex-valid(string) -> bool;
+    callback cv-task-action(string, string, string);
+    callback cv-card-finish(string);
+    callback cv-card-draft(string, string, string);
     callback cv-text(string, string);        // текст карточки, подпись группы или провода
     callback cv-edit-start(string);
     callback cv-open(string);
