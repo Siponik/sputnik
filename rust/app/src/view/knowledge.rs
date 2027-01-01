@@ -116,3 +116,73 @@ pub fn wire(g: &S) {
         }
     }));
 }
+
+/// Exercise the registered Rust/Slint callbacks against a temporary knowledge folder.
+#[test]
+fn knowledge_canvas_roundtrip() {
+    use slint::platform::{software_renderer::*, Platform, WindowAdapter};
+    use slint::Model;
+    use std::{fs, rc::Rc};
+
+    // Slint's platform and the app store are process globals.
+    if std::env::var_os("SPUTNIK_TEST_KNOWLEDGE").is_none() {
+        let data = std::env::temp_dir().join(format!("sputnik-knowledge-{}", std::process::id()));
+        fs::create_dir(&data).unwrap();
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .arg("knowledge_canvas_roundtrip")
+            .arg("--nocapture")
+            .env("SPUTNIK_TEST_KNOWLEDGE", "1")
+            .env("SPUTNIK_DEMO", "1")
+            .env("SPUTNIK_NOTES", data.join("notes"))
+            .env("APPDATA", &data)
+            .status().unwrap();
+        fs::remove_dir_all(&data).unwrap();
+        assert!(status.success());
+        return;
+    }
+    struct TestPlatform;
+    impl Platform for TestPlatform {
+        fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, slint::PlatformError> {
+            Ok(MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer))
+        }
+    }
+    slint::platform::set_platform(Box::new(TestPlatform)).unwrap();
+    let dir = std::path::PathBuf::from(std::env::var_os("SPUTNIK_NOTES").unwrap());
+    fs::create_dir(&dir).unwrap();
+    fs::write(dir.join("Note.md"), "# Note\nContext").unwrap();
+    fs::write(dir.join("Board.canvas"), r#"{"nodes":[],"edges":[]}"#).unwrap();
+    image::RgbImage::from_pixel(8, 8, image::Rgb([250, 40, 30])).save(dir.join("Red.png")).unwrap();
+
+    let w = AppWindow::new().unwrap();
+    WIN.with(|x| *x.borrow_mut() = Some(w.as_weak()));
+    wire::wire(&w);
+    crate::state::bg::install(App::load(), super::render);
+    let g = w.global::<S>();
+    g.invoke_note_open(ss("Note.md"));
+    g.invoke_note_open(ss("Board.canvas"));
+    g.invoke_companion_open(ss("Board.canvas"), false);
+    assert_eq!(g.get_companion().path, "Note.md");
+    g.invoke_companion_swap();
+    assert_eq!(g.get_note_path(), "Note.md");
+    g.invoke_companion_swap();
+    assert!(g.get_note_canvas());
+
+    g.invoke_cv_add(ss("text"), 50., 70.);
+    g.invoke_cv_text(g.get_cv_current().id, ss("Example"));
+    g.invoke_cv_key(ss("style:alpha"), 0., 0.);
+    assert_eq!(g.get_cv_current().alpha, 0.);
+    g.invoke_cv_key(ss("undo"), 0., 0.);
+    assert_eq!(g.get_cv_current().alpha, 1.);
+    g.invoke_cv_add_file(ss("Red.png"), 450., 100.);
+    g.invoke_cv_key(ss("extract"), 0., 0.);
+    let palette = g.get_cv_current();
+    assert_eq!(palette.kind, "palette");
+    assert_eq!(palette.colors.row_data(0).unwrap().label, "#FA281E");
+
+    let hit = g.invoke_task_lookup(ss("Созвон с заказчиком")).row_data(0).unwrap();
+    g.invoke_task_place(hit.id, 100., 500.);
+    assert_eq!(g.get_cv_current().kind, "task");
+    assert!(!g.get_cv_current().missing);
+    let raw = fs::read_to_string(dir.join("Board.canvas")).unwrap();
+    assert_eq!(sputnik_core::canvas::Doc::parse(&raw).unwrap().nodes.len(), 4);
+}

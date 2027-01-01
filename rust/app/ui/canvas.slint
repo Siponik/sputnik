@@ -4,8 +4,8 @@
 // двойной клик по пустому — карточка, по карточке — правка, по заметке — открыть. Камера живёт здесь, Rust получает
 // только итоги в единицах холста (экран = мир × k + o).
 import { G, Hues } from "theme.slint";
-import { Icon, Brackets, Socket, DashBox, Field, Sat, ScrollInput, MotionInput } from "kit.slint";
-import { S, CvNode, CvEdge, NoteRow } from "store.slint";
+import { ScrollView, Tip, Icon, Brackets, Socket, DashBox, Field, Sat, ScrollInput, MotionInput } from "kit.slint";
+import { S, Opt, CvNode, CvEdge, NoteRow } from "store.slint";
 import { MdLine } from "linknote.slint";
 import { ToolBtn, CanvasToolBtn, ZoomBtn, SelMenu, NotePick } from "canvasmenu.slint";
 
@@ -91,6 +91,10 @@ export component CanvasView inherits Rectangle {
     property <bool> space;
     property <duration> last-down: -1s;
     property <bool> second;
+    property <bool> sample;
+    property <[string]> templates;
+    property <string> remove-template;
+    property <bool> picking-task;
     property <bool> picking;       // открыт поиск «＋ Заметка»
     property <bool> gif-open;
     property <string> insert-menu;
@@ -106,14 +110,17 @@ export component CanvasView inherits Rectangle {
     property <int> gif-tick;
     Timer { interval: 100ms; running: S.cv-has-gif; triggered => { root.gif-tick += 1; } }
     property <bool> palette;       // в меню выделенного открыт выбор цвета
-    property <string> sel-key: S.cv-sel + S.cv-sel-kind;
-    changed sel-key => { root.palette = false; }
+    property <string> sel-key: S.cv-sel + S.cv-sel-kind + S.cv-current.id;
+    changed sel-key => { root.sample = false; root.palette = false; }
     // «Заметка…» из меню по правому клику
     property <int> pick-req: S.cv-pick;
     changed pick-req => { root.picking = true; }
     property <int> ver: S.cv-ver;
     // перетаскивание заметки из списка слева (NotesPage сообщает точку)
     in property <string> drag-path;
+    in property <bool> split;
+    changed split => { refit.running = true; }
+    refit := Timer { interval: 16ms; running: false; triggered => { self.running = false; root.fit(); } }
     clip: true;
 
     function wx(sx: length) -> float { return (sx - root.ox) / 1px / root.k; }
@@ -167,7 +174,7 @@ export component CanvasView inherits Rectangle {
             if (S.cv-edit != "") { return reject; }
             if (e.text == " ") { root.space = true; return accept; }
             if (e.text == Key.Delete || e.text == Key.Backspace) { S.delete-selection(); return accept; }
-            if (e.text == Key.Escape) { root.picking = false; root.gif-open = false; root.insert-menu = ""; root.tool = "select"; S.cv-key("esc", 0, 0); return accept; }
+            if (e.text == Key.Escape) { root.picking = false; root.picking-task = false; root.sample = false; root.gif-open = false; root.insert-menu = ""; root.tool = "select"; S.cv-key("esc", 0, 0); return accept; }
             if (e.text == "!") { root.fit(); return accept; }
             if (e.modifiers.control) {
                 if (e.text == "z" || e.text == "Z" || e.text == "я" || e.text == "Я") { S.cv-key(e.modifiers.shift ? "redo" : "undo", 0, 0); return accept; }
@@ -370,7 +377,9 @@ export component CanvasView inherits Rectangle {
         changed editing => { if (self.editing) { self.sticker-draft = n.text; } else { self.edit-menu = false; } }
         property <bool> far: root.k < 0.35 && !editing;
         property <bool> editing: S.cv-edit == n.id;
-        property <length> hh: 30px * root.k;
+        property <float> divider: 0.5;
+        property <image> photo: n.gif-frames.length > 0 ? n.gif-frames[n.frame < 0 ? mod(root.gif-tick, n.gif-frames.length) : min(n.frame,n.gif-frames.length - 1)] : n.img;
+        property <length> hh: (n.kind == "file" ? 36px : 30px) * root.k;
         property <length> pscroll;     // прокрутка снимка страницы
         x: root.sx((root.rs-id == n.id ? root.rs-x : n.x) + (moving ? root.ddx : 0));
         y: root.sy((root.rs-id == n.id ? root.rs-y : n.y) + (moving ? root.ddy : 0));
@@ -393,11 +402,16 @@ export component CanvasView inherits Rectangle {
             border-radius: 10px;
         }
         if n.kind == "group" && !editing: Text {
-            x: 14px; y: 12px; width: parent.width - 28px;
-            text: n.text;
+            x: 14px * root.k; y: 12px * root.k; width: parent.width - (n.tag != "" ? 130px : 58px) * root.k;
+            text: n.text + "   ·   " + n.members;
             font-family: G.mono; font-size: 10.5px * root.k; letter-spacing: 1.6px; font-weight: 600;
             color: n.colored ? n.head.brighter(0.6) : G.violet;
             overflow: elide;
+        }
+        if n.kind == "group" && n.tag != "" && !editing: Text {
+            x: parent.width - 114px * root.k; width: 70px * root.k; y: 12px * root.k;
+            text: n.tag; color: n.done ? G.green : G.ink; font-family: G.mono;
+            font-size: 11px * root.k; font-weight: 600; horizontal-alignment: right;
         }
         // нода
         if n.kind == "stroke": Path {
@@ -459,7 +473,7 @@ export component CanvasView inherits Rectangle {
                 }
             }
         }
-        if n.kind == "sticker" || n.kind == "note-sticker": Rectangle {
+        if n.tape && (n.kind == "sticker" || n.kind == "note-sticker"): Rectangle {
             x: (parent.width - 54px * root.k) / 2; y: 0;
             width: 54px * root.k; height: 12px * root.k;
             background: #ffffff26; border-radius: 1px;
@@ -467,9 +481,9 @@ export component CanvasView inherits Rectangle {
         if n.kind != "group" && n.kind != "shape" && n.kind != "stroke" && n.kind != "sticker" && n.kind != "note-sticker": Rectangle {
             // издалека рамку и углы рисует сама плашка — иначе две рамки с разным скруглением
             border-radius: far ? 6px : (n.main ? 12px : 8px) * max(0.75, min(1, root.k));
-            background: far || n.kind == "image" ? transparent : G.node;
-            border-width: far || (n.kind == "image" && !n.sel) ? 0 : 1px;
-            border-color: n.sel ? nd.hue : (n.kind == "text" ? (n.colored ? n.head : G.gold.with-alpha(0.55)) : G.line);
+            background: far || n.kind == "image" ? transparent : n.kind == "text" ? (n.colored ? n.fill : G.node).with-alpha(n.alpha) : G.node;
+            border-width: far || ((n.kind == "image" || (n.kind == "text" && n.alpha == 0)) && !n.sel) ? 0 : 1px;
+            border-color: n.sel ? nd.hue : (n.kind == "text" ? (n.colored ? n.head.with-alpha(n.alpha) : G.line.with-alpha(n.alpha)) : G.line);
             drop-shadow-blur: n.sel ? 18px : 0;
             drop-shadow-color: #0008;
             clip: true;
@@ -477,10 +491,10 @@ export component CanvasView inherits Rectangle {
             // мелкий масштаб: одна плашка цвета ноды с крупным названием в несколько строк
             // издалека (п. 46, «В · Заливка»): плашка цвета шапки, рамка цветом ноды 50 %, название 11 px, не больше 2 строк
             if far: Rectangle {
-                background: n.fill; border-radius: 6px; clip: true;
+                background: n.kind == "text" ? n.fill.with-alpha(n.alpha) : n.kind == "image" ? transparent : n.fill; border-radius: 6px; clip: true;
                 border-width: n.sel ? 1.5px : 1px; border-color: n.sel ? G.accent : nd.hue.with-alpha(0.5);
                 // картинка — превью, а не имя файла
-                if n.kind == "image" || (n.kind == "link" && n.page): Image {
+                if n.kind == "link" && n.page: Image {
                     x: 0; y: 0; width: parent.width; height: parent.height;
                     source: n.gif-frames.length > 0 ? n.gif-frames[mod(root.gif-tick, n.gif-frames.length)] : n.img; image-fit: n.kind == "image" ? fill : cover; vertical-alignment: top;
                 }
@@ -494,23 +508,16 @@ export component CanvasView inherits Rectangle {
                     horizontal-alignment: center; vertical-alignment: center;
                 }
             }
-            if n.kind != "text" && n.kind != "image" && !far: Rectangle {
+            if (n.kind == "file" || n.kind == "link") && !far: Rectangle {
                 y: 0; height: nd.hh;
-                background: n.kind == "image" ? #1C1D21CC : n.head.darker(0.35);
+                if n.kind == "file": Rectangle { x: 0; width: 3px * root.k; y: 9px * root.k; height: parent.height - self.y; background: n.head.brighter(0.4); border-radius: 1px; }
                 Text {
-                    x: 12px * root.k; width: parent.width - 24px * root.k - tg.width;
-                    // у снимка страницы в шапке — название страницы, сайт справа
-                    text: (n.kind == "link" && !(n.page && n.title != n.path) ? n.tag : n.title).to-uppercase();
-                    font-family: G.mono; font-size: 10.5px * root.k; font-weight: 600; letter-spacing: 1.4px;
-                    color: #fff; vertical-alignment: center; height: parent.height; overflow: elide;
+                    x: 13px * root.k; width: parent.width - 26px * root.k;
+                    text: n.missing && n.kind == "file" ? @tr("Нет заметки · {}", n.title) : n.kind == "link" ? n.tag : n.title;
+                    font-family: n.kind == "link" ? G.mono : G.sans; font-size: (n.kind == "file" ? 16px : 11px) * root.k; font-weight: 600;
+                    color: n.kind == "file" ? G.ink : G.accent-ink; vertical-alignment: center; height: parent.height; overflow: elide;
                 }
-                tg := Text {
-                    x: parent.width - self.width - 12px * root.k;
-                    width: self.preferred-width;
-                    text: n.kind == "link" ? (n.page && n.title != n.path ? n.tag.to-uppercase() : @tr("ССЫЛКА")) : (n.missing ? @tr("НЕТ ЗАМЕТКИ") : n.tag);
-                    font-family: G.mono; font-size: 10px * root.k; letter-spacing: 1.2px;
-                    color: #ffffffb0; vertical-alignment: center; height: parent.height;
-                }
+                if n.kind == "link": Rectangle { height: 1px; y: parent.height - 1px; background: G.line; }
             }
             // тело: строки заметки или карточки как markdown
             if (n.kind == "file" || n.kind == "text") && !far && !editing: Rectangle {
@@ -521,12 +528,20 @@ export component CanvasView inherits Rectangle {
                 clip: true;
                 VerticalLayout {
                     alignment: start;
-                    for l in n.rows: MdLine { line: l; fs: 13px * root.k; }
+                    for l in n.rows: MdLine { line: l; ink: n.ink; fs: 14px * root.k; }
                 }
             }
-            if n.kind == "image" && !far: Rectangle {
-                x: 0; y: 0; width: parent.width; height: parent.height;
-                Image { source: n.gif-frames.length > 0 ? n.gif-frames[mod(root.gif-tick, n.gif-frames.length)] : n.img; width: parent.width; height: parent.height; image-fit: fill; }
+            if n.kind == "image": Rectangle {
+                opacity: n.alpha; clip: true;
+                Image {
+                    source: nd.photo; image-fit: fill; transform-scale-x: n.mirror ? -1 : 1;
+                    x: -n.crop * self.width; y: -n.crop * self.height;
+                    width: parent.width / (1 - 2 * n.crop); height: parent.height / (1 - 2 * n.crop);
+                }
+                if n.compare.width > 0: Rectangle {
+                    x: 0; width: parent.width * nd.divider; clip: true;
+                    Image { x: 0; width: nd.width; height: nd.height; source: n.compare; image-fit: cover; }
+                }
             }
             if n.kind == "image" && n.sel && !far: Rectangle {
                 x: 8px * root.k; y: 8px * root.k;
@@ -613,7 +628,7 @@ export component CanvasView inherits Rectangle {
             }
             double-clicked => {
                 // заметку и карточку правим прямо на холсте; Ctrl + двойной клик — открыть заметку во вкладке
-                if (n.kind == "text" || n.kind == "shape" || n.kind == "sticker" || n.kind == "note-sticker" || n.kind == "group" || (n.kind == "file" && !n.missing && !root.ctl)) { S.cv-edit-start(n.id); } else { S.cv-open(n.id); }
+                if (n.kind == "palette") { S.palette-open = true; S.palette-action("refresh",-1,"","",0,0); } else if (n.kind == "text" || n.kind == "shape" || n.kind == "sticker" || n.kind == "note-sticker" || n.kind == "group" || (n.kind == "file" && !n.missing && !root.ctl)) { S.cv-edit-start(n.id); } else { S.cv-open(n.id); }
             }
             scroll-event(e) => {
                 if (n.kind == "link" && n.page && n.sel && !e.modifiers.control) {
@@ -622,6 +637,68 @@ export component CanvasView inherits Rectangle {
                     return accept;
                 }
                 reject
+            }
+        }
+        if n.kind == "task" && !far: Rectangle {
+            clip: true;
+            property <length> pad: 14px * root.k;
+            Rectangle {
+                x: parent.pad; y: 10px * root.k; width: 72px * root.k; height: 24px * root.k;
+                background: key-hit.has-hover ? G.node-hover : G.accent-wash; border-radius: 5px;
+                Text { text: n.text; font-family: G.mono; font-size: 11px * root.k; color: G.accent-ink; horizontal-alignment: center; vertical-alignment: center; }
+                key-hit := TouchArea { mouse-cursor: pointer; clicked => { S.palette-action("copy",-1,"",n.text,0,0); } }
+                Tip { text: @tr("Скопировать код"); on: key-hit.has-hover; }
+            }
+            Text { x: 94px * root.k; y: 10px * root.k; width: parent.width - 146px * root.k; height: 24px * root.k; text: n.tag; overflow: elide; font-size: 12px * root.k; color: n.done ? G.green : G.muted; vertical-alignment: center; }
+            if !n.missing: Rectangle { x: parent.width - 38px * root.k; y: 10px * root.k; width: 24px * root.k; height: self.width;
+                Icon { name: "link"; width: 15px * root.k; c: link-hit.has-hover ? G.accent : G.muted; }
+                link-hit := TouchArea { mouse-cursor: pointer; clicked => { S.palette-action("copy",-1,"",n.task-url,0,0); } }
+                Tip { text: @tr("Копировать ссылку"); on: link-hit.has-hover; }
+            }
+            task-name := Text { x: parent.pad; y: 44px * root.k; width: parent.width - 2 * self.x; height: min(self.preferred-height,42px * root.k); text: n.title; color: G.ink; font-weight: 600; font-size: 16px * root.k; wrap: word-wrap; overflow: elide; }
+            for idx in min(3,n.subs.length): Text {
+                x: parent.pad; y: task-name.y + task-name.height + (10px + idx * 21px) * root.k; width: parent.width - 2 * self.x;
+                text: (n.subs[idx].on ? "✓  " : "○  ") + n.subs[idx].label; overflow: elide; font-size: 13px * root.k; color: n.subs[idx].on ? G.green : G.muted;
+            }
+        }
+        if n.kind == "palette" && !far: Rectangle {
+            clip: true;
+            Text { x: 12px * root.k; height: 34px * root.k; y: 0; width: parent.width - 24px * root.k; text: n.title; font-size: 14px * root.k; font-weight: 600; color: G.ink; overflow: elide; vertical-alignment: center; }
+            for c[i] in n.colors: Rectangle {
+                width: (nd.width - 20px * root.k) / max(1,n.colors.length) - 2px * root.k;
+                x: 10px * root.k + i * (self.width + 2px * root.k); y: 36px * root.k; height: max(1px,nd.height - 46px * root.k);
+                background: c.hue; border-radius: 4px * root.k; border-color: G.ink; border-width: sw.has-hover ? 2px : 0;
+                if self.width > 55px * root.k: Rectangle { y: parent.height - 22px * root.k; height: 22px * root.k; background: #0009;
+                    Text { text: c.label; color: white; font-family: G.mono; font-size: 10px * root.k; horizontal-alignment: center; vertical-alignment: center; }
+                }
+                sw := TouchArea { mouse-cursor: pointer; clicked => { S.palette-action("copy",-1,"",c.label,0,0); } }
+                Tip { text: c.label; on: sw.has-hover; }
+            }
+        }
+        if n.kind == "group" && !editing: Rectangle {
+            x: parent.width - 38px * root.k; y: 5px * root.k; width: 30px * root.k; height: 27px * root.k;
+            border-radius: 5px; background: fold-hit.has-hover ? G.node-hover : G.bg.with-alpha(0.6);
+            Text { text: n.folded ? "+" : "−"; color: G.ink; font-size: 18px * root.k; horizontal-alignment: center; vertical-alignment: center; }
+            fold-hit := TouchArea { mouse-cursor: pointer; clicked => { S.cv-key("fold:" + n.id,0,0); } }
+            Tip { text: n.folded ? @tr("Развернуть группу") : @tr("Свернуть группу"); on: fold-hit.has-hover; }
+        }
+        if n.kind == "image" && n.compare.width > 0: Rectangle {
+            x: nd.width * nd.divider - 10px; width: 20px;
+            Rectangle { width: 2px; background: white; }
+            Rectangle { height: 24px; width: 24px; border-radius: 12px; background: G.node;
+                Text { text: "↔"; color: G.ink; horizontal-alignment: center; vertical-alignment: center; }
+            }
+            TouchArea { mouse-cursor: ew-resize; moved => {
+                if (self.pressed) { nd.divider = clamp((self.absolute-position.x + self.mouse-x - nd.absolute-position.x) / nd.width, 0.02, 0.98); }
+            } }
+        }
+        if n.kind == "image" && n.main && root.sample: TouchArea {
+            mouse-cursor: crosshair;
+            clicked => {
+                let x = self.mouse-x / self.width;
+                let y = self.mouse-y / self.height;
+                S.cv-sample(nd.photo,n.crop + (n.mirror ? 1 - x : x) * (1 - 2 * n.crop),n.crop + y * (1 - 2 * n.crop));
+                root.sample = false;
             }
         }
         // Редактор занимает место самого текста: без второй рамки и лишних внутренних отступов.
@@ -666,9 +743,9 @@ export component CanvasView inherits Rectangle {
                 text: n.text;
                 rich-context: n.kind == "text" || n.kind == "file";
                 rich-menu <=> nd.edit-menu;
-                font-size: n.kind == "sticker" || n.kind == "note-sticker" ? sticker-fit.fitted : 13px * root.k;
+                font-size: n.kind == "sticker" || n.kind == "note-sticker" ? sticker-fit.fitted : 14px * root.k;
                 font-weight: n.kind == "sticker" ? 500 : 400;
-                ink: n.kind == "sticker" || n.kind == "note-sticker" ? n.fill.mix(#ffffff, 0.45) : G.ink;
+                ink: n.kind == "sticker" || n.kind == "note-sticker" ? n.fill.mix(#ffffff, 0.45) : n.ink;
                 edited(t) => { if (n.kind == "sticker" || n.kind == "note-sticker") { nd.sticker-draft = t; } }
                 Timer { interval: 1ms; running: !parent.had-focus; triggered => { parent.grab(); } }
                 escape => { S.cv-text(n.id, self.text); fs.focus(); }
@@ -716,7 +793,7 @@ export component CanvasView inherits Rectangle {
             }
         }
         // размер: тянуть за любой край или угол (края — невидимые полосы, гнёзда посередине поверх них)
-        if n.sel && S.cv-sel == 1 && !editing: Rectangle {
+        if n.sel && !n.folded && S.cv-sel == 1 && !editing: Rectangle {
             for d in 8: Rectangle {
                 property <int> hx: d == 0 || d == 6 || d == 7 ? -1 : (d == 1 || d == 5 ? 0 : 1);
                 property <int> hy: d <= 2 ? -1 : (d == 3 || d == 7 ? 0 : 1);
@@ -825,6 +902,36 @@ export component CanvasView inherits Rectangle {
     }
 
     // поиск заметки для «＋ Заметка»
+    if root.picking-task: Rectangle {
+        TouchArea { clicked => { root.picking-task = false; } }
+        picker := Rectangle {
+            width: min(440px, root.width - 24px); height: min(380px,root.height - 32px); background: G.node;
+            border-width: 1px; border-color: G.line; border-radius: 10px; drop-shadow-blur: 20px; drop-shadow-color: #0008;
+            in-out property <[Opt]> results;
+            init => { self.results = S.task-lookup(""); }
+            function place(id:string) { S.task-place(id,root.wx(root.width / 2),root.wy(root.height / 2)); root.picking-task = false; }
+            TouchArea {}
+            Field {
+                x: 12px; y: 12px; width: parent.width - 24px; height: 32px; placeholder: @tr("Название задачи или код");
+                init => { self.grab(); }
+                edited(t) => { picker.results = S.task-lookup(t); }
+                accepted(t) => { if (picker.results.length > 0) { picker.place(picker.results[0].id); } }
+                escape => { root.picking-task = false; }
+            }
+            if picker.results.length == 0: Text { text: @tr("Задач не найдено"); color: G.muted; horizontal-alignment: center; vertical-alignment: center; }
+            ScrollView {
+                x: 8px; y: 52px; width: parent.width - 16px; height: parent.height - 60px;
+                VerticalLayout { alignment: start;
+                    for task in picker.results: Rectangle {
+                        height: 46px; background: task-hit.has-hover ? G.node-hover : transparent; border-radius: 6px;
+                        Text { x: 10px; y: 4px; width: parent.width - 22px; text: task.label; color: task.on ? G.muted : G.ink; font-size: 14px; overflow: elide; }
+                        Text { x: 10px; y: 25px; text: task.hint; color: G.muted; font-size: 11px; overflow: elide; width: parent.width - 22px; }
+                        task-hit := TouchArea { mouse-cursor: pointer; clicked => { picker.place(task.id); } }
+                    }
+                }
+            }
+        }
+    }
     if root.picking: NotePick {
         x: max(8px, (parent.width - self.width) / 2); y: parent.height - self.height - 72px;
         picked(p) => {
@@ -901,13 +1008,38 @@ export component CanvasView inherits Rectangle {
     if S.cv-sel > 0 && S.cv-edit == "" && S.cv-sel-box.length == 4 && root.mode != 3 && root.rs-id == "": SelMenu {
         property <length> top: root.sy(S.cv-sel-box[1]) - self.height - 12px;
         x: max(8px, min(parent.width - self.width - 8px, (root.sx(S.cv-sel-box[0]) + root.sx(S.cv-sel-box[2])) / 2 - self.width / 2));
-        y: self.below ? min(parent.height - self.height - 60px, root.sy(S.cv-sel-box[3]) + 12px) : self.top;
-        below: self.top < 8px;
+        y: self.below ? min(parent.height - self.height - (root.palette ? 150px : 60px), root.sy(S.cv-sel-box[3]) + 12px) : self.top;
+        below: self.top < (root.palette ? 146px : 8px);
         palette <=> root.palette;
+        narrow: root.width < 395px; tick: root.gif-tick;
+        sample => { root.sample = true; }
         zoom => { root.zoom-to(S.cv-sel-box); }
+    }
+    template-list := PopupWindow {
+        x: max(4px,(root.width - 306px) / 2); y: max(4px,root.height - self.height - 76px);
+        width: 306px; height: root.templates.length == 0 ? 86px : min(238px,root.templates.length * 38px + 12px);
+        Rectangle { background: G.node; border-width: 1px; border-color: G.line; border-radius: 9px;
+            if root.templates.length == 0: Text {
+                x: 16px; width: parent.width - 32px; text: @tr("Выдели группу и нажми «Сохранить группу как шаблон»."); wrap: word-wrap; font-size: 13px; color: G.muted; vertical-alignment: center;
+            }
+            if root.templates.length > 0: ScrollView {
+                width: parent.width - 12px; height: parent.height - 12px;
+                VerticalLayout { alignment: start;
+                    for name in root.templates: Rectangle {
+                        height: 38px; border-radius: 6px; background: template-hit.has-hover ? G.node-hover : transparent;
+                        Text { x: 8px; width: parent.width - 54px; text: name; color: G.ink; font-size: 13px; vertical-alignment: center; overflow: elide; }
+                        template-hit := TouchArea { x: 0; width: parent.width - 40px; mouse-cursor: pointer; clicked => { S.cv-template(name,root.wx(root.width / 2),root.wy(root.height / 2),false); template-list.close(); } }
+                        CanvasToolBtn { x: parent.width - 40px; icon: root.remove-template == name ? "check" : "trash"; tip: root.remove-template == name ? @tr("Подтвердить удаление") : @tr("Удалить шаблон"); clicked => {
+                            if (root.remove-template == name) { S.cv-template(name,0,0,true); template-list.close(); } else { root.remove-template = name; }
+                        } }
+                    }
+                }
+            }
+        }
     }
     // Компактная панель: действия читаются по пиктограммам, названия — в подсказках.
     bottom := Rectangle {
+        transform-scale-x: min(1,(root.width - 16px) / self.width); transform-scale-y: self.transform-scale-x;
         width: controls.preferred-width + 12px;
         x: (parent.width - self.width) / 2; y: parent.height - 64px; height: 48px;
         border-radius: 12px; background: G.node; border-width: 1px; border-color: G.line;
@@ -917,13 +1049,24 @@ export component CanvasView inherits Rectangle {
             x: 6px; y: 4px; width: parent.width - 12px; spacing: 2px; alignment: center;
             CanvasToolBtn { icon: "cv-card"; tip: @tr("Добавить карточку"); clicked => { S.cv-add("text", root.wx(root.width / 2), root.wy(root.height / 2)); } }
             CanvasToolBtn { icon: "notes"; tip: @tr("Добавить заметку"); on: root.picking; clicked => { root.picking = !root.picking; } }
+            CanvasToolBtn { icon: "subtasks"; tip: @tr("Добавить задачу"); on: root.picking-task; clicked => { root.picking-task = !root.picking-task; } }
             CanvasToolBtn { icon: "cv-sticker"; tip: @tr("Добавить стикер"); clicked => { S.cv-add("sticker", root.wx(root.width / 2), root.wy(root.height / 2)); root.insert-menu = ""; } }
             CanvasToolBtn { icon: "cv-shapes"; tip: @tr("Добавить фигуру"); on: root.insert-menu == "shape"; clicked => { root.insert-menu = root.insert-menu == "shape" ? "" : "shape"; root.tool = "select"; } }
             CanvasToolBtn { icon: "cv-pen"; tip: @tr("Рисовать на холсте"); on: root.tool == "pen"; clicked => { root.tool = root.tool == "pen" ? "select" : "pen"; root.insert-menu = root.tool == "pen" ? "pen" : ""; } }
             CanvasToolBtn { icon: "image"; tip: @tr("Добавить картинку"); clicked => { S.cv-add-image(root.wx(root.width / 2), root.wy(root.height / 2)); } }
             CanvasToolBtn { icon: "cv-gif"; tip: @tr("Поиск GIF в каталоге"); on: root.gif-open; clicked => { root.gif-open = !root.gif-open; if (root.gif-open) { S.cv-gif-search(""); } } }
             CanvasToolBtn { icon: "cv-group"; tip: @tr("Добавить группу"); clicked => { S.cv-add("group", root.wx(root.width / 2), root.wy(root.height / 2)); } }
-            Rectangle { width: 1px; height: 24px; background: G.line; }
+            CanvasToolBtn { icon: "templates"; tip: @tr("Шаблоны групп"); clicked => { root.remove-template = ""; root.templates = S.cv-templates(); template-list.show(); } }
+            CanvasToolBtn { icon: "accent"; tip: @tr("Палитры"); clicked => { S.palette-open = true; S.palette-action("refresh",-1,"","",0,0); } }
+        }
+    }
+    Rectangle {
+        width: zoom-row.preferred-width + 12px; height: 48px;
+        x: parent.width - self.width - 16px; y: parent.height - (root.width < 900px ? 120px : 64px);
+        border-radius: 12px; background: G.node; border-width: 1px; border-color: G.line;
+        TouchArea {}
+        zoom-row := HorizontalLayout {
+            x: 6px; y: 4px; spacing: 2px;
             ZoomBtn { text: "−"; tip: @tr("Уменьшить"); clicked => { root.zoom-at(1 / 1.2, root.width / 2, root.height / 2); } }
             Text { text: round(root.k * 100) + "%"; width: 48px; preferred-width: 48px; height: 40px; preferred-height: 40px; font-family: G.mono; font-size: 12px; color: G.ink; horizontal-alignment: center; vertical-alignment: center; }
             ZoomBtn { text: "+"; tip: @tr("Увеличить"); clicked => { root.zoom-at(1.2, root.width / 2, root.height / 2); } }
@@ -933,8 +1076,8 @@ export component CanvasView inherits Rectangle {
         }
     }
     // пустой канвас и подсказка (макет: карточка с пунктиром внизу справа)
-    if S.cv-nodes.length < 3 && S.cv-err == "": Rectangle {
-        x: parent.width - self.width - 16px; y: parent.height - 68px - 16px - self.height; width: 380px; height: 72px;
+    if S.cv-nodes.length == 0 && S.cv-err == "" && root.width > 405px: Rectangle {
+        x: parent.width - self.width - 16px; y: parent.height - 136px - self.height; width: 380px; height: 72px;
         border-radius: 8px; background: G.node.with-alpha(0.9);
         DashBox { width: parent.width; height: parent.height; c: G.gold.with-alpha(0.6); }
         Sat { x: 14px; y: 13px; width: 46px; height: 46px; }

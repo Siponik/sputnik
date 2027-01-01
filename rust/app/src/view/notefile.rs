@@ -227,6 +227,8 @@ fn rebase_local_images(body: &str, root: &Path, old: &str, new: &str) -> String 
 }
 
 fn repath_open_state(u: &mut Ui, old: &str, new: &str) {
+    if u.companion == old { u.companion = new.to_string(); }
+    super::companion::renamed(old, new);
     for (path, _) in u.note_undo.iter_mut().chain(u.note_redo.iter_mut()) {
         if path == old { *path = new.to_string(); }
     }
@@ -262,6 +264,7 @@ pub fn trash(app: &mut App, u: &mut Ui, path: &str) {
         return;
     }
     super::knowledge::moved(app,path,"");
+    if u.companion == path { u.companion.clear(); }
     u.note_tabs.retain(|t| t != path);
     if u.note_path == path {
         u.note_path = u.note_tabs.last().cloned().unwrap_or_default();

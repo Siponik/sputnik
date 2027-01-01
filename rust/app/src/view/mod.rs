@@ -16,10 +16,14 @@ mod habitedit;
 mod habits;
 mod canvas;
 mod cvmenu;
+mod cvtools;
 mod cvgif;
 mod attachments;
 mod linkpeek;
 mod notes;
+mod companion;
+mod palettes;
+pub(crate) mod taskref;
 mod graph;
 mod notefile;
 mod notedir;
@@ -114,6 +118,7 @@ pub struct Ui {
     pub note_space:String,
     pub note_q: String,
     pub note_path: String,
+    pub companion: String,
     pub note_dirty: bool,
     /// Текст правки текущей заметки, пока она не сохранена (note_dirty).
     pub note_draft: String,
@@ -143,6 +148,7 @@ pub struct Ui {
     pub cv: Option<canvas::Cv>,
     /// Скопированные ноды канваса (JSON Canvas).
     pub cv_clip: String,
+    pub cv_clip_url: Option<String>,
     /// Просьба открыть поиск «＋ Заметка» на холсте (из меню по правому клику): растёт на 1.
     pub cv_pick: i32,
     pub pipe_open: String,
@@ -349,6 +355,7 @@ fn render_page(app: &mut App) {
         let Ok(mut u) = u.try_borrow_mut() else { return };
         let g = w.global::<S>();
         shell(app, &u, &g);
+        companion::refresh(app, &u, &g);
         if app.flags.need_login {
             return;
         }

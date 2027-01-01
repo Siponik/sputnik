@@ -57,9 +57,11 @@ export struct Found { kind: string, title: string, sub: string, list-id: string,
 export struct NoteRow { path: string, title: string, sub: string, cur: bool }
 // top/tn — строка таблицы: первая строка таблицы и сколько в ней строк (иначе -1 и 0); block — вся таблица (у первой строки)
 export struct MdRow { kind: string, raw: string, md: styled-text, plain: string, top: int, tn: int, block: string, image: image, image-rev: string }
+export struct DocumentView { path: string, title: string, body: string, rows: [MdRow], canvas: bool }
 // Таблица заметки: ячейки по строкам (rows × cols), ширина колонок в em (w, сумма — sum), выравнивание 0–3
 export struct TModel { rows: int, cols: int, head: bool, cells: [MdRow], w: [float], sum: float, align: [int] }
-export struct CvNode { muted: bool, id: string, kind: string, x: float, y: float, w: float, h: float, title: string, tag: string,
+export struct PaletteRow { index: int, name: string, colors: [Opt], codes: string, pinned: bool }
+export struct CvNode { mirror: bool, gray: bool, task-url: string, done: bool, subs: [Opt], alpha: float, ink: color, tape: bool, folded: bool, members: int, colors: [Opt], crop: float, compare: image, frame: int, muted: bool, id: string, kind: string, x: float, y: float, w: float, h: float, title: string, tag: string,
     rows: [MdRow], img: image, missing: bool, head: color, colored: bool, text: string, sel: bool, mv: bool, main: bool, path: string, page: bool, fill: color,
     shape: string, draw-path: string, draw-w: float, draw-h: float, stroke-width: float, gif-frames: [image], sticker-body: string }
 export struct CvGif { title: string, url: string, preview: image }
@@ -528,6 +530,10 @@ export global S {
     in property <bool> task-open;
     in property <string> t-list;
     in property <string> t-id;
+    in property <string> t-code;
+    callback task-ref-copy(string, bool);
+    callback task-lookup(string) -> [Opt];
+    callback task-place(string, float, float);
     in property <string> t-title;
     in property <string> t-notes;
     in property <string> t-list-name;
@@ -1006,9 +1012,12 @@ export global S {
     // ---------- Знания ----------
     in property <[NoteRow]> notes;
     in property <[TreeRow]> note-tree;
+    in property <[TreeRow]> note-pinned;
+    in property <DocumentView> companion;
+    callback companion-open(string, bool);
+    callback companion-swap();
     in property <[TreeRow]> note-recent;
     in property <float> note-sidebar-width;
-    in-out property <int> note-mode-rev;
     callback note-sidebar-set(float);
     callback note-drop(string, string, string, bool); // источник, цель, тип цели, после цели
     callback note-fold(string);
@@ -1084,6 +1093,10 @@ export global S {
     in property <int> cv-sel;
     in property <[float]> cv-sel-box;        // рамка выделенного: x0, y0, x1, y1 (меню над ним, «приблизить»)
     in property <string> cv-sel-kind;
+    in property <CvNode> cv-current;
+    in-out property <bool> palette-open;
+    in property <[PaletteRow]> palettes;
+    callback palette-action(string, int, string, string, float, float) -> string;
     in property <int> cv-pick;               // растёт — открыть поиск «＋ Заметка» (из меню по правому клику)        // file / text / link / image / group / edge / many
     in property <string> cv-title;
     in property <string> cv-crumb;
@@ -1104,6 +1117,9 @@ export global S {
     callback cv-gif-insert(string, float, float);
     callback cv-stroke(string, string, float); // точки x,y; в координатах холста, цвет, толщина
     callback cv-new();
+    callback cv-templates() -> [string];
+    callback cv-template(string,float,float,bool);
+    callback cv-sample(image,float,float);
     callback cv-key(string, float, float);   // undo redo all esc copy cut paste dup group delete layout color:N open edit arrow
     in property <[GDot]> graph-dots;
     in property <bool> graph-focused;
@@ -1116,6 +1132,7 @@ export global S {
     // «Отталкивание», «Длина связей», «Притяжение к центру», 0…1
     in property <[float]> graph-forces;
     in property <bool> graph-local;
+    in property <string> graph-first;
     in property <string> graph-q;
     in property <string> graph-sel;
     in property <string> graph-sel-title;

@@ -42,7 +42,7 @@ fn table(app: &App, u: &Ui, line: usize) -> Option<Table> {
 }
 
 /// Таблица для окна: ячейки по строкам (с оформлением), ширина колонок, выравнивание.
-fn model_of(block: &str) -> crate::TModel {
+pub(super) fn model_of(block: &str) -> crate::TModel {
     if block.trim().is_empty() {
         return crate::TModel::default();
     }

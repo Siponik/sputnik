@@ -100,6 +100,10 @@ pub fn render(app: &App, u: &Ui, g: &S) {
             *v = *v && sm.visible(i);
         }
     }
+    g.set_graph_first(ss(ns.iter().enumerate()
+        .filter(|(i, n)| !q.is_empty() && vis[*i] && !n.missing && hit(*i))
+        .min_by_key(|(_, n)| n.label.len())
+        .map(|(_, n)| n.id.clone()).unwrap_or_default()));
     let node_hue = |i: usize| {
         let p = &ns[i];
         if p.tag || p.file { hex(0x8A8C96) } else if p.missing { hex(0x62646E) } else { hue_of(&p.id) }
@@ -127,7 +131,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
             x: x as f32, y: y as f32, r: (gr::radius(p.degree) * if u.graph_local { 1.3 } else { 1.0 }) as f32, title: ss(p.label.clone()),
             path: ss(if p.missing || p.tag || p.file { String::new() } else { p.id.clone() }), missing: p.missing,
             near: near.contains(&i), cur: Some(i) == cur, hue,
-            dim: ((cur.is_some() || (q.is_empty() && hl.is_some())) && !on) || !hit(i), hub: named.contains(&i),
+            dim: (q.is_empty() && hl.is_some() && !on) || !hit(i), hub: named.contains(&i),
             label: named.contains(&i) || on || (!q.is_empty() && hit(i)) || u.graph_local, id: ss(p.id.clone()),
         });
     }

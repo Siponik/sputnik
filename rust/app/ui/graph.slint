@@ -4,42 +4,6 @@ import { ActionSurface, Button, Mono, Field, Brackets, Icon, DashBox, Sat, Scrol
 import { MdLine } from "linknote.slint";
 import { S, GDot, GLine, Opt } from "store.slint";
 
-// Главный переключатель раздела: «Заметки · Граф» (одинаковый на всех экранах «Знаний»).
-export component ModeSwitch inherits Rectangle {
-    in property <int> current;
-    callback picked(int);
-    property <float> pill-pos: root.current;
-    property <bool> slide-armed;
-    init => { if (S.note-mode-rev > 0) { root.pill-pos = 1 - root.current; slide.running = true; } }
-    slide := Timer { interval: 1ms; running: false; triggered => { self.running = false; root.slide-armed = true; root.pill-pos = root.current; } }
-    animate pill-pos { duration: root.slide-armed && G.motion != 2 ? 240ms : 0ms; easing: ease-in-out; }
-    height: 45px;
-    Rectangle {
-        x: 6px; y: 6px; width: parent.width - 12px; height: 38px;
-        border-radius: 9px; background: G.bg;
-        Rectangle {
-            x: 3px + root.pill-pos * ((parent.width - 9px) / 2 + 3px);
-            y: 3px; width: (parent.width - 9px) / 2; height: parent.height - 6px;
-            border-radius: 7px; background: G.accent;
-        }
-        HorizontalLayout {
-            width: parent.width; height: parent.height; padding: 3px; spacing: 3px;
-            for it[i] in [{ t: @tr("Заметки"), ic: "read" }, { t: @tr("Граф"), ic: "graph" }]: Rectangle {
-                width: (parent.width - 9px) / 2;
-                border-radius: 7px;
-                background: i != root.current && ma.has-hover ? G.node-hover.with-alpha(0.45) : transparent;
-                HorizontalLayout {
-                    alignment: center; spacing: 6px;
-                    Icon { name: it.ic; width: 13px; y: (parent.height - 13px) / 2; c: abs(root.pill-pos - i) < 0.5 ? G.on-accent : #C9CAD0; }
-                    Text { text: it.t; font-size: 13px; font-weight: i == root.current ? 600 : 400; color: abs(root.pill-pos - i) < 0.5 ? G.on-accent : #C9CAD0; vertical-alignment: center; }
-                }
-                ma := TouchArea { mouse-cursor: pointer; clicked => { if (i != root.current) { S.note-mode-rev += 1; root.picked(i); } } }
-            }
-        }
-    }
-    Rectangle { y: parent.height - 1px; height: 1px; background: G.line; }
-}
-
 component Micro inherits Text {
     font-family: G.mono; font-size: 9.5px; letter-spacing: 1.4px; color: G.muted;
 }
@@ -87,13 +51,15 @@ export component GraphFilters inherits Rectangle {
     callback mode(int);
     background: G.node; border-radius: 8px; border-width: 1px; border-color: G.line; clip: true;
     VerticalLayout {
-        ModeSwitch { current: 1; picked(i) => { root.mode(i); } }
+        Rectangle { height: 44px;
+            Button { x: 12px; y: 8px; width: parent.width - 24px; compact: true; text: @tr("←  К заметкам"); clicked => { root.mode(0); } }
+        }
         Rectangle {
             height: 52px;
             Rectangle {
                 x: 12px; y: 10px; width: parent.width - 24px; height: 32px; border-radius: 6px; background: G.bg; border-width: 1px; border-color: G.line;
                 Icon { name: "search"; x: 10px; y: 9.5px; width: 13px; c: G.muted; }
-                Field { x: 30px; y: 0; width: parent.width - 36px; height: 32px; bare: true; font-size: 13px; placeholder: @tr("Найти на графе"); text: S.graph-q; edited(t) => { S.graph-search(t); } escape => { self.clear(); S.graph-search(""); } }
+                Field { x: 30px; y: 0; width: parent.width - 36px; height: 32px; bare: true; font-size: 13px; placeholder: @tr("Найти на графе"); text: S.graph-q; accepted(t) => { if (S.graph-first != "") { S.graph-pick(S.graph-first); } } edited(t) => { S.graph-search(t); } escape => { self.clear(); S.graph-search(""); } }
             }
         }
         Rectangle {
@@ -252,7 +218,7 @@ export component GraphView inherits Rectangle {
                 if (d.path != "" && e.button == PointerEventButton.right && e.kind == PointerEventKind.down) { S.menu-ctx("note", d.path, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y); } }
         }
         // В обзоре подписываем только крупные узлы и выбранную заметку.
-        if (root.k >= 2.4 || (root.k >= 0.8 && (d.hub || d.cur) && !d.dim)) && travel < 0.005 && !da.has-hover: Text {
+        if ((S.graph-first != "" && !d.dim) || root.k >= 2.4 || (root.k >= 0.8 && (d.hub || d.cur) && !d.dim)) && travel < 0.005 && !da.has-hover: Text {
             width: root.k >= 2.4 ? self.preferred-width : min(140px, self.preferred-width);
             overflow: elide;
             x: (parent.width - self.preferred-width) / 2;

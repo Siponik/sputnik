@@ -32,7 +32,7 @@ pub fn items(u: &Ui, m: &menu::Menu) -> (String, Vec<MItem>) {
         return (String::from(t!("Цвет")), COLORS.iter().map(|(k, l)| MItem { hue: super::canvas::hex_color(&sputnik_core::canvas::color_hex(k)).unwrap_or_default(), ..it(&format!("cv-color:{k}"), sputnik_core::i18n::tr(l), "circle", "") }).collect());
     }
     let n = c.doc.node(&m.id);
-    let kind = n.map(|n| if n.kind() == "file" && super::canvas::is_image(n.file()) { "image" } else { n.kind() }).unwrap_or("");
+    let kind = n.map(|n| if n.kind() == "file" && super::canvas::is_image(n.file()) { "image" } else if matches!(n.visual_kind(),"task"|"palette") { n.visual_kind() } else { n.kind() }).unwrap_or("");
     let many = c.sel.len() > 1;
     let title = if many { t!("Выбрано: {}", c.sel.len()) } else {
         match kind { "file" => t!("Заметка"), "image" => t!("Картинка"), "link" => t!("Ссылка"), "group" => t!("Группа"), _ => t!("Карточка") }.to_string()
@@ -41,7 +41,7 @@ pub fn items(u: &Ui, m: &menu::Menu) -> (String, Vec<MItem>) {
     if !many && matches!(kind, "text" | "group" | "file") {
         v.push(it("cv-edit", t!("Править"), "edit", ""));
     }
-    if !many && matches!(kind, "file" | "image" | "link") {
+    if !many && matches!(kind, "file" | "image" | "link" | "task") {
         v.push(it("cv-open", if kind == "file" { t!("Открыть заметку") } else { t!("Открыть") }, "open", ""));
     }
     v.push(MItem { sub: true, ..it("sub:color", t!("Цвет"), "accent", "") });
@@ -139,6 +139,12 @@ pub fn add_media(app: &mut App, u: &mut Ui, x: f64, y: f64, gif_only: bool) {
 pub fn open_node(app: &mut App, u: &mut Ui, id: &str) {
     let Some(c) = u.cv.as_ref() else { return };
     let Some(n) = c.doc.node(id) else { return };
+    if n.visual_kind() == "task" {
+        let url = text(&n.0["sputnikTask"]);
+        if !super::taskref::open(app,u,&url) { app.say(t!("Задача недоступна")); }
+        return;
+    }
+    if n.visual_kind() == "palette" {return}
     match n.kind() {
         "file" if super::canvas::is_image(n.file()) => { if let Some(p) = super::canvas::file_of(app, n.file()) { let _ = open::that(p); } }
         "file" => {

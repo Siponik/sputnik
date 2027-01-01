@@ -14,6 +14,7 @@ thread_local! {
 
 pub fn render(app: &App, u: &Ui, g: &S) {
     super::knowledge::render(app,u,g);
+    super::palettes::render(g);
     let n0 = &app.notes;
     // список по папкам: строка папки — path пустой, title — папка, sub — число заметок
     let mut found: Vec<&crate::notes::Note> = if u.note_q.trim().is_empty() { n0.notes.iter().collect() } else { n0.search(&u.note_q) };
@@ -110,7 +111,10 @@ pub fn render(app: &App, u: &Ui, g: &S) {
     }
     g.set_note_tree(model(tree));
     // «Недавние» — последние открытые вкладки, свежие сверху
-    g.set_note_recent(model(u.note_tabs.iter().rev().filter(|p|allowed(p)).take(3).map(|p| TreeRow {
+    g.set_note_pinned(model(items.iter().filter(|(_, _, p, _)| pinned.contains(p)).map(|(_, _, p, kind)| TreeRow {
+        path: ss(p.clone()), title: ss(title_of(p)), kind: ss(if kind.is_empty() { "note" } else { kind }), depth: 0, open: true, n: ss(""), hue: grey, own: false,
+    }).collect()));
+    g.set_note_recent(model(u.note_tabs.iter().rev().filter(|p| allowed(p) && !pinned.contains(p)).take(3).map(|p| TreeRow {
         path: ss(p.clone()), title: ss(title_of(p)), kind: ss(if super::canvas::is_canvas(p) { "canvas" } else { "note" }), depth: 0, open: false, n: ss(""), hue: grey, own: false,
     }).collect()));
     g.set_notes_count(n0.notes.len() as i32);

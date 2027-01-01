@@ -19,6 +19,7 @@ pub fn set_app_id() {
 /// Создаёт или чинит ярлык «Спутник» в меню «Пуск». Тихо: ошибки не мешают работе.
 #[cfg(windows)]
 pub fn ensure_link() {
+    crate::tasklink::register();
     let Ok(exe) = std::env::current_exe() else { return };
     let Some(appdata) = std::env::var_os("APPDATA") else { return };
     let dir = std::path::Path::new(&appdata).join(r"Microsoft\Windows\Start Menu\Programs");

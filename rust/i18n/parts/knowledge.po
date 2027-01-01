@@ -1,0 +1,203 @@
+msgid "Выдели группу и нажми «Сохранить группу как шаблон»."
+msgstr "Select a group and choose “Save group as template”."
+
+msgid "Граф связей"
+msgstr "Knowledge graph"
+
+msgid "Группа сохранена в шаблоны"
+msgstr "Group saved to templates"
+
+msgid "Добавь цвета вручную или выбери «Извлечь палитру» на картинке."
+msgstr "Enter colors or choose “Extract palette” on an image."
+
+msgid "Документ недоступен"
+msgstr "Document unavailable"
+
+msgid "ЗАКРЕПЛЕНО"
+msgstr "PINNED"
+
+msgid "Завершить сравнение"
+msgstr "End comparison"
+
+msgid "Задач не найдено"
+msgstr "No tasks found"
+
+msgid "Задача недоступна в этом пространстве"
+msgstr "This task is unavailable in this space"
+
+msgid "Задача недоступна. Проверь пространство и права доступа"
+msgstr "Task unavailable. Check your space and access permissions."
+
+msgid "Закрепить"
+msgstr "Pin"
+
+msgid "Закрыть панель"
+msgstr "Close pane"
+
+msgid "Заметка изменилась. Скопируй правки и открой свежую версию."
+msgstr "This note has changed. Copy your edits and open the latest version."
+
+msgid "Извлечь палитру"
+msgstr "Extract palette"
+
+msgid "Изменить направление разделения"
+msgstr "Change split direction"
+
+msgid "Изображение полностью прозрачное"
+msgstr "The image is fully transparent"
+
+msgid "Кадр GIF"
+msgstr "GIF frame"
+
+msgid "Кадр в PNG"
+msgstr "Frame to PNG"
+
+msgid "Кадр сохранён в PNG"
+msgstr "Frame saved as PNG"
+
+msgid "Кадрирование от центра · 0% возвращает оригинал"
+msgstr "Crop from center · 0% restores the original"
+
+msgid "Клик по цвету копирует HEX. Меняй порядок кодов при редактировании."
+msgstr "Click a color to copy its HEX code. Reorder codes while editing."
+
+msgid "Копировать адрес"
+msgstr "Copy address"
+
+msgid "Копировать ссылку"
+msgstr "Copy link"
+
+msgid "Копировать ссылку · Ctrl V на холсте"
+msgstr "Copy link · Ctrl V on the canvas"
+
+msgid "На холст"
+msgstr "Add to canvas"
+
+msgid "Название задачи или код"
+msgstr "Task name or code"
+
+msgid "Название палитры"
+msgstr "Palette name"
+
+msgid "Не удалось открыть окно"
+msgstr "Could not open window"
+
+msgid "Не удалось прочитать шаблоны"
+msgstr "Could not read templates"
+
+msgid "Не удалось сохранить кадр"
+msgstr "Could not save frame"
+
+msgid "Непрозрачность изображения"
+msgstr "Image opacity"
+
+msgid "Непрозрачность фона · 0% оставляет только текст"
+msgstr "Background opacity · 0% leaves only text"
+
+msgid "Нет заметки · {}"
+msgstr "Missing note · {}"
+
+msgid "Нет кадра"
+msgstr "Missing frame"
+
+msgid "Нет файла"
+msgstr "Missing file"
+
+msgid "Обычная карточка"
+msgstr "Default card"
+
+msgid "Открыта"
+msgstr "Open"
+
+msgid "Открыть в отдельном окне"
+msgstr "Open in separate window"
+
+msgid "Открыть рядом"
+msgstr "Open alongside"
+
+msgid "Отменить правку"
+msgstr "Cancel edit"
+
+msgid "Отразить по горизонтали"
+msgstr "Flip horizontally"
+
+msgid "Палитра добавлена на холст и в библиотеку"
+msgstr "Palette added to canvas and library"
+
+msgid "Палитры"
+msgstr "Palettes"
+
+msgid "Пауза или воспроизведение"
+msgstr "Play or pause"
+
+msgid "Пипетка · кликни по картинке"
+msgstr "Eyedropper · click the image"
+
+msgid "Подожди синхронизации задачи"
+msgstr "Wait for this task to sync"
+
+msgid "Подтвердить удаление"
+msgstr "Confirm deletion"
+
+msgid "Показать или убрать скотч"
+msgstr "Show or hide tape"
+
+msgid "Поменять панели местами"
+msgstr "Swap panes"
+
+msgid "Развернуть группу"
+msgstr "Expand group"
+
+msgid "Свернуть группу"
+msgstr "Collapse group"
+
+msgid "Скопировать код задачи"
+msgstr "Copy task code"
+
+msgid "Сначала закрой открытое окно и повтори переход"
+msgstr "Close the open dialog first and try again"
+
+msgid "Сохранить группу как шаблон"
+msgstr "Save group as template"
+
+msgid "Сравнить две картинки"
+msgstr "Compare two images"
+
+msgid "Удалить шаблон"
+msgstr "Delete template"
+
+msgid "Удалить?"
+msgstr "Delete?"
+
+msgid "Укажи название"
+msgstr "Enter a name"
+
+msgid "Укажи от 1 до 12 цветов в формате #RRGGBB"
+msgstr "Enter 1 to 12 colors in #RRGGBB format"
+
+msgid "Фокус · Ctrl E"
+msgstr "Focus · Ctrl E"
+
+msgid "Цвет текста"
+msgstr "Text color"
+
+msgid "Цвет фона"
+msgstr "Background color"
+
+msgid "Цвета через пробел · #F0A04B #9A9CA6 #25262B"
+msgstr "Space-separated colors · #F0A04B #9A9CA6 #25262B"
+
+msgid "Читать рядом"
+msgstr "Read alongside"
+
+msgid "Чёрно-белый режим"
+msgstr "Grayscale"
+
+msgid "Шаблоны групп"
+msgstr "Group templates"
+
+msgid "←  К заметкам"
+msgstr "←  Back to notes"
+
+msgid "Сохрани правки в отдельных окнах перед сменой папки"
+msgstr "Save your edits in separate windows before switching folders"
