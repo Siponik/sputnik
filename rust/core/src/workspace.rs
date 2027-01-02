@@ -249,6 +249,12 @@ pub fn select_pending(data: &mut Value, blocked: impl Fn(&str) -> bool) -> bool 
 
 /// Adapt the original workspace document lazily. Reading a board never migrates it.
 pub fn surface(doc: &Value) -> Value {
+    let mut surface = raw_surface(doc);
+    crate::taskcodes::team(&mut surface, s(&doc["id"]), s(&doc["title"]));
+    surface
+}
+
+fn raw_surface(doc: &Value) -> Value {
     if doc["surface"].is_object() {
         return doc["surface"].clone();
     }

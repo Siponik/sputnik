@@ -270,6 +270,7 @@ impl App {
         for (key, group) in linked {
             self.set_task(&key, json!({"group": group}));
         }
+        self.number_tasks();
         if moved {
             self.save_layer();
             self.push_shared("tasks", &rid);
@@ -375,6 +376,7 @@ impl App {
         }
         self.migrate_sticker_topics();
         self.reconcile_shared();
+        self.number_tasks();
         self.flags.synced_at = Some(now_ms());
         self.roll_repeats(true);
         self.gift_tasks();

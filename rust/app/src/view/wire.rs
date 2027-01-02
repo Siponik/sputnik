@@ -2362,10 +2362,10 @@ pub fn find(app: &App, q: &str, notes_first: bool) -> Vec<SearchHit> {
     let boards = app.space_boards();
     let mut results = search::find_tasks(q, &boards, &app.tasks, 8);
     let query = q.trim().to_ascii_uppercase();
-    if query.len() == 7 && query.as_bytes()[3] == b'-' {
+    if let Some(code) = sputnik_core::taskcodes::normalize(&query) {
         for list in &boards {
             for task in app.tasks_of(s(&list["id"])).iter().filter(|t|App::top(t)) {
-                if super::taskref::code(s(&task["id"])) == query && !results.iter().any(|r| r.task["id"]==task["id"]) {
+                if app.task_code(s(&task["id"])) == code && !results.iter().any(|r| r.task["id"]==task["id"]) {
                     results.insert(0, search::Found { task:task.clone(), list:list.clone(), parent:None, s:0 });
                 }
             }
@@ -2375,7 +2375,10 @@ pub fn find(app: &App, q: &str, notes_first: bool) -> Vec<SearchHit> {
         let t0 = f.parent.clone().unwrap_or(f.task.clone());
         let (l, id) = (text(&f.list["id"]), text(&t0["id"]));
         let due = super::due_text(&f.task, &app.lt(s(&f.task["id"]))["slot"]).0;
-        out.push((Found { kind: ss("задача"), title: ss(text(&f.task["title"])), sub: ss(text(&f.list["title"])), list_id: ss(l.clone()), id: ss(id.clone()), head: ss(""),
+        let code = app.task_code(&id);
+        let list_name = text(&f.list["title"]);
+        let sub = if code.is_empty() { list_name } else { format!("{code} · {list_name}") };
+        out.push((Found { kind: ss("задача"), title: ss(text(&f.task["title"])), sub: ss(sub), list_id: ss(l.clone()), id: ss(id.clone()), head: ss(""),
             mark: mark(&text(&f.task["title"]), q), hue: super::list_hue(app, &l), due: ss(due.to_lowercase()), smark: Default::default() },
             Box::new(move |_, u| u.task = Some((l.clone(), id.clone())))));
     }

@@ -5,6 +5,7 @@ import { S, CvNode } from "store.slint";
 export component CanvasTask inherits Rectangle {
     in property <CvNode> node;
     in property <float> k;
+    property <length> code-width: max(80px, node.text.character-count * 7px + 16px) * k;
     property <length> pad: 14px * k;
     property <length> space: max(0px,self.width - 2 * pad);
     property <bool> collapsed;
@@ -12,7 +13,7 @@ export component CanvasTask inherits Rectangle {
     changed current => { root.collapsed = false; }
     clip: true;
     Rectangle {
-        x: root.pad; y: 9px * root.k; width: 68px * root.k; height: 23px * root.k;
+        x: root.pad; y: 9px * root.k; width: root.code-width; height: 23px * root.k;
         background: key-hit.has-hover ? G.node-hover : G.bg; border-radius: 5px;
         Text { text: root.node.text; font-family: G.mono; font-size: 11px * root.k; color: #9dcaff; horizontal-alignment: center; vertical-alignment: center; }
         key-hit := TouchArea { mouse-cursor: pointer; clicked => { S.palette-action("copy",-1,"",root.node.text,0,0); } }
@@ -30,9 +31,9 @@ export component CanvasTask inherits Rectangle {
         link-hit := TouchArea { mouse-cursor: pointer; clicked => { S.palette-action("copy",-1,"",root.node.task-url,0,0); } }
         Tip { text: @tr("Копировать ссылку"); on: link-hit.has-hover; }
     }
-    if !root.node.missing: status := Rectangle {
-        x: 89px * root.k; y: 9px * root.k; height: 23px * root.k;
-        width: max(0px,min(root.width - 161px * root.k,stage-name.preferred-width + 30px * root.k));
+    if !root.node.missing && root.width >= root.code-width + 138px * root.k: status := Rectangle {
+        x: root.code-width + 21px * root.k; y: 9px * root.k; height: 23px * root.k;
+        width: max(0px,min(root.width - root.code-width - 93px * root.k,stage-name.preferred-width + 30px * root.k));
         border-radius: 5px; background: stage-hit.has-hover ? G.node-hover : G.bg;
         stage-name := Text {
             x: 8px * root.k; width: max(0px,parent.width - 26px * root.k); height: parent.height;

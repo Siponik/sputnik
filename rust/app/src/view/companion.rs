@@ -41,7 +41,7 @@ fn document(app: &App, u: &Ui, path: &str) -> Option<DocumentView> {
                             .unwrap_or_default();
                     taskref::describe(app, url)
                         .map(|task| {
-                            format!("**{}**  ·  {}\n{}", n.text(), task.status, task.title)
+                            format!("**{}**  ·  {}\n{}", task.code, task.status, task.title)
                         })
                         .unwrap_or_else(|| t!("Задача недоступна").into())
                 }
