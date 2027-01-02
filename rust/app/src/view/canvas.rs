@@ -402,6 +402,7 @@ pub fn render(app: &App, u: &Ui, g: &S) {
             kind = "task".into();
             if let Some(data) = super::taskref::describe(app,task_url) {
                 task = data;
+                text = std::mem::take(&mut task.code);
                 title = std::mem::take(&mut task.title);
                 tag = std::mem::take(&mut task.status);
                 done = task.done;

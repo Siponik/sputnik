@@ -1,7 +1,7 @@
 //! Короткий код нужен для поиска. Для переходов и карточек используем полный ключ.
 use super::*;
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD as B64, Engine};
-use sha2::{Digest, Sha256};
+use sputnik_core::taskcodes;
 
 const PREFIX: &str = "sputnik-beta://task/";
 
@@ -48,21 +48,6 @@ impl Reference {
     }
 }
 
-pub fn code(id: &str) -> String {
-    if id.is_empty() || id.starts_with("tmp-") {
-        return String::new();
-    }
-    let hash = Sha256::digest(id.as_bytes());
-    let letter = |i: usize| char::from(b'A' + hash[i] % 26);
-    format!(
-        "{}{}{}-{:03}",
-        letter(0),
-        letter(1),
-        letter(2),
-        u16::from_be_bytes([hash[3], hash[4]]) % 1000
-    )
-}
-
 fn lookup<'a>(app: &'a App, r: &Reference) -> Option<(String, &'a Value)> {
     if app.flags.need_login {
         return None;
@@ -75,16 +60,16 @@ fn lookup<'a>(app: &'a App, r: &Reference) -> Option<(String, &'a Value)> {
     Some((list, task))
 }
 
-fn project_task(app: &App, r: &Reference) -> Option<(String, Value)> {
+fn project_task(app: &App, r: &Reference) -> Option<(String, Value, Option<Value>)> {
     if r.project.is_empty() {
-        return lookup(app, r).map(|(l, t)| (l, t.clone()));
+        return lookup(app, r).map(|(l, t)| (l, t.clone(), None));
     }
     let doc = &app.team.data()["docs"][&r.project];
     if !doc["people"][&app.team.email].is_string() {
         return None;
     }
     let surface = sputnik_core::workspace::surface(doc);
-    o(&surface["tasks"]).iter().find_map(|(list, tasks)| {
+    let (list, task) = o(&surface["tasks"]).iter().find_map(|(list, tasks)| {
         if surface["layer"]["lists"][list]["gone"] == true {
             return None;
         }
@@ -92,11 +77,13 @@ fn project_task(app: &App, r: &Reference) -> Option<(String, Value)> {
             .iter()
             .find(|t| t["id"] == r.id && App::top(t))
             .map(|t| (list.clone(), t.clone()))
-    })
+    })?;
+    Some((list, task, Some(surface)))
 }
 
 #[derive(Default)]
 pub(super) struct Details {
+    pub code: String,
     pub title: String,
     pub status: String,
     pub done: bool,
@@ -119,19 +106,18 @@ fn writable(app: &App, r: &Reference) -> bool {
 pub(super) fn describe(app: &App, url: &str) -> Option<Details> {
     use sputnik_core::templates as tpl;
     let r = Reference::parse(url)?;
-    let (list, task) = project_task(app, &r)?;
+    let (list, task, surface) = project_task(app, &r)?;
     let done = App::is_done(&task);
-    let doc;
-    let (layer, subs) = if r.project.is_empty() {
-        (&app.layer, app.subtasks(&list, &r.id))
-    } else {
-        doc = sputnik_core::workspace::surface(&app.team.data()["docs"][&r.project]);
+    let (layer, subs, code) = if let Some(doc) = surface.as_ref() {
         let subs = a(&doc["tasks"][&list])
             .iter()
             .filter(|v| v["parent"] == r.id && v["deleted"] != true)
             .cloned()
             .collect();
-        (&doc["layer"], subs)
+        let code = taskcodes::get(&doc["layer"]["cals"][&r.project][taskcodes::BOOK], &r.id);
+        (&doc["layer"], subs, code)
+    } else {
+        (&app.layer, app.subtasks(&list, &r.id), app.task_code(&r.id))
     };
     let meta = &layer["tasks"][&r.id];
     let board = tpl::board_of(&list, layer);
@@ -174,6 +160,7 @@ pub(super) fn describe(app: &App, url: &str) -> Option<Details> {
         })
         .collect();
     Some(Details {
+        code: code.to_owned(),
         title: text(&task["title"]),
         status,
         done,
@@ -199,7 +186,7 @@ fn update(app: &mut App, r: &Reference, op: &str, value: &str) {
     if !writable(app, r) {
         return;
     }
-    let Some((list, task)) = project_task(app, r) else {
+    let Some((list, task, _)) = project_task(app, r) else {
         return;
     };
     let apply = |app: &mut App| match op {
@@ -235,17 +222,17 @@ fn update(app: &mut App, r: &Reference, op: &str, value: &str) {
 }
 
 pub fn paste(app: &mut App, u: &mut Ui, url: &str, x: f64, y: f64) -> bool {
-    let Some(r) = Reference::parse(url) else {
+    if Reference::parse(url).is_none() {
         return false;
-    };
-    if project_task(app, &r).is_none() {
+    }
+    let Some(task) = describe(app, url) else {
         app.say(t!("Задача недоступна в этом пространстве"));
         return true;
-    }
+    };
     canvas::change(app, u, |c| {
         let id = c
             .doc
-            .add("text", x - 168., y - 126., 336., 252., &code(&r.id));
+            .add("text", x - 168., y - 126., 336., 252., &task.code);
         if let Some(n) = c.doc.node_mut(&id) {
             n.set_str("sputnikKind", "task");
             n.set_str("sputnikTask", url);
@@ -263,7 +250,7 @@ pub fn open(app: &mut App, u: &mut Ui, url: &str) -> bool {
     if app.flags.need_login || app.native {
         return false;
     }
-    let Some((list, _)) = project_task(app, &r) else {
+    let Some((list, _, _)) = project_task(app, &r) else {
         return false;
     };
     if r.project != app.team.current {
@@ -290,29 +277,39 @@ pub fn open(app: &mut App, u: &mut Ui, url: &str) -> bool {
 
 pub fn search(app: &App, query: &str) -> Vec<Opt> {
     let q = query.trim().to_lowercase();
+    let exact = taskcodes::normalize(&q);
     let mut tasks = vec![];
     for list in app.space_lists() {
         for t in app.tasks_of(s(&list["id"])).iter().filter(|t| App::top(t)) {
             let id = s(&t["id"]);
-            let code = code(id);
+            let code = app.task_code(id);
             if code.is_empty() {
                 continue;
             }
             let title = s(&t["title"]);
-            if !q.is_empty()
-                && !title.to_lowercase().contains(&q)
-                && !code.to_lowercase().contains(&q)
+            let hit = exact.as_deref() == Some(code);
+            if !hit
+                && (tasks.len() == 32
+                    || (!q.is_empty()
+                        && !title.to_lowercase().contains(&q)
+                        && !code.to_ascii_lowercase().contains(&q)))
             {
                 continue;
             }
-            tasks.push(Opt {
+            let item = Opt {
                 id: ss(Reference::new(app, id).url()),
                 label: ss(format!("{code}   {title}")),
                 hint: ss(text(&list["title"])),
                 on: App::is_done(t),
                 ..Default::default()
-            });
-            if tasks.len() == 32 {
+            };
+            if hit {
+                tasks.insert(0, item);
+                tasks.truncate(32);
+                return tasks;
+            }
+            tasks.push(item);
+            if tasks.len() == 32 && exact.is_none() {
                 return tasks;
             }
         }
@@ -343,7 +340,7 @@ pub fn wire(g: &S) {
     g.on_task_ref_copy(|id, link| {
         act(|app, u| {
             u.cv_clip_url = None;
-            let code = code(&id);
+            let code = app.task_code(&id).to_owned();
             if code.is_empty() {
                 app.say(t!("Подожди синхронизации задачи"));
                 return;
@@ -368,7 +365,7 @@ pub fn wire(g: &S) {
 mod tests {
     use super::*;
     #[test]
-    fn stable_codes_and_exact_destinations() {
+    fn exact_destinations() {
         let r = Reference {
             project: "team:Дизайн".into(),
             id: "a/b:42".into(),
@@ -388,11 +385,6 @@ mod tests {
             id: "tmp-42".into(),
         };
         assert!(Reference::parse(&tmp.url()).is_none());
-        assert_eq!(code(&tmp.id), "");
-        let s = code("a/b:42");
-        assert_eq!(s.len(), 7);
-        assert!(s[..3].chars().all(|c| c.is_ascii_uppercase()));
-        assert!(s[4..].chars().all(|c| c.is_ascii_digit()));
     }
 }
 

@@ -13,6 +13,7 @@ mod production;
 mod space_create;
 pub mod team;
 mod native;
+mod taskcodes;
 
 use serde_json::{json, Value};
 use sputnik_core::dates::{add_days, parse_ymd, ymd, ymd_to_due};
@@ -160,6 +161,7 @@ impl App {
             app.shared.restore_cached_lists(&mut app.lists, &mut app.tasks);
         }
         app.migrate_sticker_topics();
+        if !app.flags.need_login { app.number_tasks(); }
         app.flags.started = true;
         app.flags.load_ms = t0.elapsed().as_millis();
         app

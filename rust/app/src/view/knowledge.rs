@@ -209,7 +209,25 @@ fn knowledge_canvas_roundtrip() {
     assert_eq!(g.get_cv_current().codes, "#ABCDEF #654321");
     assert_eq!(g.get_cv_current().title, "Test");
     let hit = g.invoke_task_lookup(ss("Созвон с заказчиком")).row_data(0).unwrap();
+    let code = hit.label.split_whitespace().next().unwrap().to_string();
+    assert!(code.starts_with("RAB-") && code.len() == 9);
+    assert_eq!(g.invoke_task_lookup(ss(code.to_lowercase())).row_data(0).unwrap().id, hit.id);
     g.invoke_task_place(hit.id, 100., 500.);
+    assert_eq!(g.get_cv_current().text, code.as_str());
+    // На старом холсте в text остался прежний код, ссылка должна открыть тот же объект.
+    act(|app,u| canvas::change(app,u,|c| {
+        let n=c.doc.node_mut(&c.sel[0]).unwrap();
+        n.set_str("text","OLD-042");
+    }));
+    assert_eq!(g.get_cv_current().text, code.as_str());
+    act(|app,_| {
+        app.add_task("work","Series A",None,json!({}),None,"");
+        app.add_task("icons","Series B",None,json!({}),None,"");
+        let first = app.task_code(s(&app.tasks["work"][0]["id"]));
+        let next = app.task_code(s(&app.tasks["icons"][0]["id"]));
+        assert!(first.starts_with("RAB-") && next.starts_with("RAB-"));
+        assert_eq!(first[4..].parse::<u64>().unwrap()+1,next[4..].parse::<u64>().unwrap());
+    });
     assert_eq!(g.get_cv_current().kind, "task");
     assert!(!g.get_cv_current().missing);
     let task=g.get_cv_current();

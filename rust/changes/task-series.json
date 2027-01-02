@@ -1,0 +1,4 @@
+{
+  "ru": "У всех досок одной сферы теперь общая нумерация задач, например ROB-00001 и ROB-00002. Доски без сферы используют серию пространства. Для поиска ROB-00007 достаточно ввести rob-7.",
+  "en": "All boards in a sphere now share a task sequence, such as ROB-00001 and ROB-00002. Boards outside a sphere share the space’s sequence. Type rob-7 to find ROB-00007."
+}

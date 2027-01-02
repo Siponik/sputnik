@@ -280,10 +280,12 @@ impl App {
         );
     }
 
-    pub(super) fn save_surface(&mut self, project: &str, surface: Value) -> Result<(),String> {
+    pub(super) fn save_surface(&mut self, project: &str, mut surface: Value) -> Result<(),String> {
         if self.team.saving || self.team.conflict.is_some() {
             return Err(t!("Сначала заверши синхронизацию пространства").into());
         }
+        let name = s(&self.team.data()["docs"][project]["title"]);
+        sputnik_core::taskcodes::team(&mut surface, project, name);
         self.queue_space(json!({"type":"surface","project":project,"surface":surface}))
     }
 

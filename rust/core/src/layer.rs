@@ -91,6 +91,10 @@ pub fn merge(local: &Value, remote: &Value) -> Merged {
             let m = match (lm.get(k), rm.get(k)) {
                 (Some(l), None) => l.clone(),
                 (None, Some(r)) => r.clone(),
+                (Some(l), Some(r)) if sec == crate::taskcodes::BOOK
+                    && crate::taskcodes::issued(l) != crate::taskcodes::issued(r) => {
+                    if crate::taskcodes::issued(l) < crate::taskcodes::issued(r) { l.clone() } else { r.clone() }
+                }
                 (Some(l), Some(r)) => if same_u(l, r) { l.clone() } else { combine(l, r) },
                 _ => unreachable!(),
             };
@@ -103,6 +107,12 @@ pub fn merge(local: &Value, remote: &Value) -> Merged {
             out.insert(k.clone(), m);
         }
         merged.insert(sec.clone(), Value::Object(out));
+    }
+    if let Some(book) = merged.get_mut(crate::taskcodes::BOOK) {
+        if crate::taskcodes::reconcile(book) {
+            local_changed = true;
+            remote_changed = true;
+        }
     }
     Merged { merged: Value::Object(merged), local_changed, remote_changed }
 }

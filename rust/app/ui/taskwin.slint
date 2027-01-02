@@ -140,19 +140,20 @@ export component TaskDialog inherits Overlay {
                 clip: true;
                 background: G.bg;
                 Rectangle { x: 7px; y: 8px; width: 3px; height: 19px; border-radius: 1.5px; background: S.t-hue; }
+                property <length> code-width: max(80px, S.t-code.character-count * 7px + 16px);
                 if S.t-code != "": Rectangle {
-                    x: 14px; y: 5px; width: 76px; height: 25px; border-radius: 5px; background: code-hit.has-hover ? G.node-hover : G.accent-wash;
+                    x: 14px; y: 5px; width: parent.code-width; height: 25px; border-radius: 5px; background: code-hit.has-hover ? G.node-hover : G.accent-wash;
                     Text { text: S.t-code; color: G.accent-ink; font-family: G.mono; font-size: 11px; vertical-alignment: center; horizontal-alignment: center; }
                     code-hit := TouchArea { mouse-cursor: pointer; clicked => { S.task-ref-copy(S.t-id,false); } }
                     Tip { text: @tr("Скопировать код задачи"); on: code-hit.has-hover; }
                 }
                 if S.t-code != "": Rectangle {
-                    x: 94px; y: 5px; width: 24px; height: 25px;
+                    x: parent.code-width + 18px; y: 5px; width: 24px; height: 25px;
                     Icon { name: "link"; width: 15px; c: copy-ref.has-hover ? G.accent : G.muted; }
                     copy-ref := TouchArea { mouse-cursor: pointer; clicked => { S.task-ref-copy(S.t-id,true); } }
                     Tip { text: @tr("Копировать ссылку · Ctrl V на холсте"); on: copy-ref.has-hover; }
                 }
-                Text { x: S.t-code == "" ? 16px : 124px; width: max(0px, stamp.x - self.x - 14px); text: S.t-path; font-family: G.mono; font-size: 10px; font-weight: 600; letter-spacing: 1.4px; color: #fff; vertical-alignment: center; height: parent.height; overflow: elide; }
+                Text { x: S.t-code == "" ? 16px : parent.code-width + 48px; width: max(0px, stamp.x - self.x - 14px); text: S.t-path; font-family: G.mono; font-size: 10px; font-weight: 600; letter-spacing: 1.4px; color: #fff; vertical-alignment: center; height: parent.height; overflow: elide; }
                 stamp := Text {
                     width: min(parent.width * 0.42, self.preferred-width); x: parent.width - 124px - self.width;
                     height: parent.height; vertical-alignment: center; overflow: elide;
